@@ -182,11 +182,7 @@ HarkForms.mount({
     { legend: "Style des cartes", open: true, fields: [
       { key: "style", label: "Style", type: "select", options: [["carte", "Carte (barre de couleur)"], ["neon", "Néon"], ["hud", "HUD (coins coupés)"], ["pilule", "Pilule"], ["minimal", "Minimal (sans fond)"]] },
       { key: "accentColor", label: "Couleur d'accent", type: "color" },
-      { key: "cardMode", label: "Type de fond", type: "select", options: [["solid", "Couleur unie"], ["gradient", "Dégradé"]], showIf: (s) => s.style !== "minimal" },
-      { key: "cardColor", label: "Couleur du fond", type: "color", showIf: (s) => s.style !== "minimal" },
-      { key: "cardColor2", label: "Deuxième couleur du dégradé", type: "color", showIf: (s) => s.style !== "minimal" && s.cardMode === "gradient" },
-      { key: "cardAngle", label: "Direction du dégradé (°)", type: "range", min: 0, max: 360, step: 15, showIf: (s) => s.style !== "minimal" && s.cardMode === "gradient",
-        help: "0 : de bas en haut · 90 : de gauche à droite · 180 : de haut en bas" },
+      { key: "cardColor", label: "Couleur du fond", type: "color", gradient: { mode: "cardMode", second: "cardColor2", angle: "cardAngle" }, showIf: (s) => s.style !== "minimal" },
       { key: "cardOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100, showIf: (s) => s.style !== "minimal" },
       { key: "radius", label: "Arrondi des coins (px)", type: "range", min: 0, max: 40, showIf: (s) => s.style === "carte" || s.style === "neon" },
       { key: "glow", label: "Halo lumineux", type: "checkbox" },

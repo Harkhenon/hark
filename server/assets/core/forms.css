@@ -62,7 +62,7 @@
   /* Mise en page : formulaire à gauche, aperçus à droite. */
   .hark-page {
     display: grid;
-    grid-template-columns: minmax(380px, 520px) 1fr;
+    grid-template-columns: minmax(420px, 620px) minmax(320px, 1fr);
     gap: 24px;
     padding: 16px 8px 24px;
     align-items: start;
@@ -99,11 +99,22 @@
   .color { display: flex; gap: 8px; align-items: center; }
   .color input[type=color] { width: 44px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
   .color input[type=text] { width: 110px; font-family: Consolas, monospace; }
-  .color-grad { display: flex; flex-direction: column; gap: 6px; }
-  .color-grad select { width: auto; }
-  .grad-more { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-  .grad-more[hidden] { display: none; }
-  .grad-more .range { flex: 1; min-width: 160px; }
+  /* Couleur unie ou dégradé : une ligne, et une petite fenêtre pour la 2e couleur et la direction. */
+  .color-grad { position: relative; flex-wrap: nowrap; }
+  .color-grad .grad-mode { width: auto; flex: none; }
+  .color-grad input[type=text] { width: 92px; }
+  .grad-swatch { flex: none; width: 52px; height: 32px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; padding: 0; }
+  .grad-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .grad-pop {
+    position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: 280px; display: flex; flex-direction: column; gap: 10px;
+    padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
+  }
+  .grad-bar { height: 26px; border-radius: 6px; border: 1px solid var(--line); }
+  .grad-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .grad-line > span { color: var(--muted); font-size: 13px; }
+  .grad-arrows { display: grid; grid-template-columns: repeat(3, 30px); gap: 4px; }
+  .grad-arrows .btn { padding: 2px 0; min-width: 0; line-height: 22px; }
+  .grad-pop .range input[type=number] { width: 64px; }
   input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
   .media-field { display: flex; gap: 6px; }
   .media-field input[type=text] { flex: 1; min-width: 0; }

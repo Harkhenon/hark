@@ -100,11 +100,7 @@ HarkForms.mount({
         help: "Au maximum, le fond devient une pastille aux bords ronds" },
     ]},
     { legend: "Bulles", fields: [
-      { key: "bgMode", label: "Type de fond", type: "select", options: [["solid", "Couleur unie"], ["gradient", "Dégradé"]] },
-      { key: "bgColor", label: "Couleur de fond", type: "color" },
-      { key: "bgColor2", label: "Deuxième couleur du dégradé", type: "color", showIf: s => s.bgMode === "gradient" },
-      { key: "bgAngle", label: "Direction du dégradé (°)", type: "range", min: 0, max: 360, step: 15, showIf: s => s.bgMode === "gradient",
-        help: "0 : de bas en haut · 90 : de gauche à droite · 180 : de haut en bas" },
+      { key: "bgColor", label: "Couleur de fond", type: "color", gradient: { mode: "bgMode", second: "bgColor2", angle: "bgAngle" } },
       { key: "bgOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100 },
       { key: "radius", label: "Arrondi (px)", type: "range", min: 0, max: 40 },
       { key: "gap", label: "Espace entre messages (px)", type: "range", min: 0, max: 40 },

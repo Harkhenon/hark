@@ -543,7 +543,7 @@ Champs (`fields[]`) :
 | `textarea` | chaîne | `placeholder` |
 | `number` | nombre | `min`, `max`, `step` |
 | `range` | nombre | `min`, `max`, `step` (curseur + champ numérique) |
-| `color` | `#rrggbb` | (sélecteur + champ texte) ; `gradient: true` : choix Uni / Dégradé |
+| `color` | `#rrggbb` | (sélecteur + champ texte) ; `gradient: true` : choix Uni / Dégradé ; `gradient: { mode, second, angle }` : idem, sous ces clés (à déclarer dans le manifeste) |
 | `checkbox` | booléen | |
 | `select` | chaîne | `options: [[valeur, texte], …]` |
 | `font` | chaîne | liste de polices suggérées |
@@ -552,8 +552,8 @@ Champs (`fields[]`) :
 
 Options communes : `key` (clé du réglage), `label`, `help`, `wide` (pleine largeur), `showIf: (réglages) => booléen`.
 
-**Texte en dégradé.** Un champ `color` avec `gradient: true` propose « Uni » ou « Dégradé » (deuxième couleur et
-direction). Il enregistre `<clé>Mode` (`"solid"` ou `"gradient"`), `<clé>2` et `<clé>Angle` : inutile de les
+**Texte en dégradé.** Un champ `color` avec `gradient: true` propose « Uni » ou « Dégradé » sur une ligne ; en dégradé,
+un aperçu cliquable ouvre une petite fenêtre pour la deuxième couleur et la direction. Il enregistre `<clé>Mode` (`"solid"` ou `"gradient"`), `<clé>2` et `<clé>Angle` : inutile de les
 déclarer dans le manifeste, Hark! les accepte pour toute couleur. Dans l'overlay, `Hark.fill(réglages, "textColor", "text")`
 pose `--text` (1re couleur), et pendant un dégradé `--text-ink`, `--text-fill`, `--text-shadow`, `--text-drop` et la
 classe `fill-text` sur `<html>`. Le CSS du texte :
