@@ -21,10 +21,8 @@
   <div class="side-brand">{{slot:panel.brand}}</div>
   <nav class="side-nav tabs" aria-label="Menu du panel">
     <div class="side-label">Pilotage</div>
-    <a class="nav-item" href="/#dashboard"><span class="nav-ico">{{icon:dashboard}}</span><span class="nav-text">Tableau de bord</span></a>
-    <a class="nav-item" href="/#sources"><span class="nav-ico">{{icon:sources}}</span><span class="nav-text">Sources OBS</span></a>
-    <a class="nav-item" href="/#plugins"><span class="nav-ico">{{icon:plugins}}</span><span class="nav-text">Plugins</span></a>
-    <a class="nav-item" href="/#settings"><span class="nav-ico">{{icon:appearance}}</span><span class="nav-text">Apparence</span></a>
+    <!-- Même liste que sur l'accueil (server.js, pilotageNav). -->
+    {{nav:pilotage}}
     <div class="side-label">Réglages</div>
     <!-- Un onglet par plugin actif, ajouté ici en direct. -->
     <span class="tab-sep" id="plugin-tabs-sep" hidden></span>

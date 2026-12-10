@@ -348,7 +348,13 @@
     root.setProperty("--font", `"${S.fontFamily}", "Segoe UI", Roboto, Arial, sans-serif`);
     root.setProperty("--accent", S.accentColor);
     root.setProperty("--accent-soft", `rgba(${ar}, ${ag}, ${ab}, 0.24)`);
-    root.setProperty("--card", `rgba(${r}, ${g}, ${b}, ${Math.min(100, Math.max(0, Number(S.cardOpacity))) / 100})`);
+    const alpha = Math.min(100, Math.max(0, Number(S.cardOpacity))) / 100;
+    root.setProperty("--card", `rgba(${r}, ${g}, ${b}, ${alpha})`);
+    // Dégradé : --card-bg remplace le fond ; --card (1re couleur) reste pour les effets qui demandent une couleur.
+    if (S.cardMode === "gradient") {
+      const [r2, g2, b2] = hexToRgb(S.cardColor2);
+      root.setProperty("--card-bg", `linear-gradient(${(Math.round(Number(S.cardAngle)) || 0) % 360}deg, rgba(${r}, ${g}, ${b}, ${alpha}), rgba(${r2}, ${g2}, ${b2}, ${alpha}))`);
+    } else root.removeProperty("--card-bg");
     root.setProperty("--radius", (Number(S.radius) || 0) + "px");
     root.setProperty("--label-color", S.labelColor);
     root.setProperty("--label-size", S.labelSize + "px");

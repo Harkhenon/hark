@@ -25,7 +25,10 @@
   .hello b { color: var(--accent2); }
   .tagline { color: var(--muted); margin: 4px 0 0; }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
-  .actions { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
+  .actions { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .hero-update { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .hero-update .chip { padding: 9px 12px; }
+  .hero-update .chip.new i { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); animation: pulse 2.4s ease-in-out infinite; }
 
   /* --- Tuiles de chiffres clés --- */
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 14px; }

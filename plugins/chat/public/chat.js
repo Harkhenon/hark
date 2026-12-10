@@ -14,7 +14,7 @@
     channel: "", max: 20, fade: 0, hide: "", hideCmd: false,
     fontFamily: "Segoe UI", googleFont: false, fontSize: 48, textColor: "#f2f2f2", textShadow: true,
     nameSize: 38, nameBold: true, twitchColors: true, nameColor: "#bf94ff",
-    bgColor: "#0f0f14", bgOpacity: 55, radius: 8, gap: 6, animation: true, showBadges: true,
+    bgMode: "solid", bgColor: "#0f0f14", bgColor2: "#9147ff", bgAngle: 135, bgOpacity: 55, radius: 8, gap: 6, animation: true, showBadges: true,
     badgeBroadcaster: "#e91916", badgeModerator: "#00ad03", badgeVip: "#e005b9", badgeSubscriber: "#8205b4",
     badgeImages: true, highlightEnabled: true, highlightColor: "#755ebc", giantEmotes: true, giantScale: 3,
     cheermotes: true, firstMsgEnabled: true, firstMsgColor: "#00c8af", showReplies: true,
@@ -158,6 +158,7 @@
     return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
+  const safeHex = (c, fallback) => (/^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(String(c).trim()) ? String(c).trim() : fallback);
   function hexToRgba(hex, opacityPercent) {
     const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex).trim());
     if (!m) return hex;
@@ -192,7 +193,10 @@
     root.setProperty("--name-size", S.nameSize + "px");
     root.setProperty("--name-weight", S.nameBold ? "700" : "400");
     root.setProperty("--text", S.textColor);
-    root.setProperty("--bg", hexToRgba(S.bgColor, S.bgOpacity));
+    // Fond des bulles : couleur unie, ou dégradé entre deux couleurs (même opacité).
+    root.setProperty("--bg", S.bgMode === "gradient"
+      ? `linear-gradient(${(Math.round(Number(S.bgAngle)) || 0) % 360}deg, ${hexToRgba(safeHex(S.bgColor, "#0f0f14"), S.bgOpacity)}, ${hexToRgba(safeHex(S.bgColor2, "#9147ff"), S.bgOpacity)})`
+      : hexToRgba(S.bgColor, S.bgOpacity));
     root.setProperty("--radius", S.radius + "px");
     root.setProperty("--gap", S.gap + "px");
     root.setProperty("--shadow", S.textShadow ? "0 1px 2px rgba(0, 0, 0, 0.8)" : "none");

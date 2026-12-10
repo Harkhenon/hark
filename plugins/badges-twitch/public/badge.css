@@ -44,7 +44,7 @@ body {
   min-width: 0;
   padding: 14px 22px 14px 16px;
   border-radius: var(--radius);
-  background: var(--card);
+  background: var(--card-bg, var(--card));
   color: var(--name-color);
   transition: opacity 0.4s ease, transform 0.4s ease;
 }
@@ -165,7 +165,7 @@ body {
 .glow .style-carte { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 26px var(--accent-soft), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
 
 /* Néon : contour lumineux. */
-.style-neon { border: 2px solid var(--accent); background: color-mix(in srgb, var(--card) 85%, transparent); }
+.style-neon { border: 2px solid var(--accent); background: var(--card-bg, color-mix(in srgb, var(--card) 85%, transparent)); }
 .style-neon .b-icon { background: transparent; box-shadow: inset 0 0 0 2px var(--accent); }
 .glow .style-neon { box-shadow: 0 0 14px var(--accent), inset 0 0 14px var(--accent-soft); }
 .glow .style-neon .b-value { text-shadow: 0 0 10px var(--accent), 0 0 22px var(--accent-soft); }
@@ -177,7 +177,7 @@ body {
   background:
     linear-gradient(135deg, var(--accent-soft), transparent 45%),
     repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 4px),
-    var(--card);
+    var(--card-bg, var(--card));
   border-left: 3px solid var(--accent);
 }
 .style-hud .b-icon { border-radius: 0; clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px); }

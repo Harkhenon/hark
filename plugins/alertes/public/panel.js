@@ -66,8 +66,12 @@ HarkForms.mount({
       { key: "imageSize", label: "Hauteur de l'image (px)", type: "range", min: 40, max: 600 },
       { key: "textOffset", label: "Décalage vertical du texte (px)", type: "range", min: -400, max: 200,
         help: "Négatif : le texte remonte vers l'image, et passe dessus au-delà de l'espace qui les sépare. Positif : il s'éloigne. 0 = position normale" },
+      { key: "bgMode", label: "Type de fond", type: "select", options: [["solid", "Couleur unie"], ["gradient", "Dégradé"]] },
       { key: "bgColor", label: "Couleur du fond", type: "color" },
-      { key: "bgOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100 },
+      { key: "bgColor2", label: "Deuxième couleur du dégradé", type: "color", showIf: (s) => s.bgMode === "gradient" },
+      { key: "bgAngle", label: "Direction du dégradé (°)", type: "range", min: 0, max: 360, step: 15, showIf: (s) => s.bgMode === "gradient",
+        help: "0 : de bas en haut · 90 : de gauche à droite · 180 : de haut en bas" },
+      { key: "bgOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100, help: "À 0, pas de fond (ni couleur ni dégradé)" },
       { key: "radius", label: "Arrondi (px)", type: "range", min: 0, max: 60 },
     ]},
     ...TYPES.map(([type, legend, vars]) => ({ legend, footer: testButtons(type), fields: [

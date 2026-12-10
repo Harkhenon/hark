@@ -80,6 +80,7 @@
     }
 
     const working = ["download", "verify", "install", "restart"].includes(up.phase);
+    renderHero(u, up, working);
     const shown = u.available || working || up.phase === "manual" || up.phase === "error";
     $("update-state").hidden = !shown;
     const dot = $("update-alert");
@@ -107,6 +108,35 @@
     $("update-notes-text").textContent = notes; // texte brut : jamais interprété comme du HTML
 
     if (up.phase === "restart") waitForRestart(up.version);
+  }
+
+  // Bandeau du tableau de bord : version installée, et bouton « Mettre à jour » quand une version est disponible.
+  function renderHero(u, up, working) {
+    const chip = $("hero-version");
+    if (!chip) return; // thème sans le bloc {{actions}}
+    const label = (text) => { chip.replaceChildren(document.createElement("i"), document.createTextNode(text)); };
+    chip.className = "chip";
+    if (working) {
+      label((up.kind === "revert" ? "Retour à " : "Mise à jour vers ") + "Hark! " + (up.version || "") + " · "
+        + (up.phase === "download" && up.progress ? Math.round(up.progress * 100) + " %" : up.message || "…"));
+    } else if (up.phase === "manual") {
+      label(up.message);
+    } else if (up.phase === "error") {
+      chip.className = "chip ko";
+      label("Mise à jour impossible");
+    } else if (u.available) {
+      chip.className = "chip new";
+      label(`Hark! ${u.latest.version} disponible (tu as ${u.current})`);
+    } else {
+      // « à jour » seulement après une vérification réussie.
+      const upToDate = u.enabled && u.configured && !u.error && u.checkedAt;
+      if (upToDate) chip.className = "chip ok";
+      label(`Hark! v${u.current}` + (upToDate ? " · à jour" : ""));
+    }
+    $("hero-update-btn").hidden = !(u.available && up.canInstall && !working && up.phase !== "manual");
+    $("hero-update-btn").textContent = up.phase === "error" ? "🔁 Réessayer" : "⬇️ Mettre à jour";
+    // Pas de bouton possible (copie de développement, erreur…) : lien vers les explications de la section Sauvegarde.
+    $("hero-update-more").hidden = !((u.available && !up.canInstall) || up.phase === "error");
   }
 
   const refresh = () => fetch("/api/update", { cache: "no-store" }).then((r) => r.json()).then(renderUpdate);
@@ -149,6 +179,7 @@
 
   async function install(confirmLive) {
     $("update-install").disabled = true;
+    if ($("hero-update-btn")) $("hero-update-btn").hidden = true;
     showBusy("Mise à jour de Hark!");
     startPolling();
     try {
@@ -168,11 +199,13 @@
     }
   }
 
-  $("update-install").addEventListener("click", () => {
+  const askInstall = () => {
     if (!confirm("Mettre Hark! à jour maintenant ?\n\nTes réglages, tes connexions et tes plugins sont gardés, ainsi qu'une copie de la version actuelle. "
       + "Hark! redémarre ensuite : les overlays sont coupés quelques secondes.")) return;
     install(false);
-  });
+  };
+  $("update-install").addEventListener("click", askInstall);
+  if ($("hero-update-btn")) $("hero-update-btn").addEventListener("click", askInstall);
   $("update-revert").addEventListener("click", async () => {
     if (!confirm("Revenir à la version précédente de Hark! ? Tes réglages sont gardés. Hark! redémarre ensuite.")) return;
     $("update-revert").disabled = true;

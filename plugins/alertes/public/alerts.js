@@ -18,6 +18,7 @@
     return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   }
 
+  const safeHex = (c, fallback) => (/^#[0-9a-f]{6}$/i.test(String(c).trim()) ? String(c).trim() : fallback);
   function hexToRgba(hex, opacityPercent) {
     const m = /^#?([0-9a-f]{6})$/i.exec(String(hex).trim());
     if (!m) return hex;
@@ -35,7 +36,10 @@
     root.setProperty("--message-size", s.messageSize + "px");
     root.setProperty("--message-color", s.messageColor);
     root.setProperty("--image-size", s.imageSize + "px");
-    root.setProperty("--bg", hexToRgba(s.bgColor, s.bgOpacity));
+    // Fond de la boîte : couleur unie, ou dégradé entre deux couleurs (même opacité).
+    root.setProperty("--bg", s.bgMode === "gradient"
+      ? `linear-gradient(${(Math.round(Number(s.bgAngle)) || 0) % 360}deg, ${hexToRgba(safeHex(s.bgColor, "#0f0f14"), s.bgOpacity)}, ${hexToRgba(safeHex(s.bgColor2, "#9147ff"), s.bgOpacity)})`
+      : hexToRgba(s.bgColor, s.bgOpacity));
     root.setProperty("--radius", s.radius + "px");
     root.setProperty("--text-offset", (Number(s.textOffset) || 0) + "px");
     document.getElementById("custom-css").textContent = s.customCss || "";

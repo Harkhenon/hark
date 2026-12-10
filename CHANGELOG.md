@@ -1,5 +1,14 @@
 # Journal des versions
 
+## 0.2.1 — en préparation
+
+- **Tableau de bord** : l'en-tête affiche la version installée et, quand une nouvelle version sort, un bouton
+  « Mettre à jour » (le bouton « Ouvrir le panel », devenu inutile, disparaît).
+- **Menu de gauche** : les pages des plugins affichent désormais tous les liens « Pilotage » (Connexion OBS, Bot du chat,
+  Tester les overlays, Sauvegarde manquaient), avec le nombre de sources et de plugins.
+- **Fond en dégradé** : le chat (bulles), les alertes (boîte) et les badges Twitch (cartes) peuvent avoir un fond en
+  dégradé de deux couleurs, avec la direction au choix, en plus de la couleur unie.
+
 ## 0.2.0 — mise à jour en un clic (10 décembre 2026)
 
 - **Mise à jour en un clic** : bouton « Mettre à jour » dans la section Sauvegarde de l'accueil. Hark! télécharge la
