@@ -1,0 +1,51 @@
+/* Néon — couleurs communes à l'accueil, au panel et aux onglets des plugins.
+   --theme-hue est réglée par theme.js selon l'heure (330 = rose par défaut). */
+:root {
+  --theme-hue: 330;
+  --neon-a: hsl(var(--theme-hue) 100% 62%);
+  --neon-b: hsl(calc(var(--theme-hue) - 140) 100% 55%);
+
+  /* Accueil */
+  --bg: #07060d;
+  --card: #110f1c;
+  --card2: #181528;
+  --line: #2a2342;
+  --muted: #a49cc4;
+  --accent: var(--neon-a);
+  --accent2: var(--neon-b);
+  --glow1: hsl(var(--theme-hue) 100% 60% / .22);
+  --glow2: hsl(calc(var(--theme-hue) - 140) 100% 55% / .16);
+
+  /* Panel et onglets des plugins */
+  --panel: #110f1c;
+  --panel-2: #181528;
+  --accent-2: var(--neon-b);
+}
+
+:root[data-mode="light"] {
+  --neon-a: hsl(var(--theme-hue) 85% 52%);
+  --neon-b: hsl(calc(var(--theme-hue) - 140) 80% 36%);
+  --bg: #fbf7ff;
+  --card: #ffffff;
+  --card2: #f4eefc;
+  --line: #e4d9f3;
+  --muted: #6a5f84;
+  --glow1: hsl(var(--theme-hue) 100% 70% / .25);
+  --glow2: hsl(calc(var(--theme-hue) - 140) 100% 60% / .2);
+  --panel: #ffffff;
+  --panel-2: #f4eefc;
+}
+
+/* Nuit profonde (22 h – 6 h, classe posée par theme.js) : lueurs plus discrètes. */
+:root.theme-nuit { --glow1: hsl(var(--theme-hue) 100% 60% / .12); }
+
+/* Barre latérale (accueil et panel) : logo et onglet actif en néon. */
+.side-brand .logo, .side-brand .brand {
+  background: linear-gradient(90deg, var(--neon-a), var(--neon-b)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 0 10px color-mix(in srgb, var(--neon-a) 45%, transparent));
+}
+.side-brand .logo span, .side-brand .brand span { color: var(--neon-b); -webkit-text-fill-color: var(--neon-b); }
+.nav-item.active, .tab.active { background: linear-gradient(90deg, color-mix(in srgb, var(--neon-a) 24%, transparent), transparent 90%); }
+.nav-item.active::before, .tab.active::before { background: var(--neon-a); box-shadow: 0 0 14px var(--neon-a); }
+.nav-item.active .nav-ico, .tab.active .nav-ico { color: var(--neon-a); }
+:root { --c1: var(--neon-a); --c2: var(--neon-b); }

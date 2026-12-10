@@ -1,0 +1,58 @@
+Hark! — outils de stream Twitch pour OBS
+Copyright (c) 2026 Harkhenon (https://twitch.tv/harkhenon)
+
+Hark! est distribué sous licence Creative Commons
+Attribution - Pas d'Utilisation Commerciale - Partage dans les Mêmes Conditions 4.0 International
+(CC BY-NC-SA 4.0). Texte complet : fichier LICENSE.
+Version française officielle : https://creativecommons.org/licenses/by-nc-sa/4.0/legalcode.fr
+
+-----------------------------------------------------------------------
+AUTORISATION SUPPLÉMENTAIRE : UTILISATION PENDANT DES LIVES MONÉTISÉS
+-----------------------------------------------------------------------
+
+En plus des droits accordés par la licence CC BY-NC-SA 4.0, l'auteur (Harkhenon)
+accorde l'autorisation suivante :
+
+1. Utiliser Hark!, ou une version modifiée de Hark!, pour diffuser, animer ou
+   enregistrer ses propres lives et vidéos n'est PAS considéré comme une
+   utilisation commerciale au sens de la licence, même si ces contenus
+   rapportent de l'argent (abonnements, bits, dons, publicités, partenariats,
+   sponsors, programme d'affiliation ou de partenariat d'une plateforme…).
+
+2. Restent interdits, car ce sont des utilisations commerciales :
+   - vendre Hark! ou une version modifiée de Hark!, seul ou dans un pack ;
+   - faire payer l'accès, le téléchargement ou l'utilisation de Hark! ou d'une
+     version modifiée (y compris par abonnement ou sous forme de service en ligne
+     ou hébergé) ;
+   - proposer un produit ou un service payant dont la valeur repose
+     essentiellement sur Hark!.
+
+3. Cette autorisation s'applique aussi aux versions modifiées de Hark!. Toute
+   personne qui partage Hark! ou une version modifiée doit conserver ce fichier
+   NOTICE, la mention de l'auteur et le nom « Hark! » (par exemple « basé sur
+   Hark! par Harkhenon »), et indiquer si des modifications ont été apportées.
+
+Pour toute autre utilisation, contacter l'auteur.
+
+-----------------------------------------------------------------------
+ADDITIONAL PERMISSION (English summary)
+-----------------------------------------------------------------------
+
+Using Hark! (or a modified version) to broadcast, run or record your own live
+streams and videos is NOT considered commercial use under the license, even if
+those streams are monetized (subscriptions, bits, donations, ads, sponsorships,
+platform affiliate or partner programs).
+Selling Hark! or a modified version, charging for access to it, or offering a
+paid product or service whose value relies substantially on Hark! remains
+prohibited. This permission also applies to modified versions, which must keep
+this NOTICE file, credit the author and the name "Hark!", and indicate changes.
+The French text above prevails.
+
+-----------------------------------------------------------------------
+COMPOSANTS TIERS / THIRD-PARTY COMPONENTS
+-----------------------------------------------------------------------
+
+Les archives de Hark! embarquent Node.js (https://nodejs.org), distribué sous
+sa propre licence (MIT et autres) : voir runtime/LICENSE-node.txt.
+Hark! s'appuie sur les services de Twitch, 7TV, BetterTTV et FrankerFaceZ,
+sans affiliation avec eux.

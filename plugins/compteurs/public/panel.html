@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Compteurs — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+<style>
+  .ct-card { margin-bottom: 12px; }
+  .ct-head { display: flex; gap: 8px; align-items: center; }
+  .ct-head .val { font-size: 22px; font-weight: 800; min-width: 60px; text-align: center; font-variant-numeric: tabular-nums; }
+  .ct-head input.lbl { flex: 1; font-weight: 700; }
+  .ct-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; }
+  .ct-grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+  .ct-grid label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; }
+  .ct-grid .wide { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <div style="margin:0 0 14px"><button type="button" class="btn primary" id="add">+ Nouveau compteur</button></div>
+    <div id="list"></div>
+    <form id="form"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>Aperçu — <code class="obs-url" data-page="counter.html"></code></span></h2>
+      <div class="stage"><iframe id="frame" src="counter.html?preview=1" title="Aperçu des compteurs" style="height:200px"></iframe></div>
+      <p class="preview-help">Dans le chat (pour qui a le droit) : <code>!mort</code> ajoute, <code>!mort -</code> retire, <code>!mort = 12</code> fixe la valeur.
+        Tout le monde peut demander la valeur avec <code>!mort ?</code>. Pour n'afficher qu'un compteur dans OBS, ajoute <code>?c=identifiant</code> à l'adresse
+        (l'identifiant est indiqué sur chaque compteur).</p>
+      <p class="preview-help">Message après un changement : <code>{value}</code> la valeur, <code>{label}</code> le nom, <code>{user}</code> qui a tapé la commande. Vide = aucun message.</p>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

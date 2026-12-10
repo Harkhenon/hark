@@ -1,0 +1,3 @@
+{ "id": "malveillant", "name": "Malveillant", "version": "6.6.6", "author": "Méchant", "icon": "😈",
+  "description": "Essaie de casser les protections.", "main": "main.js",
+  "permissions": { "events": ["channel.follow"] } }

@@ -1,0 +1,40 @@
+{
+  "id": "raids",
+  "name": "Raids",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "icon": "🚀",
+  "description": "Accueille les raids : message de bienvenue, shoutout officiel de Twitch et carte du raideur à l'écran (avatar, dernier jeu).",
+  "main": "main.js",
+  "permissions": {
+    "events": ["channel.raid"],
+    "helix": ["GET /users", "GET /channels", "POST /chat/shoutouts"],
+    "chat": ["send"]
+  },
+  "panel": [
+    { "id": "raids", "label": "Raids", "page": "panel.html" }
+  ],
+  "sources": [
+    { "label": "Carte du raid", "icon": "🚀", "description": "Avatar, pseudo et dernier jeu du raideur, quelques secondes", "page": "card.html", "width": 900, "height": 300 }
+  ],
+  "settings": {
+    "minViewers": 1,
+    "welcomeEnabled": true,
+    "welcomeText": "Bienvenue aux {viewers} raiders de {raider} ! Merci pour le raid 💜",
+    "shoutoutEnabled": true,
+    "shoutoutDelay": 10,
+    "soText": "Allez voir {raider} sur https://twitch.tv/{login} ! Dernier jeu : {game}.",
+    "cardEnabled": true,
+    "cardSeconds": 12,
+    "cardTitle": "RAID !",
+    "cardText": "{raider} arrive avec {viewers} viewers",
+    "accentColor": "#9147ff",
+    "cardColor": "#0f0f14",
+    "textColor": "#ffffff",
+    "fontFamily": "Segoe UI",
+    "googleFont": false,
+    "customCss": ""
+  }
+}

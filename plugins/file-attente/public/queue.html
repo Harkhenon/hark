@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>File d'attente</title>
+<!-- Réglages : onglet « File d'attente » du panel. ?preview=1 : file d'exemple. -->
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body { font-family: var(--font, "Segoe UI"), system-ui, sans-serif; color: var(--text, #fff); padding: 10px; font-size: var(--size, 22px); }
+  .preview-bg { background: repeating-conic-gradient(#1b1b24 0% 25%, #23232e 0% 50%) 50% / 24px 24px; }
+  .box { background: var(--card, rgba(15,15,20,.85)); border-radius: 16px; padding: .7em .9em; border-left: 4px solid var(--accent, #9147ff); }
+  .title { font-weight: 800; display: flex; justify-content: space-between; gap: 1em; }
+  .title small { font-weight: 600; opacity: .7; }
+  .now { margin: .5em 0; padding: .35em .6em; border-radius: 10px; background: var(--accent, #9147ff); font-weight: 800; }
+  .now:empty { display: none; }
+  ol { margin: .4em 0 0; padding-left: 1.6em; }
+  li { padding: .12em 0; }
+  li.sub::after { content: " ⭐"; font-size: .8em; }
+  .more, .empty { opacity: .7; font-size: .85em; margin-top: .3em; }
+</style>
+<style id="custom-css"></style>
+</head>
+<body>
+<div class="box"><div class="title"><span id="title"></span><small id="count"></small></div><div class="now" id="now"></div><ol id="list"></ol><div class="more" id="more"></div></div>
+<script src="/core/client.js"></script>
+<script>
+// Classes pour le CSS personnalisé : .box, .title, .now, ol, li, li.sub, .more
+(() => {
+  const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
+  if (PREVIEW) document.documentElement.classList.add("preview-bg");
+  const $ = (id) => document.getElementById(id);
+  let S = {}, q = PREVIEW ? { open: true, current: { name: "Alice" }, list: [{ name: "Bob_42", sub: true }, { name: "Chloé" }, { name: "DarkKnight" }] } : null;
+
+  function apply(s) {
+    S = s || {};
+    const r = document.documentElement.style;
+    const hex = String(S.cardColor || "#0f0f14").replace("#", "");
+    const rgb = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") : "15,15,20";
+    r.setProperty("--card", `rgba(${rgb},${(Number(S.cardOpacity) || 0) / 100})`);
+    r.setProperty("--accent", S.accentColor || "#9147ff");
+    r.setProperty("--text", S.textColor || "#fff");
+    r.setProperty("--size", (Number(S.textSize) || 22) + "px");
+    r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
+    $("custom-css").textContent = S.customCss || "";
+    let link = $("google-font");
+    if (S.googleFont && S.fontFamily) {
+      if (!link) { link = document.createElement("link"); link.id = "google-font"; link.rel = "stylesheet"; document.head.append(link); }
+      link.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(S.fontFamily).replace(/%20/g, "+") + ":wght@600;800&display=swap";
+    } else if (link) link.remove();
+    render();
+  }
+
+  function render() {
+    if (!q) return;
+    $("title").textContent = S.title || "File d'attente";
+    $("count").textContent = q.open ? `${q.list.length} · ${S.joinCommand || "!join"}` : "fermée";
+    $("now").textContent = q.current ? "🎮 " + q.current.name : "";
+    const n = Math.max(1, Number(S.showCount) || 8);
+    $("list").replaceChildren(...q.list.slice(0, n).map((x) => { const li = document.createElement("li"); li.textContent = x.name; if (x.sub && S.subPriority) li.className = "sub"; return li; }));
+    $("more").textContent = q.list.length > n ? `+ ${q.list.length - n} autre(s)` : q.list.length ? "" : "Personne pour l'instant";
+  }
+
+  Hark.on("settings", apply);
+  Hark.on("queue", (d) => { if (!PREVIEW) { q = d; render(); } });
+  Hark.settings().then((r) => apply(r.settings)).catch(() => {});
+  if (!PREVIEW) Hark.api("queue").then((d) => { q = d; render(); }).catch(() => {});
+  addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.type === "settings") apply(e.data.settings); });
+})();
+</script>
+</body>
+</html>

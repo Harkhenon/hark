@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Sondages — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+<style>
+  .new { display: grid; gap: 8px; padding: 12px 14px; }
+  .new input { width: 100%; box-sizing: border-box; }
+  .new .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .new .row2 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .new .row2 input { width: 100px; }
+  .live { padding: 0 14px 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <form id="form"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>Nouveau sondage</span></h2>
+      <div class="new">
+        <input type="text" id="question" maxlength="150" placeholder="Question : on joue à quoi ensuite ?">
+        <div class="opts" id="opts"></div>
+        <div class="row2">
+          <label>Durée (s, 0 = jusqu'à « Arrêter ») <input type="number" id="seconds" min="0" max="3600" value="60"></label>
+          <button type="button" class="btn primary" id="start">▶ Lancer</button>
+          <button type="button" class="btn" id="stop">■ Arrêter et donner le résultat</button>
+          <button type="button" class="btn" id="clear">Effacer de l'écran</button>
+        </div>
+      </div>
+      <div class="live" id="live"></div>
+    </section>
+    <section class="preview">
+      <h2><span>Aperçu — <code class="obs-url" data-page="poll.html"></code></span></h2>
+      <div class="stage"><iframe id="frame" src="poll.html?preview=1" title="Aperçu du sondage" style="height:300px"></iframe></div>
+      <p class="preview-help">Les modos peuvent aussi lancer un sondage dans le chat :
+        <code>!sondage Question ? | Choix 1 | Choix 2 | 60</code> (le nombre final = durée en secondes), et <code>!sondage stop</code>.</p>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+document.querySelectorAll(".obs-url").forEach((c) => { c.textContent = location.origin + Hark.base + "/" + c.dataset.page; });
+for (let i = 0; i < 6; i++) {
+  const x = document.createElement("input");
+  x.type = "text"; x.maxLength = 60; x.placeholder = "Choix " + (i + 1) + (i < 2 ? "" : " (facultatif)");
+  $("opts").append(x);
+}
+const status = (t, cls = "") => { $("status").textContent = t; $("status").className = "hark-status " + cls; };
+async function call(route, body) {
+  try { show(await Hark.api(route, body || {})); } catch (err) { status(err.message, "err"); }
+}
+$("start").addEventListener("click", () => call("start", {
+  question: $("question").value, seconds: Number($("seconds").value) || 0,
+  options: [...$("opts").querySelectorAll("input")].map((x) => x.value).filter((x) => x.trim()),
+}));
+$("stop").addEventListener("click", () => call("stop"));
+$("clear").addEventListener("click", () => call("clear"));
+function show(v) {
+  const p = v.poll;
+  if (!p) { $("live").textContent = "Aucun sondage pour l'instant."; return; }
+  $("live").textContent = (p.ended ? "Terminé : " : "En cours : ") + p.question + " — "
+    + p.options.map((o, i) => `${o} (${p.counts[i]})`).join(", ") + ` · ${p.total} vote(s)`;
+}
+Hark.on("poll", show);
+Hark.api("poll").then(show).catch(() => {});
+HarkForms.mount({
+  form: $("form"),
+  status: $("status"),
+  collapsible: true,
+  previews: () => [$("frame")],
+  schema: [
+    { legend: "Chat", open: true, fields: [
+      { key: "voteCommand", label: "Commande de vote", type: "text" },
+      { key: "pollCommand", label: "Commande des modos pour lancer un sondage", type: "text" },
+      { key: "announce", label: "Annoncer le sondage dans le chat", type: "checkbox" },
+      { key: "announceResults", label: "Donner le résultat dans le chat", type: "checkbox" },
+      { key: "showAfter", label: "Laisser les résultats à l'écran (s)", type: "range", min: 0, max: 120 },
+    ]},
+    { legend: "Style", fields: [
+      { key: "fontFamily", label: "Police", type: "font" },
+      { key: "googleFont", label: "Charger depuis Google Fonts", type: "checkbox" },
+      { key: "textSize", label: "Taille du texte (px)", type: "range", min: 12, max: 60 },
+      { key: "accentColor", label: "Couleur des barres", type: "color" },
+      { key: "winnerColor", label: "Couleur du gagnant", type: "color" },
+      { key: "cardColor", label: "Couleur du fond", type: "color" },
+      { key: "cardOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100 },
+      { key: "textColor", label: "Couleur du texte", type: "color" },
+      { key: "customCss", label: "CSS personnalisé", type: "textarea", wide: true, help: "Classes : .poll, .q, .meta, .opt, .opt.win, .bar, .row, .pct" },
+    ]},
+  ],
+});
+</script>
+</body>
+</html>

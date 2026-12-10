@@ -1,0 +1,201 @@
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Hôte d'un plugin : ce script tourne dans un processus séparé, lancé par le serveur avec les
+// permissions de Deno (voir launchHost dans plugins.js ; sans réseau sauf les sites déclarés), ou
+// celles de Node en ancien mode. Il ne peut lire que le dossier du plugin et écrire que
+// dans son dossier de données ; il ne peut lancer aucun programme. Tout le reste (API Twitch,
+// chat, fichiers output/, pages) passe par des messages au serveur, qui vérifie les autorisations
+// déclarées dans plugin.json.
+
+const fs = require("fs");
+const path = require("path");
+
+let ctx = null; // { id, dir, dataDir, manifest, settings, broadcaster }
+let plugin = null; // ce qu'exporte le main.js du plugin
+const listeners = new Map(); // nom d'événement -> [fonctions]
+const routes = new Map(); // "GET /chemin" -> fonction
+const pending = new Map(); // numéro de requête -> { resolve, reject, timer }
+let nextId = 1;
+
+const send = (msg) => process.send && process.send(msg);
+
+function rpc(action, args, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    const id = nextId++;
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(new Error("Pas de réponse du serveur (" + action + ")"));
+    }, timeoutMs);
+    pending.set(id, { resolve, reject, timer });
+    send({ type: "rpc", id, action, args });
+  });
+}
+
+function emit(name, ...args) {
+  for (const fn of listeners.get(name) || []) {
+    try {
+      const r = fn(...args);
+      if (r && typeof r.catch === "function") r.catch((err) => log("Erreur dans « " + name + " » :", err.message));
+    } catch (err) {
+      log("Erreur dans « " + name + " » :", err.message);
+    }
+  }
+}
+
+function log(...args) {
+  send({ type: "log", text: args.map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join(" ") });
+}
+
+// L'objet « hark » reçu par le plugin.
+function makeApi() {
+  const dataFile = (name) => {
+    const safe = path.basename(String(name));
+    if (!safe || safe !== String(name)) throw new Error("Nom de fichier invalide : " + name);
+    return path.join(ctx.dataDir, safe);
+  };
+  return Object.freeze({
+    id: ctx.id,
+    manifest: ctx.manifest,
+    dataDir: ctx.dataDir,
+    log,
+    on(name, fn) {
+      if (typeof fn !== "function") throw new Error("hark.on : fonction attendue");
+      if (!listeners.has(name)) listeners.set(name, []);
+      listeners.get(name).push(fn);
+    },
+    settings: Object.freeze({
+      get: () => ctx.settings,
+      set: (partial) => rpc("settings.set", { partial }).then((s) => (ctx.settings = s)),
+    }),
+    twitch: Object.freeze({
+      get broadcaster() { return ctx.broadcaster; },
+      helix: (method, endpoint, body) => rpc("helix", { method, endpoint, body }),
+    }),
+    chat: Object.freeze({
+      send: (message, replyTo) => rpc("chat.send", { message, replyTo }),
+    }),
+    // Pilotage d'OBS (permission « obs ») : il faut aussi que le streamer l'autorise dans « Connexion OBS ».
+    obs: Object.freeze({
+      status: () => rpc("obs.status", {}),
+      scenes: () => rpc("obs", { kind: "scene", op: "list" }),
+      setScene: (scene) => rpc("obs", { kind: "scene", op: "set", args: { scene } }),
+      sources: (scene) => rpc("obs", { kind: "source", op: "list", args: { scene } }),
+      setSourceVisible: (source, visible, scene) => rpc("obs", { kind: "source", op: "set", args: { source, visible, scene } }),
+      audioInputs: () => rpc("obs", { kind: "audio", op: "list" }),
+      setMute: (input, muted) => rpc("obs", { kind: "audio", op: "set", args: { input, muted } }),
+    }),
+    output: Object.freeze({
+      write: (name, text) => rpc("output.write", { name, text: String(text ?? "") }),
+    }),
+    // Cartes affichées sur l'accueil de Hark! (texte seulement, 4 au plus) :
+    // [{ icon, label, value, sub, tag, highlight }]
+    home: Object.freeze({
+      set: (cards) => send({ type: "home", cards: Array.isArray(cards) ? cards : [] }),
+    }),
+    // Envoie un événement aux pages du plugin (overlay, onglet du panel) via /plugins/<id>/events.
+    broadcast: (event, data) => send({ type: "broadcast", event: String(event), data }),
+    // Routes appelées par les pages du plugin : /plugins/<id>/api/<chemin>.
+    http: Object.freeze({
+      get: (route, fn) => routes.set("GET " + route, fn),
+      post: (route, fn) => routes.set("POST " + route, fn),
+    }),
+    // Petits fichiers JSON dans le dossier de données du plugin.
+    storage: Object.freeze({
+      read(name, fallback = null) {
+        try { return JSON.parse(fs.readFileSync(dataFile(name), "utf8")); } catch { return fallback; }
+      },
+      write(name, value) {
+        const file = dataFile(name);
+        fs.writeFileSync(file + ".tmp", JSON.stringify(value, null, 2));
+        fs.renameSync(file + ".tmp", file);
+      },
+    }),
+  });
+}
+
+async function handleHttp(msg) {
+  const fn = routes.get(msg.method + " " + msg.path);
+  if (!fn) return send({ type: "http-res", id: msg.id, status: 404, contentType: "text/plain", body: "Introuvable" });
+  try {
+    let json;
+    try { json = msg.body ? JSON.parse(msg.body) : undefined; } catch { json = undefined; }
+    const r = (await fn({ method: msg.method, path: msg.path, query: msg.query, body: msg.body, json })) ?? {};
+    let { status = 200, contentType, body } = r;
+    if (r.json !== undefined) { contentType = "application/json"; body = JSON.stringify(r.json); }
+    else if (r.html !== undefined) { contentType = "text/html"; body = String(r.html); }
+    else if (r.text !== undefined) { contentType = "text/plain"; body = String(r.text); }
+    send({ type: "http-res", id: msg.id, status, contentType: contentType || "text/plain", body: body ?? "" });
+  } catch (err) {
+    log("Erreur sur " + msg.method + " " + msg.path + " :", err.message);
+    send({ type: "http-res", id: msg.id, status: 500, contentType: "text/plain", body: err.message });
+  }
+}
+
+process.on("message", async (msg) => {
+  if (!msg || typeof msg !== "object") return;
+  switch (msg.type) {
+    case "init": {
+      ctx = msg.ctx;
+      const api = makeApi();
+      try {
+        if (ctx.manifest.main) {
+          plugin = require(path.join(ctx.dir, ctx.manifest.main));
+          const start = typeof plugin === "function" ? plugin : plugin && plugin.start;
+          if (typeof start === "function") await start(api);
+        }
+        send({ type: "ready" });
+      } catch (err) {
+        log("Le plugin n'a pas pu démarrer :", err.stack || err.message);
+        process.exit(3);
+      }
+      break;
+    }
+    case "rpc-res": {
+      const p = pending.get(msg.id);
+      if (!p) return;
+      pending.delete(msg.id);
+      clearTimeout(p.timer);
+      if (msg.error) p.reject(new Error(msg.error));
+      else p.resolve(msg.result);
+      break;
+    }
+    case "event":
+      emit("twitch:" + msg.name, msg.data);
+      break;
+    case "settings":
+      ctx.settings = msg.settings;
+      emit("settings", msg.settings);
+      break;
+    case "connected":
+      ctx.broadcaster = msg.broadcaster;
+      emit("connected", msg.broadcaster);
+      break;
+    case "http":
+      handleHttp(msg);
+      break;
+    case "stop":
+      try {
+        if (plugin && typeof plugin.stop === "function") await plugin.stop();
+      } catch (err) {
+        log("Erreur à l'arrêt :", err.message);
+      }
+      process.exit(0);
+  }
+});
+
+// Mémoire et temps processeur utilisés, affichés sur le tableau de bord de l'accueil (toutes les 5 s).
+const sendStats = () => {
+  const c = process.cpuUsage();
+  send({ type: "stats", rss: process.memoryUsage().rss, cpu: c.user + c.system });
+};
+setInterval(sendStats, 5000).unref();
+setTimeout(sendStats, 1500).unref();
+
+// Le serveur a disparu (plantage) : on s'arrête aussi.
+process.on("disconnect", () => process.exit(0));
+process.on("uncaughtException", (err) => {
+  log("Erreur fatale :", err.stack || err.message);
+  process.exit(1);
+});
+process.on("unhandledRejection", (err) => log("Erreur non gérée :", (err && err.message) || String(err)));

@@ -1,0 +1,28 @@
+{
+  "id": "points-de-chaine",
+  "name": "Points de chaîne",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "icon": "🏆",
+  "description": "Des actions pour tes récompenses de points de chaîne : message dans le chat, changement de scène, source affichée quelques secondes, son coupé, son ou image à l'écran.",
+  "main": "main.js",
+  "permissions": {
+    "events": ["channel.channel_points_custom_reward_redemption.add"],
+    "helix": ["GET /channel_points/custom_rewards"],
+    "chat": ["send"],
+    "obs": ["scene", "source", "audio"],
+    "media": true
+  },
+  "panel": [
+    { "id": "points-de-chaine", "label": "Points de chaîne", "page": "panel.html" }
+  ],
+  "sources": [
+    { "label": "Points de chaîne", "icon": "🏆", "description": "Sons et images des récompenses (cocher « Contrôler l'audio via OBS »)", "page": "overlay.html", "width": 800, "height": 600 }
+  ],
+  "settings": {
+    "enabled": true,
+    "volume": 70
+  }
+}

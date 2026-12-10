@@ -1,0 +1,2 @@
+{ "id": "bonjour", "name": "Bonjour", "version": "0.1.0", "icon": "👋", "description": "Page simple sans code.",
+  "sources": [{ "label": "Bonjour", "page": "index.html" }], "settings": { "msg": "Salut" } }

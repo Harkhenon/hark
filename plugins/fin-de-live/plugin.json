@@ -1,0 +1,49 @@
+{
+  "id": "fin-de-live",
+  "name": "Fin de live",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "icon": "🎬",
+  "description": "Le récap du live : générique de fin à l'écran (nouveaux followers, abonnés, bits, raids…) et message de remerciement dans le chat.",
+  "main": "main.js",
+  "permissions": {
+    "events": [
+      "channel.follow", "channel.subscribe", "channel.subscription.message", "channel.subscription.gift", "channel.cheer",
+      "channel.raid", "channel.channel_points_custom_reward_redemption.add", "channel.chat.message", "stream.online", "stream.offline"
+    ],
+    "helix": ["GET /streams"],
+    "chat": ["send"]
+  },
+  "panel": [
+    { "id": "fin-de-live", "label": "Fin de live", "page": "panel.html" }
+  ],
+  "sources": [
+    { "label": "Générique de fin", "icon": "🎬", "description": "Défilement des remerciements du live, à mettre dans ta scène de fin", "page": "credits.html", "width": 1920, "height": 1080 }
+  ],
+  "settings": {
+    "title": "Merci d'être passés !",
+    "subtitle": "À très vite 💜",
+    "showFollows": true,
+    "showSubs": true,
+    "showGifts": true,
+    "showBits": true,
+    "showRaids": true,
+    "showChatters": true,
+    "showStats": true,
+    "speed": 60,
+    "loop": true,
+    "fontFamily": "Segoe UI",
+    "googleFont": false,
+    "titleSize": 72,
+    "textSize": 34,
+    "headingColor": "#bf94ff",
+    "textColor": "#ffffff",
+    "bgColor": "#000000",
+    "bgOpacity": 0,
+    "thanksEnabled": false,
+    "thanksText": "Merci pour ce live ! {follows} nouveaux followers, {subs} abonnements, {bits} bits et {raids} raids. À bientôt 💜",
+    "customCss": ""
+  }
+}

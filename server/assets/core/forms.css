@@ -1,0 +1,169 @@
+/* Hark! — Copyright (c) 2026 Harkhenon
+   Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. */
+
+/* Styles du thème actif pour les onglets des plugins (vide sans thème). Hors couche : ils passent devant. */
+@import url("/theme/@plugins.css");
+
+/* Styles du cœur dans la couche « hark » : le CSS d'un thème (hors couche) passe toujours devant. */
+@layer hark {
+  /* Styles communs des pages de réglages des plugins (onglets du panel) : même aspect que le panel.
+     Dans une page de plugin : <link rel="stylesheet" href="/core/forms.css"> */
+
+  :root {
+    --bg: #0e0e10;
+    --panel: #18181b;
+    --panel-2: #1f1f23;
+    --line: #2f2f35;
+    --text: #efeff1;
+    --muted: #adadb8;
+    --accent: #9147ff;
+    --accent-2: #bf94ff;
+    --ok: #00c853;
+    --err: #ff4f4f;
+    --faint: #5c5c66;
+    --faint2: #7a7a85;
+    --warn-bg: #4a2a00;
+    --warn-line: #ff9800;
+    --warn-text: #ffd8a8;
+    --warn-strong: #ffffff;
+    --on-accent: #ffffff;
+    color-scheme: dark;
+  }
+  :root[data-mode="light"] {
+    --bg: #f5f3f9;
+    --panel: #ffffff;
+    --panel-2: #f0edf6;
+    --line: #dcd6e6;
+    --text: #1c1a22;
+    --muted: #5d5869;
+    --accent: #9147ff;
+    --accent-2: #6b2fd6;
+    --ok: #0a8f3e;
+    --err: #d23434;
+    --faint: #8a8596;
+    --faint2: #76717f;
+    --warn-bg: #fff3dc;
+    --warn-line: #efa12a;
+    --warn-text: #6b4100;
+    --warn-strong: #3b2300;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Segoe UI", Inter, Roboto, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+  }
+  a { color: var(--accent-2); }
+  [hidden] { display: none !important; }
+
+  /* Mise en page : formulaire à gauche, aperçus à droite. */
+  .hark-page {
+    display: grid;
+    grid-template-columns: minmax(380px, 520px) 1fr;
+    gap: 24px;
+    padding: 16px 8px 24px;
+    align-items: start;
+  }
+  @media (max-width: 900px) { .hark-page { grid-template-columns: 1fr; } }
+  .hark-status { display: block; min-height: 18px; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .hark-status.ok { color: var(--ok); }
+  .hark-status.err { color: var(--err); }
+
+  fieldset {
+    border: 1px solid var(--line); border-radius: 10px;
+    background: var(--panel); margin: 0 0 16px; padding: 12px 16px 16px;
+  }
+  legend { font-weight: 700; color: var(--accent-2); padding: 0 6px; }
+  .row {
+    display: grid; grid-template-columns: 170px 1fr; align-items: center; gap: 12px;
+    padding: 6px 0;
+  }
+  .row > label { color: var(--muted); }
+  .row.wide { grid-template-columns: 1fr; }
+  .help { grid-column: 2; color: var(--faint2); font-size: 12px; margin-top: -4px; }
+  .row.wide .help { grid-column: 1; }
+  .help code { color: var(--accent-2); }
+  .help.info { margin-top: 4px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: 4px; }
+  input[type=text], input[type=number], input[type=search], select, textarea {
+    width: 100%; background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font: inherit;
+  }
+  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  textarea { font-family: Consolas, "Cascadia Code", monospace; font-size: 13px; min-height: 140px; resize: vertical; }
+  .range { display: flex; gap: 10px; align-items: center; }
+  .range input[type=range] { flex: 1; accent-color: var(--accent); }
+  .range input[type=number] { width: 80px; }
+  .color { display: flex; gap: 8px; align-items: center; }
+  .color input[type=color] { width: 44px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
+  .color input[type=text] { width: 110px; font-family: Consolas, monospace; }
+  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+  .media-field { display: flex; gap: 6px; }
+  .media-field input[type=text] { flex: 1; min-width: 0; }
+
+  .btn {
+    background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
+    padding: 7px 12px; border-radius: 6px; cursor: pointer; font: inherit;
+  }
+  .btn:hover { border-color: var(--accent); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.danger:hover { border-color: var(--err); color: var(--err); }
+  .btn.icon { padding: 6px 10px; }
+  .btn:disabled { opacity: .5; cursor: wait; }
+  .buttons { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 8px; }
+  .reset {
+    background: none; border: 1px solid var(--line); color: var(--muted);
+    padding: 8px 12px; border-radius: 6px; cursor: pointer; font: inherit;
+  }
+  .reset:hover { border-color: var(--err); color: var(--err); }
+
+  /* Aperçus (iframes des overlays du plugin) */
+  .previews { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 16px; }
+  .preview { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }
+  .preview h2 {
+    margin: 0; padding: 10px 14px; font-size: 13px; font-weight: 600; color: var(--muted);
+    border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px;
+  }
+  .preview h2 code { color: var(--accent-2); font-weight: 400; overflow-wrap: anywhere; }
+  .preview-help { margin: 0; padding: 10px 14px; color: var(--faint2); font-size: 12px; }
+  .stage {
+    position: relative; overflow: hidden;
+    background-color: #2a2a30;
+    background-image:
+      linear-gradient(45deg, #34343b 25%, transparent 25%, transparent 75%, #34343b 75%),
+      linear-gradient(45deg, #34343b 25%, transparent 25%, transparent 75%, #34343b 75%);
+    background-size: 24px 24px;
+    background-position: 0 0, 12px 12px;
+  }
+  .stage iframe { border: 0; background: transparent; display: block; width: 100%; }
+
+  /* Menus déroulants (groupes repliables de HarkForms : option collapsible, ou HarkForms.group) */
+  details.hark-group {
+    border: 1px solid var(--line); border-radius: 10px;
+    background: var(--panel); margin: 0 0 10px;
+  }
+  details.hark-group > summary {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 16px; border-radius: 10px;
+    font-weight: 700; color: var(--accent-2);
+    cursor: pointer; list-style: none; user-select: none;
+  }
+  details.hark-group > summary::-webkit-details-marker { display: none; }
+  details.hark-group > summary::before {
+    content: ""; flex: none;
+    border-left: 6px solid currentColor; border-top: 5px solid transparent; border-bottom: 5px solid transparent;
+    transition: transform .15s;
+  }
+  details.hark-group > summary:hover { background: var(--panel-2); }
+  details.hark-group[open] > summary { border-bottom: 1px solid var(--line); border-radius: 10px 10px 0 0; }
+  details.hark-group[open] > summary::before { transform: rotate(90deg); }
+  .hark-group-body { padding: 8px 16px 16px; }
+  .hark-group-tools { display: flex; justify-content: flex-end; gap: 14px; margin: -4px 0 8px; }
+  .hark-group-tools button {
+    background: none; border: 0; padding: 2px 0; cursor: pointer;
+    color: var(--muted); font: inherit; font-size: 12px;
+  }
+  .hark-group-tools button:hover { color: var(--accent-2); }
+}

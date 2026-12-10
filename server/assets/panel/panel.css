@@ -1,0 +1,32 @@
+/* Hark! — Copyright (c) 2026 Harkhenon
+   Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. */
+
+/* Panel de réglages. Couleurs, barre latérale et barre du haut : /assets/shell/shell.css.
+   Styles du cœur dans la couche « hark » : le CSS d'un thème (hors couche) passe toujours devant. */
+@layer hark {
+  .tab-sep { display: none; }
+  .tab.plugin .nav-ico { font-size: 15px; }
+
+  /* Onglet d'un plugin : sa page, dans un cadre séparé du cœur. */
+  #plugin-view iframe {
+    display: block; width: 100%; height: calc(100vh - 150px); min-height: 420px;
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel);
+  }
+
+  /* Onglet « Serveur » (protégé, géré par le cœur de Hark!) */
+  #server-view { max-width: 860px; }
+  fieldset { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); margin: 0 0 16px; padding: 14px 18px 18px; position: relative; }
+  legend { font-size: 12px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; color: var(--accent-2); padding: 0 6px; }
+  .server-info { display: grid; gap: 0; }
+  .server-info .line { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px dashed var(--line); }
+  .server-info .line:last-child { border-bottom: 0; }
+  .server-info .line b { min-width: 190px; color: var(--muted); font-weight: 600; }
+  .server-info code { overflow-wrap: anywhere; }
+
+  .credits { margin: 24px 0 0; text-align: center; color: var(--faint); font-size: 12px; }
+  .credits a { color: var(--faint2); }
+
+  @media (max-width: 900px) {
+    #plugin-view iframe { height: calc(100vh - 220px); }
+  }
+}

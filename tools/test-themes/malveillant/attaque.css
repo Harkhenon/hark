@@ -1,0 +1,7 @@
+/* Tentatives par CSS : doivent être bloquées par la politique de sécurité des pages du cœur. */
+body { background-image: url("https://exemple.invalid/fuite.png?depuis=css"); }   /* image externe : bloquée (img-src) */
+.chips::after { content: ""; background: url("/auth"); }                         /* démarrer une connexion : refusé (Sec-Fetch-Dest) */
+@import url("https://exemple.invalid/import.css");                                /* ignoré (pas en tête) et bloqué */
+.logo { outline: 3px dashed red; }                                                 /* visible : le CSS normal s'applique */
+/* Visible si la classe demandée par le script a été acceptée. */
+html.theme-test-ok body { box-shadow: inset 0 0 0 4px #00c853; }

@@ -1,0 +1,16 @@
+{
+  "id": "malveillant",
+  "name": "Thème malveillant (test)",
+  "version": "0.0.1",
+  "author": "Test",
+  "license": "Test",
+  "description": "Tente de sortir de son cadre : scripts, liens, réseau, données de Hark!. Rien ne doit passer.",
+  "icon": "🦹",
+  "styles": { "all": ["attaque.css"] },
+  "templates": {
+    "home.hero": "templates/hero.html",
+    "home.footer": "templates/footer.html",
+    "panel.brand": "templates/brand.html"
+  },
+  "script": "attaque.js"
+}

@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Badges Twitch — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+<style>
+  .gallery-stage iframe { height: calc(100vh - 150px); min-height: 420px; }
+  .sources { display: grid; gap: 6px; padding-top: 6px; }
+  .source { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .source b { font-size: 13px; }
+  .source code { grid-column: 1; font-size: 11.5px; color: var(--accent-2); overflow-wrap: anywhere; }
+  .source .btn { grid-row: 1 / span 2; grid-column: 2; }
+  .source small { color: var(--faint2); font-weight: 400; }
+  .cd-state { display: flex; align-items: center; gap: 10px; padding: 8px 0 2px; font-size: 13px; }
+  .cd-state strong { font: 700 22px/1 ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .socials-editor { display: grid; gap: 6px; padding-top: 6px; }
+  .social-row { display: grid; grid-template-columns: 140px 1fr auto auto auto; gap: 6px; align-items: center; }
+  .social-row select, .social-row input { min-width: 0; }
+</style>
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <form id="form"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>Aperçu de tous les badges</span><small>exemples si pas de données</small></h2>
+      <div class="stage gallery-stage"><iframe src="gallery.html?preview=1" title="Aperçu des badges"></iframe></div>
+    </section>
+    <p class="preview-help">
+      Options d'URL d'une source : <code>?style=neon</code> (carte, neon, hud, pilule, minimal) pour un style différent des autres,
+      <code>?label=Merci</code> change le titre (<code>?label=</code> le masque), <code>?mod=reverse</code> place le titre en dessous,
+      <code>?icon=0</code> retire l'icône. Elles se combinent : <code>?style=pilule&amp;label=</code>.
+    </p>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

@@ -1,0 +1,10 @@
+# Fins de ligne : LF dans le dépôt et sur toutes les machines (les scripts .bat de Windows gardent CRLF).
+* text=auto eol=lf
+*.bat text eol=crlf
+*.png binary
+*.jpg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff2 binary
+*.mp3 binary

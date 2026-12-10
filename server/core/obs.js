@@ -1,0 +1,331 @@
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Connexion à OBS par obs-websocket (intégré à OBS depuis la version 28, protocole v5).
+// Par défaut, Hark! ne fait que LIRE l'état d'OBS (live, enregistrement, débit, images perdues, performances, scène).
+// Pilotage facultatif (« allowControl », désactivé par défaut, case à cocher sur l'accueil) : les plugins qui ont
+// la permission « obs » peuvent alors changer de scène, afficher / cacher une source ou couper un son, et rien
+// d'autre (liste fermée de requêtes, voir control()). La connexion reste dans le cœur : les plugins ne joignent
+// jamais OBS eux-mêmes (sous Deno, ils ne peuvent même pas joindre son port) et le mot de passe n'est jamais
+// envoyé au navigateur.
+
+const fs = require("fs");
+const crypto = require("crypto");
+
+const POLL_EVERY = 2000; // relevé de l'état d'OBS
+const HISTORY = 150; // 5 minutes de débit
+const DEFAULT_PORT = 4455;
+// Abonnements aux événements d'OBS : scènes (4) et sorties (64), c'est-à-dire live et enregistrement.
+const EVENTS = 4 | 64;
+// Codes de fermeture d'obs-websocket utiles ici.
+const CLOSE_AUTH_FAILED = 4009;
+const CLOSE_UNSUPPORTED_RPC = 4010;
+
+const sha256 = (s) => crypto.createHash("sha256").update(s).digest("base64");
+
+function createObsClient({ file, log }) {
+  let settings = load();
+  let ws = null;
+  let state = "off"; // off | connecting | connected | unreachable | password | auth-failed | unsupported
+  let detail = "";
+  let since = Date.now(); // début de l'état actuel
+  let version = null;
+  let scene = null;
+  let retryTimer = null, pollTimer = null, retryDelay = 5000;
+  let nextId = 1;
+  const pending = new Map();
+  let stream = null, record = null, perf = null;
+  let last = null; // { bytes, at } pour calculer le débit
+  let history = [];
+  let session = { max: 0, sum: 0, count: 0 }; // débit du live en cours
+
+  function load() {
+    let s = {};
+    try { s = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
+    return {
+      enabled: s.enabled !== false,
+      port: Number.isInteger(s.port) && s.port > 0 && s.port < 65536 ? s.port : DEFAULT_PORT,
+      password: typeof s.password === "string" ? s.password : "",
+      allowControl: s.allowControl === true,
+    };
+  }
+
+  function setState(next, why = "") {
+    if (next === state && why === detail) return;
+    const labels = { connected: "connecté à OBS", unreachable: "OBS injoignable", password: "OBS demande un mot de passe",
+      "auth-failed": "mot de passe OBS refusé", unsupported: "version d'OBS trop ancienne", off: "connexion à OBS désactivée" };
+    if (labels[next] && next !== state) log("OBS : " + labels[next] + (why ? " (" + why + ")" : "") + ".");
+    state = next;
+    detail = why;
+    since = Date.now();
+  }
+
+  function request(requestType, requestData) {
+    return new Promise((resolve, reject) => {
+      if (!ws || ws.readyState !== 1) return reject(new Error("OBS non connecté"));
+      const requestId = String(nextId++);
+      const timer = setTimeout(() => { pending.delete(requestId); reject(new Error("OBS ne répond pas (" + requestType + ")")); }, 5000);
+      pending.set(requestId, { resolve, reject, timer });
+      ws.send(JSON.stringify({ op: 6, d: { requestType, requestId, requestData } }));
+    });
+  }
+
+  function retry(ms) {
+    clearTimeout(retryTimer);
+    if (!settings.enabled) return;
+    retryTimer = setTimeout(connect, ms);
+    retryTimer.unref?.();
+  }
+
+  function resetLive() {
+    stream = record = perf = null;
+    last = null;
+    scene = null;
+  }
+
+  function connect() {
+    clearTimeout(retryTimer);
+    clearInterval(pollTimer);
+    if (ws) { try { ws.onclose = null; ws.close(); } catch {} ws = null; }
+    resetLive();
+    if (!settings.enabled) return setState("off");
+    if (state !== "connected") setState(state === "off" ? "connecting" : state, detail);
+
+    let opened = false;
+    let socket;
+    try {
+      socket = new WebSocket(`ws://127.0.0.1:${settings.port}`, "obswebsocket.json");
+    } catch (err) {
+      setState("unreachable", err.message);
+      return retry(30000);
+    }
+    ws = socket;
+    socket.onopen = () => { opened = true; };
+    socket.onerror = () => {};
+    socket.onmessage = (e) => {
+      let msg;
+      try { msg = JSON.parse(e.data); } catch { return; }
+      handle(socket, msg);
+    };
+    socket.onclose = (e) => {
+      if (ws !== socket) return;
+      ws = null;
+      clearInterval(pollTimer);
+      for (const p of pending.values()) { clearTimeout(p.timer); p.reject(new Error("Connexion à OBS fermée")); }
+      pending.clear();
+      resetLive();
+      if (state === "password") return retry(60000); // inutile d'insister sans mot de passe
+      if (e.code === CLOSE_AUTH_FAILED) { setState("auth-failed"); return retry(60000); }
+      if (e.code === CLOSE_UNSUPPORTED_RPC) { setState("unsupported"); return retry(120000); }
+      if (!opened) {
+        // OBS fermé, serveur WebSocket désactivé ou autre port : on réessaie de plus en plus calmement.
+        setState("unreachable", "port " + settings.port);
+        retryDelay = Math.min(30000, retryDelay * 2);
+        return retry(retryDelay);
+      }
+      setState("unreachable", "connexion perdue");
+      retryDelay = 5000;
+      retry(retryDelay);
+    };
+  }
+
+  function handle(socket, { op, d }) {
+    switch (op) {
+      case 0: { // Hello : OBS se présente, avec un défi si le mot de passe est activé.
+        const identify = { rpcVersion: 1, eventSubscriptions: EVENTS };
+        if (d.authentication) {
+          if (!settings.password) { setState("password"); socket.close(1000); return; }
+          const secret = sha256(settings.password + d.authentication.salt);
+          identify.authentication = sha256(secret + d.authentication.challenge);
+        }
+        version = { obs: d.obsStudioVersion || null, websocket: d.obsWebSocketVersion || null };
+        socket.send(JSON.stringify({ op: 1, d: identify }));
+        break;
+      }
+      case 2: // Identified : connexion acceptée.
+        retryDelay = 5000;
+        setState("connected", version && version.obs ? "OBS " + version.obs : "");
+        history = [];
+        session = { max: 0, sum: 0, count: 0 };
+        request("GetCurrentProgramScene").then((r) => { scene = r.currentProgramSceneName || r.sceneName || null; }).catch(() => {});
+        poll();
+        pollTimer = setInterval(poll, POLL_EVERY);
+        pollTimer.unref?.();
+        break;
+      case 5: { // Événement
+        const t = d.eventType, data = d.eventData || {};
+        if (t === "CurrentProgramSceneChanged") scene = data.sceneName || scene;
+        if (t === "StreamStateChanged") {
+          if (data.outputState === "OBS_WEBSOCKET_OUTPUT_STARTED") { session = { max: 0, sum: 0, count: 0 }; log("OBS : live lancé."); }
+          if (data.outputState === "OBS_WEBSOCKET_OUTPUT_STOPPED") log("OBS : live arrêté.");
+          poll();
+        }
+        if (t === "RecordStateChanged") poll();
+        if (t === "ExitStarted") setState("unreachable", "OBS se ferme");
+        break;
+      }
+      case 7: { // Réponse à une requête
+        const p = pending.get(d.requestId);
+        if (!p) return;
+        pending.delete(d.requestId);
+        clearTimeout(p.timer);
+        if (d.requestStatus && d.requestStatus.result) p.resolve(d.responseData || {});
+        else p.reject(new Error((d.requestStatus && d.requestStatus.comment) || "Requête refusée par OBS"));
+        break;
+      }
+    }
+  }
+
+  let polling = false;
+  async function poll() {
+    if (polling || state !== "connected") return;
+    polling = true;
+    try {
+      const [s, r, st] = await Promise.all([request("GetStreamStatus"), request("GetRecordStatus"), request("GetStats")]);
+      const now = Date.now();
+      let kbps = 0;
+      if (s.outputActive && last && s.outputBytes >= last.bytes && now > last.at) kbps = ((s.outputBytes - last.bytes) * 8) / (now - last.at);
+      last = s.outputActive ? { bytes: s.outputBytes, at: now } : null;
+      if (s.outputActive && kbps > 0) {
+        session.max = Math.max(session.max, kbps);
+        session.sum += kbps;
+        session.count++;
+      }
+      stream = {
+        active: !!s.outputActive, reconnecting: !!s.outputReconnecting, duration: s.outputDuration || 0,
+        congestion: Number(s.outputCongestion) || 0, bytes: s.outputBytes || 0,
+        skipped: s.outputSkippedFrames || 0, total: s.outputTotalFrames || 0, kbps: Math.round(kbps),
+      };
+      record = { active: !!r.outputActive, paused: !!r.outputPaused, duration: r.outputDuration || 0 };
+      perf = {
+        cpu: Math.round((st.cpuUsage || 0) * 10) / 10, memory: Math.round(st.memoryUsage || 0), fps: Math.round((st.activeFps || 0) * 10) / 10,
+        renderTime: Math.round((st.averageFrameRenderTime || 0) * 100) / 100,
+        renderSkipped: st.renderSkippedFrames || 0, renderTotal: st.renderTotalFrames || 0,
+        encoderSkipped: st.outputSkippedFrames || 0, encoderTotal: st.outputTotalFrames || 0,
+      };
+      history.push({ t: now, kbps: stream.kbps, live: stream.active });
+      if (history.length > HISTORY) history.shift();
+    } catch {} finally { polling = false; }
+  }
+
+  // État pour le tableau de bord et la section « Connexion OBS » (jamais le mot de passe).
+  function snapshot() {
+    return {
+      enabled: settings.enabled, port: settings.port, hasPassword: !!settings.password, allowControl: settings.allowControl,
+      state, detail, since, version, scene, stream, record, perf,
+      bitrate: { now: stream ? stream.kbps : 0, max: Math.round(session.max), avg: session.count ? Math.round(session.sum / session.count) : 0 },
+      every: POLL_EVERY, history,
+    };
+  }
+
+  // Réglages modifiés depuis l'accueil : { enabled, port, password } (password absent = inchangé).
+  function update(partial) {
+    const next = { ...settings };
+    if ("enabled" in partial) next.enabled = !!partial.enabled;
+    if ("allowControl" in partial) next.allowControl = partial.allowControl === true;
+    if ("port" in partial) {
+      const port = Number(partial.port);
+      if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Port invalide (1 à 65535)");
+      next.port = port;
+    }
+    if ("password" in partial) {
+      if (typeof partial.password !== "string" || partial.password.length > 200) throw new Error("Mot de passe invalide");
+      next.password = partial.password;
+    }
+    const reconnectNeeded = next.enabled !== settings.enabled || next.port !== settings.port || next.password !== settings.password;
+    if (next.allowControl !== settings.allowControl) log("OBS : pilotage par les plugins " + (next.allowControl ? "autorisé." : "désactivé."));
+    settings = next;
+    fs.writeFileSync(file + ".tmp", JSON.stringify(settings, null, 2));
+    fs.renameSync(file + ".tmp", file);
+    if (!reconnectNeeded) return snapshot();
+    retryDelay = 5000;
+    setState(settings.enabled ? "connecting" : "off");
+    connect();
+    return snapshot();
+  }
+
+  // Nouvel essai immédiat (bouton « Réessayer »).
+  function reconnect() {
+    retryDelay = 5000;
+    if (settings.enabled && state !== "connected") setState("connecting");
+    connect();
+    return snapshot();
+  }
+
+  // --- Pilotage par les plugins (permission « obs » : "scene", "source", "audio") --------------
+
+  const name = (v, what) => {
+    const t = typeof v === "string" ? v.trim() : "";
+    if (!t || t.length > 200) throw new Error(what + " manquant ou invalide");
+    return t;
+  };
+  const currentScene = async () => (await request("GetCurrentProgramScene")).currentProgramSceneName;
+
+  // État visible par tout plugin qui a une permission « obs ».
+  function status() {
+    return {
+      connected: state === "connected",
+      control: settings.allowControl,
+      scene,
+      streaming: !!(stream && stream.active),
+      recording: !!(record && record.active),
+    };
+  }
+
+  // kind = permission utilisée ("scene" | "source" | "audio"), op = "list" | "set".
+  async function control(kind, op, args = {}) {
+    if (state !== "connected") throw new Error("OBS n'est pas connecté");
+    const write = op === "set";
+    if (write && !settings.allowControl) {
+      throw new Error("Le pilotage d'OBS n'est pas autorisé (accueil de Hark! → Connexion OBS → « Autoriser les plugins à piloter OBS »)");
+    }
+    if (kind === "scene" && op === "list") {
+      const r = await request("GetSceneList");
+      return { current: r.currentProgramSceneName, scenes: (r.scenes || []).map((x) => x.sceneName).reverse() };
+    }
+    if (kind === "scene" && write) {
+      const sceneName = name(args.scene, "Nom de scène");
+      await request("SetCurrentProgramScene", { sceneName });
+      scene = sceneName;
+      return { scene: sceneName };
+    }
+    if (kind === "source" && op === "list") {
+      const sceneName = args.scene ? name(args.scene, "Nom de scène") : await currentScene();
+      const r = await request("GetSceneItemList", { sceneName });
+      return { scene: sceneName, sources: (r.sceneItems || []).map((i) => ({ name: i.sourceName, visible: !!i.sceneItemEnabled })).reverse() };
+    }
+    if (kind === "source" && write) {
+      const sceneName = args.scene ? name(args.scene, "Nom de scène") : await currentScene();
+      const sourceName = name(args.source, "Nom de source");
+      const { sceneItemId } = await request("GetSceneItemId", { sceneName, sourceName });
+      let visible = args.visible;
+      if (visible === "toggle") visible = !(await request("GetSceneItemEnabled", { sceneName, sceneItemId })).sceneItemEnabled;
+      await request("SetSceneItemEnabled", { sceneName, sceneItemId, sceneItemEnabled: visible === true });
+      return { scene: sceneName, source: sourceName, visible: visible === true };
+    }
+    if (kind === "audio" && op === "list") {
+      const r = await request("GetInputList");
+      const inputs = await Promise.all((r.inputs || []).map(async (i) => {
+        try { return { name: i.inputName, muted: !!(await request("GetInputMute", { inputName: i.inputName })).inputMuted }; } catch { return null; }
+      }));
+      return { inputs: inputs.filter(Boolean) };
+    }
+    if (kind === "audio" && write) {
+      const inputName = name(args.input, "Nom de source audio");
+      if (args.muted === "toggle") return { input: inputName, muted: !!(await request("ToggleInputMute", { inputName })).inputMuted };
+      await request("SetInputMute", { inputName, inputMuted: args.muted === true });
+      return { input: inputName, muted: args.muted === true };
+    }
+    throw new Error("Action OBS inconnue : " + kind + " " + op);
+  }
+
+  function stop() {
+    clearTimeout(retryTimer);
+    clearInterval(pollTimer);
+    if (ws) { try { ws.onclose = null; ws.close(); } catch {} ws = null; }
+  }
+
+  return { connect, snapshot, update, reconnect, stop, status, control };
+}
+
+module.exports = { createObsClient, DEFAULT_PORT };

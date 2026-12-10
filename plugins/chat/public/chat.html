@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Hark! — Chat Twitch</title>
+<!--
+  Overlay de chat Twitch pour OBS (source "Navigateur").
+  Connexion anonyme en lecture seule au chat IRC de Twitch : aucun token requis.
+
+  Les réglages (police, couleurs, tailles, CSS…) se font dans le panel de Hark!, onglet « Chat »,
+  et s'appliquent en direct. Dans OBS, utilise de préférence l'adresse http://localhost:3000/chat.
+  Si le serveur n'est pas lancé, les valeurs par défaut sont utilisées.
+
+  Paramètres d'URL optionnels, prioritaires sur le panel (ex : ?max=15&fade=60) :
+    channel, max, fade, hide (pseudos séparés par des virgules), hidecmd (1), size (px)
+    theme (classique, minimal, verre, neon, clair, twitch, retro, bd), layout (bottom, top, horizontal),
+    align (left, center, right), width (full, fit), name (inline, above, tab, outside),
+    anim (slide-left, slide-right, slide-up, fade, pop, none)
+    demo=1 : affiche de faux messages (aperçu du panel)
+    port : port du serveur Hark! (seulement si chat.html est ouvert en « Fichier local », 3000 par défaut)
+-->
+<link rel="stylesheet" href="chat.css">
+<style id="custom-css"></style>
+</head>
+<body>
+<div id="chat"></div>
+
+<script src="themes.js"></script>
+<script src="chat.js"></script>
+</body>
+</html>

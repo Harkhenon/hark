@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Objectifs — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+<style>
+  .adjust { display: grid; gap: 8px; padding: 12px 14px; }
+  .adjust-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .adjust-row b { min-width: 150px; }
+  .adjust-row .val { font-variant-numeric: tabular-nums; min-width: 110px; color: var(--muted); }
+  .adjust-row input { width: 90px; }
+</style>
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <form id="form"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>Où en sont les objectifs</span></h2>
+      <div class="adjust" id="adjust"></div>
+    </section>
+    <section class="preview">
+      <h2><span>Aperçu — <code class="obs-url" data-page="goal.html?goal=all"></code></span></h2>
+      <div class="stage"><iframe id="frame" src="goal.html?goal=all&amp;preview=1" title="Aperçu des objectifs" style="height:330px"></iframe></div>
+      <p class="preview-help">Une source OBS par objectif (page Sources OBS de l'accueil), ou une seule pour tous. Pour voir la barre bouger :
+        accueil → Tester les overlays (le test s'affiche 15 secondes, sans compter pour de vrai).</p>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

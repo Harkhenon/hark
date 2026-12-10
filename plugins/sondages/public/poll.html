@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Sondage</title>
+<!-- Réglages : onglet « Sondages » du panel. ?preview=1 : sondage d'exemple. -->
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body { font-family: var(--font, "Segoe UI"), system-ui, sans-serif; color: var(--text, #fff); padding: 10px; font-size: var(--size, 26px); }
+  .preview-bg { background: repeating-conic-gradient(#1b1b24 0% 25%, #23232e 0% 50%) 50% / 24px 24px; }
+  .poll { background: var(--card, rgba(15,15,20,.88)); border-radius: 18px; padding: .8em 1em; border-top: 4px solid var(--accent, #9147ff);
+    opacity: 0; transform: translateY(20px); transition: opacity .4s, transform .4s; }
+  .poll.on { opacity: 1; transform: none; }
+  .q { font-weight: 800; font-size: 1.1em; margin-bottom: .2em; }
+  .meta { font-size: .6em; opacity: .7; margin-bottom: .6em; }
+  .opt { position: relative; margin: .35em 0; border-radius: 10px; overflow: hidden; background: rgba(255,255,255,.07); }
+  .bar { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent, #9147ff); opacity: .55; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+  .row { position: relative; display: flex; justify-content: space-between; gap: 1em; padding: .3em .6em; font-weight: 700; }
+  .row .n { opacity: .65; margin-right: .4em; }
+  .row .pct { font-variant-numeric: tabular-nums; }
+  .opt.win .bar { background: var(--winner, #00c27a); opacity: .8; }
+  .opt.win .row::after { content: " 🏆"; }
+</style>
+<style id="custom-css"></style>
+</head>
+<body>
+<div class="poll" id="poll"></div>
+<script src="/core/client.js"></script>
+<script>
+// Classes pour le CSS personnalisé : .poll, .q, .meta, .opt, .opt.win, .bar, .row, .pct
+(() => {
+  const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
+  if (PREVIEW) document.documentElement.classList.add("preview-bg");
+  const box = document.getElementById("poll");
+  let S = {}, v = PREVIEW ? { poll: { question: "On joue à quoi ensuite ?", options: ["Minecraft", "Mario Kart", "Discussion"], counts: [12, 7, 3], total: 22, endsAt: Date.now() + 45000, ended: false, winners: [] }, voteCommand: "!vote" } : null;
+  let hideTimer = null;
+
+  function apply(s) {
+    S = s || {};
+    const r = document.documentElement.style;
+    const hex = String(S.cardColor || "#0f0f14").replace("#", "");
+    const rgb = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") : "15,15,20";
+    r.setProperty("--card", `rgba(${rgb},${(Number(S.cardOpacity) || 0) / 100})`);
+    r.setProperty("--accent", S.accentColor || "#9147ff");
+    r.setProperty("--winner", S.winnerColor || "#00c27a");
+    r.setProperty("--text", S.textColor || "#fff");
+    r.setProperty("--size", (Number(S.textSize) || 26) + "px");
+    r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
+    document.getElementById("custom-css").textContent = S.customCss || "";
+    let link = document.getElementById("google-font");
+    if (S.googleFont && S.fontFamily) {
+      if (!link) { link = document.createElement("link"); link.id = "google-font"; link.rel = "stylesheet"; document.head.append(link); }
+      link.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(S.fontFamily).replace(/%20/g, "+") + ":wght@600;700;800&display=swap";
+    } else if (link) link.remove();
+    render();
+  }
+
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+
+  function meta(p) {
+    if (p.ended) return p.total ? `Terminé · ${p.total} vote${p.total > 1 ? "s" : ""}` : "Terminé · aucun vote";
+    const left = p.endsAt ? Math.max(0, Math.ceil((p.endsAt - Date.now()) / 1000)) : null;
+    return `Vote avec ${v.voteCommand || "!vote"} 1, 2… · ${p.total} vote${p.total > 1 ? "s" : ""}` + (left != null ? ` · ${left} s` : "");
+  }
+
+  function render() {
+    const p = v && v.poll;
+    clearTimeout(hideTimer);
+    if (!p || (!PREVIEW && p.hideAt && Date.now() > p.hideAt)) { box.classList.remove("on"); return; }
+    if (!PREVIEW && p.hideAt) hideTimer = setTimeout(render, p.hideAt - Date.now() + 50);
+    const q = box.querySelector(".q") || box.appendChild(el("div", "q"));
+    q.textContent = p.question;
+    const m = box.querySelector(".meta") || box.appendChild(el("div", "meta"));
+    m.textContent = meta(p);
+    const opts = [...box.querySelectorAll(".opt")];
+    p.options.forEach((o, i) => {
+      let node = opts[i];
+      if (!node) {
+        node = el("div", "opt");
+        node.append(el("div", "bar"));
+        const row = el("div", "row");
+        row.append(el("span", "label"), el("span", "pct"));
+        node.append(row);
+        box.append(node);
+      }
+      const pct = p.total ? Math.round((p.counts[i] / p.total) * 100) : 0;
+      node.querySelector(".bar").style.width = pct + "%";
+      const label = node.querySelector(".label");
+      label.replaceChildren(el("span", "n", i + 1 + "."), o);
+      node.querySelector(".pct").textContent = pct + " %";
+      node.classList.toggle("win", p.winners.includes(i));
+    });
+    opts.slice(p.options.length).forEach((n) => n.remove());
+    box.classList.add("on");
+  }
+
+  setInterval(() => { const p = v && v.poll; if (p && !p.ended && p.endsAt) { const m = box.querySelector(".meta"); if (m) m.textContent = meta(p); } }, 1000);
+  Hark.on("settings", apply);
+  Hark.on("poll", (d) => { if (!PREVIEW) { v = d; render(); } });
+  Hark.settings().then((r) => apply(r.settings)).catch(() => {});
+  if (!PREVIEW) Hark.api("poll").then((d) => { v = d; render(); }).catch(() => {});
+  addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.type === "settings") apply(e.data.settings); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,25 @@
+# Thèmes de Hark!
+
+Un thème change l'aspect de l'accueil, du panel et des onglets des plugins (jamais les overlays d'OBS).
+Un dossier par thème ; le nom du dossier est l'identifiant du thème.
+
+## Thèmes fournis
+
+| Thème | Aspect |
+|---|---|
+| 🌃 Néon (`neon/`) | lueurs rose et cyan sur fond nuit, pastel en mode clair ; la teinte glisse au fil de la journée |
+
+## Gérer les thèmes
+
+Accueil de Hark! (`http://localhost:3000`), section **Apparence** du menu latéral :
+
+- **Apparence** : automatique (réglage de l'ordinateur, sinon l'heure), clair ou sombre ;
+- **Installer un thème (.zip)**, ou déposer son dossier ici puis **Rechercher dans le dossier themes** ;
+- **Activer**, **Désinstaller** ; « Hark! (par défaut) » revient à l'aspect d'origine.
+
+Un thème ne peut ni exécuter de code dans Hark!, ni lire tes données, ni contacter Internet : son HTML est nettoyé et son
+script de style tourne isolé, sans réseau.
+
+## Créer un thème
+
+Tout est dans `DOC-THEMES.md`, à la racine de Hark!. Pars d'une copie de `neon/` (change son `id` et le nom du dossier).

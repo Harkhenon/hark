@@ -1,0 +1,19 @@
+<!-- En-tête de l'accueil. Les {{…}} sont les blocs du cœur ; {{actions}} est ajouté d'office s'il manque. -->
+<header class="neon-hero">
+  <svg class="neon-mark" viewBox="0 0 100 100" aria-hidden="true">
+    <defs>
+      <linearGradient id="neon-stroke" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#ff3fb4"/>
+        <stop offset="1" stop-color="#23e6ff"/>
+      </linearGradient>
+    </defs>
+    <rect x="8" y="8" width="84" height="84" rx="22" fill="none" stroke="url(#neon-stroke)" stroke-width="5"/>
+    <path d="M32 28 V72 M68 28 V72 M32 50 H68" fill="none" stroke="url(#neon-stroke)" stroke-width="7" stroke-linecap="round"/>
+  </svg>
+  <div>
+    {{logo}}
+    {{tagline}}
+    {{chips}}
+  </div>
+  {{actions}}
+</header>

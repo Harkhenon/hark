@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Raids — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <form id="form"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>Aperçu — <code class="obs-url" data-page="card.html"></code></span></h2>
+      <div class="stage"><iframe id="frame" src="card.html?preview=1" title="Aperçu de la carte" style="height:260px"></iframe></div>
+      <p class="preview-help">Pour voir la carte dans OBS : accueil → Tester les overlays → 🚀 Raid (rien n'est écrit dans le chat pour un test).</p>
+      <h2><span>Derniers raids</span></h2>
+      <div class="preview-help" id="history">Chargement…</div>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script>
+document.querySelectorAll(".obs-url").forEach((c) => { c.textContent = location.origin + Hark.base + "/" + c.dataset.page; });
+const VARS = "Variables : {raider} pseudo, {login} identifiant, {viewers} nombre de viewers, {game} dernier jeu";
+HarkForms.mount({
+  form: document.getElementById("form"),
+  status: document.getElementById("status"),
+  collapsible: true,
+  previews: () => [document.getElementById("frame")],
+  schema: [
+    { legend: "Général", open: true, fields: [
+      { key: "minViewers", label: "Réagir à partir de (viewers)", type: "number", help: "Les petits raids en dessous sont ignorés" },
+    ]},
+    { legend: "Message de bienvenue", fields: [
+      { key: "welcomeEnabled", label: "Envoyer un message dans le chat", type: "checkbox" },
+      { key: "welcomeText", label: "Message", type: "text", help: VARS, showIf: (s) => s.welcomeEnabled },
+    ]},
+    { legend: "Shoutout", fields: [
+      { key: "shoutoutEnabled", label: "Faire un shoutout au raideur", type: "checkbox" },
+      { key: "shoutoutDelay", label: "Après (secondes)", type: "number", showIf: (s) => s.shoutoutEnabled },
+      { key: "soText", label: "Message si le shoutout officiel est impossible", type: "text", help: VARS, showIf: (s) => s.shoutoutEnabled },
+      { type: "info", key: "soHelp", help: "Le shoutout officiel de Twitch (/shoutout) demande d'être en live et une autorisation de plus : reconnecte ton compte Twitch une fois sur l'accueil. Sans elle, le message ci-dessus part à la place." },
+    ]},
+    { legend: "Carte à l'écran", fields: [
+      { key: "cardEnabled", label: "Afficher la carte du raideur", type: "checkbox" },
+      { key: "cardSeconds", label: "Durée (s)", type: "range", min: 3, max: 60 },
+      { key: "cardTitle", label: "Titre", type: "text" },
+      { key: "cardText", label: "Texte", type: "text", help: VARS },
+      { key: "accentColor", label: "Couleur d'accent", type: "color" },
+      { key: "cardColor", label: "Couleur de la carte", type: "color" },
+      { key: "textColor", label: "Couleur du texte", type: "color" },
+      { key: "fontFamily", label: "Police", type: "font" },
+      { key: "googleFont", label: "Charger depuis Google Fonts", type: "checkbox" },
+      { key: "customCss", label: "CSS personnalisé", type: "textarea", wide: true, help: "Classes : .card, .avatar, .title, .name, .text, .game" },
+    ]},
+  ],
+});
+Hark.api("history").then((h) => {
+  const box = document.getElementById("history");
+  box.textContent = h.length ? "" : "Pas encore de raid.";
+  for (const r of h.slice(0, 10)) {
+    const p = document.createElement("div");
+    p.textContent = `🚀 ${r.raider} · ${r.viewers} viewers · ${new Date(r.at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`;
+    box.append(p);
+  }
+}).catch(() => {});
+</script>
+</body>
+</html>

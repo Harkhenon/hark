@@ -1,0 +1,42 @@
+{
+  "id": "file-attente",
+  "name": "File d'attente",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "icon": "🙋",
+  "description": "File d'attente pour jouer avec les viewers : !join, !leave, !file, et !next pour les modos. Affichée à l'écran.",
+  "main": "main.js",
+  "permissions": {
+    "events": ["channel.chat.message"],
+    "chat": ["send"]
+  },
+  "panel": [
+    { "id": "file-attente", "label": "File d'attente", "page": "panel.html" }
+  ],
+  "sources": [
+    { "label": "File d'attente", "icon": "🙋", "description": "Joueur en cours et prochains de la file", "page": "queue.html", "width": 400, "height": 500 }
+  ],
+  "settings": {
+    "joinCommand": "!join",
+    "leaveCommand": "!leave",
+    "listCommand": "!file",
+    "nextCommand": "!next",
+    "maxSize": 50,
+    "subPriority": false,
+    "announceNext": true,
+    "nextText": "🎮 À toi de jouer {user} ! (encore {left} dans la file)",
+    "confirmJoin": false,
+    "title": "File d'attente",
+    "showCount": 8,
+    "fontFamily": "Segoe UI",
+    "googleFont": false,
+    "textSize": 22,
+    "accentColor": "#9147ff",
+    "cardColor": "#0f0f14",
+    "cardOpacity": 85,
+    "textColor": "#ffffff",
+    "customCss": ""
+  }
+}

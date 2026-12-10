@@ -1,0 +1,72 @@
+{
+  "id": "alertes",
+  "name": "Alertes",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "icon": "🎉",
+  "description": "Alertes animées pour les follows, subs, resubs, subs offerts, bits, raids et points de chaîne, avec image, son et texte.",
+  "main": "main.js",
+  "permissions": {
+    "events": [
+      "channel.follow", "channel.subscribe", "channel.subscription.message", "channel.subscription.gift",
+      "channel.cheer", "channel.raid", "channel.channel_points_custom_reward_redemption.add"
+    ],
+    "media": true
+  },
+  "panel": [
+    { "id": "reglages", "label": "Alertes", "page": "panel.html" }
+  ],
+  "sources": [
+    { "label": "Alertes", "icon": "🎉", "description": "Follow, sub, bits, raid, points de chaîne… une seule source pour tout", "page": "alerts.html", "width": 800, "height": 600 }
+  ],
+  "settings": {
+    "duration": 6,
+    "animation": "zoom",
+    "volume": 60,
+    "showMessage": true,
+    "minBits": 1,
+    "fontFamily": "Segoe UI",
+    "googleFont": false,
+    "textSize": 40,
+    "textColor": "#ffffff",
+    "accentColor": "#bf94ff",
+    "messageSize": 26,
+    "messageColor": "#e0e0e0",
+    "imageSize": 200,
+    "textOffset": 0,
+    "bgColor": "#0f0f14",
+    "bgOpacity": 0,
+    "radius": 16,
+    "customCss": "",
+    "followEnabled": true,
+    "followText": "{name} vient de follow !",
+    "followImage": "",
+    "followSound": "",
+    "subEnabled": true,
+    "subText": "{name} vient de s'abonner ({tier}) !",
+    "subImage": "",
+    "subSound": "",
+    "resubEnabled": true,
+    "resubText": "{name} se réabonne pour {months} mois !",
+    "resubImage": "",
+    "resubSound": "",
+    "giftEnabled": true,
+    "giftText": "{name} offre {amount} sub(s) à la communauté !",
+    "giftImage": "",
+    "giftSound": "",
+    "cheerEnabled": true,
+    "cheerText": "{name} envoie {amount} bits !",
+    "cheerImage": "",
+    "cheerSound": "",
+    "raidEnabled": true,
+    "raidText": "{name} arrive en raid avec {amount} viewers !",
+    "raidImage": "",
+    "raidSound": "",
+    "redeemEnabled": false,
+    "redeemText": "{name} utilise « {reward} » !",
+    "redeemImage": "",
+    "redeemSound": ""
+  }
+}

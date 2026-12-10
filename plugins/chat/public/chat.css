@@ -1,0 +1,268 @@
+/* Hark! — Copyright (c) 2026 Harkhenon
+   Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. */
+
+:root {
+  --font: "Segoe UI", "Inter", Roboto, Arial, sans-serif;
+  --font-size: 48px;
+  --name-size: 38px;
+  --name-weight: 700;
+  --text: #f2f2f2;
+  --bg: rgba(15, 15, 20, 0.55);
+  --radius: 8px;
+  --gap: 6px;
+  --shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  --badge-broadcaster: #e91916;
+  --badge-moderator: #00ad03;
+  --badge-vip: #e005b9;
+  --badge-subscriber: #8205b4;
+  --highlight: #755ebc;
+  --highlight-bg: rgba(117, 94, 188, 0.45);
+  --giant-scale: 3;
+  --first: #00c8af;
+  --event: #9147ff;
+  --enter: slideIn;   /* animation d'arrivée, choisie dans le panel */
+  --name-x: 0px;      /* décalage du pseudo (onglet / au-dessus) */
+  --name-y: 0px;
+  --name-radius: 6px;
+  --name-bg: transparent;
+}
+html, body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+  height: 100%;
+}
+body {
+  font-family: var(--font);
+  font-size: var(--font-size);
+  color: var(--text);
+}
+#chat {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: 10px;
+}
+.msg {
+  background: var(--bg);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  line-height: 1.35;
+  word-wrap: break-word;
+  text-shadow: var(--shadow);
+  animation: var(--enter) 0.35s ease-out;
+  transition: opacity 0.6s ease;
+}
+.msg.fading { opacity: 0; }
+.badge {
+  display: inline-block;
+  font-size: 0.5em;
+  font-weight: 700;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  margin-right: 4px;
+  border-radius: 4px;
+  vertical-align: middle;
+  color: #fff;
+}
+.no-badges .badge { display: none; }
+.badge.broadcaster { background: var(--badge-broadcaster); }
+.badge.moderator   { background: var(--badge-moderator); }
+.badge.vip         { background: var(--badge-vip); }
+.badge.subscriber  { background: var(--badge-subscriber); }
+.name { font-weight: var(--name-weight); font-size: var(--name-size); }
+.action .text { font-style: italic; }
+.emote {
+  height: 1.2em;
+  vertical-align: middle;
+  margin: -0.2em 0;
+}
+/* Vraies images des badges Twitch */
+.badge-img {
+  height: 0.8em;
+  vertical-align: middle;
+  margin: -0.1em 6px 0 0;
+}
+.no-badges .badge-img { display: none; }
+
+/* Message mis en avant (points de chaîne) */
+.msg.highlight {
+  background: var(--highlight-bg);
+  border-left: 6px solid var(--highlight);
+}
+/* Emote géante (power-up) */
+.emote.giant { height: calc(1.2em * var(--giant-scale)); margin: 0.1em 0; }
+/* Cheers */
+.cheermote { height: 1.2em; vertical-align: middle; margin: -0.2em 0; }
+.cheer-amount { font-weight: 800; margin-right: 0.2em; }
+/* Premier message d'un viewer */
+.msg.first { border-left: 6px solid var(--first); }
+.tag {
+  display: block;
+  font-size: 0.45em;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 2px;
+}
+.msg.first .tag.first-tag { color: var(--first); }
+.msg.highlight .tag.highlight-tag { color: var(--highlight); }
+/* Réponse à un autre message */
+.reply {
+  display: block;
+  font-size: 0.55em;
+  opacity: 0.7;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-bottom: 2px;
+}
+/* Événements (sub, resub, gift, raid) et annonces */
+.msg.notice { border-left: 6px solid var(--notice-color, var(--event)); }
+.notice-title { display: block; font-weight: 700; color: var(--notice-color, var(--event)); }
+.notice .text { display: block; }
+
+/* GIF envoyés dans le chat */
+.chat-gif { display: block; max-height: 4em; max-width: 100%; margin: 4px 0; border-radius: 6px; }
+/* Emotes superposées (7TV / BTTV) */
+.emote-stack { position: relative; display: inline-block; vertical-align: middle; }
+.emote-stack .emote { vertical-align: middle; }
+.emote-stack .zw { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; }
+
+/* Messages animés (imitations des effets payés en bits) */
+.msg.fx {
+  background-size: 300% 300%;
+  animation: var(--enter) 0.35s ease-out, fxShift 6s ease-in-out infinite;
+  border: 2px solid transparent;
+}
+.msg.fx-simmer {
+  background-image: linear-gradient(120deg, rgba(120, 20, 0, .85), rgba(230, 90, 0, .85), rgba(255, 190, 40, .8), rgba(200, 40, 0, .85));
+  box-shadow: 0 0 18px rgba(255, 110, 0, .55);
+  border-color: rgba(255, 170, 60, .7);
+}
+.msg.fx-rainbow-eclipse {
+  background-image: linear-gradient(90deg, rgba(255, 0, 80, .7), rgba(255, 160, 0, .7), rgba(80, 220, 0, .7),
+    rgba(0, 180, 255, .7), rgba(150, 60, 255, .7), rgba(255, 0, 80, .7));
+  box-shadow: 0 0 16px rgba(255, 255, 255, .35);
+  border-color: rgba(255, 255, 255, .6);
+}
+.msg.fx-cosmic-abyss {
+  background-image:
+    radial-gradient(circle at 20% 30%, rgba(255, 255, 255, .7) 0 1px, transparent 2px),
+    radial-gradient(circle at 70% 60%, rgba(255, 255, 255, .6) 0 1px, transparent 2px),
+    radial-gradient(circle at 45% 80%, rgba(255, 255, 255, .5) 0 1px, transparent 2px),
+    linear-gradient(135deg, rgba(10, 0, 40, .92), rgba(60, 10, 120, .9), rgba(0, 40, 110, .9), rgba(10, 0, 40, .92));
+  box-shadow: 0 0 20px rgba(120, 60, 255, .6);
+  border-color: rgba(160, 120, 255, .7);
+}
+.msg.fx-generic {
+  background-image: linear-gradient(120deg, rgba(145, 71, 255, .8), rgba(0, 200, 175, .7), rgba(145, 71, 255, .8));
+  box-shadow: 0 0 16px rgba(145, 71, 255, .5);
+}
+@keyframes fxShift {
+  0%, 100% { background-position: 0% 50%; }
+  50%      { background-position: 100% 50%; }
+}
+
+/* ===================== Dispositions ===================== */
+/* Le plus récent en haut */
+.layout-top #chat { top: 0; bottom: auto; flex-direction: column-reverse; }
+/* Bandeau horizontal : les messages défilent sur une ligne, le plus récent à droite */
+.layout-horizontal #chat {
+  flex-direction: row;
+  align-items: flex-end;
+  justify-content: flex-end;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.layout-horizontal .msg { flex: 0 0 auto; white-space: nowrap; }
+.layout-horizontal .reply, .layout-horizontal .tag { display: none; }
+.layout-horizontal .notice-title, .layout-horizontal .notice .text { display: inline; margin-right: 0.4em; }
+.layout-horizontal .chat-gif { display: inline-block; vertical-align: middle; max-height: 1.5em; }
+/* Largeur des bulles et alignement */
+.width-fit #chat { align-items: flex-start; }
+.width-fit.align-center #chat { align-items: center; }
+.width-fit.align-right #chat { align-items: flex-end; }
+.width-fit .msg { max-width: 92%; }
+.align-center .msg { text-align: center; }
+.align-right .msg { text-align: right; }
+/* Pseudo sur sa propre ligne, au-dessus du message */
+.name-above .msg > .sep { display: none; }
+.name-above .msg > .text { display: block; margin-top: 2px; }
+.name-above.layout-horizontal .msg > .text { display: inline; margin-left: 0.4em; }
+
+/* Fond du pseudo (badges + pseudo) */
+.author { border-radius: var(--name-radius); }
+.name-bg .author {
+  display: inline-block;
+  background: var(--name-bg);
+  padding: 0.05em 0.45em;
+  line-height: 1.25;
+}
+.name-bg .msg > .sep { margin-left: 0.15em; }
+.name-bg .author { text-shadow: none; } /* l'ombre salit un pseudo noir sur fond clair */
+
+/* Pseudo en onglet : posé sur le bord haut de la bulle, décalable */
+.name-tab .msg, .name-outside .msg { position: relative; overflow: visible; }
+.name-tab .msg > .sep, .name-outside .msg > .sep { display: none; }
+.name-tab .msg > .author, .name-outside .msg > .author {
+  position: absolute;
+  left: calc(10px + var(--name-x));
+  white-space: nowrap;
+  z-index: 1;
+}
+.name-tab .msg { margin-top: calc(var(--name-size) * 0.75); padding-top: calc(var(--name-size) * 0.75); }
+.name-tab .msg > .author { top: 0; transform: translateY(calc(-60% + var(--name-y))); }
+/* Pseudo au-dessus, hors de la bulle */
+.name-outside .msg { margin-top: calc(var(--name-size) * 1.35); }
+.name-outside .msg > .author { bottom: 100%; margin-bottom: calc(4px - var(--name-y)); }
+/* Suivent l'alignement choisi (le décalage horizontal part du bord aligné, vers l'intérieur) */
+.align-right.name-tab .msg > .author, .align-right.name-outside .msg > .author { left: auto; right: calc(10px + var(--name-x)); }
+.align-center.name-tab .msg > .author { left: calc(50% + var(--name-x)); transform: translate(-50%, calc(-60% + var(--name-y))); }
+.align-center.name-outside .msg > .author { left: calc(50% + var(--name-x)); transform: translateX(-50%); }
+
+/* ======================== Thèmes ======================== */
+/* Les couleurs et la police viennent des réglages ; les thèmes ajoutent la forme et les effets. */
+.theme-minimal .msg {
+  text-shadow: 0 0 3px #000, 0 0 3px #000, 0 2px 5px #000;
+}
+.theme-verre .msg {
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(8px);
+}
+.theme-neon .msg {
+  border: 2px solid var(--user-color, #9147ff);
+  box-shadow: 0 0 12px var(--user-color, #9147ff), inset 0 0 10px rgba(0, 0, 0, 0.6);
+}
+.theme-neon .name { text-shadow: 0 0 10px currentColor; }
+.theme-clair .msg { box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35); }
+.theme-twitch .msg { padding: 3px 10px; line-height: 1.4; }
+.theme-retro .msg { border: 1px solid var(--text); }
+.theme-retro .name { text-transform: uppercase; }
+.theme-bd .msg {
+  border: 3px solid #000;
+  box-shadow: 5px 5px 0 #000;
+  letter-spacing: 0.5px;
+}
+.theme-bd .name { -webkit-text-stroke: 1px #000; }
+
+/* ====================== Animations ====================== */
+@keyframes slideInRight { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: none; } }
+@keyframes slideUp      { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn       { from { opacity: 0; } to { opacity: 1; } }
+@keyframes popIn {
+  0%   { opacity: 0; transform: scale(0.6); }
+  70%  { opacity: 1; transform: scale(1.05); }
+  100% { transform: scale(1); }
+}
+
+@keyframes slideIn {
+  from { opacity: 0; transform: translateX(-20px); }
+  to   { opacity: 1; transform: translateX(0); }
+}

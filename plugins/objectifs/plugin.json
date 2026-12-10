@@ -1,0 +1,59 @@
+{
+  "id": "objectifs",
+  "name": "Objectifs",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "icon": "🎯",
+  "description": "Barres d'objectifs pour les followers, les abonnés, les bits ou un objectif libre, sur le live en cours ou au total.",
+  "main": "main.js",
+  "permissions": {
+    "events": ["channel.follow", "channel.subscribe", "channel.subscription.message", "channel.subscription.gift", "channel.cheer", "stream.online"],
+    "helix": ["GET /channels/followers", "GET /subscriptions"],
+    "output": ["objectifs.txt"]
+  },
+  "panel": [
+    { "id": "objectifs", "label": "Objectifs", "page": "panel.html" }
+  ],
+  "sources": [
+    { "label": "Objectif followers", "icon": "💜", "description": "Barre de l'objectif followers", "page": "goal.html?goal=follows", "width": 800, "height": 120 },
+    { "label": "Objectif abonnés", "icon": "⭐", "description": "Barre de l'objectif abonnés", "page": "goal.html?goal=subs", "width": 800, "height": 120 },
+    { "label": "Objectif bits", "icon": "💎", "description": "Barre de l'objectif bits", "page": "goal.html?goal=bits", "width": 800, "height": 120 },
+    { "label": "Objectif libre", "icon": "🎯", "description": "Barre d'un objectif que tu fais avancer à la main", "page": "goal.html?goal=custom", "width": 800, "height": 120 },
+    { "label": "Tous les objectifs", "icon": "📊", "description": "Les objectifs activés, les uns sous les autres", "page": "goal.html?goal=all", "width": 800, "height": 420 }
+  ],
+  "settings": {
+    "followsEnabled": true,
+    "followsLabel": "Objectif followers",
+    "followsTarget": 100,
+    "followsMode": "session",
+    "subsEnabled": true,
+    "subsLabel": "Objectif abonnés",
+    "subsTarget": 10,
+    "subsMode": "session",
+    "bitsEnabled": false,
+    "bitsLabel": "Objectif bits",
+    "bitsTarget": 1000,
+    "customEnabled": false,
+    "customLabel": "Objectif du jour",
+    "customTarget": 10,
+    "autoReset": true,
+    "style": "barre",
+    "fontFamily": "Segoe UI",
+    "googleFont": false,
+    "textSize": 22,
+    "textColor": "#ffffff",
+    "barColor": "#9147ff",
+    "barColor2": "#bf94ff",
+    "trackColor": "#0f0f14",
+    "trackOpacity": 70,
+    "height": 44,
+    "radius": 22,
+    "showNumbers": true,
+    "showPercent": false,
+    "celebrate": true,
+    "doneText": "Objectif atteint ! 🎉",
+    "customCss": ""
+  }
+}

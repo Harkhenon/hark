@@ -1,0 +1,177 @@
+/* Hark! — Copyright (c) 2026 Harkhenon
+   Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. */
+
+/* Coquille commune à l'accueil et au panel : couleurs, barre latérale, barre du haut, boutons, notifications.
+   Tout est dans la couche « hark » : le CSS d'un thème (hors couche) passe toujours devant. */
+@layer hark {
+  :root {
+    color-scheme: dark;
+    /* Fond et surfaces */
+    --bg: #09090e; --sidebar-bg: #0e0e15; --card: #13131b; --card2: #1a1a24; --line: #252532; --line-strong: #34344a;
+    --text: #ececf2; --muted: #9b9bae; --faint: #5c5c6e; --faint2: #7b7b8e;
+    /* Accent (violet Twitch) et états */
+    --accent: #9147ff; --accent2: #bf94ff; --on-accent: #ffffff; --ok: #00d26a; --ko: #ff4f5e;
+    --glow1: #9147ff26; --glow2: #23e6ff14; --logo-from: #ffffff;
+    --accent-shadow: #9147ff55; --accent-shadow-hover: #9147ff88;
+    --highlight-line: #9147ff66; --highlight-bg: #9147ff1f;
+    --warn-bg: #3d2400; --warn-line: #ff9800; --warn-text: #ffd8a8; --warn-strong: #ffffff;
+    --tag-bg: #ff980033; --tag-text: #ffb74d;
+    --state-ok: #7dffa8; --state-warn: #ffb74d; --state-ko: #ff8a8a; --msg-ko: #ffb4b4; --backdrop: #000b;
+    /* Séries des graphiques (un thème peut les changer) */
+    --c1: var(--accent); --c2: #23d5ff; --c3: #ff4fa3; --c4: #ffb020; --c5: #2ee59d; --c6: #6c8cff; --c7: #ff7a45;
+    --track: #ffffff0f;
+    /* Noms utilisés par le panel et les anciens thèmes */
+    --panel: var(--card); --panel-2: var(--card2); --accent-2: var(--accent2); --err: var(--ko);
+    --font: "Segoe UI Variable Text", "Segoe UI", Inter, Roboto, system-ui, sans-serif;
+    --mono: "Cascadia Mono", "JetBrains Mono", Consolas, ui-monospace, monospace;
+    --sidebar-w: 248px;
+    --radius: 12px;
+  }
+  :root[data-mode="light"] {
+    color-scheme: light;
+    --bg: #f4f2f8; --sidebar-bg: #ffffff; --card: #ffffff; --card2: #f1eef7; --line: #e2dcec; --line-strong: #cfc6de;
+    --text: #1b1923; --muted: #5d5869; --faint: #8a8596; --faint2: #76717f;
+    --accent: #8445f0; --accent2: #6b2fd6; --ok: #0a8f3e; --ko: #d23434;
+    --glow1: #9147ff1c; --glow2: #00b4e014; --logo-from: #1b1923;
+    --accent-shadow: #9147ff40; --accent-shadow-hover: #9147ff66;
+    --highlight-line: #9147ff55; --highlight-bg: #9147ff12;
+    --warn-bg: #fff3dc; --warn-line: #efa12a; --warn-text: #6b4100; --warn-strong: #3b2300;
+    --tag-bg: #ff98002b; --tag-text: #9a5800;
+    --state-ok: #0a7a35; --state-warn: #9a5800; --state-ko: #c02b2b; --msg-ko: #b02323; --backdrop: #0007;
+    --c2: #0aa5d6; --c3: #e0337f; --c4: #e08a00; --c5: #10a96f; --c6: #4a63e0; --c7: #e5602a;
+    --track: #1b19230f;
+  }
+
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { scrollbar-color: var(--line-strong) transparent; }
+  body {
+    margin: 0; min-height: 100vh; font-family: var(--font); font-size: 14.5px; color: var(--text);
+    background:
+      radial-gradient(1100px 520px at 30% -12%, var(--glow1), transparent 60%),
+      radial-gradient(800px 420px at 105% 0%, var(--glow2), transparent 60%), var(--bg);
+    background-attachment: fixed;
+  }
+  a { color: var(--accent2); }
+  code { font-family: var(--mono); font-size: 12.5px; color: var(--accent2); overflow-wrap: anywhere; }
+  .theme-background { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+
+  /* --- Disposition : barre latérale + contenu --- */
+  .app { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); min-height: 100vh; }
+  .sidebar {
+    position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 6px;
+    padding: 18px 14px 14px; background: color-mix(in srgb, var(--sidebar-bg) 88%, transparent);
+    border-right: 1px solid var(--line); backdrop-filter: blur(10px); overflow-y: auto; z-index: 10;
+  }
+  .content { min-width: 0; padding: 0 32px 48px; }
+
+  /* Logo : le « ! » qui gigote, marque de fabrique de Hark! */
+  .side-brand { display: flex; align-items: baseline; gap: 10px; padding: 2px 10px 14px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+  .logo, .brand {
+    margin: 0; font-size: 34px; font-weight: 900; letter-spacing: .5px; line-height: 1; white-space: nowrap;
+    background: linear-gradient(135deg, var(--logo-from) 30%, var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .logo span, .brand span {
+    display: inline-block; color: var(--accent2); -webkit-text-fill-color: var(--accent2); transform: rotate(12deg);
+    transform-origin: 50% 90%; animation: wiggle 3s ease-in-out infinite; cursor: pointer; user-select: none;
+  }
+  .logo span.jump, .brand span.jump { animation: jump .55s cubic-bezier(.3, 1.6, .5, 1); }
+  .brand small, .side-brand small { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; -webkit-text-fill-color: var(--muted); }
+  @keyframes wiggle { 0%, 85%, 100% { transform: rotate(12deg); } 90% { transform: rotate(-6deg); } 95% { transform: rotate(18deg); } }
+  @keyframes jump { 0% { transform: rotate(12deg); } 35% { transform: translateY(-14px) rotate(-200deg) scale(1.25); } 100% { transform: rotate(372deg); } }
+
+  /* Navigation */
+  .side-nav { display: flex; flex-direction: column; gap: 2px; }
+  .side-label { margin: 16px 10px 6px; font-size: 10.5px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: var(--faint2); display: flex; align-items: center; gap: 8px; }
+  .side-label::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line), transparent); }
+  .nav-item, .tab {
+    position: relative; display: flex; align-items: center; gap: 11px; width: 100%; padding: 9px 10px; border: 0; border-radius: 9px;
+    background: none; color: var(--muted); font: inherit; font-weight: 600; text-align: left; text-decoration: none; cursor: pointer;
+    transition: background .15s, color .15s;
+  }
+  .nav-item:hover, .tab:hover { background: var(--card2); color: var(--text); }
+  .nav-item.active, .tab.active { background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 22%, transparent), transparent 90%); color: var(--text); }
+  .nav-item.active::before, .tab.active::before {
+    content: ""; position: absolute; left: -14px; top: 7px; bottom: 7px; width: 3px; border-radius: 0 3px 3px 0;
+    background: var(--accent2); box-shadow: 0 0 12px var(--accent2);
+  }
+  .nav-ico { width: 20px; height: 20px; flex: none; display: grid; place-items: center; font-size: 15px; line-height: 1; }
+  .nav-ico svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .nav-item.active .nav-ico, .tab.active .nav-ico { color: var(--accent2); }
+  .nav-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .count { font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); color: var(--muted); }
+  .nav-item.active .count { border-color: var(--highlight-line); color: var(--accent2); }
+  .alert-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff9800; box-shadow: 0 0 8px #ff9800; flex: none; }
+
+  /* Bas de la barre latérale : état de la connexion */
+  .side-foot { margin-top: auto; padding: 12px 10px 2px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+  .side-foot .chip { width: 100%; }
+  .side-foot .btn { justify-content: center; }
+  .side-version { font-family: var(--mono); font-size: 10.5px; color: var(--faint); text-align: center; letter-spacing: .5px; }
+
+  /* --- Barre du haut --- */
+  .topbar {
+    position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+    margin: 0 -32px 24px; padding: 16px 32px; border-bottom: 1px solid var(--line);
+    background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(10px);
+  }
+  .crumb { font-size: 10.5px; font-weight: 800; letter-spacing: 1.8px; text-transform: uppercase; color: var(--accent2); font-family: var(--mono); }
+  .topbar h1 { margin: 2px 0 0; font-size: 22px; font-weight: 800; letter-spacing: .2px; }
+  .topbar-sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+  .clock { font-family: var(--mono); font-size: 13px; color: var(--muted); padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); letter-spacing: 1px; }
+
+  /* --- Éléments communs --- */
+  .chip { display: inline-flex; align-items: center; gap: 8px; padding: 6px 11px; border-radius: 9px; font-size: 12.5px; background: var(--card2); border: 1px solid var(--line); color: var(--text); }
+  .chip i { width: 8px; height: 8px; border-radius: 50%; background: var(--ko); box-shadow: 0 0 8px var(--ko); flex: none; }
+  .chip.ok i { background: var(--ok); box-shadow: 0 0 8px var(--ok); animation: pulse 2.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 2px var(--ok); opacity: .65; } }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 10px; font: inherit; font-weight: 700;
+    text-decoration: none; color: var(--text); background: var(--card2); border: 1px solid var(--line); cursor: pointer; transition: .15s;
+  }
+  .btn:hover { border-color: var(--accent2); transform: translateY(-1px); }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), color-mix(in srgb, var(--accent) 70%, #3a0ca3)); border-color: transparent; color: var(--on-accent); box-shadow: 0 6px 20px var(--accent-shadow); }
+  .btn.primary:hover { box-shadow: 0 8px 26px var(--accent-shadow-hover); }
+  .btn.small { padding: 7px 12px; font-size: 13px; }
+  .btn.danger:hover { border-color: var(--ko); color: var(--state-ko); }
+  .warn, .warning { background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text); padding: 12px 16px; border-radius: 10px; margin-bottom: 18px; }
+  .warn a, .warning a { color: var(--warn-strong); font-weight: 700; }
+  .empty { color: var(--muted); background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius); padding: 18px; text-align: center; }
+
+  /* Notifications (succès cachés, code Konami…) */
+  .toasts { position: fixed; right: 20px; bottom: 20px; z-index: 100; display: grid; gap: 10px; pointer-events: none; }
+  .toast {
+    display: flex; align-items: center; gap: 12px; min-width: 260px; max-width: 360px; padding: 12px 16px; border-radius: 12px;
+    background: var(--card); border: 1px solid var(--highlight-line); box-shadow: 0 10px 30px #0006, 0 0 24px var(--accent-shadow);
+    animation: toast-in .35s cubic-bezier(.2, 1.4, .4, 1), toast-out .3s ease-in 3.2s forwards;
+  }
+  .toast b { display: block; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent2); }
+  .toast-ico { font-size: 24px; }
+  @keyframes toast-in { from { transform: translateX(40px) scale(.9); opacity: 0; } }
+  @keyframes toast-out { to { transform: translateX(40px); opacity: 0; } }
+
+  /* Mode turbo (code Konami) : les couleurs tournent quelques secondes. */
+  :root.hark-turbo .app { animation: turbo 1.6s linear infinite; }
+  :root.hark-turbo .logo span, :root.hark-turbo .brand span { animation: spin .5s linear infinite; }
+  @keyframes turbo { to { filter: hue-rotate(360deg); } }
+  @keyframes spin { to { transform: rotate(372deg); } }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  }
+
+  /* Petits écrans : la barre latérale passe en haut. */
+  @media (max-width: 900px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--line); }
+    .side-brand { border: 0; padding: 0 10px 0 0; margin: 0; }
+    .side-nav { flex-direction: row; flex-wrap: wrap; flex: 1 1 100%; }
+    .side-nav .nav-item, .side-nav .tab { width: auto; }
+    .side-label { display: none; }
+    .nav-item.active::before, .tab.active::before { display: none; }
+    .side-foot { display: none; }
+    .content { padding: 0 16px 40px; }
+    .topbar { margin: 0 -16px 20px; padding: 12px 16px; position: static; }
+  }
+}

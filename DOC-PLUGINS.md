@@ -1,0 +1,921 @@
+# Hark! — Référence de l'API des plugins
+
+Ce document décrit **tout** ce dont un développeur (ou une IA) a besoin pour écrire un plugin Hark! :
+structure, manifeste, cycle de vie, API côté serveur (`hark`), API côté pages (`Hark`, `HarkForms`),
+adresses HTTP, événements Twitch, limites et règles de sécurité.
+
+> Le guide utilisateur (installer, désactiver, désinstaller) est dans `plugins/README.md`.
+> Exemples complets : les plugins fournis dans `plugins/`. `badges-twitch` montre plusieurs sources et l'API Twitch,
+> `commandes` le plus complet côté serveur, `alertes` montre les médias et les boutons de test, `chillhop` un site
+> Internet (`permissions.network`) et du son joué dans OBS.
+
+---
+
+## Sommaire
+
+1. [Vue d'ensemble](#1-vue-densemble)
+2. [Structure d'un plugin](#2-structure-dun-plugin)
+3. [plugin.json (manifeste)](#3-pluginjson-manifeste)
+4. [Autorisations](#4-autorisations)
+5. [Réglages (settings)](#5-réglages-settings)
+6. [Code serveur : main.js et l'objet `hark`](#6-code-serveur--mainjs-et-lobjet-hark)
+7. [Événements Twitch](#7-événements-twitch)
+8. [Pages : overlays et onglets du panel](#8-pages--overlays-et-onglets-du-panel)
+9. [Client des pages : `/core/client.js` (objet `Hark`)](#9-client-des-pages--coreclientjs-objet-hark)
+10. [Formulaires : `/core/forms.js` (objet `HarkForms`)](#10-formulaires--coreformsjs-objet-harkforms)
+11. [Adresses HTTP (endpoints)](#11-adresses-http-endpoints)
+12. [Réseau, origines et sécurité](#12-réseau-origines-et-sécurité)
+13. [Cycle de vie, plantages, mises à jour](#13-cycle-de-vie-plantages-mises-à-jour)
+14. [Limites (tableau récapitulatif)](#14-limites-tableau-récapitulatif)
+15. [Distribution (.zip)](#15-distribution-zip)
+16. [Débogage](#16-débogage)
+17. [Exemple complet minimal](#17-exemple-complet-minimal)
+18. [Aide-mémoire pour une IA](#18-aide-mémoire-pour-une-ia)
+
+---
+
+## 1. Vue d'ensemble
+
+```
+                      ┌──────────────────────── Serveur Hark! (cœur) ────────────────────────┐
+ Twitch (EventSub) ──►│ connexion Twitch, jetons, EventSub, chat, accueil, panel, « Serveur » │
+                      │            │ messages JSON (IPC), vérifiés selon les autorisations    │
+                      └────────────┼──────────────────────────────────────────────────────────┘
+                                   ▼
+             ┌──────── processus Deno isolé (un par plugin) ────────┐
+             │  core/plugin-host.js  →  require(plugins/<id>/main.js) │
+             │  reçoit l'objet `hark`                                  │
+             └─────────────────────────────────────────────────────────┘
+                                   ▲  SSE + HTTP
+   Navigateur / OBS ──► http://<id>.localhost:3000/plugins/<id>/…  (pages du dossier public/)
+```
+
+- Le **cœur** garde seul la connexion Twitch et les jetons. Un plugin ne les voit jamais.
+- Le **code** d'un plugin (`main.js`, facultatif) tourne dans un **processus Deno séparé**, lancé avec les
+  permissions de Deno : lecture de son dossier, écriture dans ses données, **aucun réseau** sauf les sites déclarés
+  dans `permissions.network` (§ 4).
+- Les **pages** d'un plugin (overlays OBS, onglets du panel) sont des fichiers statiques de `public/`,
+  servis sur l'**origine propre au plugin** : `http://<id>.localhost:<port>`.
+- Pages ⇄ code : par HTTP (`hark.http.get/post` ⇄ `Hark.api`) et par flux d'événements SSE
+  (`hark.broadcast` → `Hark.on`).
+- Aucun plugin ne peut modifier le cœur (accueil, panel, onglet « 🛡️ Serveur »), ni un autre plugin.
+
+Environnement : **Deno 2.9** (fourni avec Hark!), avec sa compatibilité Node : `main.js` s'écrit en **CommonJS** comme pour
+Node (`require`, `module.exports`) et les modules intégrés de Node (`fs`, `path`, `crypto`…) sont disponibles. Aucune
+dépendance npm dans le cœur. Le port par défaut est
+**3000** (réglable par `config.json` → `port`, ou la variable `PORT`). N'écris jamais le port en dur :
+utilise des adresses **relatives** dans tes pages.
+
+---
+
+## 2. Structure d'un plugin
+
+```
+plugins/
+└── mon-plugin/              ← le nom du dossier DOIT être égal à l'id
+    ├── plugin.json          ← manifeste (obligatoire)
+    ├── main.js              ← code serveur (facultatif)
+    ├── README.md            ← documentation (facultatif)
+    ├── lib/…                ← autres modules JS requis par main.js (facultatif)
+    ├── node_modules/…       ← dépendances npm éventuelles, embarquées (facultatif)
+    └── public/              ← tout ce qui est servi au navigateur
+        ├── overlay.html
+        ├── panel.html
+        └── …css, js, images, polices, sons
+```
+
+Deux dossiers distincts sont associés à chaque plugin :
+
+| Dossier | Contenu | Accès du plugin |
+|---|---|---|
+| `plugins/<id>/` (à la racine de Hark!) | le **code** : manifeste, main.js, public/ | lecture seule |
+| `<données de Hark!>/plugins/<id>/` | les **données** : `settings.json`, fichiers `storage`, `media/` | lecture **et écriture** |
+
+Le dossier de données est `hark.dataDir`. Il est conservé lors d'une mise à jour du plugin et, si
+l'utilisateur le souhaite, lors d'une désinstallation. Selon l'installation, les données de Hark! sont dans
+`server/` (mode portable), dans `%APPDATA%\Hark` (Windows), ou dans le dossier indiqué par `HARK_DATA`.
+
+---
+
+## 3. plugin.json (manifeste)
+
+```json
+{
+  "id": "mon-plugin",
+  "name": "Mon plugin",
+  "version": "1.0.0",
+  "author": "Moi",
+  "license": "MIT",
+  "licenseUrl": "https://opensource.org/license/mit",
+  "icon": "✨",
+  "description": "Ce que fait le plugin, en une phrase.",
+  "main": "main.js",
+  "permissions": {
+    "events": ["channel.follow", "channel.chat.message"],
+    "helix": ["GET /channels/followers", "GET /users"],
+    "chat": ["send"],
+    "output": ["mon-fichier.txt"],
+    "media": true
+  },
+  "panel": [
+    { "id": "reglages", "label": "Mon plugin", "page": "panel.html" }
+  ],
+  "sources": [
+    { "label": "Mon overlay", "icon": "✨", "description": "Ce qu'affiche la source",
+      "page": "overlay.html", "width": 800, "height": 200 }
+  ],
+  "settings": {
+    "texte": "Bonjour",
+    "taille": 32,
+    "visible": true,
+    "couleur": "#ffffff",
+    "liste": [],
+    "avance": { "delai": 5, "son": "" }
+  }
+}
+```
+
+| Champ | Type | Obligatoire | Règles |
+|---|---|---|---|
+| `id` | chaîne | oui | `^[a-z0-9][a-z0-9-]{1,39}$` (2 à 40 caractères : minuscules, chiffres, tirets). **Identique au nom du dossier.** Sert aussi de sous-domaine (`<id>.localhost`). |
+| `name` | chaîne | oui | 40 caractères max. |
+| `version` | chaîne | non | 20 caractères max (défaut `0.0.0`). |
+| `author` | chaîne | non | 60 caractères max. |
+| `license` | chaîne | non | nom de la licence, 60 caractères max (`MIT`, `CC BY-NC-SA 4.0`…). Affichée sur la carte du plugin dans l'accueil. |
+| `licenseUrl` | chaîne | non | lien vers la licence, `http(s)://` uniquement (sinon ignoré). Rend le nom de la licence cliquable. |
+| `description` | chaîne | non | 300 caractères max. |
+| `icon` | chaîne | non | un emoji (8 caractères max, défaut 🧩). |
+| `main` | chaîne | non | chemin d'un fichier `.js` **à l'intérieur** du plugin. Sans `main`, le plugin n'a que des pages (pas de processus). |
+| `permissions` | objet | non | voir § 4. Tout ce qui n'est pas déclaré est refusé. |
+| `panel` | tableau | non | **6 onglets max** : `{ id (30 car.), label (30 car.), page }`. `page` est relatif à `public/`. |
+| `sources` | tableau | non | **12 max** : `{ label (40), description (160), icon, page, width, height }`. Listées dans l'onglet « 🎬 Sources OBS » de l'accueil avec leur adresse complète. Défauts : 800 × 600. |
+| `settings` | objet | non | réglages et **valeurs par défaut** (voir § 5). |
+
+Un manifeste invalide met le plugin à l'état **« Invalide »**, avec le message d'erreur sur l'accueil.
+
+---
+
+## 4. Autorisations
+
+L'utilisateur voit la liste en clair avant d'installer ou d'activer le plugin. Si une mise à jour
+**change** les autorisations (ou ajoute/retire `main`), le plugin repasse « En attente de ton accord ».
+Au tout premier lancement, seuls les plugins officiels fournis avec l'archive (identiques à leur copie de
+`server/plugins-officiels`) sont activés d'office : un plugin déposé à la main dans `plugins/` attend toujours l'accord.
+
+| Clé | Valeur | Permet | Affiché comme sensible |
+|---|---|---|---|
+| `events` | tableau de types | recevoir ces événements Twitch (§ 7) | non |
+| `helix` | tableau de `"MÉTHODE /route"` | appeler ces routes de l'API Twitch Helix avec le compte connecté | oui si la méthode n'est pas `GET` |
+| `chat` | `["send"]` | écrire dans le chat avec le compte connecté (ou le compte bot du chat, § 6) | **oui** |
+| `output` | tableau de noms `.txt` | écrire ces fichiers dans `output/` (sources « Texte (GDI+) » d'OBS) | non |
+| `media` | `true` | recevoir des images / sons choisis par l'utilisateur (dossier `media/` du plugin) | non |
+| `network` | tableau de noms de domaine (10 max) | contacter ces sites depuis `main.js`, en **HTTPS (port 443) uniquement** | **oui** |
+| `obs` | tableau parmi `"scene"`, `"source"`, `"audio"` | piloter OBS avec `hark.obs` (§ 6) : changer de scène, afficher / cacher une source, couper un son. Seulement si le streamer a coché « Autoriser les plugins à piloter OBS » (accueil → Connexion OBS) | **oui** |
+
+Format exact :
+
+- `helix` : `^(GET|POST|PATCH|PUT|DELETE) (/[a-z0-9_/]+)$`, **sans** paramètres de requête.
+  Exemple : `"GET /channels/followers"` autorise `hark.twitch.helix("GET", "/channels/followers?broadcaster_id=…&first=1")`.
+  Les routes `/eventsub…` sont **réservées au cœur**.
+- `output` : `^[\w.-]{1,60}\.txt$`.
+- `network` : noms de domaine exacts, sans `https://` ni chemin (`"api.7tv.app"`). Refusés : `localhost`, `*.localhost`,
+  les adresses IP. `www.exemple.com` et `exemple.com` sont deux sites différents. N'en déclare aucun si tu n'en as pas besoin :
+  l'API Twitch passe par `hark.twitch.helix`, et les images ou emotes peuvent être chargées par les **pages** du plugin.
+- `obs` : la lecture (`hark.obs.status`, listes de scènes, sources, sons) marche dès qu'une des trois est déclarée ;
+  les actions demandent la permission correspondante **et** l'accord du streamer dans « Connexion OBS ». Lancer ou couper
+  le live, l'enregistrement ou modifier les réglages d'OBS est **impossible** (liste fermée de requêtes).
+- Un plugin sans `main` n'a besoin d'aucune autorisation (simple page).
+
+**Portée du jeton Twitch.** Les appels Helix utilisent le jeton du cœur, qui a ces scopes :
+`moderator:read:followers`, `channel:read:subscriptions`, `bits:read`, `channel:read:redemptions`,
+`user:read:chat`, `user:write:chat`, et en option (si le streamer a reconnecté son compte depuis) `chat:edit` et
+`moderator:manage:shoutouts` (`POST /chat/shoutouts`). Une route Helix qui exige un autre scope échouera avec une erreur `401/403`
+(dans ce cas, il faut faire évoluer le cœur, pas le plugin). Les routes publiques (utilisateurs, chaînes, streams,
+badges, cheermotes, emotes…) fonctionnent.
+
+---
+
+## 5. Réglages (settings)
+
+Les réglages sont stockés dans `<données>/plugins/<id>/settings.json`. **Le manifeste fait office de schéma** :
+à chaque lecture et chaque écriture, les valeurs sont nettoyées contre `settings` du manifeste :
+
+| Type de la valeur par défaut | Traitement de la valeur reçue |
+|---|---|
+| nombre | converti en nombre ; si non numérique → valeur par défaut |
+| booléen | `true` seulement si `true` ou `"true"`, sinon `false` |
+| chaîne | convertie en chaîne, tronquée à 20 000 caractères |
+| tableau | gardé tel quel si c'est un tableau et que son JSON fait ≤ 200 000 caractères, sinon défaut |
+| objet | nettoyé récursivement avec les mêmes règles |
+| `null`/absent | → valeur par défaut |
+
+- Les **clés absentes du manifeste sont supprimées**. Pour ajouter un réglage, ajoute-le au manifeste.
+- Les écritures sont **partielles** : seules les clés fournies changent.
+- Chaque modification (depuis le panel ou depuis `hark.settings.set`) est :
+  1. écrite dans `settings.json` ;
+  2. envoyée au code du plugin (événement `settings`) ;
+  3. diffusée aux pages ouvertes (événement SSE `settings`), donc appliquée **en direct dans OBS**.
+
+Pour des données volumineuses ou qui ne sont pas des réglages (historique, cache, compteur…),
+utilise `hark.storage` (§ 6).
+
+---
+
+## 6. Code serveur : main.js et l'objet `hark`
+
+### Forme du module
+
+```js
+module.exports = {
+  async start(hark) { /* appelé une fois au démarrage du processus */ },
+  async stop() { /* facultatif : appelé à l'arrêt (désactivation, mise à jour, fermeture de Hark!) */ },
+};
+// Forme courte acceptée : module.exports = function start(hark) { … };
+```
+
+- `start` peut être `async` : le plugin est « Actif » quand la promesse est résolue.
+- Si `start` lance une erreur, le processus s'arrête (code 3) et compte comme un plantage (§ 13).
+- `stop` dispose de **3 secondes** avant que le processus soit tué.
+- Le dossier courant (`process.cwd()`) est le dossier de données du plugin.
+
+### L'objet `hark` (gelé)
+
+| Membre | Type / signature | Retour | Description |
+|---|---|---|---|
+| `hark.id` | chaîne | | identifiant du plugin |
+| `hark.manifest` | objet | | manifeste **nettoyé** (après validation) |
+| `hark.dataDir` | chaîne | | chemin absolu du dossier de données (lecture/écriture) |
+| `hark.log(...args)` | | `undefined` | écrit dans `server.log`, préfixé `[<id>]`. Objets → JSON. 2 000 caractères max par ligne. |
+| `hark.on(nom, fn)` | | `undefined` | abonne `fn` à un événement (voir ci-dessous). `fn` peut être `async` ; ses erreurs sont journalisées, pas fatales. |
+| `hark.settings.get()` | | objet | réglages actuels (synchrone, toujours à jour) |
+| `hark.settings.set(partiel)` | objet | `Promise<objet>` | modifie seulement les clés données ; renvoie les réglages complets après nettoyage. Prévient aussi les pages. |
+| `hark.twitch.broadcaster` | `{ id, login }` ou `null` | | compte Twitch connecté (getter, toujours à jour) |
+| `hark.twitch.helix(méthode, route, corps?)` | | `Promise<objet\|null>` | appel Helix (`https://api.twitch.tv/helix` + route). Route avec ses paramètres (`"/users?login=x"`). Renvoie le JSON de Twitch. Erreur si route non déclarée, compte non connecté, ou réponse non-2xx (`"Helix GET /… -> 404 : …"`). Le jeton est rafraîchi automatiquement. |
+| `hark.chat.send(message, répondreA?)` | chaîne, id de message | `Promise<{ sent, id, reason, sender }>` | écrit dans le chat (500 caractères max). `répondreA` = `message_id` d'un `channel.chat.message` pour répondre en fil. `sent: false` + `reason` si Twitch refuse (AutoMod, doublon…). Part avec le **compte bot du chat** s'il est connecté et activé (accueil, « 🤖 Bot du chat »), sinon avec le compte du streamer ; `sender` = pseudo qui a envoyé le message. Le **style des messages** choisi par le streamer (préfixe, `/me`) est appliqué tout seul : n'ajoute pas ton propre « 🤖 ». Un message envoyé en `/me` renvoie `id: null` (pas d'identifiant côté IRC). Le plugin n'a rien à faire pour en profiter. |
+| `hark.output.write(nom, texte)` | | `Promise<true>` | écrit `output/<nom>` (10 000 caractères max). Nom déclaré dans `permissions.output`. |
+| `hark.storage.read(nom, défaut = null)` | | valeur | lit un fichier JSON du dossier de données ; `défaut` si absent ou illisible. |
+| `hark.storage.write(nom, valeur)` | | `undefined` | écrit un fichier JSON (écriture atomique). `nom` = simple nom de fichier, sans chemin. |
+| `hark.broadcast(événement, données)` | chaîne (60 car. max), JSON | `undefined` | envoie un événement SSE à toutes les pages ouvertes du plugin (overlays, onglet du panel). |
+| `hark.http.get(route, fn)` | | `undefined` | déclare `GET /plugins/<id>/api<route>`. |
+| `hark.http.post(route, fn)` | | `undefined` | déclare `POST /plugins/<id>/api<route>` (corps JSON). |
+| `hark.home.set(cartes)` | tableau | `undefined` | cartes de l'accueil (4 max), remplacent les précédentes. |
+| `hark.obs.status()` | | `Promise<{ connected, control, scene, streaming, recording }>` | état d'OBS. `control` = le streamer autorise le pilotage. Permission `obs` (n'importe laquelle). |
+| `hark.obs.scenes()` | | `Promise<{ current, scenes }>` | noms des scènes. Permission `obs: ["scene"]`. |
+| `hark.obs.setScene(nom)` | chaîne | `Promise<{ scene }>` | passe sur la scène. Permission `scene` + pilotage autorisé. |
+| `hark.obs.sources(scène?)` | chaîne | `Promise<{ scene, sources: [{ name, visible }] }>` | sources d'une scène (scène en cours par défaut). Permission `source`. |
+| `hark.obs.setSourceVisible(source, visible, scène?)` | chaîne, `true`/`false`/`"toggle"`, chaîne | `Promise<{ scene, source, visible }>` | affiche / cache une source. Permission `source` + pilotage autorisé. |
+| `hark.obs.audioInputs()` | | `Promise<{ inputs: [{ name, muted }] }>` | sources audio et leur état. Permission `audio`. |
+| `hark.obs.setMute(source, coupé)` | chaîne, `true`/`false`/`"toggle"` | `Promise<{ input, muted }>` | coupe / rétablit le son. Permission `audio` + pilotage autorisé. |
+
+Toutes les fonctions qui passent par le cœur (`settings.set`, `twitch.helix`, `chat.send`, `output.write`, `obs.*`)
+renvoient une **promesse** et échouent après **15 s** sans réponse.
+
+### Événements de `hark.on`
+
+| Nom | Argument | Quand |
+|---|---|---|
+| `"twitch:<type>"` | objet `event` brut d'EventSub | à chaque événement Twitch déclaré dans `permissions.events` (§ 7) |
+| `"connected"` | `{ id, login }` | compte Twitch connecté ou reconnecté **après** le démarrage du plugin |
+| `"settings"` | réglages complets | réglages modifiés (panel ou `settings.set`) |
+
+> `connected` n'est **pas** rejoué au démarrage : si le compte est déjà connecté, `hark.twitch.broadcaster`
+> est déjà rempli dans `start`. Pattern conseillé :
+> ```js
+> const init = (b) => { /* … */ };
+> if (hark.twitch.broadcaster) init(hark.twitch.broadcaster);
+> hark.on("connected", init);
+> ```
+
+### Routes HTTP (`hark.http.get/post`)
+
+```js
+hark.http.get("/etat", ({ query }) => ({ json: { ok: true, page: query.page } }));
+hark.http.post("/sauver", async ({ json }) => {
+  if (!json || typeof json.nom !== "string") return { status: 400, text: "nom manquant" };
+  hark.storage.write("nom.json", json.nom);
+  return { json: { ok: true } };
+});
+```
+
+Argument reçu par le gestionnaire :
+
+| Clé | Contenu |
+|---|---|
+| `method` | `"GET"` ou `"POST"` |
+| `path` | la route (`"/etat"`) |
+| `query` | objet des paramètres d'URL (`?page=2` → `{ page: "2" }`, toujours des chaînes) |
+| `body` | corps brut (chaîne, POST seulement, 1 Mo max) |
+| `json` | corps analysé, ou `undefined` si ce n'est pas du JSON valide |
+
+Valeur de retour (objet, ou promesse d'objet) :
+
+| Clé | Effet |
+|---|---|
+| `json` | réponse `application/json` |
+| `html` | réponse `text/html` |
+| `text` | réponse `text/plain` |
+| `status` | code HTTP (défaut 200) |
+| `body` + `contentType` | réponse brute (si aucune des trois premières clés) |
+
+Route inconnue → 404. Exception → 500 (message journalisé). Pas de réponse en 15 s → 504.
+Les routes correspondent **exactement** (pas de paramètres dans le chemin : utilise `query`).
+
+### Cartes de l'accueil (`hark.home.set`)
+
+```js
+hark.home.set([
+  { icon: "💜", label: "Dernier follower", value: "Pseudo", sub: "il y a 5 min", tag: "nouveau", highlight: true },
+]);
+```
+
+| Champ | Max | Rôle |
+|---|---|---|
+| `icon` | 8 | emoji en haut à droite |
+| `label` | 40 | titre (petites capitales) |
+| `value` | 60 | valeur principale (vide → « — ») |
+| `sub` | 80 | ligne secondaire |
+| `tag` | 20 | petite étiquette orange après la valeur |
+| `highlight` | booléen | carte mise en avant (affichée en premier) |
+
+Texte seulement (le HTML est échappé). Les cartes disparaissent quand le plugin est désactivé ou s'arrête :
+appelle `home.set` dans `start`, puis à chaque changement.
+
+### Ce qui est disponible dans le processus
+
+- Modules intégrés de Node (`fs`, `path`, `crypto`, `events`, `url`, `zlib`…), fournis par Deno.
+- `fetch` global, mais seulement vers les sites de `permissions.network` (sinon erreur `NotCapable`).
+- `require` de fichiers **du dossier du plugin** (dont un `node_modules/` embarqué). Rien n'est téléchargé : ni module
+  distant (`https://…`), ni paquet `npm:`.
+- `fs` en **lecture** : dossier du plugin + dossier de données ; en **écriture** : dossier de données seulement.
+- `console.log` / `console.error` fonctionnent aussi : leur sortie va dans `server.log`, préfixée `[<id>]`.
+- Variables d'environnement : seulement `HARK_PLUGIN` (= id) et `SystemRoot`.
+
+**Interdit** (refusé par Deno, erreur `NotCapable`) : lire/écrire ailleurs, lancer un programme (`child_process`),
+charger des modules natifs (FFI, `.node`), lire les autres variables d'environnement, contacter un site non déclaré ou le
+serveur de Hark! (même par `127.0.0.1`), accéder à `tokens.json`, `bot.json`, `config.json` ou aux autres plugins. Une action non
+autorisée est refusée tout de suite, sans question posée.
+
+---
+
+## 7. Événements Twitch
+
+Le cœur s'abonne via EventSub (WebSocket) **uniquement** aux types demandés par au moins un plugin actif.
+Le plugin reçoit l'objet `event` **brut** de Twitch (voir la doc officielle « EventSub Subscription Types »).
+
+| Type (`permissions.events`) | `hark.on(…)` | Version | Champs utiles (extrait) |
+|---|---|---|---|
+| `channel.follow` | `twitch:channel.follow` | 2 | `user_id`, `user_login`, `user_name`, `followed_at` |
+| `channel.subscribe` | `twitch:channel.subscribe` | 1 | `user_name`, `tier` (`"1000"`, `"2000"`, `"3000"`), `is_gift` |
+| `channel.subscription.message` | `twitch:channel.subscription.message` | 1 | `user_name`, `tier`, `cumulative_months`, `streak_months`, `message.text` |
+| `channel.subscription.gift` | `twitch:channel.subscription.gift` | 1 | `user_name` (null si anonyme), `is_anonymous`, `total`, `tier`, `cumulative_total` |
+| `channel.cheer` | `twitch:channel.cheer` | 1 | `user_name`, `is_anonymous`, `bits`, `message` |
+| `channel.raid` | `twitch:channel.raid` | 1 | `from_broadcaster_user_name`, `viewers` |
+| `channel.channel_points_custom_reward_redemption.add` | `twitch:channel.channel_points_custom_reward_redemption.add` | 1 | `user_name`, `user_input`, `reward.title`, `reward.cost` |
+| `channel.chat.message` | `twitch:channel.chat.message` | 1 | `message_id`, `chatter_user_id`, `chatter_user_login`, `chatter_user_name`, `message.text`, `message.fragments`, `badges`, `color`, `reply` |
+| `stream.online` | `twitch:stream.online` | 1 | `type`, `started_at` |
+| `stream.offline` | `twitch:stream.offline` | 1 | (identité de la chaîne) |
+
+Particularités :
+
+- Pour le **raid**, seuls les raids **reçus** par la chaîne sont transmis.
+- Pour **`channel.chat.message`**, les messages envoyés par Hark! lui-même (`hark.chat.send`, avec le compte du streamer ou le bot, quel que soit
+  le plugin) **ne sont pas** renvoyés aux plugins : pas de boucle infinie possible. Les messages tapés à la
+  main par le streamer, eux, arrivent normalement.
+- Pas d'événement tant que le compte Twitch n'est pas connecté.
+- **Événements de test** : l'accueil (« Tester les overlays ») envoie aux plugins de faux événements de la même forme, avec
+  **`_test: true`**. Pour eux, un plugin doit montrer ce qu'il montrerait (overlay, compteur, action OBS locale…) mais
+  **ne jamais agir hors de Hark!** : pas de `hark.chat.send`, pas d'appel Helix qui modifie quelque chose. Un faux
+  événement Twitch (follow, sub, bits…) ne doit rien enregistrer pour de bon (il ne devient pas « dernier follower »).
+  Un **message du chat** de test, lui, est le streamer qui essaie une commande : traite-le comme venant du streamer
+  (droits de modérateur), et laisse la commande agir dans Hark! (compteur, file d'attente…), sans écrire dans le chat.
+  Les identifiants y commencent par `test-`.
+  Exemple : `if (e._test) return hark.log("Test : message non envoyé :", texte);`
+
+---
+
+## 8. Pages : overlays et onglets du panel
+
+Tout fichier de `public/` est servi à :
+
+```
+http://<id>.localhost:<port>/plugins/<id>/<chemin dans public/>
+```
+
+`/plugins/<id>/` sans fichier → `index.html`. Types servis : `.html .css .js .json .png .jpg .jpeg .gif .webp
+.svg .ico .woff2 .woff .ttf .mp3 .ogg .wav .m4a .webm .mp4` (le reste → 404). Pas de cache (`no-store`) :
+un simple F5 recharge tes modifications.
+
+### Overlays (sources OBS)
+
+- Déclarés dans `sources` : l'utilisateur copie l'adresse depuis l'accueil (onglet « 🎬 Sources OBS »)
+  et crée une source « Navigateur » à la taille indiquée.
+- Fond transparent : ne mets pas de couleur de fond sur `html`/`body`.
+- Utilise `Hark.on("settings", …)` pour appliquer les réglages **en direct**, et `Hark.on("<événement>", …)`
+  pour les données envoyées par `hark.broadcast`.
+- Ajoute une sécurité (rafraîchissement périodique par `Hark.api`) si l'affichage doit rester exact même
+  après une coupure du flux SSE.
+- Plugin désactivé → la page renvoie une page **vide** (200), pour ne pas afficher d'erreur dans OBS.
+- Paramètres d'URL libres : à toi de les lire (`new URLSearchParams(location.search)`), par exemple
+  `?theme=…`, `?label=…`. Documente-les dans ton README.
+
+### Onglets du panel
+
+- Déclarés dans `panel` : chaque onglet affiche ta page dans une `<iframe>` du panel (`/panel`),
+  sur l'origine du plugin.
+- Utilise `/core/forms.css` pour avoir l'aspect du panel, et `HarkForms.mount` (§ 10) pour construire le
+  formulaire de réglages avec enregistrement automatique.
+
+### Convention d'aperçu (`?preview=1`)
+
+Un onglet peut contenir des aperçus de ses overlays : `<iframe src="overlay.html?preview=1">`.
+`HarkForms` leur envoie chaque modification **avant** l'enregistrement, par `postMessage` :
+
+```js
+// Dans overlay.js
+const params = new URLSearchParams(location.search);
+if (params.get("preview") === "1") {
+  window.addEventListener("message", (e) => {
+    if (e.source === window.parent && e.data && e.data.type === "settings") apply(e.data.settings);
+  });
+  Hark.settings().then((r) => apply(r.settings));
+} else {
+  Hark.on("settings", apply); // reçoit aussi les réglages au chargement
+}
+```
+
+### Styles fournis par `/core/forms.css`
+
+Variables CSS : `--bg --panel --panel-2 --line --text --muted --accent --accent-2 --ok --err`.
+Classes principales : `.hark-page` (formulaire à gauche, aperçus à droite), `.hark-status` (+ `.ok`, `.err`),
+`fieldset`/`legend`, `details.hark-group` (menu déroulant, § 10), `.row` (+ `.wide`), `.help`, `.btn` (+ `.icon`), `.buttons`, `.reset`, `.previews`,
+`.preview` (avec un `h2`), `.preview-help`, `.stage` (zone d'aperçu, contient l'iframe), `.range`, `.color`,
+`.media-field`. Exemple de squelette : `plugins/badges-twitch/public/panel.html`.
+
+---
+
+## 9. Client des pages : `/core/client.js` (objet `Hark`)
+
+```html
+<script src="/core/client.js"></script>
+```
+
+Détecte tout seul l'id du plugin d'après l'adresse (`/plugins/<id>/…`).
+
+| Membre | Retour | Description |
+|---|---|---|
+| `Hark.id` | chaîne | id du plugin |
+| `Hark.base` | chaîne | `"/plugins/<id>"` |
+| `Hark.settings()` | `Promise<{ settings, defaults }>` | réglages actuels et valeurs par défaut du manifeste |
+| `Hark.saveSettings(partiel)` | `Promise<réglages>` | enregistre (seules les clés données changent) ; overlays et code prévenus aussitôt |
+| `Hark.on("settings", fn)` | | `fn(réglages)` au chargement, puis à chaque modification |
+| `Hark.on("<événement>", fn)` | | `fn(données)` pour chaque `hark.broadcast("<événement>", données)` |
+| `Hark.api("route")` | `Promise<json\|texte>` | `GET /plugins/<id>/api/route` |
+| `Hark.api("route", données)` | `Promise<json\|texte>` | `POST` JSON vers `/plugins/<id>/api/route` |
+| `Hark.media.list()` | `Promise<string[]>` | adresses des médias du plugin (`/plugins/<id>/media/<fichier>`) |
+| `Hark.media.upload(fichier)` | `Promise<{ url, name }>` | envoie un `File` (input type=file) dans `media/` |
+
+Les promesses échouent avec le texte de l'erreur du serveur si le code HTTP n'est pas 2xx.
+Le flux SSE se reconnecte tout seul (3 s). Toutes les pages ouvertes d'un même plugin **partagent une seule connexion**
+(relais `/core/events-worker.js`) : le navigateur et OBS n'ouvrent que 6 connexions à la fois vers une même adresse,
+et un plugin peut ainsi avoir autant de sources OBS que nécessaire. N'ouvre donc pas d'`EventSource` toi-même : passe
+par `Hark.on`. Si le relais ne répond pas (navigateur sans `SharedWorker`…), chaque page se connecte directement.
+
+---
+
+## 10. Formulaires : `/core/forms.js` (objet `HarkForms`)
+
+```html
+<link rel="stylesheet" href="/core/forms.css">
+<div class="hark-page">
+  <div><span class="hark-status" id="status"></span><form id="form"></form></div>
+  <div class="previews">
+    <section class="preview"><h2>Aperçu</h2>
+      <div class="stage"><iframe src="overlay.html?preview=1" style="height:200px"></iframe></div>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script src="panel.js"></script>
+```
+
+```js
+const api = await HarkForms.mount({
+  form: document.getElementById("form"),
+  status: document.getElementById("status"),
+  previews: () => document.querySelectorAll(".stage iframe"),
+  schema: [
+    { legend: "Texte", fields: [
+      { key: "texte", label: "Texte", type: "text", placeholder: "Bonjour" },
+      { key: "taille", label: "Taille (px)", type: "range", min: 10, max: 120 },
+      { key: "visible", label: "Afficher", type: "checkbox" },
+      { key: "couleur", label: "Couleur", type: "color", showIf: (s) => s.visible },
+    ]},
+    { legend: "Test", fields: [], footer: (api) => HarkForms.el("div", { class: "buttons" }, [
+      Object.assign(HarkForms.el("button", { type: "button", class: "btn", text: "Tester" }),
+        { onclick: () => Hark.api("test", {}).then(() => api.setStatus("Test envoyé", "ok")) }),
+    ])},
+  ],
+});
+```
+
+Options de `mount` :
+
+| Option | Rôle |
+|---|---|
+| `form` | élément `<form>` à remplir (obligatoire) |
+| `schema` | tableau de groupes `{ legend, fields, footer?, collapsible?, open? }` (obligatoire) |
+| `collapsible` | `true` : chaque groupe devient un menu déroulant (voir ci-dessous) |
+| `status` | élément où afficher « ✓ Enregistré et appliqué dans OBS » / erreurs |
+| `previews` | iframes d'aperçu (tableau ou fonction qui les renvoie), reçoivent `postMessage` |
+| `settings`, `defaults` | valeurs de départ (sinon chargées par `Hark.settings()`) |
+| `save` | fonction d'enregistrement (défaut `Hark.saveSettings`) ; utile pour n'enregistrer qu'une partie |
+| `media` | objet `{ list, upload }` (défaut `Hark.media`) |
+| `onChange(réglages, clé)` | appelé à chaque modification ; renvoyer `true` reconstruit le formulaire (si tu as modifié d'autres clés, par ex. un thème qui applique un préréglage) |
+| `reset` | `false` pour masquer le bouton « Réinitialiser cette page » |
+
+Champs (`fields[]`) :
+
+| `type` | Valeur | Options spécifiques |
+|---|---|---|
+| `text` | chaîne | `placeholder` |
+| `textarea` | chaîne | `placeholder` |
+| `number` | nombre | `min`, `max`, `step` |
+| `range` | nombre | `min`, `max`, `step` (curseur + champ numérique) |
+| `color` | `#rrggbb` | (sélecteur + champ texte) |
+| `checkbox` | booléen | |
+| `select` | chaîne | `options: [[valeur, texte], …]` |
+| `font` | chaîne | liste de polices suggérées |
+| `media` | chaîne (URL) | `accept` (ex. `"image/*,video/*"`) ; bouton 📁 d'envoi (autorisation `media`) et ✕ |
+| `info` | — | `help` : texte d'aide seul |
+
+Options communes : `key` (clé du réglage), `label`, `help`, `wide` (pleine largeur), `showIf: (réglages) => booléen`.
+
+Enregistrement automatique 350 ms après la dernière modification. `mount` renvoie
+`{ settings, setStatus(texte, "ok"|"err"), save(), rebuild(), pushPreviews(), el }`.
+`HarkForms.el(tag, attributs, enfants)` crée un élément (`text` = textContent).
+
+### Menus déroulants
+
+Pour ne pas surcharger une page de réglages, les groupes peuvent se replier :
+
+- `collapsible: true` dans `mount` : tous les groupes deviennent des menus déroulants, **fermés** par défaut.
+- Dans un groupe : `open: true` pour qu'il soit ouvert au départ, `collapsible: true` / `false` pour
+  décider groupe par groupe (prioritaire sur l'option de `mount`).
+- Le navigateur retient quels menus l'utilisateur a ouverts ou fermés, page par page.
+- Dès que la page a au moins deux menus, des boutons « Tout ouvrir » / « Tout fermer » apparaissent en haut.
+
+```js
+HarkForms.mount({
+  form, status,
+  collapsible: true,
+  schema: [
+    { legend: "Général", open: true, fields: [/* … */] },
+    { legend: "Style", fields: [/* … */] },             // replié
+    { legend: "Avancé", collapsible: false, fields: [] }, // toujours affiché
+  ],
+});
+```
+
+Page construite à la main : `HarkForms.group(titre, enfants, { open })` renvoie le même menu déroulant
+(un `<details class="hark-group">`), et `HarkForms.groupTools(conteneur)` les boutons « Tout ouvrir / Tout fermer ».
+Exemple : `plugins/commandes/public/panel.js`.
+
+#### Style des menus déroulants
+
+Le style est fourni par `/core/forms.css` : un menu a le même aspect qu'un `fieldset` du panel. Structure produite :
+
+```html
+<div class="hark-group-tools">            <!-- « Tout ouvrir / Tout fermer », dès deux menus -->
+  <button type="button">Tout ouvrir</button>
+  <button type="button">Tout fermer</button>
+</div>
+<details class="hark-group" data-group="Style" open>
+  <summary>Style</summary>                <!-- titre cliquable, précédé d'une flèche -->
+  <div class="hark-group-body">…champs…</div>
+</details>
+```
+
+| Sélecteur | Rôle |
+|---|---|
+| `details.hark-group` | cadre du menu (bordure `--line`, fond `--panel`, coins arrondis) |
+| `details.hark-group > summary` | titre (gras, couleur `--accent-2`), fond `--panel-2` au survol |
+| `details.hark-group > summary::before` | flèche, tournée de 90° quand le menu est ouvert |
+| `details.hark-group[open]` | menu ouvert (trait sous le titre) |
+| `.hark-group-body` | contenu du menu (marges intérieures) |
+| `.hark-group-tools` | barre « Tout ouvrir / Tout fermer », alignée à droite |
+| `[data-group="Titre"]` | cible un menu précis (la valeur est son titre) |
+
+Pour personnaliser, ajoute tes règles dans la feuille CSS de ta page, chargée **après** `/core/forms.css` :
+
+```css
+/* Menus plus compacts, titre en blanc */
+details.hark-group > summary { padding: 8px 12px; color: var(--text); }
+.hark-group-body { padding: 6px 12px 12px; }
+
+/* Un menu mis en avant */
+details.hark-group[data-group="Avancé"] { border-color: var(--accent); }
+
+/* Pas de barre « Tout ouvrir / Tout fermer » */
+.hark-group-tools { display: none; }
+```
+
+Garde les variables CSS du panel (`--panel`, `--line`, `--accent`…) pour rester assorti au reste de Hark!.
+
+---
+
+## 11. Adresses HTTP (endpoints)
+
+Toutes sur `http://<id>.localhost:<port>`, préfixe `/plugins/<id>` :
+
+| Méthode | Chemin | Rôle | Remarques |
+|---|---|---|---|
+| GET | `/plugins/<id>/<fichier>` | fichiers de `public/` | `index.html` par défaut |
+| GET | `/plugins/<id>/settings` | `{ settings, defaults }` | |
+| POST | `/plugins/<id>/settings` | enregistre (partiel) → réglages complets | `Content-Type: application/json` obligatoire (sinon 415) |
+| GET | `/plugins/<id>/events` | flux SSE | 1er message : `event: settings`. Puis tes `hark.broadcast`. Ping toutes les 25 s. CORS `*` (lisible depuis un fichier local). |
+| GET/POST | `/plugins/<id>/api/<route>` | tes routes `hark.http` | POST : JSON obligatoire (415), 1 Mo max. 503 si le plugin démarre, 504 s'il ne répond pas en 15 s. |
+| GET | `/plugins/<id>/media` | liste des médias (tableau d'URL) | autorisation `media` (sinon 403) |
+| POST | `/plugins/<id>/media` | envoi d'un fichier | corps brut `application/octet-stream`, nom dans l'en-tête `X-Filename` (encodé URI). 100 Mo max. → `{ url, name }`. Suffixe `-1`, `-2`… si le nom existe. |
+| GET | `/plugins/<id>/media/<fichier>` | fichier média | servi « en bac à sable » : un SVG ne peut exécuter aucun script |
+
+Types de médias acceptés : `.png .jpg .jpeg .gif .webp .svg .webm .mp4 .mp3 .ogg .wav .m4a`.
+
+Outils communs (sur toutes les origines) : `GET /core/client.js`, `/core/forms.js`, `/core/forms.css`.
+
+Plugin désactivé : `settings`, `events` et `api/*` → **503** ; les pages → page vide (200).
+
+**Lecture depuis une autre origine (CORS)** : les réponses ne sont lisibles que par les pages de Hark! elles-mêmes
+(`http://localhost:<port>` et `http://<plugin>.localhost:<port>`), jamais par un site web ouvert dans le navigateur.
+Seul le flux `/plugins/<id>/events` reste lisible par tous (page ouverte en « Fichier local » dans OBS) : n'y diffuse
+rien de privé. Un statut HTTP invalide renvoyé par une route (hors 200-599) devient 200.
+
+**Non accessibles aux plugins** : toutes les adresses du cœur (`/`, `/panel`, `/api/plugins…`, `/api/status`,
+`/auth`…). Depuis l'origine d'un plugin, elles redirigent vers `http://localhost:<port>`, et leurs actions
+(POST) exigent l'origine du cœur.
+
+---
+
+## 12. Réseau, origines et sécurité
+
+### Origines
+
+| Qui | Origine |
+|---|---|
+| Cœur (accueil, panel) | `http://localhost:<port>` |
+| Plugin `<id>` | `http://<id>.localhost:<port>` |
+
+- `*.localhost` est résolu vers la machine locale par Chrome et par le navigateur d'OBS (CEF).
+  **Windows et les outils en ligne de commande ne le résolvent pas toujours** : pour tester, appelle `127.0.0.1` avec
+  l'en-tête `Host: <id>.localhost:<port>`.
+- Une requête vers `/plugins/<autre-id>/…` sur ton origine est **redirigée** vers l'origine de l'autre plugin.
+  Ta page ne peut donc pas lire ses réponses (politique de même origine).
+- Toute requête non-GET qui porte une en-tête `Origin` différente de l'origine du plugin est refusée (**403**).
+  Les requêtes sans `Origin` (OBS, outils locaux) passent.
+- Seuls les noms d'hôte `localhost`, `127.0.0.1`, `[::1]` et `<id>.localhost` sont acceptés
+  (protection contre le « DNS rebinding »). Le serveur n'écoute que sur la machine locale.
+
+### Réseau sortant
+
+- **Code serveur** (`main.js`) : **aucun réseau** par défaut, ni Internet ni le serveur local. Seuls les sites déclarés
+  dans `permissions.network` répondent, en HTTPS. Pour l'API Twitch, passe **obligatoirement** par `hark.twitch.helix` :
+  tu n'as pas le jeton.
+- **Pages** : comme toute page web, elles peuvent charger des ressources externes (Google Fonts, CDN,
+  images d'emotes… ; le plugin Chat y charge les emotes 7TV / BTTV / FFZ). Évite les dépendances externes pour ce qui doit marcher hors ligne.
+
+### Isolation (rappel)
+
+| Ressource | Accès du plugin |
+|---|---|
+| son dossier (`plugins/<id>`) | lecture |
+| son dossier de données | lecture + écriture |
+| autres fichiers (Hark!, autres plugins, jetons, système) | **aucun** |
+| programmes externes, modules natifs, variables d'environnement | **aucun** |
+| réseau (Internet, serveur local) | **aucun**, sauf les sites de `permissions.network` en HTTPS |
+| mémoire | 256 Mo de tas V8 (`--max-old-space-size=256`) |
+| Twitch | seulement via les autorisations déclarées et acceptées |
+
+Bonnes pratiques :
+
+- N'insère jamais de texte venant du chat ou de Twitch avec `innerHTML` sans l'échapper (`textContent`).
+- Valide le JSON reçu dans tes routes POST.
+- Limite la fréquence de `chat.send` (Twitch peut refuser ou limiter le compte).
+- Garde les fichiers `storage` petits ; écris par lots plutôt qu'à chaque événement si le volume est grand.
+
+---
+
+## 13. Cycle de vie, plantages, mises à jour
+
+États visibles sur l'accueil :
+
+| État | Signification |
+|---|---|
+| `starting` « Démarrage… » | processus lancé, `start` en cours |
+| `active` « Actif » | `start` terminé (ou plugin sans `main`) |
+| `disabled` « Désactivé » | arrêté par l'utilisateur ; réglages et données gardés |
+| `pending` « En attente de ton accord » | nouveau plugin, ou autorisations modifiées |
+| `error` « Arrêté (erreur) » | trop de plantages |
+| `invalid` « Invalide » | `plugin.json` absent ou incorrect |
+
+- **Plantage** (exception non attrapée, sortie du processus) : relance après **2 s**. Après **3 plantages en
+  1 minute**, le plugin passe en `error` jusqu'à ce que l'utilisateur le réactive.
+- Les **promesses rejetées non gérées** sont journalisées mais ne tuent pas le processus.
+- **Mise à jour** (.zip d'un plugin déjà installé) : l'ancien code est remplacé, le dossier de données est gardé.
+  Prévois la migration de tes propres fichiers `storage` (par ex. un champ `version`).
+- **Nouveaux réglages** dans une mise à jour : ils prennent automatiquement leur valeur par défaut.
+- **Fermeture de Hark!** (OBS fermé) : `stop()` est appelé sur chaque plugin.
+- Un plugin officiel désinstallé se réinstalle depuis l'accueil (« Fournis avec Hark!, pas installés »).
+
+---
+
+## 14. Limites (tableau récapitulatif)
+
+| Élément | Limite |
+|---|---|
+| id | 2 à 40 car., `[a-z0-9-]`, commence par une lettre ou un chiffre |
+| onglets du panel / sources | 6 / 12 |
+| cartes de l'accueil | 4 (icon 8, label 40, value 60, sub 80, tag 20 car.) |
+| réglage chaîne / tableau | 20 000 car. / 200 000 car. de JSON |
+| message de chat | 500 car. |
+| fichier output | 10 000 car., nom `^[\w.-]{1,60}\.txt$` |
+| nom d'événement `broadcast` | 60 car. |
+| ligne de journal | 2 000 car. |
+| corps POST d'une route `api` | 1 Mo |
+| fichier média envoyé | 100 Mo |
+| .zip d'un plugin | 100 Mo |
+| délai RPC (helix, chat, output, settings) / réponse HTTP | 15 s / 15 s |
+| mémoire du processus | 256 Mo (tas V8) |
+| sites de `permissions.network` | 10, HTTPS (port 443) uniquement |
+| arrêt (`stop`) | 3 s |
+| relance après plantage | 2 s ; arrêt définitif après 3 plantages / minute |
+
+---
+
+## 15. Distribution (.zip)
+
+- Zippe le dossier du plugin : `plugin.json` à la **racine** du .zip, ou dans **un unique** dossier principal.
+- N'inclus **pas** de données personnelles (`settings.json`, fichiers `storage`, médias de l'utilisateur) :
+  elles vivent dans le dossier de données, pas dans le dossier du plugin.
+- Installation : accueil → onglet « 🧩 Plugins » → « 📦 Installer un plugin (.zip) ». L'utilisateur voit
+  les autorisations et confirme. Une installation non confirmée est annulée après 15 minutes.
+- Installation manuelle : copier le dossier dans `plugins/`, puis « 🔍 Rechercher dans le dossier plugins ».
+- Numérote tes versions (`version`) : l'accueil l'affiche et l'utilise pour « Mettre à jour ».
+
+---
+
+## 16. Débogage
+
+1. Dépose le dossier dans `plugins/`, clique « Rechercher dans le dossier plugins », accepte les autorisations.
+2. **Pages** : F5 suffit (pas de cache). Ouvre-les dans Chrome : `http://<id>.localhost:3000/plugins/<id>/…`,
+   avec les outils de développement (F12).
+3. **main.js / plugin.json** : désactive puis réactive le plugin sur l'accueil (ou « Rechercher dans le dossier
+   plugins » si `plugin.json` a changé).
+4. **Journal** : `server.log` dans le dossier de données de Hark! (`hark.log`, `console.*`, erreurs, plantages).
+5. **Appels en ligne de commande** (le nom `*.localhost` n'est pas résolu hors navigateur) :
+   ```
+   curl -H "Host: mon-plugin.localhost:3000" http://127.0.0.1:3000/plugins/mon-plugin/api/etat
+   ```
+6. **Faux événements** : expose une route de test (`hark.http.post("/test", …)`) qui appelle ton propre
+   gestionnaire avec un objet imitant l'événement EventSub.
+
+---
+
+## 17. Exemple complet minimal
+
+Un compteur de follows de la session, affiché en overlay, avec un réglage de texte et un bouton de remise à zéro.
+
+**`plugins/compteur-follows/plugin.json`**
+
+```json
+{
+  "id": "compteur-follows",
+  "name": "Compteur de follows",
+  "version": "1.0.0",
+  "author": "Moi",
+  "icon": "📈",
+  "description": "Compte les follows depuis le début du live.",
+  "main": "main.js",
+  "permissions": { "events": ["channel.follow", "stream.online"] },
+  "panel": [{ "id": "reglages", "label": "Compteur", "page": "panel.html" }],
+  "sources": [{ "label": "Compteur de follows", "icon": "📈", "page": "overlay.html", "width": 400, "height": 100 }],
+  "settings": { "texte": "Follows du live", "couleur": "#bf94ff", "taille": 36 }
+}
+```
+
+**`plugins/compteur-follows/main.js`**
+
+```js
+module.exports = {
+  start(hark) {
+    let count = hark.storage.read("compteur.json", 0);
+
+    const publish = () => {
+      hark.storage.write("compteur.json", count);
+      hark.broadcast("count", { count });
+      hark.home.set([{ icon: "📈", label: "Follows du live", value: String(count), highlight: count > 0 }]);
+    };
+
+    hark.on("twitch:channel.follow", (e) => {
+      count++;
+      hark.log("Nouveau follow :", e.user_name);
+      publish();
+    });
+    hark.on("twitch:stream.online", () => { count = 0; publish(); });
+
+    hark.http.get("/count", () => ({ json: { count } }));
+    hark.http.post("/reset", () => { count = 0; publish(); return { json: { count } }; });
+
+    publish();
+  },
+};
+```
+
+**`plugins/compteur-follows/public/overlay.html`**
+
+```html
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><title>Compteur</title>
+<style>
+  body { margin: 0; font: 700 var(--size, 36px) "Segoe UI", sans-serif; color: var(--color, #bf94ff); }
+</style></head>
+<body><span id="label"></span> : <span id="count">0</span>
+<script src="/core/client.js"></script>
+<script>
+  const apply = (s) => {
+    document.getElementById("label").textContent = s.texte;
+    document.body.style.setProperty("--color", s.couleur);
+    document.body.style.setProperty("--size", s.taille + "px");
+  };
+  const show = (d) => { document.getElementById("count").textContent = d.count; };
+  if (new URLSearchParams(location.search).get("preview") === "1") {
+    addEventListener("message", (e) => { if (e.source === parent && e.data?.type === "settings") apply(e.data.settings); });
+    Hark.settings().then((r) => apply(r.settings));
+  } else {
+    Hark.on("settings", apply);
+  }
+  Hark.on("count", show);
+  Hark.api("count").then(show);
+</script>
+</body></html>
+```
+
+**`plugins/compteur-follows/public/panel.html`**
+
+```html
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="UTF-8"><title>Compteur — réglages</title>
+<link rel="stylesheet" href="/core/forms.css"></head>
+<body>
+<div class="hark-page">
+  <div><span class="hark-status" id="status"></span><form id="form"></form></div>
+  <div class="previews"><section class="preview"><h2>Aperçu</h2>
+    <div class="stage"><iframe src="overlay.html?preview=1" style="height:100px"></iframe></div></section></div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script>
+  HarkForms.mount({
+    form: document.getElementById("form"),
+    status: document.getElementById("status"),
+    previews: () => document.querySelectorAll(".stage iframe"),
+    schema: [{
+      legend: "Affichage",
+      fields: [
+        { key: "texte", label: "Texte", type: "text" },
+        { key: "couleur", label: "Couleur", type: "color" },
+        { key: "taille", label: "Taille (px)", type: "range", min: 12, max: 120 },
+      ],
+      footer: (api) => {
+        const b = HarkForms.el("button", { type: "button", class: "btn", text: "Remettre à zéro" });
+        b.onclick = () => Hark.api("reset", {}).then(() => api.setStatus("Compteur remis à zéro", "ok"));
+        return HarkForms.el("div", { class: "buttons" }, [b]);
+      },
+    }],
+  });
+</script>
+</body></html>
+```
+
+---
+
+## 18. Aide-mémoire pour une IA
+
+Règles à respecter pour générer un plugin Hark! valide du premier coup :
+
+1. Dossier `plugins/<id>/` avec `plugin.json` ; `id` = nom du dossier, `[a-z0-9-]`, 2 à 40 caractères.
+2. Déclarer **toutes** les autorisations utilisées (`events`, `helix` au format `"GET /route"` sans `?`,
+   `chat: ["send"]`, `output: ["x.txt"]`, `media: true`, `network: ["api.exemple.com"]`). Ne jamais utiliser `/eventsub`.
+3. Déclarer **tous** les réglages avec leur valeur par défaut **du bon type** dans `settings` ;
+   les clés non déclarées sont supprimées.
+4. `main.js` exporte `{ start(hark), stop() }`. Pas de jeton, pas de `child_process`, écriture seulement
+   dans `hark.dataDir` (ou via `hark.storage`). Pour Twitch : `hark.twitch.helix`, jamais `fetch` direct.
+   Aucun réseau sans `permissions.network` (HTTPS seulement) ; aucun module distant ni paquet `npm:`.
+5. Événements : `hark.on("twitch:<type>", (event) => …)` avec l'objet EventSub brut ; `connected` n'est pas
+   rejoué au démarrage (lire `hark.twitch.broadcaster`).
+6. Pages dans `public/`, adresses **relatives**, scripts `/core/client.js` (+ `/core/forms.js` et
+   `/core/forms.css` pour un onglet de réglages). Overlays à fond transparent.
+7. Réglages en direct : `Hark.on("settings", apply)` dans les overlays ; aperçus `?preview=1` via `postMessage`.
+8. Données serveur → pages : `hark.broadcast("evt", data)` ⇄ `Hark.on("evt", fn)`.
+   Pages → serveur : `Hark.api("route", data)` ⇄ `hark.http.post("/route", ({ json }) => ({ json: … }))`.
+9. Échapper tout texte venant de Twitch dans les pages (`textContent`).
+10. Tout est en français dans l'interface de Hark! : libellés, messages d'état, README.

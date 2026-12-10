@@ -1,0 +1,25 @@
+# Données personnelles : ne jamais publier.
+# (installation portable : elles sont rangées dans server/, à côté de server.js)
+server/*.json
+server/*.json.tmp
+server/server.log
+server/plugins/
+server/media/
+server/sauvegardes/
+server/sauvegarde-avant-*/
+output/
+
+# Notes de travail (gardées en local)
+PLAN.md
+
+# Fabrication
+server/plugins-officiels/
+server/themes-officiels/
+runtime/
+dist/
+node_modules/
+
+# Système
+.DS_Store
+Thumbs.db
+desktop.ini

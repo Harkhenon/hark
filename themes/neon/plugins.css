@@ -1,0 +1,6 @@
+/* Néon — onglets des plugins (pages qui utilisent /core/forms.css) */
+legend, details.hark-group > summary { color: var(--neon-a); }
+fieldset, details.hark-group { border-color: color-mix(in srgb, var(--neon-a) 22%, var(--line)); }
+.btn.primary { background: linear-gradient(135deg, var(--neon-a), var(--neon-b)); border-color: transparent; }
+input:focus, select:focus, textarea:focus { outline-color: var(--neon-a); }
+input[type=range], input[type=checkbox] { accent-color: var(--neon-a); }

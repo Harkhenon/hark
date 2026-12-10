@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Compteurs</title>
+<!-- Réglages : onglet « Compteurs » du panel. ?c=identifiant : un seul compteur. ?preview=1 : fond à damier. -->
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body { font-family: var(--font, "Segoe UI"), system-ui, sans-serif; padding: 8px; }
+  .preview-bg { background: repeating-conic-gradient(#1b1b24 0% 25%, #23232e 0% 50%) 50% / 24px 24px; }
+  #list { display: flex; flex-wrap: wrap; gap: 10px; }
+  .layout-colonne #list { flex-direction: column; align-items: flex-start; }
+  .counter { display: inline-flex; align-items: baseline; gap: .45em; padding: .25em .6em; border-radius: var(--radius, 14px);
+    background: var(--bg, rgba(15,15,20,.7)); font-size: var(--size, 40px); font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,.5); }
+  .label { color: var(--label, #bf94ff); }
+  .value { color: var(--value, #fff); font-variant-numeric: tabular-nums; display: inline-block; }
+  .bump .value { animation: bump .5s cubic-bezier(.3,1.6,.5,1); }
+  @keyframes bump { 40% { transform: scale(1.45); } }
+</style>
+<style id="custom-css"></style>
+</head>
+<body>
+<div id="list"></div>
+<script src="/core/client.js"></script>
+<script>
+// Classes pour le CSS personnalisé : .counter, .counter[data-id="mort"], .label, .value
+(() => {
+  const params = new URLSearchParams(location.search);
+  const ONLY = params.get("c");
+  if (params.get("preview") === "1") document.documentElement.classList.add("preview-bg");
+  const list = document.getElementById("list");
+  let S = {}, counters = [];
+  const last = {};
+
+  function apply(s) {
+    S = s || {};
+    const r = document.documentElement.style;
+    const hex = String(S.bgColor || "#0f0f14").replace("#", "");
+    const rgb = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") : "15,15,20";
+    r.setProperty("--bg", `rgba(${rgb},${(Number(S.bgOpacity) || 0) / 100})`);
+    r.setProperty("--label", S.labelColor || "#bf94ff");
+    r.setProperty("--value", S.valueColor || "#fff");
+    r.setProperty("--size", (Number(S.textSize) || 40) + "px");
+    r.setProperty("--radius", (Number(S.radius) || 0) + "px");
+    r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
+    document.body.className = "layout-" + (S.layout || "ligne");
+    document.getElementById("custom-css").textContent = S.customCss || "";
+    let link = document.getElementById("google-font");
+    if (S.googleFont && S.fontFamily) {
+      if (!link) { link = document.createElement("link"); link.id = "google-font"; link.rel = "stylesheet"; document.head.append(link); }
+      link.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(S.fontFamily).replace(/%20/g, "+") + ":wght@700;800&display=swap";
+    } else if (link) link.remove();
+  }
+
+  function render() {
+    const shown = counters.filter((c) => (ONLY ? c.id === ONLY : c.visible));
+    const ids = new Set(shown.map((c) => c.id));
+    for (const n of [...list.children]) if (!ids.has(n.dataset.id)) n.remove();
+    for (const c of shown) {
+      let n = list.querySelector(`[data-id="${CSS.escape(c.id)}"]`);
+      if (!n) {
+        n = document.createElement("div");
+        n.className = "counter";
+        n.dataset.id = c.id;
+        n.innerHTML = '<span class="label"></span><span class="value"></span>';
+      }
+      list.append(n); // garde l'ordre du panel
+      n.querySelector(".label").textContent = c.label;
+      n.querySelector(".value").textContent = c.value;
+      if (S.bump !== false && last[c.id] != null && last[c.id] !== c.value) { n.classList.remove("bump"); void n.offsetWidth; n.classList.add("bump"); }
+      last[c.id] = c.value;
+    }
+  }
+
+  Hark.on("settings", (s) => { apply(s); render(); });
+  Hark.on("counters", (c) => { counters = c || []; render(); });
+  Hark.settings().then((r) => { apply(r.settings); render(); }).catch(() => {});
+  Hark.api("counters").then((c) => { counters = c; render(); }).catch(() => {});
+  addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.type === "settings") { apply(e.data.settings); render(); } });
+})();
+</script>
+</body>
+</html>

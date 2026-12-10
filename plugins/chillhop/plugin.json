@@ -1,0 +1,70 @@
+{
+  "id": "chillhop",
+  "name": "Chillhop",
+  "version": "1.1.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "icon": "🎧",
+  "description": "Le fond musical Chillhop Music dans ton live : les radios Chillhop jouées dans OBS, le titre et l'artiste en overlay, dans un fichier texte et avec !musique dans le chat.",
+  "main": "main.js",
+  "permissions": {
+    "network": ["stream.chillhop.com"],
+    "events": ["channel.chat.message"],
+    "chat": ["send"],
+    "output": ["chillhop.txt"]
+  },
+  "panel": [
+    { "id": "chillhop", "label": "Chillhop", "page": "panel.html" }
+  ],
+  "sources": [
+    { "label": "Chillhop · Lecteur (son)", "icon": "🎧", "description": "Joue la musique. Coche « Contrôler l'audio via OBS »", "page": "player.html", "width": 400, "height": 80 },
+    { "label": "Chillhop · Titre en cours", "icon": "🎵", "description": "Pochette, titre et artiste du morceau en cours", "page": "now-playing.html", "width": 640, "height": 160 }
+  ],
+  "settings": {
+    "station": 12355,
+    "playing": true,
+    "volume": 50,
+    "fadeSeconds": 2,
+
+    "style": "carte",
+    "accentColor": "#f7a35c",
+    "cardColor": "#14141c",
+    "cardOpacity": 88,
+    "radius": 16,
+    "glow": true,
+    "cardWidth": "auto",
+    "align": "left",
+    "animation": true,
+    "showCover": true,
+    "showLabel": true,
+    "label": "En écoute",
+    "showStation": false,
+    "showProgress": true,
+    "showTime": false,
+    "showEq": true,
+    "showCredit": true,
+    "creditText": "Music provided by Chillhop Music - https://chillhop.com/creatorcred",
+    "marquee": true,
+    "display": "toujours",
+    "popSeconds": 12,
+    "hideWhenPaused": true,
+    "labelColor": "#f7a35c",
+    "labelSize": 13,
+    "titleColor": "#ffffff",
+    "titleSize": 26,
+    "artistColor": "#c9c9d6",
+    "artistSize": 17,
+    "fontFamily": "Segoe UI",
+    "googleFont": false,
+
+    "textFormat": "{artiste} — {titre}",
+    "chatEnabled": true,
+    "chatCommand": "!musique",
+    "chatReply": "🎵 En ce moment : {titre} — {artiste} · Musique : Chillhop Music (chillhop.com)",
+    "chatPausedReply": "🎵 Pas de musique en ce moment.",
+    "chatCooldown": 10,
+
+    "customCss": ""
+  }
+}

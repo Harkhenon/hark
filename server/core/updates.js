@@ -1,0 +1,79 @@
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Avis de mise à jour : au démarrage puis toutes les 12 heures, Hark! demande la dernière version publiée
+// (adresse « harkUpdateUrl » de package.json, au format de l'API des Releases de GitHub). Rien n'est installé :
+// l'accueil indique seulement qu'une version existe et comment la mettre en place (archive portable).
+// Requête anonyme : aucun identifiant, aucune donnée de l'utilisateur. Désactivable depuis l'accueil.
+
+const fs = require("fs");
+
+const EVERY = 12 * 60 * 60 * 1000;
+
+// "v1.2.3" -> [1, 2, 3] ; comparaison numérique (les suffixes « -beta » comptent comme plus anciens).
+function parse(v) {
+  const m = /^v?(\d+)\.(\d+)\.(\d+)(-.+)?$/.exec(String(v || "").trim());
+  return m ? { n: [Number(m[1]), Number(m[2]), Number(m[3])], pre: !!m[4] } : null;
+}
+function newer(a, b) {
+  const x = parse(a), y = parse(b);
+  if (!x || !y) return false;
+  for (let i = 0; i < 3; i++) if (x.n[i] !== y.n[i]) return x.n[i] > y.n[i];
+  return !x.pre && y.pre;
+}
+
+function createUpdateChecker({ file, url, current, log, onChange = () => {} }) {
+  const read = () => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return {}; } };
+  let settings = { enabled: read().enabled !== false };
+  let latest = null; // { version, name, url, publishedAt }
+  let checkedAt = null;
+  let error = null;
+  let timer = null;
+
+  async function check() {
+    if (!url || !settings.enabled) return state();
+    try {
+      const res = await fetch(url, { headers: { "User-Agent": "Hark", Accept: "application/vnd.github+json" }, signal: AbortSignal.timeout(10000) });
+      if (!res.ok) throw new Error("réponse " + res.status);
+      // Liste des versions (/releases, bêtas comprises) ou une seule (/releases/latest) : la plus récente publiée.
+      const body = await res.json();
+      const r = (Array.isArray(body) ? body.find((x) => x && !x.draft) : body) || {};
+      const version = String(r.tag_name || "").replace(/^v/, "");
+      const page = /^https:\/\/github\.com\//.test(r.html_url || "") ? r.html_url : null;
+      latest = parse(version) ? { version, name: String(r.name || "").slice(0, 120), url: page, publishedAt: r.published_at || null } : null;
+      error = null;
+      if (latest && newer(latest.version, current)) log(`Mise à jour disponible : Hark! ${latest.version} (tu as ${current}).`);
+    } catch (err) {
+      error = "Vérification impossible (" + err.message + ")";
+    }
+    checkedAt = new Date().toISOString();
+    onChange(state());
+    return state();
+  }
+
+  function state() {
+    return {
+      configured: !!url, enabled: settings.enabled, current, latest, checkedAt, error,
+      available: !!(latest && newer(latest.version, current)),
+    };
+  }
+
+  function setEnabled(on) {
+    settings.enabled = on === true;
+    fs.writeFileSync(file, JSON.stringify(settings, null, 2));
+    if (settings.enabled) check(); else onChange(state());
+    return state();
+  }
+
+  function start() {
+    clearInterval(timer);
+    if (!url) return;
+    setTimeout(check, 15000).unref?.(); // après le démarrage, sans le ralentir
+    timer = setInterval(check, EVERY);
+    timer.unref?.();
+  }
+
+  return { check, state, setEnabled, start };
+}
+
+module.exports = { createUpdateChecker, newer };

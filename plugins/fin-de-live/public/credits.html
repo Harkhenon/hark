@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Générique de fin</title>
+<!-- Réglages : onglet « Fin de live » du panel. ?preview=1 : données d'exemple. -->
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg, transparent); }
+  body { font-family: var(--font, "Segoe UI"), system-ui, sans-serif; color: var(--text, #fff); text-align: center; }
+  .roll { position: absolute; left: 0; right: 0; top: 100%; padding: 0 5vw; will-change: transform; }
+  .roll.go { animation: roll var(--duration, 30s) linear forwards; }
+  .roll.loop { animation-iteration-count: infinite; }
+  @keyframes roll { to { transform: translateY(calc(-100% - 100vh)); } }
+  h1 { font-size: var(--title, 72px); margin: 0 0 .2em; }
+  .sub { font-size: calc(var(--size, 34px) * 1.1); opacity: .85; margin-bottom: 2.2em; }
+  h2 { font-size: calc(var(--size, 34px) * .8); letter-spacing: .2em; text-transform: uppercase; color: var(--heading, #bf94ff); margin: 2em 0 .6em; }
+  .names { font-size: var(--size, 34px); line-height: 1.55; }
+  .names span { display: block; }
+  .names small { opacity: .7; font-size: .7em; }
+  .stats { display: flex; justify-content: center; flex-wrap: wrap; gap: 1em 2.5em; font-size: var(--size, 34px); }
+  .stats b { display: block; font-size: 1.5em; color: var(--heading, #bf94ff); }
+  .end { height: 30vh; }
+  .roll * { text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+</style>
+<style id="custom-css"></style>
+</head>
+<body>
+<div class="roll" id="roll"></div>
+<script src="/core/client.js"></script>
+<script>
+// Classes pour le CSS personnalisé : .roll, h1, .sub, h2, .names, .stats
+(() => {
+  const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
+  const SAMPLE = {
+    follows: ["Alice", "Bob_42", "Chloé", "DarkKnight"], subs: [{ name: "Emma", months: 12 }, { name: "Félix" }],
+    gifts: [{ name: "Gaspard", count: 5 }], bits: [{ name: "Hugo", amount: 1000 }, { name: "Inès", amount: 250 }],
+    raids: [{ name: "PseudoAmi", viewers: 42 }], redemptions: 17, messages: 834, chatters: ["Alice", "Bob_42", "Chloé", "Jules"], chatterCount: 4, peakViewers: 58,
+  };
+  const roll = document.getElementById("roll");
+  const nf = new Intl.NumberFormat("fr-FR");
+  let S = {}, data = PREVIEW ? SAMPLE : null;
+
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  function section(title, items) {
+    if (!items.length) return [];
+    const box = el("div", "names");
+    for (const [name, extra] of items) { const s = el("span", null, name); if (extra) s.append(" ", el("small", null, extra)); box.append(s); }
+    return [el("h2", null, title), box];
+  }
+
+  function apply(s) {
+    S = s || {};
+    const r = document.documentElement.style;
+    const hex = String(S.bgColor || "#000000").replace("#", "");
+    const rgb = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") : "0,0,0";
+    r.setProperty("--bg", PREVIEW && !(Number(S.bgOpacity) > 0) ? "#14141a" : `rgba(${rgb},${(Number(S.bgOpacity) || 0) / 100})`);
+    r.setProperty("--heading", S.headingColor || "#bf94ff");
+    r.setProperty("--text", S.textColor || "#fff");
+    r.setProperty("--title", (Number(S.titleSize) || 72) + "px");
+    r.setProperty("--size", (Number(S.textSize) || 34) + "px");
+    r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
+    document.getElementById("custom-css").textContent = S.customCss || "";
+    let link = document.getElementById("google-font");
+    if (S.googleFont && S.fontFamily) {
+      if (!link) { link = document.createElement("link"); link.id = "google-font"; link.rel = "stylesheet"; document.head.append(link); }
+      link.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(S.fontFamily).replace(/%20/g, "+") + ":wght@400;700;800&display=swap";
+    } else if (link) link.remove();
+    build();
+  }
+
+  function build() {
+    if (!data) return;
+    const d = data;
+    const parts = [el("h1", null, S.title || ""), el("div", "sub", S.subtitle || "")];
+    if (S.showFollows !== false) parts.push(...section("Nouveaux followers", d.follows.map((n) => [n])));
+    if (S.showSubs !== false) parts.push(...section("Abonnés", d.subs.map((s) => [s.name, s.months > 1 ? s.months + " mois" : ""])));
+    if (S.showGifts !== false) parts.push(...section("Subs offerts", d.gifts.map((g) => [g.name, "× " + (g.count || 1)])));
+    if (S.showBits !== false) parts.push(...section("Bits", [...d.bits].sort((a, b) => b.amount - a.amount).map((b) => [b.name, nf.format(b.amount)])));
+    if (S.showRaids !== false) parts.push(...section("Raids", d.raids.map((r) => [r.name, r.viewers + " viewers"])));
+    if (S.showChatters !== false) parts.push(...section("Dans le chat", d.chatters.map((n) => [n])));
+    if (S.showStats !== false) {
+      const stats = el("div", "stats");
+      const add = (v, label) => { if (v) { const s = el("div"); s.append(el("b", null, nf.format(v)), label); stats.append(s); } };
+      add(d.messages, "messages"); add(d.chatterCount, "viewers dans le chat"); add(d.peakViewers, "spectateurs au plus haut"); add(d.redemptions, "récompenses");
+      if (stats.children.length) parts.push(el("h2", null, "En chiffres"), stats);
+    }
+    parts.push(el("div", "end"));
+    roll.replaceChildren(...parts);
+    start();
+  }
+
+  function start() {
+    // Vitesse en pixels par seconde : la durée dépend de la longueur du générique.
+    const distance = roll.offsetHeight + innerHeight;
+    roll.style.setProperty("--duration", Math.max(5, distance / Math.max(10, Number(S.speed) || 60)) + "s");
+    roll.classList.remove("go");
+    void roll.offsetWidth;
+    roll.classList.toggle("loop", S.loop !== false);
+    roll.classList.add("go");
+  }
+
+  Hark.on("settings", apply);
+  Hark.on("recap", (d) => { if (!PREVIEW) { data = d; if (!roll.children.length) build(); } });
+  Hark.on("restart", (d) => { if (!PREVIEW) { data = d; build(); } });
+  Hark.settings().then((r) => apply(r.settings)).catch(() => {});
+  if (!PREVIEW) Hark.api("recap").then((d) => { data = d; build(); }).catch(() => {});
+  addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.type === "settings") apply(e.data.settings); });
+})();
+</script>
+</body>
+</html>

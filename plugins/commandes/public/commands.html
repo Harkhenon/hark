@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Commandes — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <form id="form-commands"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>Essayer une commande (rien n'est envoyé dans le chat)</span></h2>
+      <div class="try-box">
+        <div class="try-row">
+          <input type="text" id="try-input" placeholder="!followage   ou   !so @pseudo" spellcheck="false">
+          <button type="button" class="btn primary" id="try-btn">Essayer</button>
+        </div>
+        <div class="try-result" id="try-result">La réponse s'affichera ici, calculée comme si tu tapais la commande.</div>
+      </div>
+      <h2><span>Variables utilisables dans les réponses</span></h2>
+      <p class="vars">
+        <code>{user}</code> pseudo de qui tape la commande ·
+        <code>{touser}</code> pseudo cité (<code>!so @pseudo</code>), sinon l'auteur ·
+        <code>{args}</code> tout ce qui suit la commande · <code>{1}</code> <code>{2}</code>… chaque mot ·
+        <code>{count}</code> compteur d'utilisations ·
+        <code>{random:1-100}</code> nombre au hasard ·
+        <code>{uptime}</code> durée du live · <code>{game}</code> jeu en cours · <code>{title}</code> titre du live ·
+        <code>{followage}</code> depuis quand l'auteur suit la chaîne ·
+        <code>{togame}</code> dernier jeu de la chaîne citée (pour <code>!so</code>) · <code>{touserlogin}</code> identifiant de la chaîne citée ·
+        <code>{channel}</code> ta chaîne · <code>{commands}</code> liste des commandes ouvertes à tous
+      </p>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

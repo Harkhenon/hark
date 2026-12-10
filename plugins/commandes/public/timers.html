@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Messages auto — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <form id="form-timers"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>Prochains messages</span></h2>
+      <div class="try-box" id="timer-status">Chargement…</div>
+      <p class="preview-help">
+        Un message part quand son intervalle est écoulé <b>et</b> que le chat a eu assez de messages depuis son dernier passage.
+        Deux messages automatiques sont toujours séparés par l'écart minimum. Par défaut, rien n'est envoyé hors live.
+        Les variables des commandes fonctionnent aussi (<code>{commands}</code>, <code>{game}</code>, <code>{uptime}</code>, <code>{count}</code>…).
+      </p>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

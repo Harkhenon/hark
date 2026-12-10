@@ -1,0 +1,37 @@
+/* Néon — accueil */
+.neon-hero {
+  display: flex; align-items: center; gap: 28px; flex-wrap: wrap;
+  margin-bottom: 30px; padding: 26px 28px;
+  border: 1px solid var(--line); border-radius: 20px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--neon-a) 14%, var(--card)), var(--card) 55%);
+  box-shadow: 0 0 40px color-mix(in srgb, var(--neon-a) 18%, transparent);
+}
+.neon-hero .logo {
+  background: linear-gradient(90deg, var(--neon-a), var(--neon-b));
+  -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 0 14px color-mix(in srgb, var(--neon-a) 55%, transparent));
+}
+.neon-hero .logo span { color: var(--neon-b); -webkit-text-fill-color: var(--neon-b); }
+.neon-mark { width: 74px; height: 74px; flex: none; filter: drop-shadow(0 0 12px var(--neon-a)); }
+.neon-hero .actions { margin-left: auto; }
+
+.btn.primary { background: linear-gradient(135deg, var(--neon-a), var(--neon-b)); box-shadow: 0 0 22px color-mix(in srgb, var(--neon-a) 45%, transparent); }
+.card, .url, .plugin, .theme, .panel-card { transition: box-shadow .2s, border-color .2s; }
+.card:hover, .url:hover, .plugin:hover, .theme:hover, .panel-card:hover { border-color: color-mix(in srgb, var(--neon-a) 50%, var(--line)); box-shadow: 0 0 18px color-mix(in srgb, var(--neon-a) 18%, transparent); }
+
+/* Fond : grille en perspective (templates/background.html) */
+.neon-grid {
+  position: absolute; left: -50%; right: -50%; bottom: -10%; height: 55%;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--neon-a) 30%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--neon-b) 25%, transparent) 1px, transparent 1px);
+  background-size: 60px 60px;
+  transform: perspective(500px) rotateX(62deg);
+  mask-image: linear-gradient(to top, #000 10%, transparent 85%);
+  opacity: .55;
+}
+:root[data-mode="light"] .neon-grid { opacity: .35; }
+@media (prefers-reduced-motion: no-preference) {
+  .neon-grid { animation: neon-scroll 6s linear infinite; }
+  @keyframes neon-scroll { to { background-position: 0 60px, 0 0; } }
+}

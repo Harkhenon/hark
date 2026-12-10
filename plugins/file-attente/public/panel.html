@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>File d'attente — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+<style>
+  .q-tools { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 14px 0; align-items: center; }
+  .q-now { padding: 8px 14px; font-weight: 700; }
+  .q-list { list-style: none; margin: 0; padding: 0 14px 12px; }
+  .q-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .q-list li span { flex: 1; }
+</style>
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <form id="form"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>La file en direct</span></h2>
+      <div class="q-tools">
+        <button type="button" class="btn primary" id="next">▶ Joueur suivant</button>
+        <button type="button" class="btn" id="done">Terminer la partie en cours</button>
+        <label><input type="checkbox" id="open"> File ouverte</label>
+        <button type="button" class="btn" id="clear">Vider</button>
+      </div>
+      <div class="q-now" id="now"></div>
+      <ul class="q-list" id="list"></ul>
+    </section>
+    <section class="preview">
+      <h2><span>Aperçu — <code class="obs-url" data-page="queue.html"></code></span></h2>
+      <div class="stage"><iframe id="frame" src="queue.html?preview=1" title="Aperçu de la file" style="height:280px"></iframe></div>
+      <p class="preview-help">Modos, dans le chat : <code>!next</code> joueur suivant, <code>!file open</code> / <code>!file close</code> / <code>!file clear</code>.
+        Viewers : <code>!join</code>, <code>!leave</code>, <code>!file</code> (sa place).</p>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+document.querySelectorAll(".obs-url").forEach((c) => { c.textContent = location.origin + Hark.base + "/" + c.dataset.page; });
+const act = (body) => Hark.api("action", body).then(show).catch((err) => alert(err.message));
+function show(q) {
+  $("open").checked = q.open;
+  $("now").textContent = q.current ? "🎮 En cours : " + q.current.name : "Personne ne joue en ce moment.";
+  $("list").replaceChildren(...q.list.map((x, i) => {
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = `${i + 1}. ${x.name}${x.sub ? " ⭐" : ""}`;
+    const up = Object.assign(document.createElement("button"), { type: "button", className: "btn icon", textContent: "↑", title: "Monter" });
+    const rm = Object.assign(document.createElement("button"), { type: "button", className: "btn icon danger", textContent: "✕", title: "Retirer" });
+    up.addEventListener("click", () => act({ action: "up", id: x.id }));
+    rm.addEventListener("click", () => act({ action: "remove", id: x.id }));
+    li.append(name, up, rm);
+    return li;
+  }));
+  if (!q.list.length) $("list").innerHTML = "<li><span>La file est vide.</span></li>";
+}
+$("next").addEventListener("click", () => act({ action: "next" }));
+$("done").addEventListener("click", () => act({ action: "done" }));
+$("clear").addEventListener("click", () => { if (confirm("Vider la file d'attente ?")) act({ action: "clear" }); });
+$("open").addEventListener("change", (e) => act({ action: "open", open: e.target.checked }));
+Hark.on("queue", show);
+Hark.api("queue").then(show).catch(() => {});
+HarkForms.mount({
+  form: $("form"),
+  status: $("status"),
+  collapsible: true,
+  previews: () => [$("frame")],
+  schema: [
+    { legend: "Commandes", open: true, fields: [
+      { key: "joinCommand", label: "S'inscrire", type: "text" },
+      { key: "leaveCommand", label: "Se retirer", type: "text" },
+      { key: "listCommand", label: "Voir sa place (et open / close / clear pour les modos)", type: "text" },
+      { key: "nextCommand", label: "Joueur suivant (modos)", type: "text" },
+      { key: "maxSize", label: "Places au maximum", type: "number" },
+      { key: "subPriority", label: "Les abonnés passent avant les autres", type: "checkbox" },
+      { key: "confirmJoin", label: "Répondre dans le chat à chaque inscription", type: "checkbox" },
+      { key: "announceNext", label: "Annoncer le joueur suivant dans le chat", type: "checkbox" },
+      { key: "nextText", label: "Message", type: "text", help: "{user} le joueur, {left} le nombre restant", showIf: (s) => s.announceNext },
+    ]},
+    { legend: "Style", fields: [
+      { key: "title", label: "Titre", type: "text" },
+      { key: "showCount", label: "Noms affichés", type: "range", min: 1, max: 30 },
+      { key: "fontFamily", label: "Police", type: "font" },
+      { key: "googleFont", label: "Charger depuis Google Fonts", type: "checkbox" },
+      { key: "textSize", label: "Taille du texte (px)", type: "range", min: 12, max: 60 },
+      { key: "accentColor", label: "Couleur d'accent", type: "color" },
+      { key: "cardColor", label: "Couleur du fond", type: "color" },
+      { key: "cardOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100 },
+      { key: "textColor", label: "Couleur du texte", type: "color" },
+      { key: "customCss", label: "CSS personnalisé", type: "textarea", wide: true, help: "Classes : .box, .title, .now, ol, li, li.sub, .more" },
+    ]},
+  ],
+});
+</script>
+</body>
+</html>

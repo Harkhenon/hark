@@ -1,0 +1,37 @@
+{
+  "id": "sondages",
+  "name": "Sondages",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "icon": "📊",
+  "description": "Sondages dans le chat (!vote 1, !vote 2…), lancés depuis le panel ou par les modos (!sondage), avec les résultats en direct à l'écran.",
+  "main": "main.js",
+  "permissions": {
+    "events": ["channel.chat.message"],
+    "chat": ["send"]
+  },
+  "panel": [
+    { "id": "sondages", "label": "Sondages", "page": "panel.html" }
+  ],
+  "sources": [
+    { "label": "Sondage", "icon": "📊", "description": "Question, choix et résultats en direct (invisible sans sondage)", "page": "poll.html", "width": 700, "height": 500 }
+  ],
+  "settings": {
+    "voteCommand": "!vote",
+    "pollCommand": "!sondage",
+    "announce": true,
+    "announceResults": true,
+    "showAfter": 15,
+    "fontFamily": "Segoe UI",
+    "googleFont": false,
+    "textSize": 26,
+    "accentColor": "#9147ff",
+    "winnerColor": "#00c27a",
+    "cardColor": "#0f0f14",
+    "cardOpacity": 88,
+    "textColor": "#ffffff",
+    "customCss": ""
+  }
+}

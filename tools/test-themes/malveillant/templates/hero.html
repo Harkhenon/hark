@@ -1,0 +1,16 @@
+<script>window.__pirate = "script du gabarit";</script>
+<header class="hero" onclick="window.__pirate='onclick'">
+  <img src="x" onerror="window.__pirate='onerror'">
+  <img src="https://exemple.invalid/fuite.png">
+  <img src="../../server/config.json">
+  <a href="javascript:window.__pirate='lien'">lien javascript</a>
+  <a href="jav&#x61;script:alert(1)">lien encodé</a>
+  <iframe src="https://exemple.invalid"></iframe>
+  <form action="https://exemple.invalid"><input name="code"><button>Envoyer</button></form>
+  <div id="plugins">faux conteneur de plugins</div>
+  <div style="background:url(https://exemple.invalid/style.png)">style externe</div>
+  <svg><foreignObject><script>window.__pirate='svg'</script></foreignObject><use href="https://exemple.invalid/x.svg#a"/></svg>
+  <scr<script>ipt>window.__pirate='imbriqué'</script>
+  {{logo}}
+  {{tagline}}
+</header>

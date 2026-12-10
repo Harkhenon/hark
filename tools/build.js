@@ -1,0 +1,270 @@
+#!/usr/bin/env node
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Fabrique les archives de Hark! prêtes à distribuer, une par système, avec Deno embarqué.
+//
+//   node tools/build.js                       -> toutes les plateformes
+//   node tools/build.js win-x64 linux-x64     -> seulement celles-ci
+//   node tools/build.js --local               -> plateforme actuelle, avec le Deno indiqué par HARK_DENO
+//                                                (ou celui qui exécute ce script), sans téléchargement
+//
+// Deno est téléchargé depuis ses Releases GitHub officielles et son empreinte SHA-256 est vérifiée
+// avec celle publiée à côté (fichier .sha256sum) avant d'être utilisé. Son exécutable est signé
+// par Deno Land (Windows, macOS).
+// Seuls les fichiers listés dans APP_FILES sont copiés : aucune donnée personnelle
+// (config.json, tokens.json, réglages, médias…) ne peut se retrouver dans une archive.
+//
+// Les archives macOS / Linux doivent être fabriquées sous macOS ou Linux (ou par GitHub Actions)
+// pour conserver le droit d'exécution du binaire deno.
+
+"use strict";
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+const { execFileSync } = require("child_process");
+
+const ROOT = path.resolve(__dirname, "..");
+const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
+const VERSION = PKG.version;
+const DENO_VERSION = process.env.HARK_DENO_VERSION || PKG.harkDenoVersion; // ex : "v2.9.8"
+const DIST = path.join(ROOT, "dist");
+const CACHE = path.join(ROOT, "dist", ".cache");
+
+// triple : nom de la plateforme dans les fichiers publiés par Deno.
+const TARGETS = {
+  "win-x64":      { os: "win",    triple: "x86_64-pc-windows-msvc",   archive: "zip" },
+  "win-arm64":    { os: "win",    triple: "aarch64-pc-windows-msvc",  archive: "zip" },
+  "darwin-arm64": { os: "darwin", triple: "aarch64-apple-darwin",     archive: "tar.gz" },
+  "darwin-x64":   { os: "darwin", triple: "x86_64-apple-darwin",      archive: "tar.gz" },
+  "linux-x64":    { os: "linux",  triple: "x86_64-unknown-linux-gnu", archive: "tar.gz" },
+  "linux-arm64":  { os: "linux",  triple: "aarch64-unknown-linux-gnu", archive: "tar.gz" },
+};
+
+// Fichiers de l'application (chemins relatifs à la racine du projet).
+const APP_FILES = [
+  "server/server.js",
+  "server/hark.lua",
+  "server/core/plugins.js",
+  "server/core/plugin-host.js",
+  "server/core/zip.js",
+  "server/core/migrate.js",
+  "server/core/themes.js",
+  "server/core/sanitize-html.js",
+  "server/core/obs.js",
+  "server/core/chat-bot.js",
+  "server/core/chat-irc.js",
+  "server/assets/core/client.js",
+  "server/assets/core/events-worker.js",
+  "server/assets/core/forms.js",
+  "server/assets/core/forms.css",
+  "server/assets/core/appearance.js",
+  "server/assets/shell/shell.css",
+  "server/assets/shell/shell.js",
+  "server/assets/home/home.css",
+  "server/assets/home/dashboard.js",
+  "server/assets/home/obs.js",
+  "server/assets/home/bot.js",
+  "server/assets/home/test.js",
+  "server/assets/home/backup.js",
+  "server/core/backup.js",
+  "server/core/updates.js",
+  "server/core/test-events.js",
+  "server/assets/home/settings.js",
+  "server/assets/theme/host.js",
+  "server/assets/theme/runtime.js",
+  "server/assets/panel/panel.html",
+  "server/assets/panel/panel.css",
+  "server/assets/panel/panel.js",
+  "server/README.md",
+  "plugins/README.md",
+  "DOC-PLUGINS.md", // référence complète de l'API des plugins
+  "DOC-THEMES.md", // guide « Créer un thème »
+  "themes/README.md",
+  "package.json", // version affichée dans l'onglet « Serveur »
+  "README.md",
+  "CHANGELOG.md",
+  "LICENSE",
+  "NOTICE",
+];
+
+// Plugins fournis avec Hark! (dossiers de plugins/, copiés en entier). Liste fermée : un plugin
+// d'essai posé dans plugins/ n'est jamais embarqué par erreur.
+const OFFICIAL_PLUGINS = ["alertes", "chat", "commandes", "badges-twitch", "chillhop"];
+// Plugins officiels fournis sans être installés : seulement dans server/plugins-officiels, installables en un clic
+// depuis la page Plugins de l'accueil (pour ne pas tout activer d'office).
+const OPTIONAL_PLUGINS = ["objectifs", "points-de-chaine", "raids", "compteurs", "fin-de-live", "sondages", "file-attente"];
+
+// Thèmes fournis avec Hark! (dossiers de themes/). Même principe : liste fermée, le thème de test
+// de tools/test-themes n'est jamais embarqué.
+const OFFICIAL_THEMES = ["neon"];
+
+// Lanceurs sans OBS (utiles aussi pour OBS en Flatpak sous Linux). Le cœur tourne avec tous les droits ;
+// il lance chaque plugin avec des droits restreints (voir server/core/plugins.js).
+const DENO_RUN = "run --no-prompt --no-remote -A";
+const LAUNCHERS = {
+  win: ["Lancer Hark.bat", `@echo off\r\ntitle Hark!\r\ncd /d "%~dp0server"\r\nset DENO_NO_UPDATE_CHECK=1\r\nset "DENO_DIR=%~dp0runtime\\deno-cache"\r\nstart "" http://localhost:3000/panel\r\n"%~dp0runtime\\deno.exe" ${DENO_RUN} server.js\r\npause\r\n`],
+  darwin: ["Lancer Hark.command", `#!/bin/sh\ncd "$(dirname "$0")/server" || exit 1\nexport DENO_NO_UPDATE_CHECK=1 DENO_DIR="$(pwd)/../runtime/deno-cache"\n(sleep 2; open http://localhost:3000/panel) &\nexec "../runtime/deno" ${DENO_RUN} server.js\n`],
+  linux: ["lancer-hark.sh", `#!/bin/sh\ncd "$(dirname "$0")/server" || exit 1\nexport DENO_NO_UPDATE_CHECK=1 DENO_DIR="$(pwd)/../runtime/deno-cache"\n(sleep 2; xdg-open http://localhost:3000/panel >/dev/null 2>&1) &\nexec "../runtime/deno" ${DENO_RUN} server.js\n`],
+};
+
+function log(...a) { console.log("[build]", ...a); }
+
+function run(cmd, args, opts = {}) {
+  execFileSync(cmd, args, { stdio: "inherit", ...opts });
+}
+
+// tar de Windows (bsdtar) sait lire et écrire les zip ; ailleurs on utilise zip/unzip.
+const WIN_TAR = path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe");
+
+// N'extrait que les fichiers demandés (members) : évite les liens symboliques npm/npx,
+// que Windows ne sait pas créer, et gagne du temps.
+function extract(archive, dest, members) {
+  fs.mkdirSync(dest, { recursive: true });
+  if (archive.endsWith(".zip")) {
+    if (process.platform === "win32") run(WIN_TAR, ["-xf", archive, "-C", dest, ...members]);
+    else run("unzip", ["-q", archive, ...members, "-d", dest]);
+  } else {
+    // Sous Windows, le tar de Git Bash confond « D: » avec un serveur distant : on prend celui du système.
+    run(process.platform === "win32" ? WIN_TAR : "tar", ["-xzf", archive, "-C", dest, ...members]);
+  }
+}
+
+function createArchive(kind, srcParent, folderName, outFile) {
+  fs.rmSync(outFile, { force: true });
+  if (kind === "zip") {
+    if (process.platform === "win32") run(WIN_TAR, ["-a", "-cf", outFile, folderName], { cwd: srcParent });
+    else run("zip", ["-qr", outFile, folderName], { cwd: srcParent });
+  } else {
+    run(process.platform === "win32" ? WIN_TAR : "tar", ["-czf", outFile, folderName], { cwd: srcParent });
+  }
+}
+
+async function download(url, file) {
+  if (fs.existsSync(file)) return;
+  log("Téléchargement", url);
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`Téléchargement impossible (${res.status}) : ${url}`);
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file + ".part", Buffer.from(await res.arrayBuffer()));
+  fs.renameSync(file + ".part", file);
+}
+
+const sha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+
+// Télécharge et vérifie le Deno officiel d'une plateforme ; renvoie le dossier extrait (deno + LICENSE).
+async function fetchDeno(target) {
+  if (!DENO_VERSION) throw new Error('Version de Deno à embarquer manquante : "harkDenoVersion" dans package.json.');
+  const t = TARGETS[target];
+  const fileName = `deno-${t.triple}.zip`;
+  const base = `https://github.com/denoland/deno/releases/download/${DENO_VERSION}/`;
+
+  const sumFile = path.join(CACHE, `${fileName}-${DENO_VERSION}.sha256sum`);
+  await download(base + fileName + ".sha256sum", sumFile);
+  // Format « empreinte  nom » (macOS, Linux) ou sortie de Get-FileHash (Windows) : on prend l'empreinte.
+  const expected = (fs.readFileSync(sumFile, "utf8").match(/\b[0-9a-f]{64}\b/i) || [])[0]?.toLowerCase();
+  if (!expected) throw new Error(`Empreinte introuvable dans ${fileName}.sha256sum`);
+
+  const archive = path.join(CACHE, `${DENO_VERSION}-${fileName}`);
+  await download(base + fileName, archive);
+  const actual = sha256(archive);
+  if (actual !== expected) {
+    fs.rmSync(archive, { force: true });
+    throw new Error(`Empreinte SHA-256 invalide pour ${fileName} (attendu ${expected}, reçu ${actual})`);
+  }
+  log("Empreinte vérifiée :", fileName);
+
+  const out = path.join(CACHE, `deno-${DENO_VERSION}-${target}`);
+  const exe = t.os === "win" ? "deno.exe" : "deno";
+  if (!fs.existsSync(path.join(out, exe))) extract(archive, out, [exe]);
+  // Licence de Deno (MIT), à joindre au binaire.
+  await download(`https://raw.githubusercontent.com/denoland/deno/${DENO_VERSION}/LICENSE.md`, path.join(out, "LICENSE.md"));
+  return out;
+}
+
+function copyApp(dest) {
+  for (const entry of APP_FILES) {
+    const optional = entry.endsWith("?");
+    const rel = entry.replace(/\?$/, "");
+    const src = path.join(ROOT, rel);
+    if (!fs.existsSync(src)) {
+      if (optional) continue;
+      throw new Error("Fichier manquant : " + rel);
+    }
+    fs.mkdirSync(path.dirname(path.join(dest, rel)), { recursive: true });
+    fs.copyFileSync(src, path.join(dest, rel));
+  }
+  fs.mkdirSync(path.join(dest, "plugins"), { recursive: true });
+  for (const id of OFFICIAL_PLUGINS) {
+    const src = path.join(ROOT, "plugins", id);
+    if (!fs.existsSync(path.join(src, "plugin.json"))) throw new Error("Plugin officiel manquant : " + id);
+    const keep = (f) => !path.basename(f).startsWith(".");
+    fs.cpSync(src, path.join(dest, "plugins", id), { recursive: true, filter: keep });
+    // Copie de secours : réinstallable depuis l'accueil après une désinstallation.
+    fs.cpSync(src, path.join(dest, "server", "plugins-officiels", id), { recursive: true, filter: keep });
+  }
+  for (const id of OPTIONAL_PLUGINS) {
+    const src = path.join(ROOT, "plugins", id);
+    if (!fs.existsSync(path.join(src, "plugin.json"))) throw new Error("Plugin officiel manquant : " + id);
+    fs.cpSync(src, path.join(dest, "server", "plugins-officiels", id), { recursive: true, filter: (f) => !path.basename(f).startsWith(".") });
+  }
+  for (const id of OFFICIAL_THEMES) {
+    const src = path.join(ROOT, "themes", id);
+    if (!fs.existsSync(path.join(src, "theme.json"))) throw new Error("Thème officiel manquant : " + id);
+    const keep = (f) => !path.basename(f).startsWith(".");
+    fs.cpSync(src, path.join(dest, "themes", id), { recursive: true, filter: keep });
+    // Copie de secours : réinstallable depuis l'onglet Réglages après une désinstallation.
+    fs.cpSync(src, path.join(dest, "server", "themes-officiels", id), { recursive: true, filter: keep });
+  }
+}
+
+async function buildTarget(target, { local = false } = {}) {
+  const t = TARGETS[target];
+  if (!t) throw new Error(`Plateforme inconnue : ${target} (possibles : ${Object.keys(TARGETS).join(", ")})`);
+  const name = `Hark-${VERSION}-${target}`;
+  const stage = path.join(DIST, name);
+  const app = path.join(stage, "Hark");
+  fs.rmSync(stage, { recursive: true, force: true });
+  copyApp(app);
+
+  // Deno embarqué : runtime/deno.exe (Windows) ou runtime/deno (macOS, Linux).
+  const runtime = path.join(app, "runtime");
+  const bin = path.join(runtime, t.os === "win" ? "deno.exe" : "deno");
+  fs.mkdirSync(runtime, { recursive: true });
+  if (local) {
+    const src = process.env.HARK_DENO || (typeof Deno !== "undefined" ? Deno.execPath() : "");
+    if (!src || !fs.existsSync(src)) throw new Error("--local : indique l'exécutable Deno avec la variable HARK_DENO.");
+    fs.copyFileSync(src, bin);
+  } else {
+    const denoDir = await fetchDeno(target);
+    fs.copyFileSync(path.join(denoDir, path.basename(bin)), bin);
+    fs.copyFileSync(path.join(denoDir, "LICENSE.md"), path.join(runtime, "LICENSE-deno.md"));
+  }
+  if (t.os !== "win") fs.chmodSync(bin, 0o755);
+
+  const [launcherName, launcher] = LAUNCHERS[t.os];
+  fs.writeFileSync(path.join(app, launcherName), launcher, { mode: 0o755 });
+
+  const out = path.join(DIST, `${name}.${t.archive}`);
+  createArchive(t.archive, stage, "Hark", out);
+  fs.rmSync(stage, { recursive: true, force: true });
+  log("Archive prête :", path.relative(ROOT, out), `(${(fs.statSync(out).size / 1048576).toFixed(1)} Mo)`);
+  return out;
+}
+
+(async () => {
+  const args = process.argv.slice(2);
+  const local = args.includes("--local");
+  let targets = args.filter((a) => !a.startsWith("--"));
+  if (local) {
+    const os = { win32: "win", darwin: "darwin", linux: "linux" }[process.platform];
+    targets = [`${os}-${process.arch}`];
+  } else if (!targets.length) {
+    targets = Object.keys(TARGETS);
+  }
+  fs.mkdirSync(DIST, { recursive: true });
+  for (const t of targets) await buildTarget(t, { local });
+})().catch((err) => {
+  console.error("[build] Échec :", err.message);
+  process.exit(1);
+});

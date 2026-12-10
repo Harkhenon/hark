@@ -1,0 +1,20 @@
+{
+  "name": "hark",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "description": "Hark! — outils de stream Twitch pour OBS : chat, alertes, commandes, messages automatiques.",
+  "author": "Harkhenon",
+  "license": "CC-BY-NC-SA-4.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Harkhenon/hark"
+  },
+  "harkDenoVersion": "v2.9.8",
+  "harkUpdateUrl": "https://api.github.com/repos/Harkhenon/hark/releases?per_page=5",
+  "scripts": {
+    "start": "deno run --no-prompt --no-remote -A server/server.js",
+    "build": "node tools/build.js",
+    "build:local": "node tools/build.js --local"
+  }
+}

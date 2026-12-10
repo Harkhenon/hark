@@ -1,0 +1,8 @@
+<!DOCTYPE html><html><head><meta charset="UTF-8"><style>body{font:15px sans-serif;color:#efeff1;background:#0e0e10;padding:16px}input{font:inherit}</style></head>
+<body><h3>Réglages de l'exemple</h3><label>Texte <input id="texte"></label> <button id="b">+1</button> <span id="c"></span>
+<script src="/core/client.js"></script>
+<script>
+Hark.settings().then(r => { texte.value = r.settings.texte; });
+texte.oninput = () => Hark.saveSettings({ texte: texte.value });
+b.onclick = async () => { const r = await Hark.api("incr", { n: 1 }); c.textContent = r.count; };
+</script></body></html>

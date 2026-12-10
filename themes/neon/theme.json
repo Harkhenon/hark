@@ -1,0 +1,23 @@
+{
+  "id": "neon",
+  "name": "Néon",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "description": "Lueurs rose et cyan sur fond nuit, ou pastel en mode clair. La teinte glisse doucement au fil de la journée.",
+  "icon": "🌃",
+  "preview": "preview.svg",
+  "modes": ["dark", "light"],
+  "styles": {
+    "all": ["theme.css"],
+    "home": ["home.css"],
+    "panel": ["panel.css"],
+    "plugins": ["plugins.css"]
+  },
+  "templates": {
+    "background": "templates/background.html",
+    "home.hero": "templates/hero.html"
+  },
+  "script": "theme.js"
+}

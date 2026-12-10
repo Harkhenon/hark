@@ -1,0 +1,35 @@
+{
+  "id": "compteurs",
+  "name": "Compteurs",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "icon": "🔢",
+  "description": "Compteurs à l'écran (morts, victoires…) qui avancent avec une commande du chat (!mort) ou depuis le panel, et restent d'un live à l'autre.",
+  "main": "main.js",
+  "permissions": {
+    "events": ["channel.chat.message"],
+    "chat": ["send"],
+    "output": ["compteurs.txt"]
+  },
+  "panel": [
+    { "id": "compteurs", "label": "Compteurs", "page": "panel.html" }
+  ],
+  "sources": [
+    { "label": "Compteurs", "icon": "🔢", "description": "Tous les compteurs affichés (ajoute ?c=mort pour n'en montrer qu'un)", "page": "counter.html", "width": 500, "height": 160 }
+  ],
+  "settings": {
+    "layout": "ligne",
+    "fontFamily": "Segoe UI",
+    "googleFont": false,
+    "textSize": 40,
+    "labelColor": "#bf94ff",
+    "valueColor": "#ffffff",
+    "bgColor": "#0f0f14",
+    "bgOpacity": 70,
+    "radius": 14,
+    "bump": true,
+    "customCss": ""
+  }
+}

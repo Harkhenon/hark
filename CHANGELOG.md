@@ -1,0 +1,77 @@
+# Journal des versions
+
+## 0.1.0 — première bêta (à venir)
+
+Licence : CC BY-NC-SA 4.0 + autorisation pour les lives monétisés (voir `NOTICE`).
+
+- Chat personnalisable : thèmes, dispositions, badges, emotes 7TV / BTTV / FFZ, effets Twitch, bulle du pseudo.
+- Alertes animées : follow, sub, resub, subs offerts, bits, raid, points de chaîne. Images, sons, décalage du texte.
+- Badges Twitch (remplace « Dernier follow / sub ») : cartes stylisées pour OBS, une source par badge — dernier follower,
+  dernier abonné, spectateurs, followers, abonnés (avec objectif), nouveaux followers depuis le dernier live, temps de live
+  (« En live » / « Hors live »), titre et jeu du stream, horloge et date, compte à rebours piloté depuis le panel, texte
+  libre, réseaux sociaux. Cinq styles (carte, néon, HUD, pilule, minimal), couleurs, police, animations, aperçu de toutes
+  les cartes dans le panel. Réglages, données et anciennes adresses repris automatiquement.
+- Chillhop : fond musical Chillhop Music. Les radios Chillhop (synchronisées, comme l'application officielle) jouées dans
+  une source OBS, avec pause / reprise en fondu, volume et pré-écoute depuis le panel. Titre, artiste et pochette du morceau
+  en overlay (cinq styles, dont un vinyle qui tourne) avec le crédit « Music provided by Chillhop Music », dans
+  `output/chillhop.txt`, et `!musique` dans le chat.
+- Commandes du chat avec variables, permissions et délais, et une action OBS facultative par commande (`!cam` affiche /
+  cache la webcam, `!pause` change de scène, `!micro` coupe le son…).
+- Plugins officiels à installer en un clic depuis la page Plugins :
+  - Objectifs : barres de progression (followers, abonnés, bits, objectif libre), sur le live ou au total de la chaîne.
+  - Points de chaîne : pour chaque récompense, message dans le chat, action OBS (avec retour en arrière après une durée),
+    son, image et texte à l'écran.
+  - Raids : message de bienvenue, shoutout officiel de Twitch (ou message à la place), carte du raideur à l'écran.
+  - Compteurs : `!mort`, `!win`… à l'écran, gardés d'un live à l'autre, modifiables depuis le chat ou le panel.
+  - Fin de live : générique de fin qui défile (nouveaux followers, abonnés, bits, raids, viewers du chat, chiffres du live)
+    et remerciement facultatif dans le chat.
+  - Sondages : vote dans le chat (`!vote 2`), lancé depuis le panel ou par les modos (`!sondage`), résultats en direct.
+  - File d'attente : `!join`, `!leave`, `!file`, `!next` pour les modos, abonnés en priorité au choix, affichée à l'écran.
+- Pilotage d'OBS par les plugins (facultatif, désactivé par défaut) : changer de scène, afficher / cacher une source, couper
+  un son, avec la permission « 🎬 Pilote OBS ». Jamais le lancement ou l'arrêt du live.
+- Tester les overlays : faux événements Twitch (follow, sub, raid, points de chaîne, message du chat…) envoyés aux plugins
+  depuis l'accueil, sans rien écrire dans le chat ; les commandes (`!cam`, `!mort`…) s'y essaient même avant de connecter Twitch.
+- Sauvegarde et restauration des réglages (un fichier, sans les connexions Twitch ni le mot de passe d'OBS), et avis de
+  nouvelle version (dès qu'une version sera publiée).
+- Messages automatiques (timers).
+- Bot du chat (facultatif) : un second compte Twitch, connecté depuis l'accueil, envoie les messages de Hark! (commandes,
+  messages automatiques, `!musique`…) sous son propre pseudo. Il n'écrit que dans le chat, refus si c'est
+  le compte principal qui valide, message de test, et repli automatique sur le compte du streamer si le bot ne peut pas écrire.
+  Guide pas à pas pour créer le compte du bot et ce que cela implique. Tous les plugins en profitent sans modification.
+- Style des messages de Hark!, sans compte à créer : préfixe (« 🤖 ») et/ou messages `/me` (italique, couleur du pseudo,
+  envoyés par le chat IRC de Twitch), avec aperçu. Repli sur un message normal si le `/me` est impossible.
+- Interface façon tableau de bord : menu latéral commun à l'accueil et au panel, page d'accueil avec la consommation en
+  direct (processeur, mémoire, détail par plugin, événements du live, « Hype-mètre ») en graphiques ronds mis à jour toutes
+  les 5 secondes, sans rien enregistrer. Le panel s'ouvre directement sur un onglet (`/panel#server`). Quelques secrets
+  pour les curieux.
+- Connexion à OBS (obs-websocket) : live et sa durée, enregistrement, courbe de débit, congestion, images
+  perdues, performances d'OBS et scène affichée, sur le tableau de bord. Section « Connexion OBS » avec les étapes pour
+  activer le serveur WebSocket et l'aide en cas d'échec.
+- Panel de réglages et page d'accueil (sections « Tableau de bord », « Sources OBS », « Plugins », « Apparence »), ouverte
+  par OBS au lancement.
+- Windows, macOS et Linux, avec le moteur Deno embarqué (exécutable signé par Deno Land, archive portable).
+- Serveur limité à l'ordinateur local, protection contre le « DNS rebinding » ; un site web ouvert dans le navigateur ne peut
+  rien lire de Hark! (compte Twitch, dossiers, état d'OBS). Un plugin qui envoie des messages mal formés ne peut pas arrêter Hark!,
+  et un plugin déposé à la main n'est jamais activé sans ton accord, même au premier lancement.
+- Connexion Twitch par code (sans clé secrète).
+- Données rangées dans le dossier utilisateur du système.
+- Système de plugins : chat, alertes, commandes et dernier follow / sub (devenu Badges Twitch) deviennent des plugins, désactivables pour économiser
+  des ressources, désinstallables et réinstallables. Installation de nouveaux plugins par .zip ou par dossier, avec accord
+  sur leurs autorisations. Chaque plugin tourne dans un processus isolé et a sa propre adresse dans le navigateur.
+- Guide « Créer un plugin » (`plugins/README.md`) et outils communs pour leurs pages (`/core/client.js`, `/core/forms.js`).
+  Les pages d'un même plugin partagent une seule connexion en direct : plus de source vide au-delà de 6 sources OBS
+  d'un même plugin.
+- Menus déroulants dans les pages de réglages (option `collapsible` de `HarkForms`) : activés pour les plugins Chat,
+  Alertes, Commandes et Badges Twitch ; le panel retient les menus ouverts.
+- Thèmes : un dossier par thème dans `themes/`, installés par .zip ou par dossier depuis la section « Apparence »
+  de l'accueil. CSS pour l'accueil, le panel et les onglets des plugins (jamais les overlays), gabarits HTML nettoyés dans
+  des emplacements prévus, script de style isolé sans réseau. Auteur et licence affichés. Thème officiel « Néon ».
+  Guide « Créer un thème » (`DOC-THEMES.md`).
+- Mode clair / sombre : automatique (réglage de l'ordinateur, sinon l'heure), clair ou sombre, appliqué à l'accueil, au panel
+  et aux onglets des plugins.
+- Licence des plugins : champs `license` et `licenseUrl` dans `plugin.json`, affichés sur l'accueil.
+- Politique de sécurité (CSP) sur les pages du cœur.
+- Plugins sous Deno : chaque plugin tourne sans réseau (ni Internet, ni serveur local), sans programmes ni variables
+  d'environnement, et ne télécharge aucun module. Nouvelle autorisation `network` pour déclarer des sites (HTTPS seulement),
+  affichée avant l'installation.
+- Migration automatique des anciennes données (avec sauvegarde) ; les anciennes adresses des sources OBS restent valables.

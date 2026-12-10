@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Alertes — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <form id="form"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>Aperçu des alertes — <code class="obs-url" data-page="alerts.html"></code></span></h2>
+      <div class="stage"><iframe id="alerts-frame" src="alerts.html?preview=1" title="Aperçu des alertes" style="height:420px"></iframe></div>
+      <p class="preview-help">
+        « Aperçu » joue l'alerte ici uniquement. « Tester dans OBS » l'envoie aussi à la source OBS (donc au live si tu es en direct).
+        Le son peut être bloqué dans l'aperçu tant que tu n'as pas cliqué dans la page ; il fonctionne dans OBS.
+      </p>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

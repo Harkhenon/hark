@@ -1,0 +1,121 @@
+# Fabrique les archives de Hark! (une par système, avec Deno embarqué), vérifie qu'elles
+# démarrent sur de vraies machines Windows, macOS et Linux et que les plugins y sont bien isolés,
+# puis publie une Release GitHub.
+#
+# - À chaque push / pull request : fabrication + test de démarrage (pas de publication).
+# - Au push d'un tag « v* » (ex : v0.1.0) : idem, puis publication des archives dans une Release.
+
+name: Build & release
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # Node ne sert qu'à exécuter tools/build.js ; les archives embarquent Deno.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Vérifier que la version du package correspond au tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}" \
+            || { echo "package.json ne correspond pas au tag ${GITHUB_REF_NAME}"; exit 1; }
+      - name: Fabriquer toutes les archives
+        run: node tools/build.js
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hark-archives
+          path: dist/Hark-*
+          if-no-files-found: error
+
+  smoke-test:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, target: win-x64,      ext: zip,    deno: runtime/deno.exe }
+          - { os: macos-latest,   target: darwin-arm64, ext: tar.gz, deno: runtime/deno }
+          # Mac Intel (darwin-x64) : fabriqué mais pas testé, GitHub retire progressivement ses machines Intel.
+          - { os: ubuntu-latest,  target: linux-x64,    ext: tar.gz, deno: runtime/deno }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # Uniquement pour le plugin malveillant de test (jamais inclus dans les archives).
+      - uses: actions/checkout@v4
+        with:
+          path: src
+          sparse-checkout: tools/test-plugins
+      - uses: actions/download-artifact@v4
+        with:
+          name: hark-archives
+      - name: Extraire l'archive
+        run: |
+          f=$(ls Hark-*-${{ matrix.target }}.${{ matrix.ext }})
+          if [ "${{ matrix.ext }}" = "zip" ]; then unzip -q "$f"; else tar -xzf "$f"; fi
+          ls -la Hark Hark/runtime
+          cp -r src/tools/test-plugins/malveillant Hark/plugins/
+      - name: Démarrer le serveur avec le Deno embarqué et l'interroger
+        env:
+          HARK_DATA: ${{ runner.temp }}/hark-data
+          DENO_NO_UPDATE_CHECK: "1"
+        run: |
+          cd Hark/server
+          export DENO_DIR="$(pwd)/../runtime/deno-cache"
+          "../${{ matrix.deno }}" run --no-prompt --no-remote -A server.js &
+          for i in $(seq 1 20); do
+            if curl -fsS http://localhost:3000/api/status; then echo; break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:3000/ | grep -q "Hark" && echo "Accueil OK"
+          curl -fsS http://localhost:3000/panel | grep -q "Panel de réglages" && echo "Panel OK"
+          curl -fsS -H "Host: chat.localhost:3000" http://127.0.0.1:3000/plugins/chat/chat.html | grep -q "<html" && echo "Chat OK"
+          test "$(curl -s -o /dev/null -w "%{http_code}" http://localhost:3000/chat)" = "302" && echo "Ancienne adresse du chat OK"
+          sleep 3
+          test "$(curl -fsS http://localhost:3000/api/plugins | grep -o '"status":"active"' | wc -l)" -eq 5 && echo "5 plugins actifs"
+          code=$(curl -s -o /dev/null -w "%{http_code}" -H "Host: evil.example:3000" http://127.0.0.1:3000/api/status)
+          test "$code" = "403" && echo "Protection Host OK"
+          # Isolation : on accepte le plugin malveillant, puis aucune de ses attaques ne doit réussir.
+          curl -fsS -X POST -H "Origin: http://localhost:3000" -H "Content-Type: application/json" \
+            -d '{"id":"malveillant"}' http://localhost:3000/api/plugins/enable > /dev/null
+          sleep 5
+          report=$(curl -fsS -H "Host: malveillant.localhost:3000" http://127.0.0.1:3000/plugins/malveillant/api/rapport)
+          echo "$report"
+          test "$(echo "$report" | grep -o 'bloqué' | wc -l)" -ge 21 || { echo "Rapport incomplet"; exit 1; }
+          if echo "$report" | grep -q "RÉUSSI"; then echo "Une attaque a réussi !"; exit 1; fi
+          echo "Plugin malveillant : tout est bloqué"
+          ls "$HARK_DATA"
+
+  release:
+    needs: smoke-test
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: hark-archives
+          path: dist
+      - name: Publier la Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/Hark-* \
+            --title "Hark! ${GITHUB_REF_NAME}" \
+            --notes "Voir CHANGELOG.md. Téléchargez l'archive correspondant à votre système, puis suivez le README." \
+            --prerelease

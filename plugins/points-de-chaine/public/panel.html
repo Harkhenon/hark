@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Points de chaîne — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+<style>
+  .rw-card { margin-bottom: 12px; }
+  .rw-head { display: flex; gap: 8px; align-items: center; }
+  .rw-head input[type=text] { flex: 1; font-weight: 700; }
+  .rw-card.off { opacity: .55; }
+  .rw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; }
+  .rw-grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+  .rw-grid .wide { grid-column: 1 / -1; }
+  .rw-media { display: flex; gap: 6px; }
+  .rw-media input { flex: 1; }
+  .rw-tools { display: flex; gap: 8px; margin: 4px 0 14px; align-items: center; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <form id="form"></form>
+    <div class="rw-tools">
+      <button type="button" class="btn primary" id="add">+ Ajouter une récompense</button>
+      <span class="help" id="twitch-note"></span>
+    </div>
+    <div id="list"></div>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>Source OBS — <code class="obs-url" data-page="overlay.html"></code></span></h2>
+      <p class="preview-help">Ajoute cette page comme source « Navigateur » (800 × 600) et coche <b>« Contrôler l'audio via OBS »</b> pour entendre les sons.
+        Elle ne sert que pour les sons, images et textes : les messages du chat et les actions OBS n'en ont pas besoin.</p>
+      <h2><span>Variables du message</span></h2>
+      <p class="preview-help"><code>{user}</code> qui a utilisé la récompense · <code>{reward}</code> son titre · <code>{input}</code> le texte saisi par le viewer ·
+        <code>{cost}</code> son prix.</p>
+      <h2><span>Actions OBS</span></h2>
+      <p class="preview-help" id="obs-note">Chargement…</p>
+      <p class="preview-help">« Essayer » fait tout comme une vraie récompense (son, image, action OBS) sauf le message dans le chat.
+        Le titre doit être <b>exactement</b> celui de la récompense sur Twitch (les majuscules ne comptent pas).</p>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

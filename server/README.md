@@ -1,0 +1,192 @@
+# Hark! — le serveur
+
+Serveur local de Hark! (JavaScript exécuté par Deno, aucune dépendance) : connexion Twitch, accueil, panel de réglages et plugins.
+Le chat, les alertes, les commandes et le dernier follow / sub sont des plugins : voir `plugins/README.md`.
+
+## Installation
+
+### Avec l'archive (recommandé)
+
+Rien à installer : Deno est fourni dans le dossier `runtime/` de l'archive (son cache y est aussi rangé).
+
+1. Extrais l'archive de ton système (voir le `README.md` à la racine de Hark!) et garde le dossier en entier.
+2. Dans OBS : **Outils → Scripts → +**, puis choisis `server/hark.lua`. Le serveur démarre aussitôt.
+3. Le panel s'ouvre dans ton navigateur. Clique sur **Connecter Twitch** : un code s'affiche,
+   valide-le sur https://www.twitch.tv/activate avec le compte de ta chaîne.
+4. Ajoute les sources **Navigateur** indiquées sur la page d'accueil (http://localhost:3000).
+
+Aucune application Twitch ni clé secrète à créer : Hark! utilise sa propre application publique.
+La connexion se renouvelle toute seule, mais expire après 30 jours sans lancer Hark! : il suffit alors de se reconnecter.
+
+### Depuis le code source
+
+Il faut [Deno](https://deno.com) 2.9 ou plus récent installé sur l'ordinateur.
+
+- Avec OBS : comme ci-dessus. Sans dossier `runtime/`, le script utilise Node.js s'il est installé (ancien mode :
+  les plugins y sont isolés, mais gardent l'accès au réseau).
+- Sans OBS : lance `start.bat` (Windows), ou `deno run --no-prompt --no-remote -A server.js` dans ce dossier,
+  ou `npm start` à la racine de Hark!.
+  Ouvre ensuite http://localhost:3000.
+
+### Où sont enregistrées les données ?
+
+Connexion Twitch (`tokens.json`, et `bot.json` pour le compte bot du chat), état des plugins (`plugins.json`), journal (`server.log`) et, pour chaque plugin,
+ses réglages et données dans `plugins/<id>/` (ex. `plugins/alertes/media/` pour les images et sons des alertes) :
+
+| Cas | Dossier |
+|---|---|
+| Un `config.json` est présent dans ce dossier (mode portable) | ce dossier `server/` |
+| Sinon, sous Windows | `%APPDATA%\Hark` |
+| Sinon, sous macOS | `~/Library/Application Support/Hark` |
+| Sinon, sous Linux | `~/.config/hark` |
+| Variable d'environnement `HARK_DATA` définie | le dossier qu'elle indique (prioritaire) |
+
+Ne partage jamais `tokens.json`, `bot.json` ni `config.json`.
+
+**Mise à jour depuis une version sans plugins** : au premier lancement, Hark! déplace tout seul les anciens `settings.json`,
+`data.json`, `commands.json` et `media/` dans les dossiers des plugins. Les fichiers d'origine sont d'abord copiés dans
+`sauvegarde-avant-plugins/`, et les adresses des sources OBS déjà configurées continuent de fonctionner.
+
+### Réglages avancés (`config.json`, facultatif)
+
+```json
+{ "port": 3000, "clientId": "…", "clientSecret": "…" }
+```
+
+- `port` : port du serveur (3000 par défaut). Les adresses des sources OBS changent en conséquence.
+- `clientId` et `clientSecret` : pour utiliser ta propre application Twitch à la place de celle de Hark!.
+  Crée-la sur https://dev.twitch.tv/console/apps (redirection `http://localhost:3000/callback`, client *Confidentiel*).
+  Avec une clé secrète, la connexion passe par la page d'autorisation Twitch classique au lieu du code.
+
+## Lancement automatique avec OBS
+
+Dans OBS : **Outils → Scripts → +** et choisis `hark.lua` (à laisser dans ce dossier).
+Le serveur démarre alors sans fenêtre à l'ouverture d'OBS et s'arrête à sa fermeture ; `start.bat` n'est plus nécessaire.
+Les messages du serveur sont écrits dans `server.log`.
+
+Le script ouvre aussi l'**accueil de Hark!** (`http://localhost:3000`) dans ton navigateur environ 3 secondes après le lancement d'OBS.
+Pour désactiver cette ouverture, sélectionne le script dans **Outils → Scripts** et décoche « Ouvrir l'accueil de Hark! dans le navigateur au lancement d'OBS ». Le bouton « Ouvrir l'accueil de Hark! » l'ouvre à la demande.
+
+## Accueil et panel
+
+- **Accueil** (http://localhost:3000) : un menu latéral et quatre sections. **Tableau de bord** : consommation de Hark! et
+  activité du live en graphiques ronds (mis à jour toutes les 5 s), cartes des plugins (dernier follower…).
+  **🎬 Sources OBS** (adresses à copier), **🧩 Plugins** (installer, activer, désactiver, désinstaller, mémoire utilisée)
+  **Connexion OBS** (voir ci-dessous) et **Apparence** (mode clair / sombre, thèmes). Le menu mène aussi aux onglets de
+  réglages des plugins.
+  `http://localhost:3000/#plugins` ouvre directement la section Plugins (`#dashboard`, `#sources`, `#settings` aussi).
+- **Panel** (http://localhost:3000/panel) : même menu latéral, un onglet par plugin actif (adresse directe :
+  `/panel#plugin:chat:reglages`), et l'onglet **🛡️ Serveur** (compte Twitch, version, dossiers),
+  que les plugins ne peuvent pas modifier. Chaque modification d'un réglage s'applique tout de suite dans OBS.
+
+## Connexion à OBS (facultatif)
+
+Hark! peut lire l'état d'OBS par **obs-websocket**, intégré à OBS depuis la version 28 : live en cours et sa durée,
+enregistrement, débit (courbe des 5 dernières minutes), congestion, images perdues (réseau, encodeur, rendu), images par
+seconde, processeur et mémoire d'OBS, scène affichée. Tout apparaît sur le tableau de bord.
+
+- **Lecture seule** : Hark! n'envoie aucune commande à OBS (ni scène, ni démarrage ou arrêt du live).
+- La connexion reste dans le cœur : les plugins n'y ont pas accès, et le mot de passe n'est jamais renvoyé au navigateur.
+  Il est enregistré dans `obs.json`, dans le dossier de données (comme `tokens.json`).
+- Réglage : section **Connexion OBS** de l'accueil (port, 4455 par défaut, et mot de passe). Les étapes à suivre dans OBS
+  et les solutions aux problèmes courants y sont affichées tant que la connexion échoue.
+- Si OBS est fermé ou son serveur WebSocket désactivé, Hark! réessaie seul, de plus en plus calmement (30 s au plus).
+
+## Pilotage d'OBS par les plugins (facultatif)
+
+Section **Connexion OBS** de l'accueil, case « Autoriser les plugins à piloter OBS » (décochée par défaut). Seuls les plugins
+qui ont la permission `obs` (affichée « 🎬 Pilote OBS » et acceptée sur la page Plugins) peuvent alors :
+changer de scène, afficher / cacher une source, couper / rétablir un son. Rien d'autre : ni lancer ou couper le live
+ou l'enregistrement, ni modifier les réglages d'OBS. Chaque action est notée dans `server.log`
+(« Plugin X → OBS : … »). Plugins officiels qui s'en servent : Commandes (action OBS d'une commande, `!cam`…) et
+Points de chaîne (action pour une récompense, avec retour en arrière après une durée).
+
+## Tester les overlays
+
+Section **Tester les overlays** de l'accueil : un bouton par événement (follow, sub, resub, subs offerts, bits, raid,
+points de chaîne, message du chat, début / fin du live), avec pseudo, nombre et message modifiables. Le cœur fabrique un
+faux événement de la forme d'EventSub, marqué `_test: true`, et l'envoie aux plugins qui l'écoutent. Rien ne part vers
+Twitch : les plugins officiels n'écrivent jamais dans le chat pour un test, et un faux follow, sub ou don n'est pas
+enregistré (il ne devient pas « dernier follower »). Un message de test qui commence par `!` est traité comme tapé par
+toi : la commande agit vraiment dans Hark! (action OBS comme `!cam`, compteur `!mort`, file d'attente…), mais sa
+réponse n'est pas écrite dans le chat. Marche aussi avant d'avoir connecté ton compte Twitch.
+
+## Sauvegarde et mises à jour
+
+Section **Sauvegarde** de l'accueil :
+
+- **Télécharger une sauvegarde** : un fichier `.json` avec `appearance.json`, `chat-style.json`, `obs.json` (sans le mot de
+  passe), `plugins.json`, `migrations.json`, `updates.json` et le dossier `plugins/` des données (réglages, commandes,
+  compteurs, médias…). Jamais `tokens.json`, `bot.json`, `config.json` ni `server.log`. 150 Mo au plus.
+- **Restaurer** : copie d'abord les réglages actuels dans `sauvegardes/avant-restauration-<date>.json`, puis écrit les fichiers
+  du fichier (liste fermée de chemins, rien en dehors du dossier de données). Redémarrer Hark! ensuite.
+- **Mises à jour** : `package.json` contient `harkUpdateUrl` (liste des versions publiées sur GitHub, bêtas comprises). Hark! regarde au démarrage
+  puis toutes les 12 h si une version plus récente existe, et l'indique (point vert dans le menu). Rien n'est téléchargé ni
+  installé. Requête anonyme à `api.github.com`, désactivable dans la section Sauvegarde. Sans `harkUpdateUrl`, rien n'est demandé.
+
+## Bot du chat (facultatif)
+
+Par défaut, Hark! écrit dans le chat (réponses des commandes, `!musique`…) avec le compte du streamer. Section
+**🤖 Bot du chat** de l'accueil, deux façons de distinguer ses messages des tiens :
+
+**Sans créer de compte : le style des messages.**
+- **Préfixe** ajouté devant chaque message (par défaut `🤖 `, 40 caractères max, ne peut pas commencer par `/`).
+- **Messages `/me`** : en italique, de la couleur du pseudo. L'API de Twitch ne sait pas les envoyer : Hark! ouvre pour
+  eux une connexion au chat IRC de Twitch (fermée après 10 minutes sans message), avec l'autorisation `chat:edit`.
+  Cette autorisation est demandée à la connexion du compte, mais jamais exigée : un compte connecté avant devra être
+  reconnecté une fois pour les `/me` (la section le signale). Sans elle, ou si la connexion IRC échoue, le message part
+  normalement, préfixe compris.
+- Par défaut, le style ne s'applique que quand Hark! écrit avec le compte du streamer ; une option l'applique aussi au bot.
+- Réglages rangés dans `chat-style.json`, avec un aperçu en direct dans la section.
+
+**Avec un compte bot : un vrai second pseudo.** Connecte un **second compte Twitch**, et tous ces messages partent sous son
+pseudo. Il faut créer ce compte sur Twitch (adresse e-mail à confirmer) ; la section donne la marche à suivre pas à pas et
+ce que cela implique (compte public, double authentification conseillée, responsabilité du streamer).
+
+- Connexion par code, comme le compte principal, mais avec **le compte du bot** : ouvre le lien de validation dans une
+  fenêtre de navigation privée, connecté avec le bot. Si c'est ton compte principal qui valide, Hark! refuse et l'explique.
+- Deux autorisations demandées au bot : `user:write:chat` et `chat:edit` (écrire dans le chat, `/me` compris). Son jeton est
+  rangé dans `bot.json`, dans le dossier de données : les plugins n'y ont pas accès.
+- Nomme le bot modérateur (`/mod NomDuBot`) : sinon le mode followers, le slow mode ou les limites de Twitch peuvent bloquer
+  ses messages.
+- Si le bot ne peut pas écrire (connexion expirée, compte banni, message refusé), le message part **avec le compte du
+  streamer** et un avertissement s'affiche dans la section (point orange dans le menu).
+- Rien à changer dans les plugins : `hark.chat.send` choisit le bon compte. Les messages du bot ne sont jamais renvoyés
+  aux plugins (pas de boucle de commandes).
+- Case à cocher pour revenir au compte du streamer sans déconnecter le bot, bouton de message de test, et « Déconnecter le
+  bot » (le jeton est aussi révoqué chez Twitch).
+
+## Plugins fournis
+
+| Plugin | Source OBS (ancienne adresse, toujours valable) | Documentation |
+|---|---|---|
+| 💬 Chat | `http://localhost:3000/chat` | `plugins/chat/README.md` |
+| 🎉 Alertes | `http://localhost:3000/overlay/alerts` | `plugins/alertes/README.md` |
+| 🤖 Commandes | aucune (répond dans le chat) | `plugins/commandes/README.md` |
+| 🏷️ Badges Twitch | `http://localhost:3000/overlay/follower`, `/overlay/subscriber` (les autres badges : adresses sur l'accueil) | `plugins/badges-twitch/README.md` |
+| 🎧 Chillhop | aucune ancienne adresse (lecteur et titre en cours : adresses sur l'accueil) | `plugins/chillhop/README.md` |
+| 🎯 Objectifs, 🏆 Points de chaîne, 🚀 Raids, 🔢 Compteurs, 🎬 Fin de live, 📊 Sondages, 🙋 File d'attente | fournis sans être installés : page Plugins → « Plugins officiels » | `plugins/<plugin>/README.md` |
+
+Les adresses complètes (ex. `http://chat.localhost:3000/plugins/chat/chat.html`) sont affichées sur l'accueil : chaque plugin a sa
+propre adresse, ce qui l'isole des autres dans le navigateur.
+
+Autorisations demandées à Twitch à la connexion du compte : `moderator:read:followers`, `channel:read:subscriptions`, `bits:read`,
+`channel:read:redemptions`, `user:read:chat`, `user:write:chat`. Si une mise à jour en ajoute, un bandeau demande de reconnecter le compte une fois.
+
+## API du cœur
+
+| Route | Réponse |
+|---|---|
+| `/api/status` | état de la connexion Twitch, autorisations manquantes et bot du chat |
+| `/api/bot`, `/api/bot/<action>` | état du bot du chat ; actions `enabled`, `test`, `disconnect` (POST, depuis l'accueil uniquement) |
+| `/api/server` | version, port et dossiers |
+| `/api/plugins` | liste des plugins et leur état |
+| `/api/plugins/<action>` | actions de l'accueil (POST, depuis l'accueil uniquement) |
+| `/api/events` | flux en direct pour le panel (liste des plugins) |
+| `/core/client.js`, `/core/forms.js`, `/core/forms.css` | outils communs des pages de plugins |
+| `/plugins/<id>/…` | pages, réglages (`settings`), événements (`events`), médias (`media`) et API (`api/…`) d'un plugin, sur `http://<id>.localhost` |
+
+## Bon à savoir
+
+- Hark! ne reçoit les événements Twitch (follows, subs, chat…) que pendant qu'il tourne : il démarre avec OBS.
+- Un plugin désactivé ne consomme plus rien ; ses sources OBS restent en place mais n'affichent plus rien.

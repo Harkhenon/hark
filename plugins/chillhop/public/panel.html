@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Chillhop — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+<style>
+  .np-stage iframe { height: 200px; }
+  .sources { display: grid; gap: 6px; padding-top: 6px; }
+  .source { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .source b { font-size: 13px; }
+  .source code { grid-column: 1; font-size: 11.5px; color: var(--accent-2); overflow-wrap: anywhere; }
+  .source .btn { grid-row: 1 / span 2; grid-column: 2; }
+  .source small { color: var(--faint2, var(--muted)); font-weight: 400; }
+  .deck { display: grid; grid-template-columns: 64px 1fr; gap: 4px 14px; align-items: center; padding: 10px 0 4px; }
+  .deck img, .deck .no-art { grid-row: 1 / span 3; width: 64px; height: 64px; border-radius: 8px; object-fit: cover; background: var(--panel-2); }
+  .deck .t { font-weight: 700; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .deck .a { color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .deck .n { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .deck progress { width: 100%; height: 4px; accent-color: var(--accent); }
+  .monitor { display: none; width: 100%; height: 44px; border: 1px solid var(--line); border-radius: 8px; margin-top: 6px; }
+  .monitor.on { display: block; }
+</style>
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <form id="form"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>Aperçu · Titre en cours</span><small>exemple si rien ne joue</small></h2>
+      <div class="stage np-stage"><iframe src="now-playing.html?preview=1" title="Aperçu du titre en cours"></iframe></div>
+    </section>
+    <p class="preview-help">
+      Options d'URL de la source « Titre en cours » : <code>?style=vinyle</code> (carte, neon, pilule, vinyle, minimal) pour un style
+      différent du panel, <code>?label=Musique</code> change le titre (<code>?label=</code> le masque), <code>?cover=0</code> retire la pochette.
+    </p>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

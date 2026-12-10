@@ -1,0 +1,13 @@
+/* Néon — panel */
+#plugin-view iframe { border-color: color-mix(in srgb, var(--neon-a) 35%, var(--line)); }
+
+.neon-grid {
+  position: absolute; left: -50%; right: -50%; bottom: -10%; height: 45%;
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--neon-a) 22%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--neon-b) 18%, transparent) 1px, transparent 1px);
+  background-size: 60px 60px;
+  transform: perspective(500px) rotateX(62deg);
+  mask-image: linear-gradient(to top, #000 10%, transparent 85%);
+  opacity: .4;
+}

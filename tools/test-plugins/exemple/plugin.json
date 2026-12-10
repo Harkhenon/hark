@@ -1,0 +1,9 @@
+{
+  "id": "exemple", "name": "Exemple", "version": "1.0.0", "author": "Test", "icon": "🧪",
+  "description": "Plugin d'essai : compteur et overlay.",
+  "main": "main.js",
+  "permissions": { "events": ["channel.follow", "stream.online"], "output": ["exemple.txt"] },
+  "panel": [{ "id": "reglages", "label": "Exemple", "page": "panel.html" }],
+  "sources": [{ "label": "Overlay d'exemple", "description": "Affiche le texte réglé", "page": "overlay.html", "width": 600, "height": 200 }],
+  "settings": { "texte": "Bonjour", "taille": 32, "liste": [] }
+}

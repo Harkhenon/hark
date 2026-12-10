@@ -1,0 +1,26 @@
+/* Hark! — Copyright (c) 2026 Harkhenon
+   Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. */
+
+/* Cartes des commandes et des messages automatiques (en plus de /core/forms.css). */
+.cmd-card .cmd-head { display: flex; gap: 8px; align-items: center; }
+.cmd-card .cmd-head input[type=text] { flex: 1; font-weight: 700; color: var(--accent-2); }
+.cmd-card textarea { min-height: 56px; font-family: inherit; font-size: 14px; margin-top: 8px; width: 100%; }
+.cmd-card .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 8px; }
+.cmd-card .grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+.cmd-card .grid label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; }
+.cmd-card .count { color: #7a7a85; font-size: 12px; display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.cmd-card.off { opacity: .55; }
+.cmd-card.dup .cmd-head input[type=text] { outline: 2px solid var(--err); }
+.timer-next { flex: 1; color: var(--muted); font-size: 12px; }
+.cmd-tools { display: flex; gap: 8px; align-items: center; margin-bottom: 16px; }
+.cmd-tools input[type=search] { flex: 1; }
+.try-box { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+.try-box .try-row { display: flex; gap: 8px; }
+.try-box input { flex: 1; }
+.try-result { background: #0e0e10; border: 1px solid var(--line); border-radius: 6px; padding: 10px; min-height: 40px; white-space: pre-wrap; }
+.vars { margin: 0; padding: 0 14px 14px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+.vars code { color: var(--accent-2); }
+#timer-status { white-space: pre-wrap; }
+.cmd-card .cmd-toggle { width: 32px; transition: transform .15s; }
+.cmd-card.open .cmd-toggle { transform: rotate(90deg); }
+.cmd-card .obs-row .help { grid-column: 1 / -1; margin: 0; }
