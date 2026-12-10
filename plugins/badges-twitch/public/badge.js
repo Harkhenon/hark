@@ -356,12 +356,13 @@
       root.setProperty("--card-bg", `linear-gradient(${(Math.round(Number(S.cardAngle)) || 0) % 360}deg, rgba(${r}, ${g}, ${b}, ${alpha}), rgba(${r2}, ${g2}, ${b2}, ${alpha}))`);
     } else root.removeProperty("--card-bg");
     root.setProperty("--radius", (Number(S.radius) || 0) + "px");
-    root.setProperty("--label-color", S.labelColor);
+    // Couleurs de texte unies ou en dégradé (Hark.fill).
+    Hark.fill(S, "labelColor", "label-color");
     root.setProperty("--label-size", S.labelSize + "px");
     root.setProperty("--label-transform", S.labelUppercase ? "uppercase" : "none");
-    root.setProperty("--name-color", S.nameColor);
+    Hark.fill(S, "nameColor", "name-color");
     root.setProperty("--name-size", S.nameSize + "px");
-    root.setProperty("--sub-color", S.subColor);
+    Hark.fill(S, "subColor", "sub-color");
     root.setProperty("--sub-size", S.subSize + "px");
     root.setProperty("--numbers", S.monoNumbers ? "tabular-nums" : "normal");
     root.setProperty("--justify", { center: "center", right: "flex-end" }[S.align] || "flex-start");

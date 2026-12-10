@@ -41,7 +41,7 @@ HarkForms.mount({
       { key: "fontFamily", label: "Police", type: "font" },
       { key: "googleFont", label: "Charger depuis Google Fonts", type: "checkbox" },
       { key: "textSize", label: "Taille du texte (px)", type: "range", min: 10, max: 60 },
-      { key: "textColor", label: "Couleur du texte", type: "color" },
+      { key: "textColor", label: "Couleur du texte", type: "color", gradient: true },
       { key: "showNumbers", label: "Afficher « 12 / 20 »", type: "checkbox" },
       { key: "showPercent", label: "Afficher le pourcentage", type: "checkbox" },
     ]},

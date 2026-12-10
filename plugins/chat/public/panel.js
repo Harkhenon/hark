@@ -71,14 +71,14 @@ HarkForms.mount({
       { key: "fontFamily", label: "Police", type: "font" },
       { key: "googleFont", label: "Charger depuis Google Fonts", type: "checkbox", help: "À cocher pour une police non installée sur le PC (Poppins, Bebas Neue…)" },
       { key: "fontSize", label: "Taille du texte (px)", type: "range", min: 10, max: 96 },
-      { key: "textColor", label: "Couleur du texte", type: "color" },
+      { key: "textColor", label: "Couleur du texte", type: "color", gradient: true },
       { key: "textShadow", label: "Ombre du texte", type: "checkbox" },
     ]},
     { legend: "Pseudos", fields: [
       { key: "nameSize", label: "Taille des pseudos (px)", type: "range", min: 10, max: 96 },
       { key: "nameBold", label: "Pseudos en gras", type: "checkbox" },
       { key: "twitchColors", label: "Couleurs Twitch des viewers", type: "checkbox", help: "Décoche pour utiliser une couleur unique" },
-      { key: "nameColor", label: "Couleur unique", type: "color", showIf: s => !s.twitchColors },
+      { key: "nameColor", label: "Couleur unique", type: "color", gradient: true, showIf: s => !s.twitchColors },
       { key: "nameBg", label: "Fond derrière le pseudo", type: "checkbox", help: "Englobe les badges et le pseudo" },
       { key: "nameBgMode", label: "Couleur du fond", type: "select", showIf: s => s.nameBg,
         options: [
@@ -139,7 +139,7 @@ HarkForms.mount({
     ]},
     { legend: "Événements dans le chat", fields: [
       { key: "showEvents", label: "Subs, resubs, gifts, raids", type: "checkbox" },
-      { key: "eventColor", label: "Couleur des événements", type: "color", showIf: s => s.showEvents },
+      { key: "eventColor", label: "Couleur des événements", type: "color", gradient: true, showIf: s => s.showEvents },
       { key: "showAnnouncements", label: "Annonces (/announce)", type: "checkbox", help: "Gardent la couleur choisie sur Twitch (bleu, vert, orange, violet)" },
     ]},
     { legend: "CSS personnalisé", fields: [

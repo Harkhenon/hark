@@ -44,3 +44,10 @@ body { font-family: var(--font, "Segoe UI"), system-ui, sans-serif; color: var(-
 .goal.done .goal-track { box-shadow: inset 0 0 0 2px var(--bar2, #bf94ff), 0 0 18px var(--bar, #9147ff); }
 .celebrate .goal.done .goal-fill { animation: pulse 1.6s ease-in-out 3; }
 @keyframes pulse { 50% { filter: brightness(1.45); } }
+
+/* Couleur du texte en dégradé (Hark.fill) : l'ombre du texte devient une ombre portée. */
+.goal-label, .goal-count {
+  -webkit-background-clip: text; background-clip: text;
+  color: var(--text-ink, var(--text, #fff)); background-image: var(--text-fill, none);
+  text-shadow: var(--text-shadow); filter: var(--text-drop, none);
+}

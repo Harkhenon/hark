@@ -23,6 +23,7 @@
   ],
   "settings": {
     "enabled": true,
-    "volume": 70
+    "volume": 70,
+    "textColor": "#ffffff"
   }
 }

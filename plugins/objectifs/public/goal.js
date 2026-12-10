@@ -21,7 +21,7 @@
     root.setProperty("--track", `rgba(${rgb},${(Number(S.trackOpacity) || 0) / 100})`);
     root.setProperty("--bar", S.barColor || "#9147ff");
     root.setProperty("--bar2", S.barColor2 || S.barColor || "#bf94ff");
-    root.setProperty("--text", S.textColor || "#fff");
+    Hark.fill({ ...S, textColor: S.textColor || "#ffffff" }, "textColor", "text"); // uni ou dégradé
     root.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
     root.setProperty("--size", (Number(S.textSize) || 22) + "px");
     root.setProperty("--height", (Number(S.height) || 44) + "px");

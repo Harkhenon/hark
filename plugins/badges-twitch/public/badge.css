@@ -244,3 +244,16 @@ body.gallery {
 }
 .gallery .tile { display: flex; justify-content: var(--justify); padding: 12px; }
 .gallery .tile-name { font: 600 11px/1 system-ui, sans-serif; color: #c9c9d6; letter-spacing: 0.06em; text-transform: uppercase; padding: 10px 12px 0; }
+
+/* Couleurs en dégradé (Hark.fill) : titres, valeurs et lignes du dessous. Une ombre de texte se verrait
+   par-dessus le dégradé : pendant un dégradé (classe fill-…), elle devient une ombre portée. */
+.b-label, .b-value, .b-sub { -webkit-background-clip: text; background-clip: text; }
+.b-label { color: var(--label-color-ink, var(--label-color)); background-image: var(--label-color-fill, none); }
+.b-value { color: var(--name-color-ink, var(--name-color)); background-image: var(--name-color-fill, none); }
+.b-sub { color: var(--sub-color-ink, var(--sub-color)); background-image: var(--sub-color-fill, none); }
+.fill-label-color .b-label, .fill-name-color .b-value, .fill-sub-color .b-sub { text-shadow: none !important; }
+.fill-label-color .style-minimal .b-label, .fill-name-color .style-minimal .b-value, .fill-sub-color .style-minimal .b-sub { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.85)); }
+.fill-name-color .glow .style-neon .b-value, .fill-name-color .glow .style-minimal .b-value { filter: drop-shadow(0 0 8px var(--accent)); }
+.fill-name-color .glow .style-hud .b-value { filter: drop-shadow(0 0 8px var(--accent-soft)); }
+/* En dégradé, chaque texte prend sa propre largeur (alignée comme la carte) : le dégradé suit la longueur du texte. */
+.fill-label-color .b-label, .fill-name-color .b-value, .fill-sub-color .b-sub { width: fit-content; max-width: 100%; align-self: var(--justify, flex-start); }

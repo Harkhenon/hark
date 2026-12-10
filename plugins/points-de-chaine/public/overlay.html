@@ -12,7 +12,10 @@
   .show { display: grid; justify-items: center; gap: 12px; opacity: 0; transform: scale(.9); transition: opacity .35s, transform .35s; }
   .show.on { opacity: 1; transform: none; }
   .show img, .show video { max-width: 90vw; max-height: 75vh; }
-  .show p { margin: 0; color: #fff; font-size: 38px; font-weight: 800; text-align: center; text-shadow: 0 2px 8px rgba(0,0,0,.8); max-width: 90vw; }
+  .show p { margin: 0; color: var(--text-ink, var(--text, #fff)); font-size: 38px; font-weight: 800; text-align: center; text-shadow: 0 2px 8px rgba(0,0,0,.8); max-width: 90vw;
+    -webkit-background-clip: text; background-clip: text; background-image: var(--text-fill, none); }
+  /* Couleur en dégradé (Hark.fill) : l'ombre du texte devient une ombre portée. */
+  .fill-text .show p { text-shadow: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,.8)); }
 </style>
 </head>
 <body>
@@ -56,6 +59,10 @@
   }
 
   Hark.on("play", (p) => { if (p) { queue.push(p); next(); } });
+  // Couleur des textes, unie ou en dégradé.
+  const apply = (s) => Hark.fill({ ...s, textColor: (s && s.textColor) || "#ffffff" }, "textColor", "text");
+  Hark.on("settings", apply);
+  Hark.settings().then((r) => apply(r.settings)).catch(() => {});
 })();
 </script>
 </body>

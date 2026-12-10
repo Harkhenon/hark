@@ -90,3 +90,9 @@ body {
   70%  { transform: translateY(-4%); }
   100% { transform: none; }
 }
+
+/* Couleurs en dégradé (Hark.fill) : l'ombre du texte devient une ombre portée (invisible sinon). */
+.text, .accent, .message { -webkit-background-clip: text; background-clip: text; }
+.text { color: var(--text-color-ink, var(--text-color)); background-image: var(--text-color-fill, none); text-shadow: var(--text-color-shadow); filter: var(--text-color-drop, none); }
+.accent { color: var(--accent-ink, var(--accent)); background-image: var(--accent-fill, none); text-shadow: var(--accent-shadow); filter: var(--accent-drop, none); }
+.message { color: var(--message-color-ink, var(--message-color)); background-image: var(--message-color-fill, none); text-shadow: var(--message-color-shadow); filter: var(--message-color-drop, none); }

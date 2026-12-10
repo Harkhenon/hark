@@ -266,3 +266,12 @@ body {
   from { opacity: 0; transform: translateX(-20px); }
   to   { opacity: 1; transform: translateX(0); }
 }
+
+/* Couleurs en dégradé (Hark.fill) : texte des messages et titres des événements. */
+.msg .text, .notice-title {
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.msg .text { color: var(--text-ink, var(--text)); background-image: var(--text-fill, none); text-shadow: var(--text-shadow); /* non défini : hérité de la bulle */ filter: var(--text-drop, none); }
+.notice-title { background-image: var(--event-fill, none); text-shadow: var(--event-shadow); filter: var(--event-drop, none); }
+.msg.notice:not([style*="--notice-color"]) .notice-title { color: var(--event-ink, var(--event)); }

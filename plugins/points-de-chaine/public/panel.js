@@ -13,6 +13,7 @@ HarkForms.mount({
   schema: [{ legend: "Général", fields: [
     { key: "enabled", label: "Réagir aux récompenses", type: "checkbox" },
     { key: "volume", label: "Volume des sons (%)", type: "range", min: 0, max: 100 },
+    { key: "textColor", label: "Couleur des textes affichés", type: "color", gradient: true },
   ]}],
 });
 

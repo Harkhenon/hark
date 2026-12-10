@@ -173,3 +173,14 @@ body {
 
 /* Aperçu du panel : damier pour voir la transparence. */
 .preview-bg { background: repeating-conic-gradient(#1b1b24 0% 25%, #23232e 0% 50%) 50% / 24px 24px; }
+
+/* Couleurs en dégradé (Hark.fill). Pendant un dégradé (classe fill-…), l'ombre du texte devient une ombre portée. */
+.np-label > span, .np-title > span, .np-artist > span, .np-credit > span, .np-time { -webkit-background-clip: text; background-clip: text; }
+.np-label > span { color: var(--label-color-ink, var(--label-color)); background-image: var(--label-color-fill, none); }
+.np-title > span { color: var(--title-color-ink, var(--title-color)); background-image: var(--title-color-fill, none); }
+.np-artist > span, .np-credit > span, .np-time { color: var(--artist-color-ink, var(--artist-color)); background-image: var(--artist-color-fill, none); }
+.fill-label-color .np-label > span, .fill-title-color .np-title > span,
+.fill-artist-color .np-artist > span, .fill-artist-color .np-credit > span, .fill-artist-color .np-time { text-shadow: none !important; }
+.fill-label-color .style-minimal .np-label > span, .fill-title-color .style-minimal .np-title > span,
+.fill-artist-color .style-minimal .np-artist > span, .fill-artist-color .style-minimal .np-credit > span { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8)); }
+.fill-title-color .style-neon .np-title > span { filter: drop-shadow(0 0 8px var(--accent-soft)); }

@@ -153,6 +153,17 @@ function sanitizeSettings(input, defaults) {
     else if (typeof def === "boolean") out[key] = val === true || val === "true";
     else out[key] = String(val).slice(0, 20000);
   }
+  // Toute couleur peut passer en dégradé (formulaires : gradient: true) : <clé>Mode, <clé>2 et <clé>Angle,
+  // gardés seulement s'ils ont été réglés et s'ils ne sont pas déjà des réglages du plugin.
+  if (input && typeof input === "object") {
+    for (const [key, def] of Object.entries(defaults)) {
+      if (typeof def !== "string" || !/^#[0-9a-f]{6}$/i.test(def)) continue;
+      const mode = input[key + "Mode"], second = input[key + "2"], angle = Number(input[key + "Angle"]);
+      if (!(key + "Mode" in defaults) && (mode === "solid" || mode === "gradient")) out[key + "Mode"] = mode;
+      if (!(key + "2" in defaults) && /^#[0-9a-f]{6}$/i.test(String(second))) out[key + "2"] = String(second);
+      if (!(key + "Angle" in defaults) && input[key + "Angle"] !== undefined && Number.isFinite(angle)) out[key + "Angle"] = Math.min(360, Math.max(0, angle));
+    }
+  }
   return out;
 }
 

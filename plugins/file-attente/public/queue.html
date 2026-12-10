@@ -19,6 +19,15 @@
   li { padding: .12em 0; }
   li.sub::after { content: " ⭐"; font-size: .8em; }
   .more, .empty { opacity: .7; font-size: .85em; margin-top: .3em; }
+  /* Couleur du texte unie ou en dégradé (Hark.fill), appliquée à chaque texte (un dégradé sur le corps de la page
+     serait caché par le fond de la carte). */
+  #title, #count, .now > span, li, #more {
+    -webkit-background-clip: text; background-clip: text;
+    color: var(--text-ink, var(--text, #fff)); background-image: var(--text-fill, none);
+  }
+  .fill-text li, .fill-text #more { width: fit-content; } /* le dégradé suit la longueur du texte */
+  li::marker { color: var(--text, #fff); }
+  li::after { color: #fff; }
 </style>
 <style id="custom-css"></style>
 </head>
@@ -40,7 +49,7 @@
     const rgb = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") : "15,15,20";
     r.setProperty("--card", `rgba(${rgb},${(Number(S.cardOpacity) || 0) / 100})`);
     r.setProperty("--accent", S.accentColor || "#9147ff");
-    r.setProperty("--text", S.textColor || "#fff");
+    Hark.fill({ ...S, textColor: S.textColor || "#ffffff" }, "textColor", "text"); // uni ou dégradé
     r.setProperty("--size", (Number(S.textSize) || 22) + "px");
     r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
     $("custom-css").textContent = S.customCss || "";
@@ -56,7 +65,10 @@
     if (!q) return;
     $("title").textContent = S.title || "File d'attente";
     $("count").textContent = q.open ? `${q.list.length} · ${S.joinCommand || "!join"}` : "fermée";
-    $("now").textContent = q.current ? "🎮 " + q.current.name : "";
+    // Le pseudo dans son propre <span> : il peut recevoir le dégradé sans toucher au fond de la pastille.
+    const who = document.createElement("span");
+    who.textContent = q.current ? q.current.name : "";
+    $("now").replaceChildren(...(q.current ? ["🎮 ", who] : []));
     const n = Math.max(1, Number(S.showCount) || 8);
     $("list").replaceChildren(...q.list.slice(0, n).map((x) => { const li = document.createElement("li"); li.textContent = x.name; if (x.sub && S.subPriority) li.className = "sub"; return li; }));
     $("more").textContent = q.list.length > n ? `+ ${q.list.length - n} autre(s)` : q.list.length ? "" : "Personne pour l'instant";

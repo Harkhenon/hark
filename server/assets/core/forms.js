@@ -14,6 +14,8 @@
 // Types de champs : text, number, range (min, max, step), color, checkbox, select (options: [[valeur, texte]]),
 // textarea, font (liste de polices), media (fichier du PC ou URL), info (texte d'aide seul).
 // Options d'un champ : label, help, wide, showIf: (réglages) => booléen.
+// Champ color avec gradient: true : choix « Uni » ou « Dégradé » (2e couleur et direction), enregistrés dans
+// <clé>Mode ("solid" | "gradient"), <clé>2 et <clé>Angle ; l'overlay les applique avec Hark.fill().
 // Options d'un groupe : legend, fields, footer: (api) => élément ajouté en bas du groupe,
 // collapsible (menu déroulant), open (ouvert par défaut quand il est repliable).
 // Option de mount : collapsible: true rend tous les groupes repliables (un groupe peut mettre collapsible: false).
@@ -156,6 +158,7 @@
           onChange(f.key, hex.value);
         });
         control = el("div", { class: "color" }, [picker, hex]);
+        if (f.gradient) control = gradientControl(f, control);
       } else if (f.type === "select") {
         control = el("select", { id }, f.options.map(([v, t]) => el("option", { value: v, text: t })));
         control.value = value;
@@ -211,6 +214,38 @@
       row.append(wrapper);
       if (f.help) row.append(el("div", { class: "help", text: f.help }));
       return row;
+    }
+
+    // Couleur unie ou dégradé : menu Uni / Dégradé, puis 2e couleur et direction quand « Dégradé » est choisi.
+    function gradientControl(f, first) {
+      const k = f.key;
+      const mode = el("select", { title: "Couleur unie ou dégradé" }, [el("option", { value: "solid", text: "Uni" }), el("option", { value: "gradient", text: "Dégradé" })]);
+      mode.value = settings[k + "Mode"] === "gradient" ? "gradient" : "solid";
+      const c2 = /^#[0-9a-f]{6}$/i.test(settings[k + "2"]) ? settings[k + "2"] : "#9147ff";
+      const picker = el("input", { type: "color", title: "Deuxième couleur" });
+      const hex = el("input", { type: "text", spellcheck: "false", title: "Deuxième couleur" });
+      picker.value = hex.value = c2;
+      picker.addEventListener("input", () => { hex.value = picker.value; onChange(k + "2", picker.value); });
+      hex.addEventListener("input", () => { if (/^#[0-9a-f]{6}$/i.test(hex.value)) { picker.value = hex.value; onChange(k + "2", hex.value); } });
+      const angle = Number.isFinite(Number(settings[k + "Angle"])) && settings[k + "Angle"] !== undefined ? Number(settings[k + "Angle"]) : 90;
+      const range = el("input", { type: "range", min: 0, max: 360, step: 15, title: "Direction du dégradé (°) : 0 de bas en haut, 90 de gauche à droite, 180 de haut en bas" });
+      const num = el("input", { type: "number", min: 0, max: 360, step: 15, title: range.title });
+      range.value = num.value = angle;
+      range.addEventListener("input", () => { num.value = range.value; onChange(k + "Angle", Number(range.value)); });
+      num.addEventListener("input", () => { if (num.value !== "") { range.value = num.value; onChange(k + "Angle", Number(num.value)); } });
+      const second = el("div", { class: "grad-more" }, [el("div", { class: "color" }, [picker, hex]), el("div", { class: "range" }, [range, num]), el("span", { class: "grad-unit", text: "°" })]);
+      const sync = () => { second.hidden = mode.value !== "gradient"; };
+      mode.addEventListener("change", () => {
+        sync();
+        // Premier passage en dégradé : la 2e couleur et la direction sont enregistrées aussi.
+        if (mode.value === "gradient") {
+          if (settings[k + "2"] === undefined) settings[k + "2"] = hex.value;
+          if (settings[k + "Angle"] === undefined) settings[k + "Angle"] = Number(num.value);
+        }
+        onChange(k + "Mode", mode.value);
+      });
+      sync();
+      return el("div", { class: "color-grad" }, [el("div", { class: "color" }, [mode, ...first.children]), second]);
     }
 
     function updateVisibility() {

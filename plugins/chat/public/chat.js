@@ -192,7 +192,10 @@
     root.setProperty("--font-size", S.fontSize + "px");
     root.setProperty("--name-size", S.nameSize + "px");
     root.setProperty("--name-weight", S.nameBold ? "700" : "400");
-    root.setProperty("--text", S.textColor);
+    // Couleurs de texte unies ou en dégradé (Hark.fill) ; sans « Ombre du texte », pas d'ombre non plus en dégradé.
+    Hark.fill(S, "textColor", "text");
+    Hark.fill(S, "eventColor", "event");
+    if (!S.textShadow) { root.removeProperty("--text-drop"); root.removeProperty("--event-drop"); }
     // Fond des bulles : couleur unie, ou dégradé entre deux couleurs (même opacité).
     root.setProperty("--bg", S.bgMode === "gradient"
       ? `linear-gradient(${(Math.round(Number(S.bgAngle)) || 0) % 360}deg, ${hexToRgba(safeHex(S.bgColor, "#0f0f14"), S.bgOpacity)}, ${hexToRgba(safeHex(S.bgColor2, "#9147ff"), S.bgOpacity)})`
@@ -208,7 +211,6 @@
     root.setProperty("--highlight-bg", hexToRgba(S.highlightColor, 45));
     root.setProperty("--giant-scale", S.giantScale);
     root.setProperty("--first", S.firstMsgColor);
-    root.setProperty("--event", S.eventColor);
     document.body.classList.toggle("no-badges", !S.showBadges);
     const ENTER = { "slide-left": "slideIn", "slide-right": "slideInRight", "slide-up": "slideUp", fade: "fadeIn", pop: "popIn" };
     root.setProperty("--enter", S.animation ? (ENTER[S.entryAnimation] || "slideIn") : "none");
@@ -245,7 +247,15 @@
     } else {
       el.style.setProperty("--name-bg", "transparent");
     }
-    el.querySelectorAll(".name").forEach(n => { n.style.color = nameText; });
+    // Couleur unique en dégradé : seulement quand le pseudo garde cette couleur (pas de texte imposé par un fond).
+    const grad = !S.twitchColors && S.nameColorMode === "gradient" && nameText === S.nameColor && /^#[0-9a-f]{6}$/i.test(String(S.nameColor2));
+    el.querySelectorAll(".name").forEach(n => {
+      n.style.color = grad ? "transparent" : nameText;
+      n.style.backgroundImage = grad ? `linear-gradient(${Number(S.nameColorAngle ?? 90) || 0}deg, ${S.nameColor}, ${S.nameColor2})` : "";
+      n.style.webkitBackgroundClip = n.style.backgroundClip = grad ? "text" : "";
+      n.style.textShadow = grad ? "none" : "";
+      n.style.filter = grad && S.textShadow ? "drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8))" : "";
+    });
     el.querySelectorAll(".action .text").forEach(n => { n.style.color = color; });
   }
 

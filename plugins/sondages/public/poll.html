@@ -22,6 +22,13 @@
   .row .pct { font-variant-numeric: tabular-nums; }
   .opt.win .bar { background: var(--winner, #00c27a); opacity: .8; }
   .opt.win .row::after { content: " 🏆"; }
+  /* Couleur du texte unie ou en dégradé (Hark.fill), posée sur chaque texte (le fond de la carte cacherait un
+     dégradé posé sur la page). En dégradé, la question et l'info prennent la largeur de leur texte. */
+  .q, .meta, .row .label, .row .pct {
+    -webkit-background-clip: text; background-clip: text;
+    color: var(--text-ink, var(--text, #fff)); background-image: var(--text-fill, none);
+  }
+  .fill-text .q, .fill-text .meta { width: fit-content; }
 </style>
 <style id="custom-css"></style>
 </head>
@@ -45,7 +52,7 @@
     r.setProperty("--card", `rgba(${rgb},${(Number(S.cardOpacity) || 0) / 100})`);
     r.setProperty("--accent", S.accentColor || "#9147ff");
     r.setProperty("--winner", S.winnerColor || "#00c27a");
-    r.setProperty("--text", S.textColor || "#fff");
+    Hark.fill({ ...S, textColor: S.textColor || "#ffffff" }, "textColor", "text"); // uni ou dégradé
     r.setProperty("--size", (Number(S.textSize) || 26) + "px");
     r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
     document.getElementById("custom-css").textContent = S.customCss || "";

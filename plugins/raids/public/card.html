@@ -24,6 +24,11 @@
   .name { font-size: 42px; font-weight: 800; line-height: 1.1; }
   .text { font-size: 22px; opacity: .9; margin-top: 4px; }
   .game { font-size: 18px; opacity: .7; margin-top: 4px; }
+  /* Couleurs unies ou en dégradé (Hark.fill) ; en dégradé, chaque ligne prend la largeur de son texte. */
+  .title, .name, .text, .game { -webkit-background-clip: text; background-clip: text; }
+  .title { color: var(--accent-ink, var(--accent, #9147ff)); background-image: var(--accent-fill, none); }
+  .name, .text, .game { color: var(--text-ink, var(--text, #fff)); background-image: var(--text-fill, none); }
+  .fill-accent .title, .fill-text .name, .fill-text .text, .fill-text .game { width: fit-content; }
   .card.on .title { animation: blink 1s ease-in-out 3; }
   @keyframes blink { 50% { opacity: .35; } }
 </style>
@@ -49,9 +54,9 @@
   function apply(s) {
     S = s || {};
     const r = document.documentElement.style;
-    r.setProperty("--accent", S.accentColor || "#9147ff");
+    Hark.fill({ ...S, accentColor: S.accentColor || "#9147ff" }, "accentColor", "accent"); // uni ou dégradé (titre)
     r.setProperty("--card", S.cardColor || "#0f0f14");
-    r.setProperty("--text", S.textColor || "#fff");
+    Hark.fill({ ...S, textColor: S.textColor || "#ffffff" }, "textColor", "text");
     r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
     $("custom-css").textContent = S.customCss || "";
     let link = $("google-font");

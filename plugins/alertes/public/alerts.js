@@ -31,10 +31,11 @@
     const root = document.documentElement.style;
     root.setProperty("--font", `"${s.fontFamily}", "Segoe UI", Roboto, Arial, sans-serif`);
     root.setProperty("--text-size", s.textSize + "px");
-    root.setProperty("--text-color", s.textColor);
-    root.setProperty("--accent", s.accentColor);
+    // Couleurs de texte unies ou en dégradé (Hark.fill).
+    Hark.fill(s, "textColor", "text-color");
+    Hark.fill(s, "accentColor", "accent");
+    Hark.fill(s, "messageColor", "message-color");
     root.setProperty("--message-size", s.messageSize + "px");
-    root.setProperty("--message-color", s.messageColor);
     root.setProperty("--image-size", s.imageSize + "px");
     // Fond de la boîte : couleur unie, ou dégradé entre deux couleurs (même opacité).
     root.setProperty("--bg", s.bgMode === "gradient"

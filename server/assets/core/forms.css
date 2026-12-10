@@ -99,6 +99,11 @@
   .color { display: flex; gap: 8px; align-items: center; }
   .color input[type=color] { width: 44px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
   .color input[type=text] { width: 110px; font-family: Consolas, monospace; }
+  .color-grad { display: flex; flex-direction: column; gap: 6px; }
+  .color-grad select { width: auto; }
+  .grad-more { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grad-more[hidden] { display: none; }
+  .grad-more .range { flex: 1; min-width: 160px; }
   input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
   .media-field { display: flex; gap: 6px; }
   .media-field input[type=text] { flex: 1; min-width: 0; }
