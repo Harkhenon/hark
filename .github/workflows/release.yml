@@ -21,9 +21,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       # Node ne sert qu'à exécuter tools/build.js ; les archives embarquent Deno.
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
       - name: Vérifier que la version du package correspond au tag
@@ -33,7 +33,7 @@ jobs:
             || { echo "package.json ne correspond pas au tag ${GITHUB_REF_NAME}"; exit 1; }
       - name: Fabriquer toutes les archives
         run: node tools/build.js
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: hark-archives
           path: dist/Hark-*
@@ -55,11 +55,11 @@ jobs:
         shell: bash
     steps:
       # Uniquement pour le plugin malveillant de test (jamais inclus dans les archives).
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           path: src
           sparse-checkout: tools/test-plugins
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: hark-archives
       - name: Extraire l'archive
@@ -110,8 +110,8 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
         with:
           name: hark-archives
           path: dist
