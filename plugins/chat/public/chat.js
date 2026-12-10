@@ -203,14 +203,16 @@
     root.setProperty("--radius", S.radius + "px");
     root.setProperty("--gap", S.gap + "px");
     root.setProperty("--shadow", S.textShadow ? "0 1px 2px rgba(0, 0, 0, 0.8)" : "none");
-    root.setProperty("--badge-broadcaster", S.badgeBroadcaster);
-    root.setProperty("--badge-moderator", S.badgeModerator);
-    root.setProperty("--badge-vip", S.badgeVip);
-    root.setProperty("--badge-subscriber", S.badgeSubscriber);
-    root.setProperty("--highlight", S.highlightColor);
-    root.setProperty("--highlight-bg", hexToRgba(S.highlightColor, 45));
+    // Couleurs unies ou en dégradé : badges (fond), mise en avant (fond teinté + étiquette), premier message (étiquette).
+    // Les bordures gardent la 1re couleur.
+    Hark.paint(S, "badgeBroadcaster", "badge-broadcaster");
+    Hark.paint(S, "badgeModerator", "badge-moderator");
+    Hark.paint(S, "badgeVip", "badge-vip");
+    Hark.paint(S, "badgeSubscriber", "badge-subscriber");
+    Hark.paint(S, "highlightColor", "highlight-tint", 45);
+    Hark.fill(S, "highlightColor", "highlight");
     root.setProperty("--giant-scale", S.giantScale);
-    root.setProperty("--first", S.firstMsgColor);
+    Hark.fill(S, "firstMsgColor", "first");
     document.body.classList.toggle("no-badges", !S.showBadges);
     const ENTER = { "slide-left": "slideIn", "slide-right": "slideInRight", "slide-up": "slideUp", fade: "fadeIn", pop: "popIn" };
     root.setProperty("--enter", S.animation ? (ENTER[S.entryAnimation] || "slideIn") : "none");
@@ -240,18 +242,22 @@
     let nameText = color;
     if (S.nameBg) {
       const bg = S.nameBgMode === "user" ? color : S.nameBgMode === "role" ? roleColor(el, color) : S.nameBgColor;
-      el.style.setProperty("--name-bg", hexToRgba(bg, S.nameBgOpacity));
+      // Dégradé : couleur choisie en dégradé, ou couleur du rang quand ce rang est réglé en dégradé.
+      const bgKey = S.nameBgMode === "custom" ? "nameBgColor" : S.nameBgMode === "role" ? ROLE_KEYS[el.dataset.role] : null;
+      const g = bgKey && gradientOf(bgKey, S.nameBgOpacity);
+      el.style.setProperty("--name-bg", g || hexToRgba(bg, S.nameBgOpacity));
       if (S.nameBgTextMode === "fixed") nameText = S.nameBgTextColor;
       // « Couleur du viewer » n'a de sens que sur un fond fixe ; sinon noir ou blanc selon le fond.
       else if (S.nameBgTextMode === "auto" || S.nameBgMode !== "custom") nameText = contrastText(bg);
     } else {
       el.style.setProperty("--name-bg", "transparent");
     }
-    // Couleur unique en dégradé : seulement quand le pseudo garde cette couleur (pas de texte imposé par un fond).
-    const grad = !S.twitchColors && S.nameColorMode === "gradient" && nameText === S.nameColor && /^#[0-9a-f]{6}$/i.test(String(S.nameColor2));
+    // Pseudo en dégradé : couleur unique (si le pseudo la garde) ou couleur fixe sur le fond du pseudo.
+    const textKey = S.nameBg && S.nameBgTextMode === "fixed" ? "nameBgTextColor" : !S.twitchColors && nameText === S.nameColor ? "nameColor" : null;
+    const grad = textKey && gradientOf(textKey, 100);
     el.querySelectorAll(".name").forEach(n => {
       n.style.color = grad ? "transparent" : nameText;
-      n.style.backgroundImage = grad ? `linear-gradient(${Number(S.nameColorAngle ?? 90) || 0}deg, ${S.nameColor}, ${S.nameColor2})` : "";
+      n.style.backgroundImage = grad || "";
       n.style.webkitBackgroundClip = n.style.backgroundClip = grad ? "text" : "";
       n.style.textShadow = grad ? "none" : "";
       n.style.filter = grad && S.textShadow ? "drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8))" : "";
@@ -266,6 +272,14 @@
   }
 
   // Couleur du rang le plus élevé du viewer (couleurs des badges réglées dans le panel), sinon la sienne.
+  const ROLE_KEYS = { broadcaster: "badgeBroadcaster", moderator: "badgeModerator", vip: "badgeVip", subscriber: "badgeSubscriber" };
+  // Dégradé d'un réglage couleur (<clé>Mode/<clé>2/<clé>Angle), ou null s'il est uni.
+  function gradientOf(key, opacity) {
+    if (!key || S[key + "Mode"] !== "gradient" || !/^#[0-9a-f]{6}$/i.test(String(S[key])) || !/^#[0-9a-f]{6}$/i.test(String(S[key + "2"]))) return null;
+    const angle = Number.isFinite(Number(S[key + "Angle"])) ? Math.round(Number(S[key + "Angle"])) : 90;
+    return `linear-gradient(${angle}deg, ${hexToRgba(S[key], opacity)}, ${hexToRgba(S[key + "2"], opacity)})`;
+  }
+
   function roleColor(el, fallback) {
     const colors = { broadcaster: S.badgeBroadcaster, moderator: S.badgeModerator, vip: S.badgeVip, subscriber: S.badgeSubscriber };
     return colors[el.dataset.role] || fallback;

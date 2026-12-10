@@ -474,6 +474,7 @@ Détecte tout seul l'id du plugin d'après l'adresse (`/plugins/<id>/…`).
 | `Hark.media.list()` | `Promise<string[]>` | adresses des médias du plugin (`/plugins/<id>/media/<fichier>`) |
 | `Hark.media.upload(fichier)` | `Promise<{ url, name }>` | envoie un `File` (input type=file) dans `media/` |
 | `Hark.fill(réglages, clé, nom)` | | couleur de texte unie ou en dégradé (champ `color` avec `gradient: true`), voir ci-dessous |
+| `Hark.paint(réglages, clé, nom, opacité)` | | couleur de fond unie ou en dégradé : `--nom` (1re couleur) et `--nom-bg`, voir ci-dessous |
 
 Les promesses échouent avec le texte de l'erreur du serveur si le code HTTP n'est pas 2xx.
 Le flux SSE se reconnecte tout seul (3 s). Toutes les pages ouvertes d'un même plugin **partagent une seule connexion**
@@ -569,7 +570,11 @@ classe `fill-text` sur `<html>`. Le CSS du texte :
 .fill-text .titre { width: fit-content; } /* bloc : le dégradé suit la longueur du texte */
 ```
 
-Posez-le sur l'élément qui contient le texte, pas sur la page : le fond d'une carte cacherait le dégradé. Pendant un
+**Fond en dégradé.** Pour un fond, une barre ou une pastille, `Hark.paint(réglages, "cardColor", "card", opacité)` pose
+`--card` (1re couleur avec l'opacité, pour les contours et les halos) et `--card-bg` (le dégradé, ou la couleur), plus la
+classe `grad-card` sur `<html>` pendant un dégradé. CSS : `background: var(--card-bg, var(--card));`.
+
+Pour le texte, posez-le sur l'élément qui contient le texte, pas sur la page : le fond d'une carte cacherait le dégradé. Pendant un
 dégradé, les emoji de la page sont placés dans un `<span class="hark-emoji">` pour garder leurs couleurs.
 
 Enregistrement automatique 350 ms après la dernière modification. `mount` renvoie

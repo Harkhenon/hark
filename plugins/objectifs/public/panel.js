@@ -32,9 +32,8 @@ HarkForms.mount({
     ]},
     { legend: "Style", fields: [
       { key: "style", label: "Disposition", type: "select", options: [["barre", "Texte dans la barre"], ["dessus", "Texte au-dessus"], ["fin", "Barre fine, texte au-dessus"]] },
-      { key: "barColor", label: "Couleur de la barre", type: "color" },
-      { key: "barColor2", label: "Deuxième couleur (dégradé)", type: "color" },
-      { key: "trackColor", label: "Couleur du fond", type: "color" },
+      { key: "barColor", label: "Couleur de la barre", type: "color", gradient: { mode: "barMode", second: "barColor2", angle: "barAngle" } },
+      { key: "trackColor", label: "Couleur du fond", type: "color", gradient: true },
       { key: "trackOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100 },
       { key: "height", label: "Hauteur (px)", type: "range", min: 12, max: 120 },
       { key: "radius", label: "Arrondi (px)", type: "range", min: 0, max: 60 },

@@ -45,9 +45,9 @@
     const [r, g, b] = hexToRgb(S.cardColor);
     const [ar, ag, ab] = hexToRgb(S.accentColor);
     root.setProperty("--font", `"${S.fontFamily}", "Segoe UI", Roboto, Arial, sans-serif`);
-    root.setProperty("--accent", S.accentColor);
+    Hark.paint(S, "accentColor", "accent"); // --accent (contours, halos) et --accent-bg (barres)
     root.setProperty("--accent-soft", `rgba(${ar}, ${ag}, ${ab}, 0.26)`);
-    root.setProperty("--card", `rgba(${r}, ${g}, ${b}, ${Math.min(100, Math.max(0, Number(S.cardOpacity))) / 100})`);
+    Hark.paint(S, "cardColor", "card", S.cardOpacity); // fond uni ou en dégradé (--card-bg)
     root.setProperty("--radius", px(S.radius, 16));
     // Couleurs de texte unies ou en dégradé (Hark.fill).
     Hark.fill(S, "labelColor", "label-color");

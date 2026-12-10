@@ -131,8 +131,9 @@ function deck(api) {
 
       { legend: "🎵 Titre en cours · style", fields: [
         { key: "style", label: "Style", type: "select", options: [["carte", "Carte (barre de couleur)"], ["neon", "Néon"], ["pilule", "Pilule"], ["vinyle", "Vinyle (pochette qui tourne)"], ["minimal", "Minimal (sans fond)"]] },
-        { key: "accentColor", label: "Couleur d'accent", type: "color" },
-        { key: "cardColor", label: "Couleur du fond", type: "color", showIf: (s) => s.style !== "minimal" },
+        { key: "accentColor", label: "Couleur d'accent", type: "color", gradient: true,
+          help: "En dégradé : barre de côté, progression et égaliseur ; contours et halos gardent la 1re couleur" },
+        { key: "cardColor", label: "Couleur du fond", type: "color", gradient: true, showIf: (s) => s.style !== "minimal" },
         { key: "cardOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100, showIf: (s) => s.style !== "minimal" },
         { key: "radius", label: "Arrondi des coins (px)", type: "range", min: 0, max: 40, showIf: (s) => s.style !== "pilule" && s.style !== "minimal" },
         { key: "glow", label: "Halo lumineux", type: "checkbox" },

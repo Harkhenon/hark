@@ -92,7 +92,7 @@ HarkForms.mount({
       { key: "textSize", label: "Taille (px)", type: "range", min: 14, max: 120 },
       { key: "labelColor", label: "Couleur du nom", type: "color", gradient: true },
       { key: "valueColor", label: "Couleur du nombre", type: "color", gradient: true },
-      { key: "bgColor", label: "Couleur du fond", type: "color" },
+      { key: "bgColor", label: "Couleur du fond", type: "color", gradient: true },
       { key: "bgOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100 },
       { key: "radius", label: "Arrondi (px)", type: "range", min: 0, max: 60 },
       { key: "bump", label: "Petit saut quand le nombre change", type: "checkbox" },

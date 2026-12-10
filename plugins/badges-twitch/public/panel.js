@@ -181,7 +181,8 @@ HarkForms.mount({
   schema: [
     { legend: "Style des cartes", open: true, fields: [
       { key: "style", label: "Style", type: "select", options: [["carte", "Carte (barre de couleur)"], ["neon", "Néon"], ["hud", "HUD (coins coupés)"], ["pilule", "Pilule"], ["minimal", "Minimal (sans fond)"]] },
-      { key: "accentColor", label: "Couleur d'accent", type: "color" },
+      { key: "accentColor", label: "Couleur d'accent", type: "color", gradient: true,
+        help: "En dégradé : barre de côté, icône ronde et barre d'objectif ; contours et halos gardent la 1re couleur" },
       { key: "cardColor", label: "Couleur du fond", type: "color", gradient: { mode: "cardMode", second: "cardColor2", angle: "cardAngle" }, showIf: (s) => s.style !== "minimal" },
       { key: "cardOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100, showIf: (s) => s.style !== "minimal" },
       { key: "radius", label: "Arrondi des coins (px)", type: "range", min: 0, max: 40, showIf: (s) => s.style === "carte" || s.style === "neon" },

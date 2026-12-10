@@ -160,7 +160,7 @@ body {
 
 /* Carte : barre de couleur sur le côté. */
 .style-carte { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 0 0 1px rgba(255, 255, 255, 0.06); overflow: hidden; }
-.style-carte::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--accent); }
+.style-carte::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--accent-bg, var(--accent)); }
 .align-right .style-carte::before { left: auto; right: 0; }
 .glow .style-carte { box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), 0 0 26px var(--accent-soft), inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
 
@@ -187,7 +187,7 @@ body {
 /* Pilule : tout en rondeur. */
 .style-pilule { border-radius: 999px; padding: 8px 30px 8px 8px; }
 .align-right .style-pilule { padding: 8px 8px 8px 30px; }
-.style-pilule .b-icon { border-radius: 50%; background: var(--accent); color: #fff; }
+.style-pilule .b-icon { border-radius: 50%; background: var(--accent-bg, var(--accent)); color: #fff; }
 .style-pilule .b-icon.art { border-radius: 50%; width: calc(var(--name-size) * 1.75); height: calc(var(--name-size) * 1.75); }
 .glow .style-pilule { box-shadow: 0 6px 24px var(--accent-soft); }
 
@@ -257,3 +257,5 @@ body.gallery {
 .fill-name-color .glow .style-hud .b-value { filter: drop-shadow(0 0 8px var(--accent-soft)); }
 /* En dégradé, chaque texte prend sa propre largeur (alignée comme la carte) : le dégradé suit la longueur du texte. */
 .fill-label-color .b-label, .fill-name-color .b-value, .fill-sub-color .b-sub { width: fit-content; max-width: 100%; align-self: var(--justify, flex-start); }
+/* Accent en dégradé : la barre d'objectif le reprend tel quel. */
+.grad-accent .b-progress i { background: var(--accent-bg); }

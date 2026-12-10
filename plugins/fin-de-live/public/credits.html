@@ -7,7 +7,8 @@
 <title>Générique de fin</title>
 <!-- Réglages : onglet « Fin de live » du panel. ?preview=1 : données d'exemple. -->
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg, transparent); }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  html { background: var(--bg-bg, var(--bg, transparent)); }
   body { font-family: var(--font, "Segoe UI"), system-ui, sans-serif; color: var(--text, #fff); text-align: center; }
   .roll { position: absolute; left: 0; right: 0; top: 100%; padding: 0 5vw; will-change: transform; }
   .roll.go { animation: roll var(--duration, 30s) linear forwards; }
@@ -66,6 +67,9 @@
     const hex = String(S.bgColor || "#000000").replace("#", "");
     const rgb = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") : "0,0,0";
     r.setProperty("--bg", PREVIEW && !(Number(S.bgOpacity) > 0) ? "#14141a" : `rgba(${rgb},${(Number(S.bgOpacity) || 0) / 100})`);
+    // Fond uni ou en dégradé (l'aperçu garde un fond sombre quand l'opacité est à 0).
+    if (PREVIEW && !(Number(S.bgOpacity) > 0)) r.removeProperty("--bg-bg");
+    else Hark.paint({ ...S, bgColor: S.bgColor || "#000000" }, "bgColor", "bg", Number(S.bgOpacity) || 0);
     Hark.fill({ ...S, headingColor: S.headingColor || "#bf94ff" }, "headingColor", "heading"); // uni ou dégradé
     Hark.fill({ ...S, textColor: S.textColor || "#ffffff" }, "textColor", "text");
     r.setProperty("--title", (Number(S.titleSize) || 72) + "px");

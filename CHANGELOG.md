@@ -13,6 +13,11 @@
   Les emoji gardent leurs couleurs ; l'ombre du texte devient une ombre portée. Points de chaîne : nouvelle couleur
   pour les textes affichés. Pour les créateurs de plugins : `gradient: true` sur un champ couleur et `Hark.fill()`
   dans l'overlay (voir DOC-PLUGINS.md).
+- **Dégradés partout** : toutes les couleurs des overlays peuvent passer en dégradé : fonds (cartes, boîtes,
+  compteurs, générique, fond de la barre d'objectif), accents (barres, pastilles, barre de côté, égaliseur), badges et
+  fond du pseudo du chat, messages mis en avant et premiers messages, barres et gagnant des sondages. Les contours et
+  les halos gardent la 1re couleur. Le réglage tient sur une ligne ; un clic sur l'aperçu du dégradé ouvre une petite
+  fenêtre (2e couleur, direction). La colonne des réglages des plugins est plus large.
 
 ## 0.2.0 — mise à jour en un clic (10 décembre 2026)
 

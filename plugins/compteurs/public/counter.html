@@ -13,7 +13,7 @@
   #list { display: flex; flex-wrap: wrap; gap: 10px; }
   .layout-colonne #list { flex-direction: column; align-items: flex-start; }
   .counter { display: inline-flex; align-items: baseline; gap: .45em; padding: .25em .6em; border-radius: var(--radius, 14px);
-    background: var(--bg, rgba(15,15,20,.7)); font-size: var(--size, 40px); font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,.5); }
+    background: var(--bg-bg, var(--bg, rgba(15,15,20,.7))); font-size: var(--size, 40px); font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,.5); }
   /* Couleurs unies ou en dégradé (Hark.fill) ; en dégradé, l'ombre du texte devient une ombre portée. */
   .label, .value { -webkit-background-clip: text; background-clip: text; }
   .label { color: var(--label-ink, var(--label, #bf94ff)); background-image: var(--label-fill, none); text-shadow: var(--label-shadow); filter: var(--label-drop, none); }
@@ -43,6 +43,7 @@
     const hex = String(S.bgColor || "#0f0f14").replace("#", "");
     const rgb = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") : "15,15,20";
     r.setProperty("--bg", `rgba(${rgb},${(Number(S.bgOpacity) || 0) / 100})`);
+    Hark.paint({ ...S, bgColor: S.bgColor || "#0f0f14" }, "bgColor", "bg", Number(S.bgOpacity) || 0); // fond uni ou en dégradé
     Hark.fill({ ...S, labelColor: S.labelColor || "#bf94ff" }, "labelColor", "label");
     Hark.fill({ ...S, valueColor: S.valueColor || "#ffffff" }, "valueColor", "value");
     r.setProperty("--size", (Number(S.textSize) || 40) + "px");

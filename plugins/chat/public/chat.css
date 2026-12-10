@@ -71,10 +71,10 @@ body {
   color: #fff;
 }
 .no-badges .badge { display: none; }
-.badge.broadcaster { background: var(--badge-broadcaster); }
-.badge.moderator   { background: var(--badge-moderator); }
-.badge.vip         { background: var(--badge-vip); }
-.badge.subscriber  { background: var(--badge-subscriber); }
+.badge.broadcaster { background: var(--badge-broadcaster-bg, var(--badge-broadcaster)); }
+.badge.moderator   { background: var(--badge-moderator-bg, var(--badge-moderator)); }
+.badge.vip         { background: var(--badge-vip-bg, var(--badge-vip)); }
+.badge.subscriber  { background: var(--badge-subscriber-bg, var(--badge-subscriber)); }
 .name { font-weight: var(--name-weight); font-size: var(--name-size); }
 .action .text { font-style: italic; }
 .emote {
@@ -92,7 +92,7 @@ body {
 
 /* Message mis en avant (points de chaîne) */
 .msg.highlight {
-  background: var(--highlight-bg);
+  background: var(--highlight-tint-bg, var(--highlight-bg));
   border-left: 6px solid var(--highlight);
 }
 /* Emote géante (power-up) */
@@ -110,8 +110,9 @@ body {
   letter-spacing: 1px;
   margin-bottom: 2px;
 }
-.msg.first .tag.first-tag { color: var(--first); }
-.msg.highlight .tag.highlight-tag { color: var(--highlight); }
+.msg.first .tag.first-tag, .msg.highlight .tag.highlight-tag { -webkit-background-clip: text; background-clip: text; width: fit-content; }
+.msg.first .tag.first-tag { color: var(--first-ink, var(--first)); background-image: var(--first-fill, none); text-shadow: var(--first-shadow); }
+.msg.highlight .tag.highlight-tag { color: var(--highlight-ink, var(--highlight)); background-image: var(--highlight-fill, none); text-shadow: var(--highlight-shadow); }
 /* Réponse à un autre message */
 .reply {
   display: block;
