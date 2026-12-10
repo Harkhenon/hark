@@ -7,4 +7,5 @@
 // Liste vide : la mise à jour en un clic est désactivée (téléchargement manuel seulement).
 
 module.exports = [
+  "OOBaGcxaODVOHOc3cE8pVTybkQ77G3w6OWAQHw6gLVM=", // 2026-12-10
 ];
