@@ -1,6 +1,9 @@
 # Journal des versions
 
-## 0.1.0 — première bêta (à venir)
+## 0.1.1 — première bêta publique (10 décembre 2026)
+
+La 0.1.0 n'a jamais été publiée (échec du test automatique de GitHub, sans lien avec Hark!) : la 0.1.1 est
+la première version disponible.
 
 Licence : CC BY-NC-SA 4.0 + autorisation pour les lives monétisés (voir `NOTICE`).
 

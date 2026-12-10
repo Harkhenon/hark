@@ -3,7 +3,7 @@
 # puis publie une Release GitHub.
 #
 # - À chaque push / pull request : fabrication + test de démarrage (pas de publication).
-# - Au push d'un tag « v* » (ex : v0.1.0) : idem, puis publication des archives dans une Release.
+# - Au push d'un tag « v* » (ex : v0.1.1) : idem, puis publication des archives dans une Release.
 
 name: Build & release
 
