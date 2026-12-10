@@ -123,6 +123,8 @@ Textes complets : `LICENSE` (licence officielle) et `NOTICE` (autorisation pour 
 ## Contribuer
 
 Les idées, signalements de bugs et propositions de code sont les bienvenus.
+Avant de te lancer, lis [`CONTRIBUTING.md`](CONTRIBUTING.md) : environnement de développement, règles du code,
+tests à faire et signalement des failles de sécurité.
 En proposant une contribution, tu acceptes qu'elle soit intégrée à Hark! et que Harkhenon puisse
 la distribuer sous la licence actuelle ou sous toute autre licence de son choix.
 
