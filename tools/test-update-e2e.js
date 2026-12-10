@@ -129,7 +129,7 @@ const version = async () => (await api("/api/update")).current;
   if (process.argv.includes("--lanceur-simule")) simulated = simulateLauncher(env, capture);
   else {
     child = capture(isWin
-      ? spawn("cmd.exe", ["/d", "/s", "/c", `""${launcherName}""`], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], windowsVerbatimArguments: true })
+      ? spawn("cmd.exe", ["/d", "/s", "/c", `""${path.join(root, launcherName)}""`], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], windowsVerbatimArguments: true })
       : spawn("sh", [launcherName], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], detached: true }));
   }
 
