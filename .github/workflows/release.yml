@@ -2,7 +2,7 @@
 # démarrent sur de vraies machines Windows, macOS et Linux et que les plugins y sont bien isolés,
 # puis publie une Release GitHub.
 #
-# - À chaque push / pull request : fabrication + test de démarrage (pas de publication).
+# - À chaque push / pull request (sauf documentation seule) : fabrication + test de démarrage (pas de publication).
 # - Au push d'un tag « v* » (ex : v0.1.1) : idem, puis publication des archives dans une Release.
 
 name: Build & release
@@ -11,7 +11,10 @@ on:
   push:
     branches: [main]
     tags: ["v*"]
+    # Une modification de la documentation seule ne relance pas la fabrication (les tags « v* » la lancent toujours).
+    paths-ignore: ["**.md"]
   pull_request:
+    paths-ignore: ["**.md"]
   workflow_dispatch:
 
 permissions:

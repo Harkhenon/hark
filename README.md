@@ -1,5 +1,9 @@
 # Hark!
 
+[![Téléchargements](https://img.shields.io/github/downloads/Harkhenon/hark/total?label=t%C3%A9l%C3%A9chargements&color=9147ff)](https://github.com/Harkhenon/hark/releases)
+[![Fabrication et tests](https://github.com/Harkhenon/hark/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/Harkhenon/hark/actions/workflows/release.yml)
+[![Soutenir sur Tipeee](https://img.shields.io/badge/Tipeee-soutenir%20Hark!-e5345c?logo=data:image/svg%2bxml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCI+PHBhdGggZmlsbD0id2hpdGUiIGQ9Ik0xMiAyMS4zNWwtMS40NS0xLjMyQzUuNCAxNS4zNiAyIDEyLjI4IDIgOC41IDIgNS40MiA0LjQyIDMgNy41IDNjMS43NCAwIDMuNDEuODEgNC41IDIuMDlDMTMuMDkgMy44MSAxNC43NiAzIDE2LjUgMyAxOS41OCAzIDIyIDUuNDIgMjIgOC41YzAgMy43OC0zLjQgNi44Ni04LjU1IDExLjU0TDEyIDIxLjM1eiIvPjwvc3ZnPg==)](https://fr.tipeee.com/harkhenon/)
+
 Outils de stream Twitch pour OBS, qui tournent sur ton ordinateur : chat personnalisable, alertes animées
 (follow, sub, bits, raid, points de chaîne…), dernier follower / abonné, commandes du chat et messages automatiques.
 Tout se règle depuis un panel dans ton navigateur.
