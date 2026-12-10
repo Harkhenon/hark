@@ -23,3 +23,12 @@ node_modules/
 .DS_Store
 Thumbs.db
 desktop.ini
+
+# Mise à jour en un clic : copie de la version précédente, fichiers de travail
+.version-precedente/
+hark-build.json
+server/redemarrer
+server/maj-a-verifier
+server/maj-annulee.json
+*.maj-tmp
+*.ancien

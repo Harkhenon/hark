@@ -69,6 +69,11 @@ const APP_FILES = [
   "server/assets/home/backup.js",
   "server/core/backup.js",
   "server/core/updates.js",
+  "server/core/updater.js",
+  "server/core/rollback.js",
+  "server/core/signature.js",
+  "server/core/update-key.js",
+  "server/core/targz.js",
   "server/core/test-events.js",
   "server/assets/home/settings.js",
   "server/assets/theme/host.js",
@@ -102,11 +107,45 @@ const OFFICIAL_THEMES = ["neon"];
 // Lanceurs sans OBS (utiles aussi pour OBS en Flatpak sous Linux). Le cœur tourne avec tous les droits ;
 // il lance chaque plugin avec des droits restreints (voir server/core/plugins.js).
 const DENO_RUN = "run --no-prompt --no-remote -A";
+// Après une mise à jour, le serveur demande à être relancé (fichier server/redemarrer) ; si la nouvelle version
+// s'arrête avant d'être validée (server/maj-a-verifier), l'ancienne est remise (voir server/core/rollback.js).
+const ROLLBACK = "../.version-precedente/rollback.js";
 const LAUNCHERS = {
-  win: ["Lancer Hark.bat", `@echo off\r\ntitle Hark!\r\ncd /d "%~dp0server"\r\nset DENO_NO_UPDATE_CHECK=1\r\nset "DENO_DIR=%~dp0runtime\\deno-cache"\r\nstart "" http://localhost:3000/panel\r\n"%~dp0runtime\\deno.exe" ${DENO_RUN} server.js\r\npause\r\n`],
-  darwin: ["Lancer Hark.command", `#!/bin/sh\ncd "$(dirname "$0")/server" || exit 1\nexport DENO_NO_UPDATE_CHECK=1 DENO_DIR="$(pwd)/../runtime/deno-cache"\n(sleep 2; open http://localhost:3000/panel) &\nexec "../runtime/deno" ${DENO_RUN} server.js\n`],
-  linux: ["lancer-hark.sh", `#!/bin/sh\ncd "$(dirname "$0")/server" || exit 1\nexport DENO_NO_UPDATE_CHECK=1 DENO_DIR="$(pwd)/../runtime/deno-cache"\n(sleep 2; xdg-open http://localhost:3000/panel >/dev/null 2>&1) &\nexec "../runtime/deno" ${DENO_RUN} server.js\n`],
+  win: ["Lancer Hark.bat", [
+    "@echo off",
+    "title Hark!",
+    // Dossier du lanceur gardé tout de suite : %~dp0 peut changer après « cd » selon la façon dont le .bat est lancé.
+    'set "HARK_DIR=%~dp0"',
+    'cd /d "%HARK_DIR%server"',
+    "set DENO_NO_UPDATE_CHECK=1",
+    'set "DENO_DIR=%HARK_DIR%runtime\\deno-cache"',
+    "set HARK_LAUNCHER=bat",
+    'if not defined HARK_NO_BROWSER start "" http://localhost:3000/panel',
+    ":lancer",
+    `"%HARK_DIR%runtime\\deno.exe" ${DENO_RUN} server.js`,
+    "if exist redemarrer (del redemarrer & goto lancer)",
+    `if exist maj-a-verifier if exist "${ROLLBACK.replace(/\//g, "\\")}" ("%HARK_DIR%runtime\\deno.exe" ${DENO_RUN} "${ROLLBACK.replace(/\//g, "\\")}" .. & goto lancer)`,
+    "if exist maj-a-verifier del maj-a-verifier",
+    "pause",
+  ].join("\r\n") + "\r\n"],
+  darwin: ["Lancer Hark.command", unixLauncher("open http://localhost:3000/panel")],
+  linux: ["lancer-hark.sh", unixLauncher("xdg-open http://localhost:3000/panel >/dev/null 2>&1")],
 };
+function unixLauncher(openPanel) {
+  return [
+    "#!/bin/sh",
+    'cd "$(dirname "$0")/server" || exit 1',
+    'export DENO_NO_UPDATE_CHECK=1 DENO_DIR="$(pwd)/../runtime/deno-cache" HARK_LAUNCHER=sh',
+    `[ -z "$HARK_NO_BROWSER" ] && (sleep 2; ${openPanel}) &`,
+    "while :; do",
+    `  "../runtime/deno" ${DENO_RUN} server.js`,
+    "  if [ -f redemarrer ]; then rm -f redemarrer; continue; fi",
+    `  if [ -f maj-a-verifier ] && [ -f ${ROLLBACK} ]; then "../runtime/deno" ${DENO_RUN} ${ROLLBACK} ..; rm -f maj-a-verifier; continue; fi`,
+    "  rm -f maj-a-verifier",
+    "  break",
+    "done",
+  ].join("\n") + "\n";
+}
 
 function log(...a) { console.log("[build]", ...a); }
 
@@ -218,6 +257,23 @@ function copyApp(dest) {
   }
 }
 
+// hark-build.json : version, plateforme et empreinte SHA-256 de chaque fichier de l'archive.
+// Sert à la mise à jour en un clic (core/updater.js) : elle ne remplace ou n'efface que ces fichiers-là,
+// et repère les plugins officiels modifiés à la main.
+function writeBuildManifest(app, target) {
+  const files = {};
+  const walk = (dir) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) walk(full);
+      else files[path.relative(app, full).split(path.sep).join("/")] = sha256(full);
+    }
+  };
+  walk(app);
+  const sorted = Object.fromEntries(Object.keys(files).sort().map((k) => [k, files[k]]));
+  fs.writeFileSync(path.join(app, "hark-build.json"), JSON.stringify({ format: 1, version: VERSION, target, files: sorted }, null, 1) + "\n");
+}
+
 async function buildTarget(target, { local = false } = {}) {
   const t = TARGETS[target];
   if (!t) throw new Error(`Plateforme inconnue : ${target} (possibles : ${Object.keys(TARGETS).join(", ")})`);
@@ -244,6 +300,8 @@ async function buildTarget(target, { local = false } = {}) {
 
   const [launcherName, launcher] = LAUNCHERS[t.os];
   fs.writeFileSync(path.join(app, launcherName), launcher, { mode: 0o755 });
+
+  writeBuildManifest(app, target);
 
   const out = path.join(DIST, `${name}.${t.archive}`);
   createArchive(t.archive, stage, "Hark", out);

@@ -12,6 +12,10 @@
 -- Sous Deno, chaque plugin tourne sans réseau ni accès hors de ses dossiers.
 -- Le serveur reçoit le numéro de processus d'OBS (HARK_PARENT_PID) et s'arrête tout seul
 -- si OBS se ferme, même après un plantage.
+--
+-- Mise à jour en un clic : le serveur demande à être relancé (fichier "redemarrer") ; si la nouvelle version
+-- s'arrête avant d'avoir été validée (fichier "maj-a-verifier"), le script remet l'ancienne version avec la copie
+-- de rollback.js gardée dans ".version-precedente", puis relance le serveur.
 
 local obs = obslua
 local ffi = require("ffi")
@@ -91,7 +95,7 @@ end
 -- Windows : API Win32 (lancement sans fenêtre console, chemins avec accents)
 -- ---------------------------------------------------------------------------
 
-local start_server, stop_server, open_url
+local start_server, stop_server, open_url, server_running, run_and_wait
 
 if IS_WINDOWS then
   ffi.cdef[[
@@ -119,6 +123,7 @@ if IS_WINDOWS then
                      uint32_t flags, void* env, const uint16_t* cwd,
                      STARTUPINFOW* si, PROCESS_INFORMATION* pi);
   int TerminateProcess(void* hProcess, uint32_t exitCode);
+  uint32_t WaitForSingleObject(void* h, uint32_t ms);
   int CloseHandle(void* h);
   uint32_t GetLastError(void);
   uint32_t GetCurrentProcessId(void);
@@ -150,8 +155,9 @@ if IS_WINDOWS then
     local exe = e.system and e.exe or ('"' .. e.exe .. '"')
     local cmd = exe .. (e.args ~= "" and (" " .. e.args) or "") .. ' "' .. dir .. '\\server.js"'
 
-    -- Le serveur hérite de ces variables : il surveille OBS et s'arrête avec lui.
+    -- Le serveur hérite de ces variables : il surveille OBS et s'arrête avec lui ; il sait qu'on peut le relancer.
     kernel32.SetEnvironmentVariableW(to_wide("HARK_PARENT_PID"), to_wide(tostring(kernel32.GetCurrentProcessId())))
+    kernel32.SetEnvironmentVariableW(to_wide("HARK_LAUNCHER"), to_wide("obs"))
     if e.deno then
       for k, v in pairs(deno_env()) do kernel32.SetEnvironmentVariableW(to_wide(k), to_wide(v)) end
     end
@@ -178,6 +184,27 @@ if IS_WINDOWS then
     end
   end
 
+  local WAIT_TIMEOUT = 0x102
+  server_running = function()
+    if process == nil then return false end
+    if kernel32.WaitForSingleObject(process.hProcess, 0) == WAIT_TIMEOUT then return true end
+    kernel32.CloseHandle(process.hProcess)
+    process = nil
+    return false
+  end
+
+  -- Lance une commande sans fenêtre et attend sa fin (30 s au plus).
+  run_and_wait = function(cmd, cwd)
+    local si = ffi.new("STARTUPINFOW")
+    si.cb = ffi.sizeof(si)
+    local pi = ffi.new("PROCESS_INFORMATION")
+    if kernel32.CreateProcessW(nil, to_wide(cmd), nil, nil, 0, CREATE_NO_WINDOW, nil, to_wide(cwd), si, pi) == 0 then return false end
+    kernel32.CloseHandle(pi.hThread)
+    kernel32.WaitForSingleObject(pi.hProcess, 30000)
+    kernel32.CloseHandle(pi.hProcess)
+    return true
+  end
+
   open_url = function(url)
     shell32.ShellExecuteW(nil, to_wide("open"), to_wide(url), nil, nil, SW_SHOWNORMAL)
   end
@@ -187,7 +214,7 @@ if IS_WINDOWS then
 -- ---------------------------------------------------------------------------
 
 else
-  ffi.cdef[[ int getpid(void); ]]
+  ffi.cdef[[ int getpid(void); int kill(int pid, int sig); ]]
 
   local server_pid = nil
 
@@ -199,7 +226,7 @@ else
   start_server = function()
     local dir = script_dir()
     local e = engine()
-    local vars = "HARK_PARENT_PID=" .. ffi.C.getpid()
+    local vars = "HARK_PARENT_PID=" .. ffi.C.getpid() .. " HARK_LAUNCHER=obs"
     if e.deno then
       for k, v in pairs(deno_env()) do vars = vars .. " " .. k .. "=" .. sh_quote(v) end
     end
@@ -223,10 +250,64 @@ else
     end
   end
 
+  server_running = function()
+    if server_pid == nil then return false end
+    if ffi.C.kill(server_pid, 0) == 0 then return true end
+    server_pid = nil
+    return false
+  end
+
+  run_and_wait = function(cmd, cwd)
+    return os.execute("cd " .. sh_quote(cwd) .. " && " .. cmd .. " >/dev/null 2>&1")
+  end
+
   open_url = function(url)
     local opener = ffi.os == "OSX" and "open" or "xdg-open"
     os.execute(opener .. " " .. sh_quote(url) .. " >/dev/null 2>&1 &")
   end
+end
+
+-- ---------------------------------------------------------------------------
+-- Redémarrage après une mise à jour, retour arrière si la nouvelle version ne démarre pas
+-- ---------------------------------------------------------------------------
+
+local function marker(name)
+  return script_dir() .. SEP .. name
+end
+
+local function quote_arg(s)
+  if IS_WINDOWS then return '"' .. s .. '"' end
+  return "'" .. s:gsub("'", "'\\''") .. "'"
+end
+
+local function rollback()
+  local root = parent_dir(script_dir())
+  local script = root .. SEP .. ".version-precedente" .. SEP .. "rollback.js"
+  if not file_exists(script) then
+    os.remove(marker("maj-a-verifier"))
+    return
+  end
+  local e = engine()
+  local exe = e.system and e.exe or quote_arg(e.exe)
+  obs.script_log(obs.LOG_WARNING, "La nouvelle version de Hark! s'est arrêtée au démarrage : retour à la version précédente.")
+  run_and_wait(exe .. (e.args ~= "" and (" " .. e.args) or "") .. " " .. quote_arg(script) .. " " .. quote_arg(root), script_dir())
+  os.remove(marker("maj-a-verifier")) -- au cas où le retour arrière n'aurait pas pu le faire
+end
+
+local refresh_browser_sources
+
+local function watch_server()
+  if server_running() then return end
+  if file_exists(marker("redemarrer")) then
+    os.remove(marker("redemarrer"))
+    obs.script_log(obs.LOG_INFO, "Redémarrage de Hark! après une mise à jour.")
+  elseif file_exists(marker("maj-a-verifier")) then
+    rollback()
+  else
+    return -- arrêt normal ou plantage : rien à relancer
+  end
+  start_server()
+  obs.timer_add(refresh_browser_sources, 3000)
 end
 
 -- ---------------------------------------------------------------------------
@@ -235,7 +316,7 @@ end
 
 -- Les sources navigateur peuvent se charger avant que le serveur soit prêt :
 -- on recharge celles qui pointent vers localhost une fois le serveur démarré.
-local function refresh_browser_sources()
+refresh_browser_sources = function()
   obs.timer_remove(refresh_browser_sources)
   local sources = obs.obs_enum_sources()
   if sources ~= nil then
@@ -291,6 +372,7 @@ end
 
 function script_load(settings)
   start_server()
+  obs.timer_add(watch_server, 2000)
   obs.timer_add(refresh_browser_sources, 2000)
   if obs.obs_data_get_bool(settings, "open_panel") then
     obs.timer_add(open_home_delayed, 3000)
@@ -298,5 +380,6 @@ function script_load(settings)
 end
 
 function script_unload()
+  obs.timer_remove(watch_server)
   stop_server()
 end

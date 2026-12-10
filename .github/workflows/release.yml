@@ -34,6 +34,8 @@ jobs:
         run: |
           test "v$(node -p "require('./package.json').version")" = "${GITHUB_REF_NAME}" \
             || { echo "package.json ne correspond pas au tag ${GITHUB_REF_NAME}"; exit 1; }
+      - name: Tester la mise à jour (signature, refus, retour arrière)
+        run: node tools/test-updater.js
       - name: Fabriquer toutes les archives
         run: node tools/build.js
       - uses: actions/upload-artifact@v7
@@ -57,11 +59,16 @@ jobs:
       run:
         shell: bash
     steps:
-      # Uniquement pour le plugin malveillant de test (jamais inclus dans les archives).
+      # Uniquement pour les outils de test (plugin malveillant, test de mise à jour), jamais inclus dans les archives.
       - uses: actions/checkout@v7
         with:
           path: src
-          sparse-checkout: tools/test-plugins
+          sparse-checkout: |
+            tools
+            server/core
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
       - uses: actions/download-artifact@v8
         with:
           name: hark-archives
@@ -105,6 +112,8 @@ jobs:
           if echo "$report" | grep -q "RÉUSSI"; then echo "Une attaque a réussi !"; exit 1; fi
           echo "Plugin malveillant : tout est bloqué"
           ls "$HARK_DATA"
+      - name: Mise à jour en un clic de bout en bout (vrai lanceur, redémarrage, retour arrière)
+        run: node src/tools/test-update-e2e.js "$(ls Hark-*-${{ matrix.target }}.${{ matrix.ext }})"
 
   release:
     needs: smoke-test
@@ -118,11 +127,19 @@ jobs:
         with:
           name: hark-archives
           path: dist
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      # SHA256SUMS + SHA256SUMS.sig : Hark! refuse toute mise à jour dont la signature ne correspond pas.
+      - name: Signer les archives
+        env:
+          HARK_SIGNING_KEY: ${{ secrets.HARK_SIGNING_KEY }}
+        run: node tools/sign.js dist
       - name: Publier la Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/Hark-* \
+          gh release create "${GITHUB_REF_NAME}" dist/Hark-* $(ls dist/SHA256SUMS* 2>/dev/null) \
             --title "Hark! ${GITHUB_REF_NAME}" \
             --notes "Voir CHANGELOG.md. Téléchargez l'archive correspondant à votre système, puis suivez le README." \
             --prerelease

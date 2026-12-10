@@ -10,7 +10,8 @@ const zlib = require("zlib");
 
 const LIMITS = { files: 2000, totalSize: 200 * 1024 * 1024 }; // 200 Mo une fois décompressé
 
-function readZip(buf) {
+// limits : pour une mise à jour de Hark! (Deno compris), des limites plus larges que pour un plugin.
+function readZip(buf, limits = LIMITS) {
   // Fin du répertoire central : signature 0x06054b50, cherchée en partant de la fin.
   let eocd = -1;
   for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) {
@@ -19,7 +20,7 @@ function readZip(buf) {
   if (eocd < 0) throw new Error("Ce fichier n'est pas un .zip valide.");
   const count = buf.readUInt16LE(eocd + 10);
   let p = buf.readUInt32LE(eocd + 16);
-  if (count > LIMITS.files) throw new Error("Archive trop volumineuse (trop de fichiers).");
+  if (count > limits.files) throw new Error("Archive trop volumineuse (trop de fichiers).");
 
   const entries = [];
   let total = 0;
@@ -45,7 +46,7 @@ function readZip(buf) {
       throw new Error("Chemin refusé dans l'archive : " + name);
     }
     total += size;
-    if (total > LIMITS.totalSize) throw new Error("Archive trop volumineuse (200 Mo max une fois décompressée).");
+    if (total > limits.totalSize) throw new Error(`Archive trop volumineuse (${Math.round(limits.totalSize / 1048576)} Mo max une fois décompressée).`);
 
     // En-tête local : sa propre longueur de nom et de champ « extra ».
     if (buf.readUInt32LE(localOffset) !== 0x04034b50) throw new Error("Archive .zip abîmée.");

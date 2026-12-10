@@ -120,9 +120,32 @@ Section **Sauvegarde** de l'accueil :
   compteurs, médias…). Jamais `tokens.json`, `bot.json`, `config.json` ni `server.log`. 150 Mo au plus.
 - **Restaurer** : copie d'abord les réglages actuels dans `sauvegardes/avant-restauration-<date>.json`, puis écrit les fichiers
   du fichier (liste fermée de chemins, rien en dehors du dossier de données). Redémarrer Hark! ensuite.
-- **Mises à jour** : `package.json` contient `harkUpdateUrl` (liste des versions publiées sur GitHub, bêtas comprises). Hark! regarde au démarrage
-  puis toutes les 12 h si une version plus récente existe, et l'indique (point vert dans le menu). Rien n'est téléchargé ni
-  installé. Requête anonyme à `api.github.com`, désactivable dans la section Sauvegarde. Sans `harkUpdateUrl`, rien n'est demandé.
+- **Avis de mise à jour** : `package.json` contient `harkUpdateUrl` (liste des versions publiées sur GitHub, bêtas comprises).
+  Hark! regarde au démarrage puis toutes les 12 h si une version plus récente existe, et l'indique (point dans le menu).
+  Requête anonyme à `api.github.com`, désactivable dans la section Sauvegarde. Sans `harkUpdateUrl`, rien n'est demandé.
+- **Mettre à jour** (bouton, jamais automatique) : voir ci-dessous. Si tu es en live, Hark! demande confirmation.
+- **Revenir à la version précédente** : bouton disponible après une mise à jour réussie, tant qu'aucune autre n'a été faite.
+
+### Mise à jour en un clic
+
+1. Hark! télécharge `SHA256SUMS` et `SHA256SUMS.sig` dans la version publiée et vérifie la **signature** (Ed25519) avec
+   la clé publique de `core/update-key.js`. Une version non signée, ou signée avec une autre clé, est refusée.
+2. Il télécharge l'archive de ton système et vérifie son empreinte, puis que chaque fichier correspond au manifeste
+   `hark-build.json` de l'archive (même version, même système, aucun fichier en trop, aucun chemin hors du dossier).
+3. Il copie les fichiers qui vont changer dans `.version-precedente/` (avec l'outil de retour arrière), arrête les
+   plugins et remplace les fichiers un par un.
+4. Le lanceur (script OBS, `Lancer Hark`) relance le serveur. Si la nouvelle version s'arrête dans les 20 premières
+   secondes, il remet l'ancienne tout seul et l'accueil l'indique. Lancé autrement (`npm start`, `start.bat`), Hark!
+   demande de le relancer à la main.
+
+Ne sont remplacés ou effacés **que** les fichiers listés dans `hark-build.json` (ancienne ou nouvelle version) :
+réglages, connexions, médias, sauvegardes, plugins et thèmes installés à la main ne sont jamais touchés, y compris en mode
+portable (données dans `server/`). Un plugin ou un thème officiel **modifié à la main** (ou désinstallé) est laissé tel
+quel ; si les autorisations d'un plugin officiel changent, il redemande ton accord sur la page Plugins.
+
+Pas de bouton (téléchargement manuel) : copie de développement (pas de `hark-build.json`), dossier de Hark! non
+modifiable, pas d'archive pour ton système, ou version de Hark! sans clé de signature. La toute première mise à jour vers
+une version qui contient ce système se fait aussi à la main.
 
 ## Bot du chat (facultatif)
 

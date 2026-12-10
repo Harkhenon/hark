@@ -139,6 +139,15 @@
   .obs-state.tone-ok { border-color: color-mix(in srgb, var(--ok) 45%, var(--line)); }
   .obs-state.tone-warn { border-color: var(--warn-line); }
   .obs-state.tone-ko { border-color: color-mix(in srgb, var(--ko) 55%, var(--line)); }
+  /* Mise à jour en un clic */
+  .obs-state .update-body { flex: 1; min-width: 0; }
+  .obs-state .update-actions { display: flex; gap: 8px; flex: none; margin-left: auto; }
+  .obs-state .update-actions .btn { margin-left: 0; }
+  .update-progress { height: 6px; border-radius: 3px; background: var(--line); margin-top: 10px; overflow: hidden; }
+  .update-progress > div { height: 100%; width: 0; background: var(--accent); transition: width .3s; }
+  .update-notes { margin-top: 8px; font-size: 13px; }
+  .update-notes summary { cursor: pointer; color: var(--muted); }
+  .update-notes pre { white-space: pre-wrap; font: inherit; max-height: 260px; overflow: auto; margin: 6px 0 0; color: var(--muted); }
   .obs-form { display: grid; gap: 14px; max-width: 560px; padding: 18px; }
   .obs-form label.field { display: grid; gap: 6px; font-size: 13px; font-weight: 600; color: var(--muted); }
   .obs-form input[type=number], .obs-form input[type=password], .obs-form input[type=text] {
