@@ -137,5 +137,15 @@ node tools/build.js           # toutes les archives (télécharge et vérifie le
 ```
 
 Publier une version : mettre à jour `version` dans `package.json` et `CHANGELOG.md`, puis pousser un tag `vX.Y.Z`.
-GitHub Actions fabrique les archives, les teste sur Windows, macOS et Linux (démarrage et isolation des plugins face au
-plugin malveillant de test), et crée la Release.
+GitHub Actions fabrique les archives, les teste sur Windows, macOS et Linux (démarrage, isolation des plugins face au
+plugin malveillant de test, mise à jour en un clic avec redémarrage et retour arrière), les **signe** et crée la Release.
+
+Signature des versions (une seule fois) : `node tools/keygen.js <fichier hors du projet>` crée la paire de clés et ajoute
+la clé publique à `server/core/update-key.js` ; la clé privée va dans le secret GitHub `HARK_SIGNING_KEY`
+(`gh secret set HARK_SIGNING_KEY < <fichier>`) et dans un endroit sûr hors ligne. Perdue, plus aucune mise à jour en un
+clic ne pourra être vérifiée : il faudrait repasser par une mise à jour manuelle avec une nouvelle clé.
+Changer de clé : ajouter la nouvelle dans `update-key.js` et la publier dans une version signée avec l'ancienne.
+
+Tests de la mise à jour : `node tools/test-updater.js` (signature, refus, plugins gardés, retour arrière) et
+`node tools/test-update-e2e.js dist/Hark-….zip` (vraie archive et vrai lanceur ; `--lanceur-simule` si les `.bat` ne
+peuvent pas être lancés sur ta machine).

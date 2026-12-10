@@ -24,6 +24,7 @@ const { createIrcSender } = require("./core/chat-irc");
 const { TEST_TYPES, makeTestEvent } = require("./core/test-events");
 const { createBackup, restoreBackup, checkBackup } = require("./core/backup");
 const { createUpdateChecker } = require("./core/updates");
+const { createUpdater } = require("./core/updater");
 
 const DIR = __dirname; // fichiers de l'application (pages, scripts)
 
@@ -1002,10 +1003,21 @@ ${themeManager.slot("home.before-tabs", {}, "")}
 </section>
 
 <section class="home-pane" data-pane="backup" id="backup-pane" hidden>
+<div class="obs-state" id="update-notice" hidden>
+  <span class="ico">↩️</span>
+  <div><b id="update-notice-title"></b><p id="update-notice-help"></p></div>
+  <button type="button" class="btn small" id="update-notice-ok">OK</button>
+</div>
 <div class="obs-state" id="update-state" hidden>
   <span class="ico">🆕</span>
-  <div><b id="update-title"></b><p id="update-help"></p></div>
-  <a class="btn primary small" id="update-link" target="_blank" rel="noopener" hidden>Voir la version</a>
+  <div class="update-body"><b id="update-title"></b><p id="update-help"></p>
+    <div class="update-progress" id="update-progress" hidden><div id="update-bar"></div></div>
+    <details class="update-notes" id="update-notes" hidden><summary>Nouveautés</summary><pre id="update-notes-text"></pre></details>
+  </div>
+  <div class="update-actions">
+    <button type="button" class="btn primary small" id="update-install" hidden>⬇️ Mettre à jour</button>
+    <a class="btn small" id="update-link" target="_blank" rel="noopener" hidden>Voir la version</a>
+  </div>
 </div>
 <div class="bot-grid">
 <div class="panel-card obs-form">
@@ -1030,7 +1042,7 @@ ${themeManager.slot("home.before-tabs", {}, "")}
   <label class="check"><input type="checkbox" id="update-enabled"> Me prévenir quand une nouvelle version de Hark! est publiée</label>
   <p class="sub" id="update-status"></p>
   <details class="obs-steps" style="margin:0">
-    <summary>📋 Mettre Hark! à jour (archive portable)</summary>
+    <summary>📋 Mettre Hark! à jour à la main (si le bouton « Mettre à jour » n'est pas proposé)</summary>
     <ol>
       <li>Télécharge une <b>sauvegarde</b> ci-dessus (par précaution).</li>
       <li>Télécharge l'archive de la nouvelle version pour ton système, et décompresse-la.</li>
@@ -1040,6 +1052,10 @@ ${themeManager.slot("home.before-tabs", {}, "")}
       <li>Rouvre OBS. Si un plugin demande une nouvelle autorisation, accepte-la sur la page <b>Plugins</b>.</li>
     </ol>
   </details>
+  <div class="row" id="update-revert-row" hidden>
+    <button type="button" class="btn small" id="update-revert">↩️ Revenir à la version précédente</button>
+    <span class="sub" id="update-revert-note"></span>
+  </div>
 </div>
 </section>
 
@@ -1354,22 +1370,52 @@ async function backupAction(req, res, action) {
 }
 
 // Avis de mise à jour (voir core/updates.js) : activer / désactiver, vérifier maintenant.
+// HARK_UPDATE_URL / HARK_UPDATE_TEST_KEY : fausse Release et clé de test (tests automatiques seulement).
 const updates = createUpdateChecker({
   file: path.join(DATA_DIR, "updates.json"),
-  url: readJson(path.join(ROOT_DIR, "package.json"), {}).harkUpdateUrl || "",
+  url: process.env.HARK_UPDATE_URL || readJson(path.join(ROOT_DIR, "package.json"), {}).harkUpdateUrl || "",
   current: APP_VERSION,
   log,
-  onChange: (s) => broadcast("update", s),
+  onChange: () => broadcast("update", updateState()),
 });
 updates.start();
+// Mise à jour en un clic (voir core/updater.js).
+const updater = createUpdater({
+  rootDir: ROOT_DIR,
+  checker: updates,
+  keys: [...require("./core/update-key"), ...(process.env.HARK_UPDATE_TEST_KEY ? [process.env.HARK_UPDATE_TEST_KEY] : [])],
+  log,
+  onChange: () => broadcast("update", updateState()),
+  beforeInstall: async () => pluginManager.stopAll(),
+  // En live ? (la mise à jour coupe les overlays quelques secondes : l'accueil demande confirmation)
+  isLive: async () => {
+    if (!broadcaster) return false;
+    const r = await helix("GET", "/streams?user_id=" + encodeURIComponent(broadcaster.id));
+    return Array.isArray(r && r.data) && r.data.length > 0;
+  },
+});
+const updateState = () => ({ ...updates.state(), updater: updater.state() });
 async function updateAction(req, res, action) {
   if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
   if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
-  if (action === "check") return sendJson(res, await updates.check());
+  if (action === "check") { await updates.check(); return sendJson(res, updateState()); }
+  if (action === "install" || action === "revert") {
+    let body;
+    try { body = JSON.parse((await readBody(req, 200)) || "{}"); } catch { return send(res, 400, "text/plain", "JSON attendu"); }
+    try {
+      if (action === "install") await updater.install({ confirmLive: body.confirmLive === true });
+      else await updater.revert();
+      return sendJson(res, updateState());
+    } catch (err) {
+      return sendJson(res, { ...updateState(), failed: err.message, live: !!err.live }, 409);
+    }
+  }
+  if (action === "dismiss") { updater.dismissNotice(); return sendJson(res, updateState()); }
   if (action === "enabled") {
     let body;
     try { body = JSON.parse((await readBody(req, 200)) || "{}"); } catch { return send(res, 400, "text/plain", "JSON attendu"); }
-    return sendJson(res, updates.setEnabled(body.enabled === true));
+    updates.setEnabled(body.enabled === true);
+    return sendJson(res, updateState());
   }
   return send(res, 404, "text/plain", "Action inconnue");
 }
@@ -1706,7 +1752,7 @@ const handler = async (req, res) => {
     if (url.pathname.startsWith("/api/bot/")) return await botAction(req, res, url.pathname.slice(9));
     if (url.pathname === "/api/test/types") return sendJson(res, TEST_TYPES);
     if (url.pathname.startsWith("/api/backup/")) return await backupAction(req, res, url.pathname.slice(12));
-    if (url.pathname === "/api/update") return sendJson(res, updates.state());
+    if (url.pathname === "/api/update") return sendJson(res, updateState());
     if (url.pathname.startsWith("/api/update/")) return await updateAction(req, res, url.pathname.slice(12));
     if (url.pathname === "/api/test/event") return await testEvent(req, res);
 
@@ -1879,6 +1925,7 @@ server.listen(PORT, "127.0.0.1", () => {
   pluginManager.scan();
   start();
   obs.connect();
+  updater.start();
 });
 
 // Les plugins s'arrêtent avec le serveur (ils le font aussi seuls s'il plante).

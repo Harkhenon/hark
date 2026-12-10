@@ -1,5 +1,16 @@
 # Journal des versions
 
+## À venir
+
+- **Mise à jour en un clic** : bouton « Mettre à jour » dans la section Sauvegarde de l'accueil. Hark! télécharge la
+  nouvelle version, vérifie sa signature et chacun de ses fichiers, l'installe en gardant réglages, connexions, médias et
+  plugins ajoutés à la main, puis redémarre tout seul (script OBS ou « Lancer Hark »). Les plugins officiels se mettent à
+  jour avec lui, sauf ceux modifiés à la main. Si la nouvelle version ne démarre pas, l'ancienne est remise
+  automatiquement ; bouton « Revenir à la version précédente ». Confirmation demandée si tu es en live.
+  La première mise à jour vers cette version reste manuelle.
+- Versions publiées signées (Ed25519) ; chaque archive contient la liste de ses fichiers et leurs empreintes
+  (`hark-build.json`).
+
 ## 0.1.1 — première bêta publique (10 décembre 2026)
 
 La 0.1.0 n'a jamais été publiée (échec du test automatique de GitHub, sans lien avec Hark!) : la 0.1.1 est

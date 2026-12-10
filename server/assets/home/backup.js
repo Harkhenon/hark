@@ -49,29 +49,146 @@
   });
 
   // --- Mises à jour ---
+  let polling = null;
+  let restarting = false;
+  const post = async (url, body) => {
+    const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
+    const data = await res.json().catch(() => null);
+    if (!data) throw new Error("Réponse inattendue du serveur.");
+    return data;
+  };
+
   function renderUpdate(u) {
+    const up = u.updater || {};
     $("update-enabled").checked = u.enabled;
     $("update-enabled").disabled = !u.configured;
     $("update-status").textContent = !u.configured
-      ? `Version installée : ${u.current}. Pas encore d'adresse de publication : la vérification sera active dès la première version publique.`
+      ? `Version installée : ${u.current}. Pas d'adresse de publication configurée.`
       : !u.enabled ? `Version installée : ${u.current}. Vérification désactivée.`
         : u.error ? `Version installée : ${u.current}. ${u.error}.`
           : u.available ? `Version installée : ${u.current} · nouvelle version : ${u.latest.version}.`
             : `Version installée : ${u.current} · à jour` + (u.checkedAt ? ` (vérifié le ${new Date(u.checkedAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}).` : ".");
-    $("update-state").hidden = !u.available;
+
+    // Retour arrière fait (à la demande, ou parce que la nouvelle version ne démarrait pas).
+    const n = up.notice;
+    $("update-notice").hidden = !n;
+    if (n) {
+      $("update-notice").className = "obs-state tone-warn";
+      $("update-notice-title").textContent = `Hark! est revenu à la version ${n.to}`;
+      $("update-notice-help").textContent = (n.reason ? `Version ${n.from} retirée : ${n.reason}.` : `Version ${n.from} retirée.`)
+        + (n.errors ? ` ${n.errors} fichiers n'ont pas pu être remis : si quelque chose ne marche plus, réinstalle Hark! à la main.` : "");
+    }
+
+    const working = ["download", "verify", "install", "restart"].includes(up.phase);
+    const shown = u.available || working || up.phase === "manual" || up.phase === "error";
+    $("update-state").hidden = !shown;
     const dot = $("update-alert");
     if (dot) dot.hidden = !u.available;
-    if (u.available) {
-      $("update-state").className = "obs-state tone-ok";
-      $("update-title").textContent = `Hark! ${u.latest.version} est disponible`;
-      $("update-help").textContent = (u.latest.name ? u.latest.name + " · " : "") + "Mets-la en place en suivant les étapes ci-dessous.";
-      $("update-link").hidden = !u.latest.url;
-      if (u.latest.url) $("update-link").href = u.latest.url;
+    $("update-revert-row").hidden = !up.canRollback || working;
+    if (!shown) return;
+
+    const version = (u.latest && u.latest.version) || up.version || "";
+    $("update-state").className = "obs-state " + (up.phase === "error" ? "tone-ko" : "tone-ok");
+    $("update-title").textContent = up.kind === "revert" && (working || up.phase === "manual") ? `Retour à Hark! ${up.version}`
+      : working ? `Mise à jour vers Hark! ${up.version || version}`
+      : up.phase === "manual" ? `Hark! ${up.version || version} est installé` : `Hark! ${version} est disponible`;
+    $("update-help").textContent = working || up.phase === "manual" ? up.message
+      : up.phase === "error" ? "Mise à jour impossible : " + up.error
+        : up.canInstall ? "Hark! télécharge la nouvelle version, vérifie qu'elle vient bien de Harkhenon, l'installe en gardant tes réglages, puis redémarre."
+          : (up.reason || "") + " Suis les étapes « à la main » ci-dessous.";
+    $("update-progress").hidden = !working;
+    $("update-bar").style.width = Math.round((up.progress || 0) * 100) + "%";
+    $("update-install").hidden = !(up.canInstall && !working && up.phase !== "manual");
+    $("update-install").textContent = up.phase === "error" ? "🔁 Réessayer" : "⬇️ Mettre à jour";
+    $("update-link").hidden = !(u.latest && u.latest.url) || working;
+    if (u.latest && u.latest.url) $("update-link").href = u.latest.url;
+    const notes = u.latest && u.latest.notes && !working ? u.latest.notes : "";
+    $("update-notes").hidden = !notes;
+    $("update-notes-text").textContent = notes; // texte brut : jamais interprété comme du HTML
+
+    if (up.phase === "restart") waitForRestart(up.version);
+  }
+
+  const refresh = () => fetch("/api/update", { cache: "no-store" }).then((r) => r.json()).then(renderUpdate);
+  const startPolling = () => { stopPolling(); polling = setInterval(() => refresh().catch(() => {}), 700); };
+  const stopPolling = () => { clearInterval(polling); polling = null; };
+
+  // Le serveur s'arrête puis redémarre : on attend qu'il réponde à nouveau, puis on recharge l'accueil.
+  function waitForRestart(version) {
+    if (restarting) return;
+    restarting = true;
+    stopPolling();
+    const started = Date.now();
+    let wentDown = false;
+    const tick = async () => {
+      try {
+        const r = await fetch("/api/update", { cache: "no-store" });
+        const u = await r.json();
+        if (wentDown || (version && u.current === version)) return location.reload();
+      } catch { wentDown = true; }
+      if (Date.now() - started > 90000) {
+        $("update-help").textContent = "Hark! ne répond pas encore. Si rien ne bouge, redémarre OBS (ou relance Hark!).";
+        restarting = false;
+        return;
+      }
+      setTimeout(tick, 1500);
+    };
+    setTimeout(tick, 1500);
+  }
+
+  // Retour visuel immédiat : vérifier et décompresser l'archive occupe le serveur quelques secondes.
+  function showBusy(title) {
+    $("update-state").hidden = false;
+    $("update-title").textContent = title;
+    $("update-help").textContent = "Préparation…";
+    $("update-progress").hidden = false;
+    $("update-bar").style.width = "0%";
+    $("update-install").hidden = true;
+    $("update-notes").hidden = true;
+  }
+
+  async function install(confirmLive) {
+    $("update-install").disabled = true;
+    showBusy("Mise à jour de Hark!");
+    startPolling();
+    try {
+      const r = await post("/api/update/install", { confirmLive });
+      if (r.live && !confirmLive) {
+        stopPolling();
+        renderUpdate(r);
+        if (confirm(r.failed + " Mettre à jour quand même ?")) return install(true);
+        return;
+      }
+      renderUpdate(r);
+    } catch (err) {
+      $("update-help").textContent = "Mise à jour impossible : " + err.message;
+    } finally {
+      $("update-install").disabled = false;
+      if (!restarting) { stopPolling(); refresh().catch(() => {}); }
     }
   }
+
+  $("update-install").addEventListener("click", () => {
+    if (!confirm("Mettre Hark! à jour maintenant ?\n\nTes réglages, tes connexions et tes plugins sont gardés, ainsi qu'une copie de la version actuelle. "
+      + "Hark! redémarre ensuite : les overlays sont coupés quelques secondes.")) return;
+    install(false);
+  });
+  $("update-revert").addEventListener("click", async () => {
+    if (!confirm("Revenir à la version précédente de Hark! ? Tes réglages sont gardés. Hark! redémarre ensuite.")) return;
+    $("update-revert").disabled = true;
+    showBusy("Retour à la version précédente");
+    try {
+      const r = await post("/api/update/revert");
+      $("update-revert-note").textContent = r.failed ? "Impossible : " + r.failed : r.updater.message;
+      renderUpdate(r);
+    } catch (err) {
+      $("update-revert-note").textContent = "Impossible : " + err.message;
+    } finally { $("update-revert").disabled = false; }
+  });
+  $("update-notice-ok").addEventListener("click", () => post("/api/update/dismiss").then(renderUpdate).catch(() => {}));
   $("update-enabled").addEventListener("change", async (e) => {
     const res = await fetch("/api/update/enabled", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: e.target.checked }) });
     if (res.ok) renderUpdate(await res.json());
   });
-  fetch("/api/update", { cache: "no-store" }).then((r) => r.json()).then(renderUpdate).catch(() => {});
+  refresh().catch(() => {});
 })();

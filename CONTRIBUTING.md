@@ -84,6 +84,8 @@ Sans compte Twitch connecté, la section **Tester les overlays** de l'accueil en
    pouvoir exécuter. Le détail est dans `tools/test-plugins/README.md` et `tools/test-themes/README.md`.
 4. Pour un nouveau fichier du cœur : ajoute-le à `APP_FILES` dans `tools/build.js`, sinon il manquera dans les archives.
    Une archive de test se fabrique avec `HARK_DENO=/chemin/vers/deno node tools/build.js --local`.
+5. Si tu touches à la mise à jour (`server/core/updater.js`, `rollback.js`, lanceurs, `hark.lua`) : lance
+   `node tools/test-updater.js` et `node tools/test-update-e2e.js` sur une archive de test (voir le `README.md`).
 
 À chaque pull request, GitHub fabrique les archives et vérifie qu'elles démarrent sur Windows, macOS et Linux, et que
 le plugin malveillant reste bloqué. Si ce test échoue, la pull request doit être corrigée avant d'être intégrée.
