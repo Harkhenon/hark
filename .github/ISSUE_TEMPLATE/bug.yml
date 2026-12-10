@@ -1,0 +1,91 @@
+name: 🐞 Signaler un bug
+description: Quelque chose ne marche pas comme prévu dans Hark!
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci de prendre le temps de signaler ce problème !
+        **Une faille de sécurité ?** Ne la publie pas ici : utilise « Report a vulnerability » dans l'onglet Security.
+        **Avant d'envoyer**, retire de ton message tout ce qui est personnel : jetons, mots de passe, adresses, chemins
+        contenant ton nom…
+
+  - type: textarea
+    id: probleme
+    attributes:
+      label: Que se passe-t-il ?
+      description: Décris le problème le plus simplement possible.
+      placeholder: "Ex. : les alertes de follow ne s'affichent plus dans OBS depuis que j'ai changé de thème."
+    validations:
+      required: true
+
+  - type: textarea
+    id: etapes
+    attributes:
+      label: Comment le reproduire ?
+      description: Les étapes pour que le problème arrive, une par ligne.
+      placeholder: |
+        1. Ouvrir le panel, onglet Alertes
+        2. Choisir le thème « … »
+        3. Cliquer sur « Tester » pour un follow
+    validations:
+      required: true
+
+  - type: textarea
+    id: attendu
+    attributes:
+      label: Qu'est-ce que tu attendais ?
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version de Hark!
+      description: Affichée en bas du menu de gauche (« HARK! v… »).
+      placeholder: "0.1.1"
+    validations:
+      required: true
+
+  - type: dropdown
+    id: systeme
+    attributes:
+      label: Système
+      options:
+        - Windows
+        - macOS (puce Apple)
+        - macOS (Intel)
+        - Linux
+        - Autre
+    validations:
+      required: true
+
+  - type: input
+    id: obs
+    attributes:
+      label: Version d'OBS
+      description: Menu Aide > À propos dans OBS. Laisse vide si tu n'utilises pas OBS.
+      placeholder: "31.0.2"
+
+  - type: input
+    id: plugins
+    attributes:
+      label: Plugins concernés
+      description: Les plugins en cause, si tu le sais (chat, alertes, commandes…), et les plugins que tu as ajoutés toi-même.
+      placeholder: "alertes, chat"
+
+  - type: textarea
+    id: journal
+    attributes:
+      label: Journal du serveur
+      description: |
+        Les lignes utiles de `server.log`, dans ton dossier de données (voir « Où sont mes données ? » dans le README).
+        Relis-les avant d'envoyer pour retirer ce qui est personnel.
+      render: text
+
+  - type: textarea
+    id: captures
+    attributes:
+      label: Captures d'écran ou autre précision
+      description: Tu peux glisser des images directement ici.

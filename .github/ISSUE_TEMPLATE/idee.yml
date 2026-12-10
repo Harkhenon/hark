@@ -1,0 +1,61 @@
+name: 💡 Proposer une idée
+description: Une nouvelle fonctionnalité, un plugin, un thème ou une amélioration
+title: "[Idée] "
+labels: ["idée"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Merci pour ton idée ! Pense à vérifier qu'elle n'a pas déjà été proposée dans les
+        [issues existantes](https://github.com/Harkhenon/hark/issues?q=is%3Aissue+label%3Aid%C3%A9e).
+
+  - type: textarea
+    id: besoin
+    attributes:
+      label: De quoi as-tu besoin ?
+      description: Le besoin ou la gêne de départ, pendant tes lives ou en préparant ton stream.
+      placeholder: "Ex. : je voudrais remercier automatiquement les gens qui offrent des subs, sans le faire à la main."
+    validations:
+      required: true
+
+  - type: textarea
+    id: idee
+    attributes:
+      label: Ton idée
+      description: Comment tu imagines la chose. Un croquis ou une capture d'un autre outil aide beaucoup.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: type
+    attributes:
+      label: Ça concerne plutôt…
+      options:
+        - Un plugin existant
+        - Un nouveau plugin
+        - Un thème ou l'apparence
+        - L'accueil, le panel ou l'installation
+        - Autre chose / je ne sais pas
+    validations:
+      required: true
+
+  - type: input
+    id: plugin
+    attributes:
+      label: Quel plugin ?
+      description: Si ton idée concerne un plugin existant.
+      placeholder: "commandes"
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Comment tu fais aujourd'hui ?
+      description: Ce que tu utilises en attendant, ou les autres solutions auxquelles tu as pensé.
+
+  - type: checkboxes
+    id: aide
+    attributes:
+      label: Envie de participer ?
+      options:
+        - label: Je peux essayer de le coder moi-même (voir `CONTRIBUTING.md`)
+        - label: Je peux tester une version de développement

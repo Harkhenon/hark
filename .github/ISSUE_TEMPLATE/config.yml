@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 🔒 Signaler une faille de sécurité
+    url: https://github.com/Harkhenon/hark/security/advisories/new
+    about: En privé, pour qu'elle soit corrigée avant d'être connue. Ne la publie pas dans une issue.
+  - name: 📖 Documentation
+    url: https://github.com/Harkhenon/hark#documentation
+    about: Installation, plugins, thèmes et réponses aux questions courantes.
