@@ -23,7 +23,7 @@ const CLOSE_UNSUPPORTED_RPC = 4010;
 
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("base64");
 
-function createObsClient({ file, log, onScene = () => {} }) {
+function createObsClient({ file, log, onScene = () => {}, onConnected = () => {} }) {
   let settings = load();
   let ws = null;
   let state = "off"; // off | connecting | connected | unreachable | password | auth-failed | unsupported
@@ -148,6 +148,7 @@ function createObsClient({ file, log, onScene = () => {} }) {
         history = [];
         session = { max: 0, sum: 0, count: 0 };
         request("GetCurrentProgramScene").then((r) => { scene = r.currentProgramSceneName || r.sceneName || null; onScene(scene); }).catch(() => {});
+        Promise.resolve().then(onConnected).catch(() => {});
         poll();
         pollTimer = setInterval(poll, POLL_EVERY);
         pollTimer.unref?.();
@@ -379,13 +380,30 @@ function createObsClient({ file, log, onScene = () => {} }) {
     return { scene: sceneName, source: inputName, created: true };
   }
 
+  // Actualise (sans cache) les sources navigateur dont l'adresse passe le test : comme le bouton
+  // « Actualiser le cache de la page actuelle » de leurs propriétés. Renvoie le nombre de sources actualisées.
+  async function refreshBrowserSources(test) {
+    if (state !== "connected") throw new Error("OBS n'est pas connecté");
+    const inputs = (await request("GetInputList", { inputKind: "browser_source" })).inputs || [];
+    let n = 0;
+    for (const i of inputs) {
+      try {
+        const s = (await request("GetInputSettings", { inputName: i.inputName })).inputSettings || {};
+        if (s.is_local_file || !test(String(s.url || ""))) continue;
+        await request("PressInputPropertiesButton", { inputName: i.inputName, propertyName: "refreshnocache" });
+        n++;
+      } catch {}
+    }
+    return n;
+  }
+
   function stop() {
     clearTimeout(retryTimer);
     clearInterval(pollTimer);
     if (ws) { try { ws.onclose = null; ws.close(); } catch {} ws = null; }
   }
 
-  return { connect, snapshot, update, reconnect, stop, status, control, browserSources, addBrowserSource };
+  return { connect, snapshot, update, reconnect, stop, status, control, browserSources, addBrowserSource, refreshBrowserSources };
 }
 
 module.exports = { createObsClient, DEFAULT_PORT };

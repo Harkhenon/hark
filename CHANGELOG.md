@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.4.2 — en préparation
+
+- **Sources OBS actualisées après une mise à jour** : à la première connexion à OBS dans une nouvelle version,
+  Hark! actualise une fois ses sources navigateur (comme « Actualiser le cache de la page actuelle »). Les sources
+  ouvertes avant la 0.4.1 gardaient sinon leurs anciens fichiers, jusqu'à une actualisation à la main (d'où la
+  jaquette des badges toujours absente dans OBS sans les icônes). Seules les sources de Hark! sont touchées.
+
 ## 0.4.1 — finitions (11 décembre 2026)
 
 - **Sources OBS à jour après une mise à jour** : une source ouverte dans OBS se recharge d'elle-même quand Hark! ou

@@ -1331,7 +1331,19 @@ const tipeeeButton = `<a class="tipeee-btn" href="${TIPEEE_PAGE}" target="_blank
 // Scène d'OBS changée : les plugins qui changent de version selon la scène préviennent leurs pages.
 const obs = createObsClient({ file: path.join(DATA_DIR, "obs.json"), log, onScene: (scene) => {
   try { pluginManager.sceneChanged(scene); } catch {} // (pas encore créé au tout début)
-} });
+}, onConnected: refreshObsAfterUpdate });
+
+// Après une mise à jour de Hark! : OBS garde ouvertes les pages de ses sources, avec les anciens fichiers.
+// À la première connexion à OBS dans une nouvelle version, on actualise une fois les sources de Hark!.
+async function refreshObsAfterUpdate() {
+  const file = path.join(DATA_DIR, "obs-refresh.json");
+  const done = readJson(file, {});
+  if (done.version === APP_VERSION) return;
+  const ours = new RegExp("^https?://([a-z0-9-]+\\.)?(localhost|127\\.0\\.0\\.1):" + PORT + "(/|$)", "i");
+  const n = await obs.refreshBrowserSources((url) => ours.test(url));
+  try { writeJson(file, { version: APP_VERSION, at: new Date().toISOString() }); } catch {}
+  if (n) log(`OBS : ${n} source(s) de Hark! actualisée(s) après la mise à jour en ${APP_VERSION}.`);
+}
 
 // Réglages de la connexion à OBS, depuis l'accueil (POST JSON, page du cœur uniquement).
 async function obsAction(req, res, action) {
