@@ -287,24 +287,62 @@ function createPluginManager(deps) {
     };
   }
 
+  // versions.json : { follow, versions: [...] } (0.2.2 : la liste seule).
   function loadVersions(p) {
     const raw = deps.readJson(versionsFile(p.manifest.id), []);
-    const seen = new Set();
-    return (Array.isArray(raw) ? raw : []).map((v) => sanitizeVersion(p, v)).filter((v) => v && !seen.has(v.id) && seen.add(v.id)).slice(0, MAX_VERSIONS);
+    const list = Array.isArray(raw) ? raw : Array.isArray(raw?.versions) ? raw.versions : [];
+    const seen = new Set(), scenes = new Set();
+    p.versions = list.map((v) => sanitizeVersion(p, v)).filter((v) => v && !seen.has(v.id) && seen.add(v.id)).slice(0, MAX_VERSIONS);
+    // Une scène ne mène qu'à une version (la première qui la cite).
+    for (const v of p.versions) v.scenes = v.scenes.filter((s) => !scenes.has(s) && scenes.add(s));
+    p.follow = !Array.isArray(raw) && raw?.follow === true;
   }
 
   function saveVersions(p) {
     fs.mkdirSync(dataDirOf(p.id), { recursive: true });
-    deps.writeJson(versionsFile(p.id), p.versions);
+    deps.writeJson(versionsFile(p.id), { follow: p.follow, versions: p.versions });
     broadcastTo(p.id, "versions", versionsMap(p));
   }
 
-  // Ce que reçoivent les pages : { id: overrides } (la Principale n'y est pas).
-  const versionsMap = (p) => Object.fromEntries(p.versions.map((v) => [v.id, v.overrides]));
+  // Version selon la scène d'OBS (si « Changer de version selon la scène » est activé) : pour les pages sans ?v=.
+  function autoVersion(p) {
+    if (!p.follow) return null;
+    const scene = deps.obs?.status?.().scene;
+    return (scene && p.versions.find((v) => v.scenes.includes(scene))?.id) || null;
+  }
+
+  // Ce que reçoivent les pages : { versions: { id: overrides }, auto } (la Principale n'y est pas ; auto : version
+  // de la scène en cours pour les pages sans ?v=, null sinon).
+  const versionsMap = (p) => ({ versions: Object.fromEntries(p.versions.map((v) => [v.id, v.overrides])), auto: autoVersion(p) });
   const settingsFor = (p, vid) => {
+    if (vid === "auto") vid = autoVersion(p);
     const v = vid && p.versions.find((x) => x.id === vid);
     return v ? { ...p.settings, ...v.overrides } : p.settings;
   };
+
+  // Scène d'OBS changée : les plugins qui suivent la scène préviennent leurs pages.
+  let lastScene = null;
+  function sceneChanged(scene) {
+    if (scene === lastScene) return;
+    lastScene = scene;
+    for (const p of plugins.values()) if (p.follow && p.versions.some((v) => v.scenes.length)) broadcastTo(p.id, "versions", versionsMap(p));
+  }
+
+  // Réglages « selon la scène » (depuis le cœur : accueil et panel) : scènes d'une version, interrupteur du plugin.
+  function setVersionScenes(id, { version, scenes, follow }) {
+    const p = plugins.get(id);
+    if (!p) throw new Error("Plugin introuvable");
+    if (typeof follow === "boolean") p.follow = follow;
+    if (version != null) {
+      const v = p.versions.find((x) => x.id === version);
+      if (!v) throw new Error("Version introuvable");
+      const list = [...new Set((Array.isArray(scenes) ? scenes : []).filter((s) => typeof s === "string" && s && s.length <= 200))].slice(0, 50);
+      for (const other of p.versions) if (other !== v) other.scenes = other.scenes.filter((s) => !list.includes(s)); // une scène, une version
+      v.scenes = list;
+    }
+    saveVersions(p);
+    return { follow: p.follow, versions: p.versions.map((v) => ({ id: v.id, name: v.name, scenes: v.scenes })) };
+  }
 
   // Identifiant tiré du nom : « Début de live » -> « debut-de-live » (unique dans le plugin).
   function versionIdFrom(p, name) {
@@ -407,12 +445,13 @@ function createPluginManager(deps) {
         crashes: [],
         settings: {},
         versions: [],
+        follow: false,
       };
       plugins.set(id, p);
       if (error) { p.status = "invalid"; continue; }
       fs.mkdirSync(dataDirOf(id), { recursive: true });
       p.settings = loadSettings(p);
-      p.versions = loadVersions(p);
+      loadVersions(p);
       if (st.approved !== fingerprint(manifest)) p.status = "pending";
       else if (st.enabled) start(id);
     }
@@ -836,7 +875,9 @@ function createPluginManager(deps) {
 
     if (rest === "settings") {
       if (req.method === "GET") {
-        const vid = url.searchParams.get("v");
+        // ?v=<id> : cette version ; ?v=auto : celle de la scène en cours (si le plugin suit la scène).
+        let vid = url.searchParams.get("v");
+        if (vid === "auto") vid = autoVersion(p);
         return sendJson(res, { settings: settingsFor(p, vid), defaults: p.manifest.settings, version: p.versions.some((v) => v.id === vid) ? vid : null });
       }
       if (req.method !== "POST" || !String(req.headers["content-type"] || "").startsWith("application/json")) {
@@ -849,6 +890,8 @@ function createPluginManager(deps) {
       if (req.method === "GET") {
         return sendJson(res, {
           versions: p.versions,
+          follow: p.follow,
+          auto: autoVersion(p),
           shared: p.manifest.shared,
           sources: p.manifest.sources.map((s) => ({ label: s.label, icon: s.icon, page: s.page, width: s.width, height: s.height, url: `${originOf(id)}/plugins/${id}/${s.page}` })),
         });
@@ -972,7 +1015,8 @@ function createPluginManager(deps) {
       icon: p.manifest.icon,
       tab: p.manifest.panel.length ? `plugin:${p.id}:${p.manifest.panel[0].id}` : null, // onglet de réglages du panel
       sources: p.manifest.sources.map((s) => ({ label: s.label, icon: s.icon, description: s.description, page: s.page, width: s.width, height: s.height, url: `${originOf(p.id)}/plugins/${p.id}/${s.page}` })),
-      versions: p.versions.map((v) => ({ id: v.id, name: v.name })),
+      versions: p.versions.map((v) => ({ id: v.id, name: v.name, scenes: v.scenes })),
+      follow: p.follow,
     }));
 
   function stopAll() {
@@ -986,6 +1030,8 @@ function createPluginManager(deps) {
     scan,
     list,
     catalog,
+    sceneChanged,
+    setVersionScenes,
     enable,
     disable,
     uninstall,

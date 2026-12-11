@@ -3,6 +3,7 @@
 
 // Ajouter une source de Hark! dans OBS, depuis l'accueil ou le panel (pages du cœur) :
 //   HarkSources.add({ plugin, page?, version?, title? })  -> fenêtre « Ajouter dans OBS »
+//   HarkSources.scenes({ plugin, version? })                -> fenêtre « Changer de version selon la scène »
 //   HarkSources.state()                                     -> GET /api/sources (plugins, versions, sources d'OBS)
 // Les pages de réglages des plugins (dans le panel) demandent l'ajout par postMessage
 // { type: "hark:add-source", version } : c'est le cœur qui affiche la fenêtre et crée la source.
@@ -24,8 +25,8 @@
     return r.json();
   }
 
-  async function post(body) {
-    const r = await fetch("/api/sources/add", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  async function post(body, action = "add") {
+    const r = await fetch("/api/sources/" + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(await r.text());
     return r.json();
   }
@@ -119,14 +120,95 @@
     dialog.showModal();
   }
 
+  // Fenêtre « Changer de version selon la scène » : interrupteur du plugin, et scènes de chaque version.
+  async function scenes({ plugin, version = null, onDone = null } = {}) {
+    let data;
+    try { data = await state(); } catch (err) { return toast("⚠️", "Sources OBS", err.message); }
+    const p = data.plugins.find((x) => x.id === plugin);
+    if (!p) return toast("⚠️", "Sources OBS", "Plugin introuvable ou désactivé.");
+
+    dialog?.remove();
+    dialog = el("dialog", { class: "hark-add" });
+    const status = el("p", { class: "hark-add-status" });
+    const close = el("button", { type: "button", class: "btn", text: "Fermer" });
+    close.addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => { dialog.remove(); if (onDone) onDone(); });
+    const title = el("h3", {}, [el("span", { text: p.icon }), el("span", { text: "Version selon la scène · " + p.name })]);
+
+    if (!p.versions.length) {
+      dialog.append(title, el("p", { class: "hark-add-off", text: "Crée d'abord une version (menu « Version » de la page de réglages), puis choisis ses scènes ici." }), el("div", { class: "row" }, [close]));
+      document.body.append(dialog);
+      return dialog.showModal();
+    }
+
+    const follow = el("input", { type: "checkbox" });
+    follow.checked = !!p.follow;
+    const versionSel = el("select", {}, p.versions.map((v) => el("option", { value: v.id, text: v.name })));
+    versionSel.value = p.versions.some((v) => v.id === version) ? version : p.versions[0].id;
+    const box = el("div", { class: "hark-scenes" });
+    const owner = (scene) => p.versions.find((v) => v.scenes.includes(scene));
+    // Scènes d'OBS, et celles déjà choisies (OBS fermé ou scène renommée : gardées pour ne rien perdre).
+    const allScenes = () => [...new Set([...data.obs.scenes, ...p.versions.flatMap((v) => v.scenes)])];
+
+    function drawScenes() {
+      const v = p.versions.find((x) => x.id === versionSel.value);
+      box.replaceChildren(...allScenes().map((scene) => {
+        const c = el("input", { type: "checkbox", value: scene });
+        c.checked = v.scenes.includes(scene);
+        const o = owner(scene);
+        c.addEventListener("change", save);
+        return el("label", { class: "hark-scene" }, [c, el("span", { text: scene }),
+          o && o !== v ? el("small", { text: "(" + o.name + ")" }) : null,
+          !data.obs.scenes.includes(scene) ? el("small", { text: "(pas dans OBS)" }) : null]);
+      }));
+      if (!allScenes().length) box.append(el("p", { class: "hark-add-off", text: "OBS n'est pas connecté : connecte-le pour voir tes scènes." }));
+      box.classList.toggle("off", !follow.checked);
+    }
+
+    async function save(e) {
+      const body = { plugin: p.id, follow: follow.checked };
+      if (e && e.target !== follow) {
+        body.version = versionSel.value;
+        body.scenes = [...box.querySelectorAll("input:checked")].map((c) => c.value);
+      }
+      try {
+        const r = await post(body, "scenes");
+        p.follow = r.follow;
+        for (const v of p.versions) v.scenes = r.versions.find((x) => x.id === v.id)?.scenes || [];
+        status.textContent = "✓ Enregistré";
+      } catch (err) {
+        status.textContent = "⚠️ " + err.message;
+      }
+      drawScenes();
+    }
+    follow.addEventListener("change", save);
+    versionSel.addEventListener("change", drawScenes);
+
+    dialog.append(
+      title,
+      el("label", { class: "hark-add-check" }, [follow, el("span", { text: "Changer de version selon la scène d'OBS" })]),
+      el("p", { class: "hark-add-off", text: "Les sources sans version choisie (la Principale) prennent la version de la scène en cours, et la Principale dans les autres scènes. Les sources d'une version précise ne changent pas." }),
+      el("label", { class: "hark-add-field" }, [el("span", { text: "Version" }), versionSel]),
+      el("p", { class: "hark-add-where", text: "Scènes où elle s'affiche :" }),
+      box,
+      status,
+      el("div", { class: "row" }, [close]),
+    );
+    drawScenes();
+    document.body.append(dialog);
+    dialog.showModal();
+  }
+
   // Demandes des pages de réglages des plugins (iframe du panel) : la page ne peut parler que de son plugin.
   window.addEventListener("message", (e) => {
     const m = e.data;
-    if (!m || m.type !== "hark:add-source") return;
+    if (!m || (m.type !== "hark:add-source" && m.type !== "hark:version-scenes")) return;
     const id = (/^http:\/\/([a-z0-9][a-z0-9-]{1,39})\.localhost(:\d+)?$/.exec(e.origin) || [])[1];
     if (!id) return;
-    add({ plugin: id, version: typeof m.version === "string" ? m.version : null, page: typeof m.page === "string" ? m.page : null });
+    const version = typeof m.version === "string" ? m.version : null;
+    if (m.type === "hark:version-scenes") return scenes({ plugin: id, version });
+    add({ plugin: id, version, page: typeof m.page === "string" ? m.page : null });
   });
 
-  window.HarkSources = Object.freeze({ add, state, linkOf });
+  window.HarkSources = Object.freeze({ add, scenes, state, linkOf });
 })();

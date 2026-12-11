@@ -677,9 +677,14 @@
     // Réglages en direct depuis le serveur (EventSource se reconnecte tout seul).
     try {
       const events = new EventSource(BASE + "/events");
-      // Le serveur envoie les versions avant les réglages.
+      // Le serveur envoie les versions avant les réglages. Sans ?v= (source OBS, pas l'aperçu) : version de la
+      // scène en cours si le chat « change de version selon la scène ».
+      const FOLLOW = !VERSION && window.top === window;
       let base = null, versions = {};
-      const apply = () => { if (base) applySettings({ ...base, ...(VERSION && versions[VERSION]) }); };
+      const apply = () => {
+        const vid = VERSION || (FOLLOW && versions.auto) || "";
+        if (base) applySettings({ ...base, ...(vid && versions.versions && versions.versions[vid]) });
+      };
       events.addEventListener("versions", (e) => { versions = JSON.parse(e.data) || {}; apply(); });
       events.addEventListener("settings", (e) => { base = JSON.parse(e.data) || {}; apply(); });
       events.addEventListener("channel", (e) => setAccountChannel(JSON.parse(e.data)));

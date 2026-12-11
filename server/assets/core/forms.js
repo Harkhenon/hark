@@ -459,7 +459,7 @@
       ensureDatalist("hark-version-names", SUGGESTED.filter((n) => !vinfo.versions.some((v) => v.name === n)));
       const select = el("select", { title: "Version affichée et réglée ici" }, [
         el("option", { value: "", text: "Principale" }),
-        ...vinfo.versions.map((v) => el("option", { value: v.id, text: v.name })),
+        ...vinfo.versions.map((v) => el("option", { value: v.id, text: v.name + (vinfo.follow && v.scenes.length ? " — " + v.scenes.join(", ") : "") })),
       ]);
       select.value = current || "";
       select.addEventListener("change", () => selectVersion(select.value));
@@ -483,6 +483,12 @@
       }
       if (menuOpen) {
         const menu = el("div", { class: "hark-vmenu" });
+        // Dans le panel : règles « version selon la scène » (fenêtre du cœur, qui connaît les scènes d'OBS).
+        if (window.parent !== window) {
+          const sc = el("button", { type: "button", class: "btn", text: "🔀 Selon la scène" + (vinfo.follow ? " (activé)" : "…") });
+          sc.addEventListener("click", () => window.parent.postMessage({ type: "hark:version-scenes", version: current }, "http://localhost:" + location.port));
+          menu.append(sc);
+        }
         for (const s of vinfo.sources) {
           const url = linkOf(s, current);
           const copy = el("button", { type: "button", class: "btn", title: url, text: "🔗 Copier le lien" + (vinfo.sources.length > 1 ? " · " + s.label : "") });
@@ -518,6 +524,19 @@
     const api = { settings, setStatus, save, rebuild: build, pushPreviews, el };
     if (bar) {
       form.before(bar);
+      // Versions modifiées ailleurs (scènes, autre onglet) : barre à jour, sauf pendant la saisie d'un nom.
+      window.Hark.on("versions", async () => {
+        if (bar.querySelector("input[type=text]")) return;
+        try {
+          const info = await window.Hark.versions();
+          for (const v of vinfo.versions) {
+            const fresh = info.versions.find((x) => x.id === v.id);
+            if (fresh) Object.assign(v, { name: fresh.name, scenes: fresh.scenes });
+          }
+          vinfo.follow = info.follow;
+          renderBar();
+        } catch {}
+      });
       let saved = null;
       try { saved = localStorage.getItem(VKEY); } catch {}
       if (saved && versionOf(saved)) {

@@ -1,5 +1,19 @@
 # Journal des versions
 
+## 0.3.0 — une source, un style par scène (11 décembre 2026)
+
+Fin du chantier « moins de sources, un style par scène » (0.2.2 : versions, 0.2.3 : ajout dans OBS).
+
+- **Version selon la scène** (à activer, plugin par plugin) : « 🔀 Selon la scène » sur l'onglet « Sources OBS », ou
+  dans le menu « ⋯ » des réglages. Tu choisis les scènes de chaque version (« Jeu » → scènes Jeu et Pause…) : une
+  seule source posée dans toutes tes scènes change de style toute seule quand tu changes de scène dans OBS.
+- Les sources sans version choisie (la Principale) suivent la scène ; dans une scène sans version, elles affichent la
+  Principale. Les sources d'une version précise (`?v=…`) ne changent jamais. Désactivé, rien ne change.
+- Une scène ne mène qu'à une version. Les règles sont incluses dans les sauvegardes.
+- L'onglet « Sources OBS » montre les scènes de chaque version (« Jeu (auto : Pause) »).
+- Limites : la position et la taille restent celles de la source dans chaque scène d'OBS ; pendant une transition, la
+  source affiche déjà le style de la scène d'arrivée.
+
 ## 0.2.3 — ajouter les widgets dans OBS en un clic (11 décembre 2026)
 
 - **« 🎬 Ajouter dans OBS »** dans la page de réglages de chaque plugin, à côté du menu « Version » : Hark! crée la

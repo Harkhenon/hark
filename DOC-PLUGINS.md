@@ -431,6 +431,12 @@ qui diffèrent de la Principale et hérite du reste. Une source OBS l'affiche av
   avec `?v=`, il reçoit les réglages de la version (Principale + différences), en direct.
 - Le code du plugin (`hark.settings`) ne voit que la Principale : déclare dans `sharedSettings` les réglages qu'il
   utilise, pour qu'ils restent communs (grisés dans une version).
+- **Selon la scène** : si l'utilisateur active « Changer de version selon la scène d'OBS » (onglet Sources OBS ou menu
+  « ⋯ » des réglages), une page **sans** `?v=` ouverte seule (source OBS) reçoit la version liée à la scène en cours,
+  et la Principale dans les autres scènes. Toujours par `Hark.settings()` / `Hark.on("settings", …)` : rien à faire.
+  Les pages de réglages et leurs aperçus (dans un cadre) gardent la Principale. Une page `?v=` ne change jamais.
+- Événement `versions` (avant `settings`) : `{ versions: { <id>: différences }, auto: <id> | null }`.
+  `GET /plugins/<id>/settings?v=auto` : réglages de la version de la scène en cours.
 - Stockage : `versions.json` dans le dossier de données du plugin (pris par les sauvegardes).
 - Les options d'URL du plugin restent valables et passent devant les réglages de la version.
 
@@ -485,7 +491,7 @@ Détecte tout seul l'id du plugin d'après l'adresse (`/plugins/<id>/…`).
 | `Hark.saveSettings(partiel)` | `Promise<réglages>` | enregistre (seules les clés données changent) ; overlays et code prévenus aussitôt |
 | `Hark.on("settings", fn)` | | `fn(réglages)` au chargement, puis à chaque modification (page ouverte avec `?v=` : réglages de cette version) |
 | `Hark.version` | chaîne ou `null` | version d'affichage de la page (`?v=`) |
-| `Hark.versions()` | `Promise<{ versions, shared, sources }>` | versions du plugin (`{ id, name, overrides }`), réglages communs, sources |
+| `Hark.versions()` | `Promise<{ versions, follow, auto, shared, sources }>` | versions du plugin (`{ id, name, overrides, scenes }`), « selon la scène » activé, version de la scène en cours, réglages communs, sources |
 | `Hark.versionAction(action)` | `Promise<{ version, versions }>` | `{ action: "create", name, from? }`, `{ action: "rename", id, name }`, `{ action: "delete", id }`, `{ action: "save", id, overrides }` |
 | `Hark.on("<événement>", fn)` | | `fn(données)` pour chaque `hark.broadcast("<événement>", données)` |
 | `Hark.api("route")` | `Promise<json\|texte>` | `GET /plugins/<id>/api/route` |

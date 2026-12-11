@@ -40,7 +40,14 @@
   function card(p, connected) {
     const multi = p.sources.length > 1;
     const label = (page) => p.sources.find((s) => s.page === page)?.label || page;
-    const vname = (vid) => (vid ? p.versions.find((v) => v.id === vid)?.name || vid : "Principale");
+    // Version selon la scène : « Jeu (auto : Jeu, Pause) », et la Principale « (auto : autres scènes) ».
+    const auto = (vid) => {
+      if (!p.follow) return "";
+      if (!vid) return p.versions.some((v) => v.scenes.length) ? " (auto : autres scènes)" : "";
+      const sc = p.versions.find((v) => v.id === vid)?.scenes || [];
+      return sc.length ? " (auto : " + sc.join(", ") + ")" : "";
+    };
+    const vname = (vid) => (vid ? p.versions.find((v) => v.id === vid)?.name || vid : "Principale") + auto(vid);
     const lines = [];
     const line = (on, title, detail, add) => {
       const row = el("div", { class: "src-line" + (on ? " on" : "") }, [
@@ -82,12 +89,17 @@
       add.addEventListener("click", () => HarkSources.add({ plugin: p.id, onDone: load }));
     }
     const settings = p.tab ? el("a", { class: "btn small", href: "/panel#" + p.tab, text: "Réglages" }) : null;
+    let follow = null;
+    if (p.versions.length) {
+      follow = el("button", { type: "button", class: "btn small" + (p.follow ? " on" : ""), title: "Changer de version selon la scène d'OBS", text: "🔀 Selon la scène" + (p.follow ? " ✓" : "") });
+      follow.addEventListener("click", () => HarkSources.scenes({ plugin: p.id, onDone: load }));
+    }
     return el("div", { class: "src-card" }, [
       el("div", { class: "src-head" }, [
         el("span", { class: "src-icon", text: p.icon }),
         el("b", { text: p.name }),
         el("span", { class: "sub", text: multi ? `${p.sources.length} widgets` : "" }),
-        el("span", { class: "src-actions" }, [settings, add]),
+        el("span", { class: "src-actions" }, [follow, settings, add]),
       ]),
       ...lines,
     ]);

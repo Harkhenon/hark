@@ -6,7 +6,8 @@
 //   Hark.settings()            -> { settings, defaults }
 //   Hark.saveSettings({...})   -> réglages enregistrés (seules les clés données changent)
 //   Hark.on("settings", fn)    -> appelé à chaque changement de réglage (et au chargement)
-//                                 Page ouverte avec ?v=<version> : réglages de cette version (Principale + ses différences)
+//                                 Page ouverte avec ?v=<version> : réglages de cette version (Principale + ses différences) ;
+//                                 sans ?v= dans OBS : version de la scène en cours, si le plugin suit la scène
 //   Hark.versions()            -> { versions, shared, sources } (versions d'affichage du plugin)
 //   Hark.versionAction({...})  -> créer / renommer / supprimer / enregistrer une version (pages de réglages)
 //   Hark.on("mon-event", fn)   -> événements envoyés par le code du plugin (hark.broadcast)
@@ -28,9 +29,18 @@
 
   // Version d'affichage de cette page (?v=gaming) : ses réglages remplacent ceux de la Principale.
   const VERSION = (/^[a-z0-9][a-z0-9-]{0,39}$/.exec(new URLSearchParams(location.search).get("v") || "") || [""])[0];
+  // Sans ?v= : la version de la scène d'OBS en cours, si le plugin « change de version selon la scène ». Seulement
+  // pour une page ouverte seule (source OBS) : pas pour les pages de réglages ni leurs aperçus (dans un cadre).
+  const SETTINGS_PAGE = !!document.querySelector('link[href*="/core/forms.css"]');
+  const FOLLOW = !VERSION && !SETTINGS_PAGE && window.top === window;
   let lastBase = null;
-  let lastVersions = null;
-  const merged = () => (VERSION && lastVersions && lastVersions[VERSION] ? { ...lastBase, ...lastVersions[VERSION] } : lastBase);
+  let lastVersions = null; // { versions: { id: différences }, auto }
+  const chosen = () => VERSION || (FOLLOW && lastVersions?.auto) || "";
+  const merged = () => {
+    const o = chosen() && lastVersions?.versions?.[chosen()];
+    return o ? { ...lastBase, ...o } : lastBase;
+  };
+  const versioned = () => !!(VERSION || FOLLOW);
 
   async function check(res) {
     if (!res.ok) throw new Error((await res.text()) || "Erreur " + res.status);
@@ -46,12 +56,12 @@
     // Réglages : ceux de la version de la page (le serveur envoie les versions avant les réglages).
     if (event === "versions") {
       lastVersions = data && typeof data === "object" ? data : {};
-      if (VERSION && lastBase) (handlers.settings || []).forEach((h) => h(merged()));
+      if (versioned() && lastBase) (handlers.settings || []).forEach((h) => h(merged()));
       return (handlers.versions || []).forEach((h) => h(data));
     }
     if (event === "settings") {
       lastBase = data;
-      if (VERSION && lastVersions === null) return; // attendre les versions
+      if (versioned() && lastVersions === null) return; // attendre les versions
       return (handlers.settings || []).forEach((h) => h(merged()));
     }
     (handlers[event] || []).forEach((h) => h(data));
@@ -190,7 +200,7 @@
     fill,
     paint,
     version: VERSION || null,
-    settings: () => fetch(base + "/settings" + (VERSION ? "?v=" + VERSION : ""), { cache: "no-store" }).then(check),
+    settings: () => fetch(base + "/settings" + (VERSION ? "?v=" + VERSION : FOLLOW ? "?v=auto" : ""), { cache: "no-store" }).then(check),
     saveSettings: (partial) =>
       fetch(base + "/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(partial) }).then(check),
     versions: () => fetch(base + "/versions", { cache: "no-store" }).then(check),
