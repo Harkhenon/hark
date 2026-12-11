@@ -1,0 +1,98 @@
+/* Hark! — Copyright (c) 2026 Harkhenon
+   Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. */
+
+:root {
+  --font: "Segoe UI", Roboto, Arial, sans-serif;
+  --text-size: 40px;
+  --text-color: #fff;
+  --accent: #bf94ff;
+  --message-size: 26px;
+  --message-color: #e0e0e0;
+  --image-size: 200px;
+  --bg: transparent;
+  --radius: 16px;
+  --text-offset: 0px;
+}
+html, body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font);
+}
+.alert {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  max-width: 92%;
+  padding: 18px 28px;
+  background: var(--bg);
+  border-radius: var(--radius-box, var(--radius));
+  text-align: center;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
+}
+.alert[hidden] { display: none; }
+.media img, .media video {
+  display: block;
+  max-height: var(--image-size);
+  max-width: 100%;
+}
+.media:empty { display: none; }
+/* Texte + message : décalable verticalement, et toujours au-dessus de l'image */
+.caption {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  margin-top: var(--text-offset);
+}
+.text {
+  font-size: var(--text-size);
+  font-weight: 800;
+  color: var(--text-color);
+  line-height: 1.2;
+}
+.accent { color: var(--accent); }
+.message {
+  font-size: var(--message-size);
+  color: var(--message-color);
+  font-style: italic;
+  line-height: 1.3;
+}
+.message:empty { display: none; }
+
+/* Animations d'entrée / sortie (choisies dans le panel) */
+.in.zoom   { animation: zoomIn .6s cubic-bezier(.2, 1.4, .4, 1) both; }
+.out.zoom  { animation: zoomOut .4s ease-in both; }
+.in.slide  { animation: slideIn .6s cubic-bezier(.2, 1.2, .4, 1) both; }
+.out.slide { animation: slideOut .4s ease-in both; }
+.in.fade   { animation: fadeIn .6s ease-out both; }
+.out.fade  { animation: fadeOut .5s ease-in both; }
+.in.bounce { animation: bounceIn .9s both; }
+.out.bounce{ animation: zoomOut .4s ease-in both; }
+@keyframes zoomIn   { from { transform: scale(.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+@keyframes zoomOut  { to { transform: scale(.3); opacity: 0; } }
+@keyframes slideIn  { from { transform: translateY(120%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes slideOut { to { transform: translateY(-120%); opacity: 0; } }
+@keyframes fadeIn   { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeOut  { to { opacity: 0; } }
+@keyframes bounceIn {
+  0%   { transform: translateY(-150%); opacity: 0; }
+  50%  { transform: translateY(8%); opacity: 1; }
+  70%  { transform: translateY(-4%); }
+  100% { transform: none; }
+}
+
+/* Couleurs en dégradé (Hark.fill) : l'ombre du texte devient une ombre portée (invisible sinon). */
+.text, .accent, .message { -webkit-background-clip: text; background-clip: text; }
+.text { color: var(--text-color-ink, var(--text-color)); background-image: var(--text-color-fill, none); text-shadow: var(--text-color-shadow); filter: var(--text-color-drop, none); }
+.accent { color: var(--accent-ink, var(--accent)); background-image: var(--accent-fill, none); text-shadow: var(--accent-shadow); filter: var(--accent-drop, none); }
+.message { color: var(--message-color-ink, var(--message-color)); background-image: var(--message-color-fill, none); text-shadow: var(--message-color-shadow); filter: var(--message-color-drop, none); }

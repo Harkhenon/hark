@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 0.5.0 — alertes Tipeee (11 décembre 2026)
+
+- **Nouveau plugin « Tipeee »** (à installer depuis l'accueil) : alertes animées pour les tips Tipeee, avec image,
+  son, texte (`{name}`, `{amount}`, `{periode}`, `{message}` si public) et tip minimum ; mêmes réglages de style que
+  les Alertes. Connexion en collant l'adresse du widget « Alerte de Tip » de Tipeee (Hark! en tire la clé). La clé
+  reste sur le PC : jamais réaffichée, ni envoyée aux sources OBS, ni copiée dans les sauvegardes. TipeeeStream est
+  aussi pris en charge (clé API ; follows, abonnements et hosts en option).
+- **À propos : liste complète des tipeurs** : Hark! lisait seulement la liste « top » de Tipeee, qui n'en contient
+  qu'une partie ; il lit maintenant aussi la liste de tous les tipeurs (sans doublon, anonymes exclus).
+- **Plugins : secrets hors des sauvegardes** : un fichier `*.secret.json` du dossier de données d'un plugin n'est plus
+  copié dans les sauvegardes, ni restauré depuis elles (documenté dans DOC-PLUGINS).
+
 ## 0.4.2 — sources OBS à jour (11 décembre 2026)
 
 - **Sources OBS actualisées après une mise à jour** : à la première connexion à OBS dans une nouvelle version,

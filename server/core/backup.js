@@ -4,7 +4,8 @@
 // Sauvegarde et restauration des réglages, dans un seul fichier .json (fichiers en base64).
 // Contenu : réglages de Hark! (apparence, style du chat, OBS sans mot de passe, état des plugins) et dossier de
 // données de chaque plugin (réglages, commandes, compteurs, images et sons choisis…).
-// Jamais : les connexions Twitch (tokens.json, bot.json), config.json, le mot de passe d'OBS, le journal.
+// Jamais : les connexions Twitch (tokens.json, bot.json), config.json, le mot de passe d'OBS, le journal, ni les
+// secrets des plugins (fichiers « *.secret.json » de leur dossier de données : clés API…).
 // Les plugins installés à la main et les thèmes ne sont pas dedans : il faut les réinstaller.
 
 const fs = require("fs");
@@ -21,7 +22,8 @@ function allowed(rel) {
   const parts = rel.split("/");
   if (parts.some((p) => !SEGMENT_RE.test(p) || p === "." || p === "..")) return false;
   if (parts.length === 1) return ROOT_FILES.includes(parts[0]);
-  return parts[0] === "plugins" && parts.length >= 3 && !parts[parts.length - 1].endsWith(".tmp");
+  const last = parts[parts.length - 1];
+  return parts[0] === "plugins" && parts.length >= 3 && !last.endsWith(".tmp") && !/\.secret\.json$/i.test(last);
 }
 
 function walk(dir, base, out) {

@@ -255,7 +255,7 @@ module.exports = {
 | `hark.chat.send(message, répondreA?)` | chaîne, id de message | `Promise<{ sent, id, reason, sender }>` | écrit dans le chat (500 caractères max). `répondreA` = `message_id` d'un `channel.chat.message` pour répondre en fil. `sent: false` + `reason` si Twitch refuse (AutoMod, doublon…). Part avec le **compte bot du chat** s'il est connecté et activé (accueil, « 🤖 Bot du chat »), sinon avec le compte du streamer ; `sender` = pseudo qui a envoyé le message. Le **style des messages** choisi par le streamer (préfixe, `/me`) est appliqué tout seul : n'ajoute pas ton propre « 🤖 ». Un message envoyé en `/me` renvoie `id: null` (pas d'identifiant côté IRC). Le plugin n'a rien à faire pour en profiter. |
 | `hark.output.write(nom, texte)` | | `Promise<true>` | écrit `output/<nom>` (10 000 caractères max). Nom déclaré dans `permissions.output`. |
 | `hark.storage.read(nom, défaut = null)` | | valeur | lit un fichier JSON du dossier de données ; `défaut` si absent ou illisible. |
-| `hark.storage.write(nom, valeur)` | | `undefined` | écrit un fichier JSON (écriture atomique). `nom` = simple nom de fichier, sans chemin. |
+| `hark.storage.write(nom, valeur)` | | `undefined` | écrit un fichier JSON (écriture atomique). `nom` = simple nom de fichier, sans chemin. Un nom en `.secret.json` (clé API, mot de passe…) n'est **jamais** copié dans les sauvegardes de Hark! ni restauré depuis elles. |
 | `hark.broadcast(événement, données)` | chaîne (60 car. max), JSON | `undefined` | envoie un événement SSE à toutes les pages ouvertes du plugin (overlays, onglet du panel). |
 | `hark.http.get(route, fn)` | | `undefined` | déclare `GET /plugins/<id>/api<route>`. |
 | `hark.http.post(route, fn)` | | `undefined` | déclare `POST /plugins/<id>/api<route>` (corps JSON). |
@@ -700,7 +700,9 @@ Plugin désactivé : `settings`, `events` et `api/*` → **503** ; les pages →
 **Lecture depuis une autre origine (CORS)** : les réponses ne sont lisibles que par les pages de Hark! elles-mêmes
 (`http://localhost:<port>` et `http://<plugin>.localhost:<port>`), jamais par un site web ouvert dans le navigateur.
 Seul le flux `/plugins/<id>/events` reste lisible par tous (page ouverte en « Fichier local » dans OBS) : n'y diffuse
-rien de privé. Un statut HTTP invalide renvoyé par une route (hors 200-599) devient 200.
+rien de privé. Les **réglages** passent aussi par ce flux : une clé API ou un mot de passe n'a rien à y faire. Range-le
+avec `hark.storage.write("….secret.json", …)` (hors sauvegardes), reçois-le par une route `hark.http.post` (réservée aux
+pages du plugin) et ne le renvoie jamais aux pages (exemple : plugin `tipeee`). Un statut HTTP invalide renvoyé par une route (hors 200-599) devient 200.
 
 **Non accessibles aux plugins** : toutes les adresses du cœur (`/`, `/panel`, `/api/plugins…`, `/api/status`,
 `/auth`…). Depuis l'origine d'un plugin, elles redirigent vers `http://localhost:<port>`, et leurs actions

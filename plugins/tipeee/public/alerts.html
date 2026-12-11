@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Alertes Tipeee</title>
+<!--
+  Overlay des alertes TipeeeStream : dons (et, si activés, follows, abonnements, hosts).
+  Source « Navigateur » OBS (ex : 800 × 600) : adresse affichée sur l'accueil de Hark!.
+  Réglages (clé API, textes, images, sons, style) : panel de Hark!, onglet « Tipeee ».
+  Les alertes s'enchaînent dans une file d'attente : aucune n'est perdue.
+-->
+<link rel="stylesheet" href="alerts.css">
+<style id="custom-css"></style>
+</head>
+<body>
+<div class="alert" id="alert" hidden>
+  <div class="media" id="media"></div>
+  <div class="caption">
+    <div class="text" id="text"></div>
+    <div class="message" id="message"></div>
+  </div>
+</div>
+
+<script src="/core/client.js"></script>
+<script src="alerts.js"></script>
+</body>
+</html>

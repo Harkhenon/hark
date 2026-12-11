@@ -1,0 +1,77 @@
+{
+  "id": "tipeee",
+  "name": "Tipeee",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "icon": "💸",
+  "description": "Alertes animées pour les tips Tipeee (et TipeeeStream), avec image, son et texte.",
+  "main": "main.js",
+  "permissions": {
+    "network": [
+      "sso.tipeee.com",
+      "api.tipeee.com",
+      "api.tipeeestream.com",
+      "sso-cf.tipeeestream.com",
+      "sso.tipeeestream.com"
+    ],
+    "media": true
+  },
+  "panel": [
+    {
+      "id": "reglages",
+      "label": "Tipeee",
+      "page": "panel.html"
+    }
+  ],
+  "sources": [
+    {
+      "label": "Alertes Tipeee",
+      "icon": "💸",
+      "description": "Tips Tipeee, à l'écran avec image, son et texte",
+      "page": "alerts.html",
+      "width": 800,
+      "height": 600
+    }
+  ],
+  "settings": {
+    "duration": 7,
+    "animation": "zoom",
+    "volume": 60,
+    "showMessage": true,
+    "minAmount": 0,
+    "fontFamily": "Segoe UI",
+    "googleFont": false,
+    "textSize": 40,
+    "textColor": "#ffffff",
+    "accentColor": "#ff6ec7",
+    "messageSize": 26,
+    "messageColor": "#e0e0e0",
+    "imageSize": 200,
+    "textOffset": 0,
+    "bgMode": "solid",
+    "bgColor": "#0f0f14",
+    "bgColor2": "#9147ff",
+    "bgAngle": 135,
+    "bgOpacity": 0,
+    "radius": 16,
+    "customCss": "",
+    "donationEnabled": true,
+    "donationText": "{name} vient de faire un tip de {amount}{periode} !",
+    "donationImage": "",
+    "donationSound": "",
+    "followEnabled": false,
+    "followText": "{name} vient de follow !",
+    "followImage": "",
+    "followSound": "",
+    "subscriptionEnabled": false,
+    "subscriptionText": "{name} vient de s'abonner !",
+    "subscriptionImage": "",
+    "subscriptionSound": "",
+    "hostingEnabled": false,
+    "hostingText": "{name} arrive avec {amount} viewers !",
+    "hostingImage": "",
+    "hostingSound": ""
+  }
+}

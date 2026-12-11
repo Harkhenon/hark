@@ -8,16 +8,22 @@
 const fs = require("fs");
 
 const TIPEEE_PAGE = "https://fr.tipeee.com/harkhenon/";
-const API = "https://api.tipeee.com/v2.0/projects/harkhenon/top/tippers";
-const PER_PAGE = 100;
-const MAX_PAGES = 10;
+// Deux listes publiques de Tipeee (vérifiées le 11/12/2026) :
+//  - top/tippers : les tipeurs mis en avant (une partie seulement), 100 par page, { pager, items: [{ pseudo… }] } ;
+//  - tippers : tous les tipeurs, par montant total, 10 par page (perPage ignoré), { pager, items: [{ totalTip, user: { pseudo… } }] }.
+// Les deux sont lues, la première d'abord, sans doublon. Tipeur anonyme : pas de pseudo, donc absent.
+const LISTS = [
+  { url: "https://api.tipeee.com/v2.0/projects/harkhenon/top/tippers", perPage: 100, maxPages: 10 },
+  { url: "https://api.tipeee.com/v2.0/projects/harkhenon/tippers", perPage: 10, maxPages: 60 },
+];
 const MAX_NAMES = 1000;
 
 // Pseudos des tipeurs (ordre de Tipeee), sans doublon ni caractère de contrôle.
 function namesOf(items) {
   const out = [];
   for (const it of Array.isArray(items) ? items : []) {
-    const name = typeof it?.pseudo === "string" ? it.pseudo.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60) : "";
+    const who = it && typeof it.user === "object" && it.user ? it.user : it; // « tippers » : le tipeur est dans user
+    const name = typeof who?.pseudo === "string" ? who.pseudo.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60) : "";
     if (name) out.push(name);
   }
   return out;
@@ -34,15 +40,17 @@ function createSupporters({ file, log, fetchImpl = globalThis.fetch }) {
   async function refresh() {
     try {
       const names = [];
-      for (let page = 1; page <= MAX_PAGES; page++) {
-        const res = await fetchImpl(`${API}?page=${page}&perPage=${PER_PAGE}`, {
-          headers: { Accept: "application/json", "User-Agent": "Hark" },
-          signal: AbortSignal.timeout(10000),
-        });
-        if (!res.ok) throw new Error("Tipeee a répondu " + res.status);
-        const data = await res.json();
-        names.push(...namesOf(data.items));
-        if (!data.pager?.next || names.length >= MAX_NAMES) break;
+      for (const list of LISTS) {
+        for (let page = 1; page <= list.maxPages; page++) {
+          const res = await fetchImpl(`${list.url}?page=${page}&perPage=${list.perPage}`, {
+            headers: { Accept: "application/json", "User-Agent": "Hark" },
+            signal: AbortSignal.timeout(10000),
+          });
+          if (!res.ok) throw new Error("Tipeee a répondu " + res.status);
+          const data = await res.json();
+          names.push(...namesOf(data.items));
+          if (!data.pager?.next || new Set(names).size >= MAX_NAMES) break;
+        }
       }
       const unique = [...new Set(names)].slice(0, MAX_NAMES);
       state = { names: unique, updatedAt: new Date().toISOString() };

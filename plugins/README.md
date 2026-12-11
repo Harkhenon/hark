@@ -19,6 +19,7 @@ Fournis avec Hark! mais **pas installés d'office** (page Plugins de l'accueil �
 |---|---|---|
 | 🎯 Objectifs | barres d'objectifs : followers, abonnés, bits, objectif libre (live en cours ou total) | `objectifs/README.md` |
 | 🏆 Points de chaîne | actions des récompenses : message, action OBS, son, image, texte | `points-de-chaine/README.md` |
+| 💸 Tipeee | alertes des tips Tipeee (adresse du widget) ou TipeeeStream, avec image, son et texte | `tipeee/README.md` |
 | 🚀 Raids | bienvenue, shoutout officiel, carte du raideur | `raids/README.md` |
 | 🔢 Compteurs | `!mort`, `!win`… à l'écran, gardés d'un live à l'autre | `compteurs/README.md` |
 | 🎬 Fin de live | générique de fin du live et remerciement dans le chat | `fin-de-live/README.md` |

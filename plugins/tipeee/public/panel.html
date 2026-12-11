@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Tipeee — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+<style>
+  .tp-card { margin: 0 0 14px; padding: 14px 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .tp-card h2 { margin: 0 0 6px; font-size: 15px; display: flex; align-items: center; gap: 10px; }
+  .tp-state { font-size: 12.5px; font-weight: 600; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  .tp-state.ok { color: var(--ok); border-color: var(--ok); }
+  .tp-state.err { color: var(--err); border-color: var(--err); }
+  .tp-state.wait { color: var(--warn-line); border-color: var(--warn-line); }
+  .tp-intro { margin: 0 0 12px; color: var(--muted); font-size: 13px; line-height: 1.55; }
+  .tp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
+  .tp-grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12.5px; }
+  .tp-key { display: flex; gap: 6px; }
+  .tp-wide { grid-column: 1 / -1; }
+  .tp-key input { flex: 1; min-width: 0; font-family: var(--mono, monospace); }
+  .tp-tools { display: flex; gap: 8px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
+  .tp-detail { color: var(--muted); font-size: 12.5px; }
+  .tp-detail.err { color: var(--err); }
+  .tp-safe { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+  @media (max-width: 640px) { .tp-grid { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <section class="tp-card" aria-labelledby="tp-title">
+      <h2 id="tp-title">Connexion à <span id="tp-service-name">Tipeee</span> <span class="tp-state" id="tp-state">…</span></h2>
+      <p class="tp-intro" id="tp-help-tipeee">
+        Sur <a href="https://fr.tipeee.com/" target="_blank" rel="noopener noreferrer">fr.tipeee.com</a> : ton tableau de bord →
+        <b>Streaming</b> → <b>Alerte de Tip</b> → bouton <b>« Copier »</b> à côté de l'URL. Colle cette adresse ici : Hark! en tire
+        tout seul la clé de ton projet.
+      </p>
+      <p class="tp-intro" id="tp-help-tipeeestream" hidden>
+        Sur <a href="https://www.tipeeestream.com/dashboard/api-key" target="_blank" rel="noopener noreferrer">tipeeestream.com → Tableau de bord → Clé API</a> :
+        copie ta clé et colle-la ici.
+      </p>
+      <div class="tp-grid">
+        <label>Service
+          <select id="tp-service">
+            <option value="tipeee">Tipeee (fr.tipeee.com)</option>
+            <option value="tipeeestream">TipeeeStream</option>
+          </select>
+        </label>
+        <label id="tp-user-row" hidden>Pseudo TipeeeStream
+          <input type="text" id="tp-user" autocomplete="off" spellcheck="false" placeholder="Retrouvé avec la clé si vide">
+        </label>
+        <label class="tp-wide"><span id="tp-key-label">Adresse du widget « Alerte de Tip »</span>
+          <span class="tp-key">
+            <input type="password" id="tp-key" autocomplete="off" spellcheck="false" placeholder="https://fr.tipeee.com/widgets/…">
+            <button type="button" class="btn" id="tp-show" title="Afficher ce que tu as collé" aria-label="Afficher ce que tu as collé">👁</button>
+          </span>
+        </label>
+      </div>
+      <div class="tp-tools">
+        <button type="button" class="btn primary" id="tp-save">Enregistrer et se connecter</button>
+        <button type="button" class="btn" id="tp-retry" hidden>↻ Reconnecter</button>
+        <button type="button" class="btn" id="tp-clear" hidden>Effacer la clé</button>
+        <span class="tp-detail" id="tp-detail"></span>
+      </div>
+      <p class="tp-safe">🔒 La clé reste sur ce PC : elle n'est plus jamais affichée après l'enregistrement, n'est pas copiée dans
+        les sauvegardes de Hark! et ne part que vers Tipeee. Ne montre pas l'adresse du widget en live : elle contient ta clé.</p>
+    </section>
+    <span class="hark-status" id="status">Chargement…</span>
+    <form id="form"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>Aperçu des alertes — <code class="obs-url" data-page="alerts.html"></code></span></h2>
+      <div class="stage"><iframe id="alerts-frame" src="alerts.html?preview=1" title="Aperçu des alertes Tipeee" style="height:420px"></iframe></div>
+      <p class="preview-help">
+        « Aperçu » joue l'alerte ici uniquement. « Tester dans OBS » l'envoie aussi à la source OBS (donc au live si tu es en direct).
+        Le son peut être bloqué dans l'aperçu tant que tu n'as pas cliqué dans la page ; il fonctionne dans OBS.
+      </p>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
