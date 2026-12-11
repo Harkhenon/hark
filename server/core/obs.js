@@ -319,13 +319,72 @@ function createObsClient({ file, log }) {
     throw new Error("Action OBS inconnue : " + kind + " " + op);
   }
 
+  // --- Sources navigateur de Hark! (accueil et pages de réglages, à la demande de l'utilisateur) ------------
+  // Pas soumis à « Autoriser les plugins à piloter OBS » : c'est l'utilisateur qui ajoute la source, depuis le cœur.
+
+  // Scènes (dans l'ordre d'OBS) et sources navigateur avec leur adresse et les scènes où elles sont posées.
+  async function browserSources() {
+    if (state !== "connected") throw new Error("OBS n'est pas connecté");
+    const list = await request("GetSceneList");
+    const scenes = (list.scenes || []).map((x) => x.sceneName).reverse();
+    const inputs = (await request("GetInputList", { inputKind: "browser_source" })).inputs || [];
+    const sources = await Promise.all(inputs.map(async (i) => {
+      try {
+        const s = (await request("GetInputSettings", { inputName: i.inputName })).inputSettings || {};
+        return { name: i.inputName, url: String(s.url || ""), local: !!s.is_local_file, scenes: [] };
+      } catch { return null; }
+    }));
+    const byName = new Map(sources.filter(Boolean).map((s) => [s.name, s]));
+    // Scènes où chaque source est posée (directement, ou dans un groupe de la scène).
+    await Promise.all(scenes.map(async (sceneName) => {
+      try {
+        const items = (await request("GetSceneItemList", { sceneName })).sceneItems || [];
+        const names = items.map((i) => i.sourceName);
+        for (const g of items.filter((i) => i.isGroup)) {
+          try { names.push(...((await request("GetGroupSceneItemList", { sceneName: g.sourceName })).sceneItems || []).map((i) => i.sourceName)); } catch {}
+        }
+        for (const n of new Set(names)) byName.get(n)?.scenes.push(sceneName);
+      } catch {}
+    }));
+    return { current: list.currentProgramSceneName || scene, scenes, sources: [...byName.values()] };
+  }
+
+  // Pose une source navigateur dans une scène. Une source qui affiche déjà la même page est réutilisée (un seul
+  // navigateur dans OBS, réglages partagés) ; sinon elle est créée avec la bonne taille et un nom libre.
+  // sameAs(adresse) : reconnaît aussi les autres adresses de la même page (anciens liens courts…).
+  async function addBrowserSource({ scene: sceneName, name: wanted, url, width, height, sameAs = null }) {
+    const { scenes, sources } = await browserSources();
+    sceneName = name(sceneName, "Nom de scène");
+    if (!scenes.includes(sceneName)) throw new Error("Scène introuvable dans OBS : " + sceneName);
+    const matches = sources.filter((s) => s.url === url || (sameAs && sameAs(s.url)));
+    // De préférence une source déjà dans cette scène, sinon celle à l'adresse exacte, sinon la première.
+    const same = matches.find((s) => s.scenes.includes(sceneName)) || matches.find((s) => s.url === url) || matches[0];
+    if (same) {
+      if (same.scenes.includes(sceneName)) return { scene: sceneName, source: same.name, created: false, already: true };
+      await request("CreateSceneItem", { sceneName, sourceName: same.name, sceneItemEnabled: true });
+      return { scene: sceneName, source: same.name, created: false };
+    }
+    const taken = new Set((((await request("GetInputList")).inputs) || []).map((i) => i.inputName).concat(scenes));
+    const base = name(wanted, "Nom de source").slice(0, 150);
+    let inputName = base;
+    for (let n = 2; taken.has(inputName); n++) inputName = `${base} (${n})`;
+    await request("CreateInput", {
+      sceneName,
+      inputName,
+      inputKind: "browser_source",
+      inputSettings: { url, width: Math.round(width) || 800, height: Math.round(height) || 600 },
+      sceneItemEnabled: true,
+    });
+    return { scene: sceneName, source: inputName, created: true };
+  }
+
   function stop() {
     clearTimeout(retryTimer);
     clearInterval(pollTimer);
     if (ws) { try { ws.onclose = null; ws.close(); } catch {} ws = null; }
   }
 
-  return { connect, snapshot, update, reconnect, stop, status, control };
+  return { connect, snapshot, update, reconnect, stop, status, control, browserSources, addBrowserSource };
 }
 
 module.exports = { createObsClient, DEFAULT_PORT };

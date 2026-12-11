@@ -475,6 +475,12 @@
       more.addEventListener("click", () => { menuOpen = !menuOpen; renderBar(); });
 
       const children = [el("span", { class: "hark-versions-label", text: "Version" }), select, add, more];
+      // Dans le panel : le cœur affiche la fenêtre « Ajouter dans OBS » (choix du widget et de la scène).
+      if (window.parent !== window) {
+        const obs = el("button", { type: "button", class: "btn primary hark-add-obs", title: "Créer la source navigateur dans OBS, avec la bonne taille", text: "🎬 Ajouter dans OBS" });
+        obs.addEventListener("click", () => window.parent.postMessage({ type: "hark:add-source", version: current }, "http://localhost:" + location.port));
+        children.push(obs);
+      }
       if (menuOpen) {
         const menu = el("div", { class: "hark-vmenu" });
         for (const s of vinfo.sources) {

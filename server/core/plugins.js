@@ -962,6 +962,19 @@ function createPluginManager(deps) {
 
   const list = () => [...plugins.values()].sort((a, b) => a.manifest.name.localeCompare(b.manifest.name, "fr")).map(summary);
 
+  // Sources OBS possibles des plugins actifs : pages déclarées et versions d'affichage.
+  const catalog = () => [...plugins.values()]
+    .filter((p) => p.status === "active" && p.manifest.sources.length)
+    .sort((a, b) => a.manifest.name.localeCompare(b.manifest.name, "fr"))
+    .map((p) => ({
+      id: p.id,
+      name: p.manifest.name,
+      icon: p.manifest.icon,
+      tab: p.manifest.panel.length ? `plugin:${p.id}:${p.manifest.panel[0].id}` : null, // onglet de réglages du panel
+      sources: p.manifest.sources.map((s) => ({ label: s.label, icon: s.icon, description: s.description, page: s.page, width: s.width, height: s.height, url: `${originOf(p.id)}/plugins/${p.id}/${s.page}` })),
+      versions: p.versions.map((v) => ({ id: v.id, name: v.name })),
+    }));
+
   function stopAll() {
     for (const id of plugins.keys()) stop(id);
   }
@@ -972,6 +985,7 @@ function createPluginManager(deps) {
     originOf,
     scan,
     list,
+    catalog,
     enable,
     disable,
     uninstall,

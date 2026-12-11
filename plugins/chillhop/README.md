@@ -12,7 +12,8 @@ Réglages : panel de Hark!, onglet **Chillhop**.
 | 🎧 Lecteur (le son) | `http://chillhop.localhost:3000/plugins/chillhop/player.html` | 400 × 80 |
 | 🎵 Titre en cours | `http://chillhop.localhost:3000/plugins/chillhop/now-playing.html` | 640 × 160 |
 
-Les adresses sont aussi sur l'accueil (« 🎬 Sources OBS ») et dans l'onglet Chillhop, avec un bouton « Copier ».
+Le plus simple : « 🎬 Ajouter dans OBS » dans l'onglet Chillhop, ou « + Ajouter un widget » sur l'accueil
+(« 🎬 Sources OBS »). Les adresses sont aussi dans l'onglet Chillhop, avec un bouton « Copier ».
 
 Pour le **lecteur**, coche **« Contrôler l'audio via OBS »** dans les propriétés de la source. La musique arrive alors dans
 le mixeur d'OBS : tu peux y régler son volume, la couper, ou l'écouter au casque

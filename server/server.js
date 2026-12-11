@@ -735,15 +735,7 @@ function homePage(nonce) {
   const missing = connected ? missingScopes() : [];
   const base = `http://localhost:${PORT}`;
   const chip = (ok, label) => `<span class="chip ${ok ? "ok" : "ko"}"><i></i>${label}</span>`;
-  const urlCard = (icon, title, desc, url) => `
-    <div class="url">
-      <div class="url-icon">${icon}</div>
-      <div class="url-body"><b>${title}</b><span>${desc}</span><code>${escapeHtml(url)}</code></div>
-      <button class="copy" data-copy="${escapeHtml(url)}" title="Copier l'adresse">Copier</button>
-    </div>`;
   const pluginList = pluginManager.list();
-  const sources = pluginList.filter((p) => p.status === "active").flatMap((p) => p.sources.map((s) =>
-    urlCard(escapeHtml(s.icon), escapeHtml(s.label), escapeHtml((s.description ? s.description + " · " : "") + `plugin ${p.name} · ${s.width} × ${s.height}`), s.url)));
   const homeCard = (c) => `
   <div class="card pcard${c.highlight ? " highlight" : ""}">
     <div class="big-icon">${escapeHtml(c.icon)}</div>
@@ -825,10 +817,9 @@ ${themeManager.slot("home.before-tabs", {}, "")}
 </section>
 
 <section class="home-pane" data-pane="sources" hidden>
-<p class="pane-help">À ajouter dans OBS comme source « Navigateur », à la taille indiquée.</p>
-<div class="urls">
-  ${sources.join("") || '<div class="empty">Aucune source : active un plugin dans 🧩 Plugins.</div>'}
-</div>
+<p class="pane-help">Ce que tes plugins affichent dans OBS, et où. « Ajouter » crée la source dans la scène choisie, à la bonne taille.</p>
+<div class="srcs-bar"><span id="sources-obs" class="sub"></span><button class="btn small" id="sources-refresh" type="button">↻ Actualiser</button></div>
+<div class="srcs" id="sources-list"><div class="empty">Chargement…</div></div>
 </section>
 
 <section class="home-pane" data-pane="plugins" hidden>
@@ -1103,7 +1094,7 @@ document.querySelectorAll(".copy").forEach(b => b.addEventListener("click", asyn
 // --- Sections du menu latéral : retenues dans l'adresse (#plugins), donc après un rechargement aussi ---
 const TABS = {
   dashboard: ["Tableau de bord", "Consommation et activité en direct · relevé toutes les 5 secondes"],
-  sources: ["Sources OBS", "Les pages à ajouter dans OBS, une par overlay"],
+  sources: ["Sources OBS", "Ce que tes plugins affichent dans OBS, et où"],
   plugins: ["Plugins", "Installer, activer ou mettre en pause tes outils"],
   obs: ["Connexion OBS", "Live, débit et images perdues sur le tableau de bord, et pilotage par les plugins si tu l'autorises"],
   bot: ["Bot du chat", "Les réponses de Hark! dans le chat, avec un autre pseudo que le tien"],
@@ -1214,6 +1205,11 @@ async function action(name, body, isFile) {
 const fail = (err) => alert("Hark! : " + err.message);
 // Les listes de sources OBS changent : on recharge la page après une action.
 const done = () => location.reload();
+// Plugin qui vient d'être activé : après le rechargement, l'accueil propose une fois de l'ajouter dans OBS.
+const enabled = (id) => () => {
+  if (plugins.find((x) => x.id === id)?.sources.length) try { sessionStorage.setItem("hark-offer-obs", id); } catch {}
+  done();
+};
 
 const instDialog = document.getElementById("install-dialog");
 let pendingToken = null, pendingReviewId = null;
@@ -1232,7 +1228,7 @@ document.getElementById("inst-cancel").onclick = () => {
 };
 document.getElementById("inst-ok").onclick = () => {
   const p = pendingToken ? action("confirm", { token: pendingToken }) : action("enable", { id: pendingReviewId });
-  p.then(done, fail);
+  p.then(pendingToken ? done : enabled(pendingReviewId), fail);
 };
 
 const zipInput = document.getElementById("zip-input");
@@ -1260,7 +1256,7 @@ box.addEventListener("click", (e) => {
   if (!btn) return;
   const id = btn.closest(".plugin").dataset.id;
   const p = plugins.find((x) => x.id === id);
-  if (btn.dataset.act === "enable") action("enable", { id }).then(done, fail);
+  if (btn.dataset.act === "enable") action("enable", { id }).then(enabled(id), fail);
   if (btn.dataset.act === "disable") action("disable", { id }).then(done, fail);
   if (btn.dataset.act === "review") { pendingToken = null; pendingReviewId = id; showInstall(p, "Accepter et activer"); }
   if (btn.dataset.act === "uninstall") {
@@ -1278,7 +1274,9 @@ setInterval(async () => {
 }, 10000);
 </script>
 <script src="/assets/shell/shell.js"></script>
+<script src="/assets/shell/sources.js"></script>
 <script src="/assets/home/obs.js"></script>
+<script src="/assets/home/sources.js"></script>
 <script src="/assets/home/bot.js"></script>
 <script src="/assets/home/test.js"></script>
 <script src="/assets/home/backup.js"></script>
@@ -1316,6 +1314,86 @@ async function obsAction(req, res, action) {
     const partial = {};
     for (const k of ["enabled", "port", "password", "allowControl"]) if (k in body) partial[k] = body[k];
     return sendJson(res, obs.update(partial));
+  } catch (err) {
+    return send(res, 400, "text/plain", err.message);
+  }
+}
+
+// --- Sources OBS de Hark! : état des lieux et ajout dans OBS ------------------------------------------
+
+// Adresse d'une source navigateur d'OBS -> { plugin, page, version } si c'est une page de Hark! (null sinon).
+// Reconnaît les adresses des plugins (http://<id>.localhost:port/plugins/<id>/…), celles sur localhost,
+// les anciennes adresses courtes (/chat, /overlay/alerts…) et les plugins renommés.
+function matchHarkUrl(raw, catalog) {
+  let u;
+  try { u = new URL(raw); } catch { return null; }
+  if (u.protocol !== "http:" || String(u.port || "80") !== String(PORT)) return null;
+  if (!/^(([a-z0-9-]+\.)?localhost|127\.0\.0\.1)$/.test(u.hostname)) return null;
+  let pathname = Object.hasOwn(LEGACY_ROUTES, u.pathname) ? LEGACY_ROUTES[u.pathname] : u.pathname;
+  let id = pluginIdOfPath(pathname);
+  if (!id) return null;
+  if (Object.hasOwn(RENAMED_PLUGINS, id)) {
+    pathname = `/plugins/${RENAMED_PLUGINS[id]}` + pathname.slice(`/plugins/${id}`.length);
+    id = RENAMED_PLUGINS[id];
+  }
+  const p = catalog.find((x) => x.id === id);
+  if (!p) return null;
+  const rest = pathname.slice(`/plugins/${id}/`.length);
+  // Page déclarée : même fichier, et mêmes paramètres que ceux de la page (ex : goal.html?goal=subs).
+  const source = p.sources.find((s) => {
+    const [file, query = ""] = s.page.split("?");
+    if (file !== rest) return false;
+    for (const [k, v] of new URLSearchParams(query)) if (u.searchParams.get(k) !== v) return false;
+    return true;
+  }) || p.sources.find((s) => s.page.split("?")[0] === rest);
+  if (!source) return null;
+  const v = u.searchParams.get("v");
+  return { plugin: id, page: source.page, version: p.versions.some((x) => x.id === v) ? v : null };
+}
+
+// Plugins actifs, leurs sources et versions, et où elles sont posées dans OBS.
+async function sourcesState() {
+  const plugins = pluginManager.catalog().map((p) => ({ ...p, used: [] }));
+  const state = { obs: { connected: false, scenes: [], current: null }, plugins, others: 0 };
+  if (!obs.status().connected) return state;
+  try {
+    const { scenes, current, sources } = await obs.browserSources();
+    state.obs = { connected: true, scenes, current };
+    for (const s of sources) {
+      const m = matchHarkUrl(s.url, plugins);
+      if (!m) continue;
+      plugins.find((p) => p.id === m.plugin).used.push({ page: m.page, version: m.version, source: s.name, scenes: s.scenes });
+    }
+  } catch (err) {
+    state.obs.error = err.message;
+  }
+  return state;
+}
+
+// POST /api/sources/add { plugin, page, version, scene } : pose la source dans OBS (accueil et panel seulement).
+async function sourcesAction(req, res, action) {
+  if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
+  if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
+  if (action !== "add") return send(res, 404, "text/plain", "Action inconnue");
+  if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, "text/plain", "JSON attendu");
+  try {
+    const body = JSON.parse((await readBody(req, 4000)) || "{}");
+    const p = pluginManager.catalog().find((x) => x.id === body.plugin);
+    if (!p) throw new Error("Plugin introuvable ou désactivé");
+    const s = p.sources.find((x) => x.page === body.page) || (p.sources.length === 1 ? p.sources[0] : null);
+    if (!s) throw new Error("Source introuvable");
+    const v = body.version ? p.versions.find((x) => x.id === body.version) : null;
+    if (body.version && !v) throw new Error("Version introuvable");
+    const url = v ? s.url + (s.url.includes("?") ? "&" : "?") + "v=" + v.id : s.url;
+    const name = ["Hark!", p.sources.length > 1 ? s.label : p.name, v ? v.name : null].filter(Boolean).join(" · ");
+    const catalog = pluginManager.catalog();
+    const sameAs = (other) => {
+      const m = matchHarkUrl(other, catalog);
+      return !!m && m.plugin === p.id && m.page === s.page && m.version === (v ? v.id : null);
+    };
+    const r = await obs.addBrowserSource({ scene: body.scene, name, url, width: s.width, height: s.height, sameAs });
+    log(`OBS : « ${r.source} » ${r.already ? "déjà dans" : r.created ? "créée dans" : "ajoutée à"} la scène « ${r.scene} ».`);
+    return sendJson(res, { ...r, url });
   } catch (err) {
     return send(res, 400, "text/plain", err.message);
   }
@@ -1619,7 +1697,7 @@ function serveTheme(req, res, url) {
 // Liens « Pilotage » du menu de gauche, les mêmes sur l'accueil et sur le panel (sur le panel, ils mènent à l'accueil).
 function pilotageNav(home) {
   const list = pluginManager.list();
-  const sources = list.filter((p) => p.status === "active").reduce((n, p) => n + p.sources.length, 0);
+  const sources = list.filter((p) => p.status === "active" && p.sources.length).length; // widgets (plugins avec sources)
   const item = (tab, icon, label, extra = "") => `<a class="nav-item" href="${home ? "" : "/"}#${tab}"${home ? ` data-tab="${tab}"` : ""}>`
     + `<span class="nav-ico">${ICONS[icon]}</span><span class="nav-text">${label}</span>${extra}</a>`;
   const dot = (id) => (home ? `<span class="alert-dot" id="${id}" hidden></span>` : "");
@@ -1752,6 +1830,12 @@ const handler = async (req, res) => {
     if (url.pathname.startsWith("/api/bot/")) return await botAction(req, res, url.pathname.slice(9));
     if (url.pathname === "/api/test/types") return sendJson(res, TEST_TYPES);
     if (url.pathname.startsWith("/api/backup/")) return await backupAction(req, res, url.pathname.slice(12));
+    if (url.pathname === "/api/sources") {
+      // Noms des sources et des scènes d'OBS : pour les pages du cœur seulement (pas pour les pages des plugins).
+      if (req.headers.origin && req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Réservé à l'accueil de Hark!");
+      return sendJson(res, await sourcesState());
+    }
+    if (url.pathname.startsWith("/api/sources/")) return await sourcesAction(req, res, url.pathname.slice(13));
     if (url.pathname === "/api/update") return sendJson(res, updateState());
     if (url.pathname.startsWith("/api/update/")) return await updateAction(req, res, url.pathname.slice(12));
     if (url.pathname === "/api/test/event") return await testEvent(req, res);
