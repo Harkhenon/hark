@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 0.2.2 — versions d'affichage des widgets (11 décembre 2026)
+
+- **Versions** : en haut de la page de réglages d'un plugin, le menu « Version » permet de créer des versions
+  nommées (Jeu, Discussion, Pause…) du même widget. Une version garde seulement ce qui la distingue de la Principale
+  et suit le reste : changer la police de la Principale change aussi celle des versions qui ne l'ont pas modifiée.
+- Les réglages propres à une version sont marqués d'une pastille, avec « ↺ Principale » pour revenir au réglage
+  commun. Les réglages qui pilotent le plugin (commandes, objectifs, compte à rebours, radio…) restent communs à
+  toutes les versions, grisés.
+- Chaque version a son lien (`…/chat.html?v=jeu`), à copier depuis le menu « ⋯ » ou l'encadré « Source OBS ».
+  Renommer une version ne change pas son lien. Les sources OBS déjà en place affichent la Principale, comme avant.
+- Les versions sont incluses dans les sauvegardes.
+- Plugins : `sharedSettings` dans plugin.json, `Hark.versions()` et `Hark.versionAction()` (voir DOC-PLUGINS.md).
+
 ## 0.2.1 — dégradés et tableau de bord (11 décembre 2026)
 
 - **Tableau de bord** : l'en-tête affiche la version installée et, quand une nouvelle version sort, un bouton

@@ -74,7 +74,12 @@ function validateManifest(raw, dir) {
     panel: [],
     sources: [],
     settings: raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings) ? raw.settings : {},
+    shared: [],
   };
+  // Réglages communs à toutes les versions d'affichage (comportement du plugin, données) : clés de « settings ».
+  for (const k of Array.isArray(raw.sharedSettings) ? raw.sharedSettings : []) {
+    if (typeof k === "string" && Object.prototype.hasOwnProperty.call(m.settings, k) && !m.shared.includes(k)) m.shared.push(k);
+  }
   if (raw.main != null) {
     const main = str(raw.main, 200);
     const file = path.resolve(dir, main);
@@ -249,6 +254,110 @@ function createPluginManager(deps) {
     return sanitizeSettings(deps.readJson(settingsFile(p.manifest.id), {}), p.manifest.settings);
   }
 
+  // --- Versions d'affichage ---------------------------------------------------------------
+  // Une version garde seulement les réglages qui diffèrent de la Principale (settings.json) et hérite du reste.
+  // Une page l'affiche avec ?v=<id> ; l'identifiant vient du nom à la création et ne change plus.
+  const versionsFile = (id) => path.join(dataDirOf(id), "versions.json");
+  const VERSION_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
+  const MAX_VERSIONS = 30;
+
+  // Garde les réglages connus (types du manifeste) qui ne sont pas communs à toutes les versions.
+  function sanitizeOverrides(p, input) {
+    if (!input || typeof input !== "object" || Array.isArray(input)) return {};
+    const full = sanitizeSettings(input, p.manifest.settings);
+    const shared = new Set(p.manifest.shared);
+    const out = {};
+    for (const k of Object.keys(input)) {
+      if (!Object.prototype.hasOwnProperty.call(full, k)) continue;
+      // Réglages liés à une couleur (<clé>Mode, <clé>2, <clé>Angle) : communs si leur couleur l'est.
+      const owner = Object.prototype.hasOwnProperty.call(p.manifest.settings, k) ? k : k.replace(/(Mode|2|Angle)$/, "");
+      if (shared.has(owner)) continue;
+      out[k] = full[k];
+    }
+    return out;
+  }
+
+  function sanitizeVersion(p, v) {
+    if (!v || typeof v !== "object" || !VERSION_ID_RE.test(String(v.id)) || v.id === "principale") return null;
+    return {
+      id: String(v.id),
+      name: String(v.name || v.id).trim().slice(0, 40) || String(v.id),
+      overrides: sanitizeOverrides(p, v.overrides),
+      scenes: Array.isArray(v.scenes) ? v.scenes.filter((s) => typeof s === "string" && s.length <= 200).slice(0, 50) : [],
+    };
+  }
+
+  function loadVersions(p) {
+    const raw = deps.readJson(versionsFile(p.manifest.id), []);
+    const seen = new Set();
+    return (Array.isArray(raw) ? raw : []).map((v) => sanitizeVersion(p, v)).filter((v) => v && !seen.has(v.id) && seen.add(v.id)).slice(0, MAX_VERSIONS);
+  }
+
+  function saveVersions(p) {
+    fs.mkdirSync(dataDirOf(p.id), { recursive: true });
+    deps.writeJson(versionsFile(p.id), p.versions);
+    broadcastTo(p.id, "versions", versionsMap(p));
+  }
+
+  // Ce que reçoivent les pages : { id: overrides } (la Principale n'y est pas).
+  const versionsMap = (p) => Object.fromEntries(p.versions.map((v) => [v.id, v.overrides]));
+  const settingsFor = (p, vid) => {
+    const v = vid && p.versions.find((x) => x.id === vid);
+    return v ? { ...p.settings, ...v.overrides } : p.settings;
+  };
+
+  // Identifiant tiré du nom : « Début de live » -> « debut-de-live » (unique dans le plugin).
+  function versionIdFrom(p, name) {
+    const base = String(name).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 30) || "version";
+    const taken = new Set(["principale", ...p.versions.map((v) => v.id)]);
+    let id = base, n = 2;
+    while (taken.has(id)) id = `${base}-${n++}`;
+    return id;
+  }
+
+  function versionAction(p, body) {
+    const b = body && typeof body === "object" ? body : {};
+    const name = String(b.name || "").trim().slice(0, 40);
+    const find = () => {
+      const v = p.versions.find((x) => x.id === b.id);
+      if (!v) throw new Error("Version introuvable");
+      return v;
+    };
+    switch (b.action) {
+      case "create": {
+        if (!name) throw new Error("Nom manquant");
+        if (p.versions.length >= MAX_VERSIONS) throw new Error(`${MAX_VERSIONS} versions au plus`);
+        const from = b.from && p.versions.find((x) => x.id === b.from);
+        const v = { id: versionIdFrom(p, name), name, overrides: from ? { ...from.overrides } : sanitizeOverrides(p, b.overrides), scenes: [] };
+        p.versions.push(v);
+        saveVersions(p);
+        return v;
+      }
+      case "rename": {
+        if (!name) throw new Error("Nom manquant");
+        const v = find();
+        v.name = name;
+        saveVersions(p);
+        return v;
+      }
+      case "delete": {
+        find();
+        p.versions = p.versions.filter((x) => x.id !== b.id);
+        saveVersions(p);
+        return null;
+      }
+      case "save": {
+        const v = find();
+        v.overrides = sanitizeOverrides(p, b.overrides);
+        saveVersions(p);
+        return v;
+      }
+      default:
+        throw new Error("Action inconnue");
+    }
+  }
+
   // --- Découverte -----------------------------------------------------------------------
 
   function readPluginDir(dir) {
@@ -297,11 +406,13 @@ function createPluginManager(deps) {
         rss: 0,
         crashes: [],
         settings: {},
+        versions: [],
       };
       plugins.set(id, p);
       if (error) { p.status = "invalid"; continue; }
       fs.mkdirSync(dataDirOf(id), { recursive: true });
       p.settings = loadSettings(p);
+      p.versions = loadVersions(p);
       if (st.approved !== fingerprint(manifest)) p.status = "pending";
       else if (st.enabled) start(id);
     }
@@ -706,14 +817,16 @@ function createPluginManager(deps) {
 
     // Pages et réglages d'un plugin désactivé : page vide (pas d'erreur dans OBS).
     if (!running) {
-      if (rest.startsWith("api/") || rest === "settings" || rest === "events") return send(res, 503, "text/plain", "Plugin désactivé");
+      if (rest.startsWith("api/") || rest === "settings" || rest === "versions" || rest === "events") return send(res, 503, "text/plain", "Plugin désactivé");
       return send(res, 200, "text/html", "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title></title></head><body></body></html>");
     }
 
     if (rest === "events") {
       // Lecture seule : ouvert à toutes les pages (chat ouvert en « Fichier local » dans OBS, par exemple).
       res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", Connection: "keep-alive", "Access-Control-Allow-Origin": "*" });
-      res.write(`retry: 3000\nevent: settings\ndata: ${JSON.stringify(p.settings)}\n\n`);
+      // Versions d'abord : une page ?v=… a tout ce qu'il faut à l'arrivée des réglages.
+      res.write(`retry: 3000\nevent: versions\ndata: ${JSON.stringify(versionsMap(p))}\n\n`);
+      res.write(`event: settings\ndata: ${JSON.stringify(p.settings)}\n\n`);
       if (!sseClients.has(id)) sseClients.set(id, new Set());
       sseClients.get(id).add(res);
       const ping = setInterval(() => res.write(": ping\n\n"), 25000);
@@ -722,11 +835,33 @@ function createPluginManager(deps) {
     }
 
     if (rest === "settings") {
-      if (req.method === "GET") return sendJson(res, { settings: p.settings, defaults: p.manifest.settings });
+      if (req.method === "GET") {
+        const vid = url.searchParams.get("v");
+        return sendJson(res, { settings: settingsFor(p, vid), defaults: p.manifest.settings, version: p.versions.some((v) => v.id === vid) ? vid : null });
+      }
       if (req.method !== "POST" || !String(req.headers["content-type"] || "").startsWith("application/json")) {
         return send(res, 415, "text/plain", "POST JSON attendu");
       }
       return sendJson(res, saveSettings(p, JSON.parse(await readBody(req))));
+    }
+
+    if (rest === "versions") {
+      if (req.method === "GET") {
+        return sendJson(res, {
+          versions: p.versions,
+          shared: p.manifest.shared,
+          sources: p.manifest.sources.map((s) => ({ label: s.label, icon: s.icon, page: s.page, width: s.width, height: s.height, url: `${originOf(id)}/plugins/${id}/${s.page}` })),
+        });
+      }
+      if (req.method !== "POST" || !String(req.headers["content-type"] || "").startsWith("application/json")) {
+        return send(res, 415, "text/plain", "POST JSON attendu");
+      }
+      try {
+        const version = versionAction(p, JSON.parse(await readBody(req)));
+        return sendJson(res, { version, versions: p.versions });
+      } catch (err) {
+        return send(res, 400, "text/plain", err.message);
+      }
     }
 
     if (rest === "media" || rest.startsWith("media/")) {

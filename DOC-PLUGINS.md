@@ -150,6 +150,7 @@ l'utilisateur le souhaite, lors d'une désinstallation. Selon l'installation, le
 | `panel` | tableau | non | **6 onglets max** : `{ id (30 car.), label (30 car.), page }`. `page` est relatif à `public/`. |
 | `sources` | tableau | non | **12 max** : `{ label (40), description (160), icon, page, width, height }`. Listées dans l'onglet « 🎬 Sources OBS » de l'accueil avec leur adresse complète. Défauts : 800 × 600. |
 | `settings` | objet | non | réglages et **valeurs par défaut** (voir § 5). |
+| `sharedSettings` | tableau de clés de `settings` | non | réglages **communs à toutes les versions** d'affichage (voir « Versions d'affichage ») : ce que lit le code du plugin (commandes, objectifs, minuteurs…). Les autres réglages peuvent changer d'une version à l'autre. |
 
 Un manifeste invalide met le plugin à l'état **« Invalide »**, avec le message d'erreur sur l'accueil.
 
@@ -416,7 +417,21 @@ un simple F5 recharge tes modifications.
   après une coupure du flux SSE.
 - Plugin désactivé → la page renvoie une page **vide** (200), pour ne pas afficher d'erreur dans OBS.
 - Paramètres d'URL libres : à toi de les lire (`new URLSearchParams(location.search)`), par exemple
-  `?theme=…`, `?label=…`. Documente-les dans ton README.
+  `?theme=…`, `?label=…`. Documente-les dans ton README. `?v=` est réservé aux versions d'affichage.
+
+### Versions d'affichage
+
+L'utilisateur peut créer des **versions** d'un plugin (« Jeu », « Discussion »…) depuis sa page de réglages
+(menu « Version » au-dessus du formulaire, ajouté par `HarkForms.mount`). Une version garde seulement les réglages
+qui diffèrent de la Principale et hérite du reste. Une source OBS l'affiche avec `?v=<id>`
+(ex. `…/chat.html?v=jeu`) ; l'identifiant vient du nom à la création et ne change plus au renommage.
+
+- **Rien à faire dans un overlay** qui lit ses réglages par `Hark.settings()` et `Hark.on("settings", …)` :
+  avec `?v=`, il reçoit les réglages de la version (Principale + différences), en direct.
+- Le code du plugin (`hark.settings`) ne voit que la Principale : déclare dans `sharedSettings` les réglages qu'il
+  utilise, pour qu'ils restent communs (grisés dans une version).
+- Stockage : `versions.json` dans le dossier de données du plugin (pris par les sauvegardes).
+- Les options d'URL du plugin restent valables et passent devant les réglages de la version.
 
 ### Onglets du panel
 
@@ -467,7 +482,10 @@ Détecte tout seul l'id du plugin d'après l'adresse (`/plugins/<id>/…`).
 | `Hark.base` | chaîne | `"/plugins/<id>"` |
 | `Hark.settings()` | `Promise<{ settings, defaults }>` | réglages actuels et valeurs par défaut du manifeste |
 | `Hark.saveSettings(partiel)` | `Promise<réglages>` | enregistre (seules les clés données changent) ; overlays et code prévenus aussitôt |
-| `Hark.on("settings", fn)` | | `fn(réglages)` au chargement, puis à chaque modification |
+| `Hark.on("settings", fn)` | | `fn(réglages)` au chargement, puis à chaque modification (page ouverte avec `?v=` : réglages de cette version) |
+| `Hark.version` | chaîne ou `null` | version d'affichage de la page (`?v=`) |
+| `Hark.versions()` | `Promise<{ versions, shared, sources }>` | versions du plugin (`{ id, name, overrides }`), réglages communs, sources |
+| `Hark.versionAction(action)` | `Promise<{ version, versions }>` | `{ action: "create", name, from? }`, `{ action: "rename", id, name }`, `{ action: "delete", id }`, `{ action: "save", id, overrides }` |
 | `Hark.on("<événement>", fn)` | | `fn(données)` pour chaque `hark.broadcast("<événement>", données)` |
 | `Hark.api("route")` | `Promise<json\|texte>` | `GET /plugins/<id>/api/route` |
 | `Hark.api("route", données)` | `Promise<json\|texte>` | `POST` JSON vers `/plugins/<id>/api/route` |
@@ -535,6 +553,7 @@ Options de `mount` :
 | `media` | objet `{ list, upload }` (défaut `Hark.media`) |
 | `onChange(réglages, clé)` | appelé à chaque modification ; renvoyer `true` reconstruit le formulaire (si tu as modifié d'autres clés, par ex. un thème qui applique un préréglage) |
 | `reset` | `false` pour masquer le bouton « Réinitialiser cette page » |
+| `versions` | `false` pour masquer le menu « Version » (il n'apparaît que pour un plugin qui a des `sources`, et pas avec `settings` ou `save` personnalisés) |
 
 Champs (`fields[]`) :
 

@@ -19,6 +19,7 @@
   "sources": [
     { "label": "Carte du raid", "icon": "🚀", "description": "Avatar, pseudo et dernier jeu du raideur, quelques secondes", "page": "card.html", "width": 900, "height": 300 }
   ],
+  "sharedSettings": ["minViewers", "welcomeEnabled", "welcomeText", "shoutoutEnabled", "shoutoutDelay", "soText", "cardEnabled"],
   "settings": {
     "minViewers": 1,
     "welcomeEnabled": true,

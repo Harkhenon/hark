@@ -8,6 +8,8 @@
     ? "http://chat.localhost:" + (parseInt(params.get("port"), 10) || 3000) + "/plugins/chat"
     : "/plugins/chat";
   const DEMO = params.get("demo") === "1";
+  // Version d'affichage (?v=gaming) : ses réglages remplacent ceux de la Principale.
+  const VERSION = (/^[a-z0-9][a-z0-9-]{0,39}$/.exec(params.get("v") || "") || [""])[0];
 
   // Réglages par défaut (identiques à ceux du serveur), remplacés par ceux du panel dès réception.
   let S = {
@@ -105,6 +107,8 @@
     setTimeout(loadAssets, retryIn);
   }
 
+  const DEFAULTS = { ...S };
+
   // Paramètres d'URL : prioritaires sur le panel.
   const overrides = {};
   if (params.has("channel")) overrides.channel = params.get("channel");
@@ -186,7 +190,8 @@
   // Applique les réglages reçus du panel (appelé au chargement puis à chaque modification).
   function applySettings(next) {
     const previousChannel = channel();
-    S = { ...S, ...next, ...themePreset, ...overrides };
+    // Réglages complets à chaque fois : un réglage retiré (version supprimée, dégradé repassé en uni) ne reste pas.
+    S = { ...DEFAULTS, ...next, ...themePreset, ...overrides };
     const root = document.documentElement.style;
     root.setProperty("--font", `"${S.fontFamily}", "Segoe UI", Roboto, Arial, sans-serif`);
     root.setProperty("--font-size", S.fontSize + "px");
@@ -672,7 +677,11 @@
     // Réglages en direct depuis le serveur (EventSource se reconnecte tout seul).
     try {
       const events = new EventSource(BASE + "/events");
-      events.addEventListener("settings", (e) => applySettings(JSON.parse(e.data) || {}));
+      // Le serveur envoie les versions avant les réglages.
+      let base = null, versions = {};
+      const apply = () => { if (base) applySettings({ ...base, ...(VERSION && versions[VERSION]) }); };
+      events.addEventListener("versions", (e) => { versions = JSON.parse(e.data) || {}; apply(); });
+      events.addEventListener("settings", (e) => { base = JSON.parse(e.data) || {}; apply(); });
       events.addEventListener("channel", (e) => setAccountChannel(JSON.parse(e.data)));
     } catch { /* pas de serveur : valeurs par défaut */ }
     fetch(BASE + "/api/channel", { cache: "no-store" }).then((r) => r.json()).then(setAccountChannel).catch(() => {});

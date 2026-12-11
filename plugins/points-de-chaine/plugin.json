@@ -21,6 +21,7 @@
   "sources": [
     { "label": "Points de chaîne", "icon": "🏆", "description": "Sons et images des récompenses (cocher « Contrôler l'audio via OBS »)", "page": "overlay.html", "width": 800, "height": 600 }
   ],
+  "sharedSettings": ["enabled"],
   "settings": {
     "enabled": true,
     "volume": 70,

@@ -6,6 +6,9 @@
 //   Hark.settings()            -> { settings, defaults }
 //   Hark.saveSettings({...})   -> réglages enregistrés (seules les clés données changent)
 //   Hark.on("settings", fn)    -> appelé à chaque changement de réglage (et au chargement)
+//                                 Page ouverte avec ?v=<version> : réglages de cette version (Principale + ses différences)
+//   Hark.versions()            -> { versions, shared, sources } (versions d'affichage du plugin)
+//   Hark.versionAction({...})  -> créer / renommer / supprimer / enregistrer une version (pages de réglages)
 //   Hark.on("mon-event", fn)   -> événements envoyés par le code du plugin (hark.broadcast)
 //   Hark.api("chemin", data?)  -> appelle hark.http.get / hark.http.post du plugin
 //   Hark.media.list(), Hark.media.upload(fichier)   (plugins avec l'autorisation « media »)
@@ -23,6 +26,12 @@
   const handlers = {};
   let source = null;
 
+  // Version d'affichage de cette page (?v=gaming) : ses réglages remplacent ceux de la Principale.
+  const VERSION = (/^[a-z0-9][a-z0-9-]{0,39}$/.exec(new URLSearchParams(location.search).get("v") || "") || [""])[0];
+  let lastBase = null;
+  let lastVersions = null;
+  const merged = () => (VERSION && lastVersions && lastVersions[VERSION] ? { ...lastBase, ...lastVersions[VERSION] } : lastBase);
+
   async function check(res) {
     if (!res.ok) throw new Error((await res.text()) || "Erreur " + res.status);
     const type = res.headers.get("content-type") || "";
@@ -34,6 +43,17 @@
   const dispatch = (event, raw) => {
     let data = null;
     try { data = JSON.parse(raw); } catch {}
+    // Réglages : ceux de la version de la page (le serveur envoie les versions avant les réglages).
+    if (event === "versions") {
+      lastVersions = data && typeof data === "object" ? data : {};
+      if (VERSION && lastBase) (handlers.settings || []).forEach((h) => h(merged()));
+      return (handlers.versions || []).forEach((h) => h(data));
+    }
+    if (event === "settings") {
+      lastBase = data;
+      if (VERSION && lastVersions === null) return; // attendre les versions
+      return (handlers.settings || []).forEach((h) => h(merged()));
+    }
     (handlers[event] || []).forEach((h) => h(data));
   };
 
@@ -169,9 +189,13 @@
     base,
     fill,
     paint,
-    settings: () => fetch(base + "/settings", { cache: "no-store" }).then(check),
+    version: VERSION || null,
+    settings: () => fetch(base + "/settings" + (VERSION ? "?v=" + VERSION : ""), { cache: "no-store" }).then(check),
     saveSettings: (partial) =>
       fetch(base + "/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(partial) }).then(check),
+    versions: () => fetch(base + "/versions", { cache: "no-store" }).then(check),
+    versionAction: (body) =>
+      fetch(base + "/versions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(check),
     api(route, data) {
       const url = base + "/api/" + String(route).replace(/^\/+/, "");
       if (data === undefined) return fetch(url, { cache: "no-store" }).then(check);
@@ -179,11 +203,14 @@
     },
     on(event, fn) {
       connect();
-      if (!handlers[event]) {
-        handlers[event] = [];
-        if (port) port.postMessage({ type: "listen", event });
-        else source.addEventListener(event, (e) => dispatch(event, e.data));
-      }
+      const subscribe = (ev) => {
+        if (handlers[ev]) return;
+        handlers[ev] = [];
+        if (port) port.postMessage({ type: "listen", event: ev });
+        else source.addEventListener(ev, (e) => dispatch(ev, e.data));
+      };
+      if (event === "settings") subscribe("versions"); // avant les réglages : la version est connue à leur arrivée
+      subscribe(event);
       handlers[event].push(fn);
     },
     media: Object.freeze({

@@ -22,6 +22,7 @@
   "sources": [
     { "label": "Générique de fin", "icon": "🎬", "description": "Défilement des remerciements du live, à mettre dans ta scène de fin", "page": "credits.html", "width": 1920, "height": 1080 }
   ],
+  "sharedSettings": ["thanksEnabled", "thanksText"],
   "settings": {
     "title": "Merci d'être passés !",
     "subtitle": "À très vite 💜",

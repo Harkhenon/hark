@@ -18,6 +18,7 @@
   "sources": [
     { "label": "File d'attente", "icon": "🙋", "description": "Joueur en cours et prochains de la file", "page": "queue.html", "width": 400, "height": 500 }
   ],
+  "sharedSettings": ["joinCommand", "leaveCommand", "listCommand", "nextCommand", "maxSize", "subPriority", "announceNext", "nextText", "confirmJoin"],
   "settings": {
     "joinCommand": "!join",
     "leaveCommand": "!leave",

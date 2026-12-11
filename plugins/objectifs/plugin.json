@@ -23,6 +23,7 @@
     { "label": "Objectif libre", "icon": "🎯", "description": "Barre d'un objectif que tu fais avancer à la main", "page": "goal.html?goal=custom", "width": 800, "height": 120 },
     { "label": "Tous les objectifs", "icon": "📊", "description": "Les objectifs activés, les uns sous les autres", "page": "goal.html?goal=all", "width": 800, "height": 420 }
   ],
+  "sharedSettings": ["followsEnabled", "followsLabel", "followsTarget", "followsMode", "subsEnabled", "subsLabel", "subsTarget", "subsMode", "bitsEnabled", "bitsLabel", "bitsTarget", "customEnabled", "customLabel", "customTarget", "autoReset"],
   "settings": {
     "followsEnabled": true,
     "followsLabel": "Objectif followers",

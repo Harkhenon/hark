@@ -46,6 +46,7 @@ const APP_FILES = [
   "server/server.js",
   "server/hark.lua",
   "server/core/plugins.js",
+  "server/core/settings.js",
   "server/core/plugin-host.js",
   "server/core/zip.js",
   "server/core/migrate.js",
