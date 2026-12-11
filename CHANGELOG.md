@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.3.1 — À propos et soutien (11 décembre 2026)
+
+- **Bouton « Soutenez mon travail »** avec le logo Tipeee, discret, à côté de l'heure (accueil et panel).
+- **« À propos »** dans le menu Pilotage : version, liens de Harkhenon (Twitch, GitHub, Tipeee), licence, et la liste
+  des tipeurs. La liste est lue sur la page publique Tipeee à chaque lancement de Hark! et gardée dans
+  `supporters.json` : sans réponse de Tipeee (hors ligne…), la dernière liste connue reste affichée.
+
 ## 0.3.0 — une source, un style par scène (11 décembre 2026)
 
 Fin du chantier « moins de sources, un style par scène » (0.2.2 : versions, 0.2.3 : ajout dans OBS).
