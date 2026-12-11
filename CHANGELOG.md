@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.4.1 — en préparation
+## 0.4.1 — finitions (11 décembre 2026)
 
 - **Sources OBS à jour après une mise à jour** : une source ouverte dans OBS se recharge d'elle-même quand Hark! ou
   son plugin a changé. Jusqu'ici, elle gardait l'ancienne page jusqu'à un rafraîchissement manuel (d'où, par
