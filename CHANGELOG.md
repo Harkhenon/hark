@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.5.0 — en préparation
+
+- **Nouveau plugin « Tipeee »** (à installer depuis l'accueil) : alertes animées pour les dons TipeeeStream, avec
+  image, son, texte (`{name}`, `{amount}`, `{message}`) et don minimum ; mêmes réglages de style que les Alertes.
+  Follows, abonnements et hosts relayés par TipeeeStream en option (désactivés : Twitch les envoie déjà aux Alertes).
+  Connexion par la **clé API** TipeeeStream, gardée sur le PC : jamais réaffichée, ni envoyée aux sources OBS, ni copiée
+  dans les sauvegardes.
+- **Plugins : secrets hors des sauvegardes** : un fichier `*.secret.json` du dossier de données d'un plugin n'est plus
+  copié dans les sauvegardes, ni restauré depuis elles (documenté dans DOC-PLUGINS).
+
 ## 0.4.2 — sources OBS à jour (11 décembre 2026)
 
 - **Sources OBS actualisées après une mise à jour** : à la première connexion à OBS dans une nouvelle version,
