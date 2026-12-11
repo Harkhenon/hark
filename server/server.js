@@ -1300,7 +1300,10 @@ const ICONS = Object.fromEntries(Object.entries({
 }).map(([k, v]) => [k, `<svg viewBox="0 0 24 24" aria-hidden="true">${v}</svg>`]));
 
 // Connexion à OBS (obs-websocket) : lecture, et pilotage par les plugins si le streamer l'autorise. Voir core/obs.js.
-const obs = createObsClient({ file: path.join(DATA_DIR, "obs.json"), log });
+// Scène d'OBS changée : les plugins qui changent de version selon la scène préviennent leurs pages.
+const obs = createObsClient({ file: path.join(DATA_DIR, "obs.json"), log, onScene: (scene) => {
+  try { pluginManager.sceneChanged(scene); } catch {} // (pas encore créé au tout début)
+} });
 
 // Réglages de la connexion à OBS, depuis l'accueil (POST JSON, page du cœur uniquement).
 async function obsAction(req, res, action) {
@@ -1371,13 +1374,18 @@ async function sourcesState() {
 }
 
 // POST /api/sources/add { plugin, page, version, scene } : pose la source dans OBS (accueil et panel seulement).
+// POST /api/sources/scenes { plugin, follow?, version?, scenes? } : version selon la scène.
 async function sourcesAction(req, res, action) {
   if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
   if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
-  if (action !== "add") return send(res, 404, "text/plain", "Action inconnue");
+  if (action !== "add" && action !== "scenes") return send(res, 404, "text/plain", "Action inconnue");
   if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, "text/plain", "JSON attendu");
   try {
-    const body = JSON.parse((await readBody(req, 4000)) || "{}");
+    const body = JSON.parse((await readBody(req, 20000)) || "{}");
+    if (action === "scenes") {
+      if (!pluginManager.catalog().some((x) => x.id === body.plugin)) throw new Error("Plugin introuvable ou désactivé");
+      return sendJson(res, pluginManager.setVersionScenes(body.plugin, { follow: body.follow, version: body.version ?? null, scenes: body.scenes }));
+    }
     const p = pluginManager.catalog().find((x) => x.id === body.plugin);
     if (!p) throw new Error("Plugin introuvable ou désactivé");
     const s = p.sources.find((x) => x.page === body.page) || (p.sources.length === 1 ? p.sources[0] : null);

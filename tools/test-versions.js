@@ -2,7 +2,8 @@
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
 // Tests des versions d'affichage des plugins (server/core/plugins.js) : création, identifiant fixe au renommage,
-// nettoyage des différences (réglages inconnus et communs écartés), fusion ?v=, ordre des événements en direct.
+// nettoyage des différences (réglages inconnus et communs écartés), fusion ?v=, ordre des événements en direct,
+// version selon la scène d'OBS (?v=auto, interrupteur, une scène pour une version), ancien format de versions.json.
 // Avec un petit plugin sans code dans un dossier temporaire : pas besoin de Deno.
 //   node tools/test-versions.js
 
@@ -38,7 +39,9 @@ fs.writeFileSync(path.join(pluginDir, "plugin.json"), JSON.stringify({
 
 const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
 const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2));
-const pm = createPluginManager({ rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: () => {}, readJson, writeJson, sanitizeSettings, onPluginsChanged: () => {} });
+let scene = "Jeu"; // scène d'OBS simulée
+const obs = { status: () => ({ connected: true, scene }) };
+const pm = createPluginManager({ rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: () => {}, readJson, writeJson, sanitizeSettings, obs, onPluginsChanged: () => {} });
 pm.scan();
 
 // Requête simulée vers /plugins/test-versions/<rest>.
@@ -58,7 +61,7 @@ async function call(method, rest, body) {
     readBody: async () => JSON.stringify(body),
   };
   await pm.handleHttp(req, res, url, helpers);
-  return { ...out, req, res };
+  return Object.assign(out, { req, res }); // le même objet : le flux en direct continue d'y écrire
 }
 const act = (body) => call("POST", "versions", body);
 
@@ -93,25 +96,46 @@ const act = (body) => call("POST", "versions", body);
   check("version inconnue refusée", r.status === 400, String(r.status));
 
   const saved = readJson(path.join(dataDir, "plugins", "test-versions", "versions.json"), null);
-  check("enregistré dans versions.json", Array.isArray(saved) && saved.length === 2, JSON.stringify(saved));
+  check("enregistré dans versions.json", saved && saved.follow === false && saved.versions.length === 2, JSON.stringify(saved));
 
   // Événements en direct : les versions arrivent avant les réglages.
   r = await call("GET", "events");
   const first = r.body.indexOf("event: versions"), second = r.body.indexOf("event: settings");
   check("flux en direct : versions puis réglages", first >= 0 && second > first, r.body.slice(0, 120));
-  r.req.emit("close");
+  const live = r;
+
+  // Version selon la scène.
+  pm.setVersionScenes("test-versions", { version: "debut-de-live", scenes: ["Jeu", "Pause"] });
+  r = await call("GET", "settings?v=auto");
+  check("interrupteur éteint : ?v=auto donne la Principale", r.body.settings.size === 40 && r.body.version === null, JSON.stringify(r.body));
+  pm.setVersionScenes("test-versions", { follow: true });
+  r = await call("GET", "settings?v=auto");
+  check("interrupteur allumé : ?v=auto donne la version de la scène", r.body.settings.size === 22 && r.body.version === "debut-de-live", JSON.stringify(r.body));
+  live.body = "";
+  scene = "Discussion";
+  pm.sceneChanged(scene);
+  r = await call("GET", "settings?v=auto");
+  check("scène sans version : la Principale", r.body.settings.size === 40, JSON.stringify(r.body.settings.size));
+  check("changement de scène envoyé aux pages", /"auto":null/.test(live.body), live.body.slice(0, 160));
+  const res2 = pm.setVersionScenes("test-versions", { version: "debut-de-live-2", scenes: ["Pause"] });
+  const s1 = res2.versions.find((v) => v.id === "debut-de-live"), s2 = res2.versions.find((v) => v.id === "debut-de-live-2");
+  check("une scène ne mène qu'à une version", JSON.stringify(s1.scenes) === '["Jeu"]' && JSON.stringify(s2.scenes) === '["Pause"]', JSON.stringify(res2));
+  r = await call("GET", "settings?v=debut-de-live");
+  check("un lien ?v= reste fixe", r.body.settings.size === 22, String(r.body.settings.size));
+  pm.setVersionScenes("test-versions", { follow: false });
+  live.req.emit("close");
 
   r = await act({ action: "delete", id: "debut-de-live-2" });
   check("supprimer", r.body.versions?.length === 1, JSON.stringify(r.body.versions));
 
-  // Rechargement depuis le disque (redémarrage de Hark!) : versions relues et nettoyées.
+  // Rechargement depuis le disque (redémarrage de Hark!) : versions relues et nettoyées (ancien format : la liste).
   fs.writeFileSync(path.join(dataDir, "plugins", "test-versions", "versions.json"), JSON.stringify([
     { id: "intro", name: "Intro", overrides: { size: 30, command: "!x" } },
     { id: "intro", name: "Doublon" },
     { id: "principale", name: "Interdit" },
     { id: "../x", name: "Mauvais identifiant" },
   ]));
-  const pm2 = createPluginManager({ rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: () => {}, readJson, writeJson, sanitizeSettings, onPluginsChanged: () => {} });
+  const pm2 = createPluginManager({ rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: () => {}, readJson, writeJson, sanitizeSettings, obs, onPluginsChanged: () => {} });
   pm2.scan();
   const v2 = pm2.get("test-versions").versions;
   check("relu au démarrage : doublons, « principale » et identifiants invalides écartés", v2.length === 1 && v2[0].id === "intro" && v2[0].overrides.size === 30 && !("command" in v2[0].overrides), JSON.stringify(v2));

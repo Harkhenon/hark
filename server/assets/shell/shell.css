@@ -151,6 +151,12 @@
   .hark-add-status:empty, .hark-add-where:empty { display: none; }
   .hark-add .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
   .hark-add .btn:disabled { opacity: .55; cursor: default; transform: none; }
+  .hark-add-check { display: flex; gap: 10px; align-items: center; font-weight: 700; margin: 4px 0; }
+  .hark-add-check input, .hark-scene input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .hark-scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 14px; margin: 8px 0 0; }
+  .hark-scenes.off { opacity: .5; }
+  .hark-scene { display: flex; gap: 8px; align-items: center; font-size: 14px; }
+  .hark-scene small { color: var(--muted); }
 
   /* Notifications (succès cachés, code Konami…) */
   .toasts { position: fixed; right: 20px; bottom: 20px; z-index: 100; display: grid; gap: 10px; pointer-events: none; }

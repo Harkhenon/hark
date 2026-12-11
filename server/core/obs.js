@@ -23,7 +23,7 @@ const CLOSE_UNSUPPORTED_RPC = 4010;
 
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("base64");
 
-function createObsClient({ file, log }) {
+function createObsClient({ file, log, onScene = () => {} }) {
   let settings = load();
   let ws = null;
   let state = "off"; // off | connecting | connected | unreachable | password | auth-failed | unsupported
@@ -147,14 +147,14 @@ function createObsClient({ file, log }) {
         setState("connected", version && version.obs ? "OBS " + version.obs : "");
         history = [];
         session = { max: 0, sum: 0, count: 0 };
-        request("GetCurrentProgramScene").then((r) => { scene = r.currentProgramSceneName || r.sceneName || null; }).catch(() => {});
+        request("GetCurrentProgramScene").then((r) => { scene = r.currentProgramSceneName || r.sceneName || null; onScene(scene); }).catch(() => {});
         poll();
         pollTimer = setInterval(poll, POLL_EVERY);
         pollTimer.unref?.();
         break;
       case 5: { // Événement
         const t = d.eventType, data = d.eventData || {};
-        if (t === "CurrentProgramSceneChanged") scene = data.sceneName || scene;
+        if (t === "CurrentProgramSceneChanged") { scene = data.sceneName || scene; onScene(scene); }
         if (t === "StreamStateChanged") {
           if (data.outputState === "OBS_WEBSOCKET_OUTPUT_STARTED") { session = { max: 0, sum: 0, count: 0 }; log("OBS : live lancé."); }
           if (data.outputState === "OBS_WEBSOCKET_OUTPUT_STOPPED") log("OBS : live arrêté.");
@@ -287,6 +287,7 @@ function createObsClient({ file, log }) {
       const sceneName = name(args.scene, "Nom de scène");
       await request("SetCurrentProgramScene", { sceneName });
       scene = sceneName;
+      onScene(scene);
       return { scene: sceneName };
     }
     if (kind === "source" && op === "list") {
