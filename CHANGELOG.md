@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.2.1 — en préparation
+## 0.2.1 — dégradés et tableau de bord (11 décembre 2026)
 
 - **Tableau de bord** : l'en-tête affiche la version installée et, quand une nouvelle version sort, un bouton
   « Mettre à jour » (le bouton « Ouvrir le panel », devenu inutile, disparaît).
