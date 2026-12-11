@@ -60,5 +60,36 @@
     setTimeout(() => root.classList.remove("hark-turbo"), 10000);
   });
 
+  // --- Menu principal réduit aux icônes : bouton en haut du menu, choix retenu (accueil et panel) ---
+  const side = document.querySelector(".sidebar .side-brand");
+  if (side) {
+    const root = document.documentElement;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "side-toggle";
+    const sync = () => {
+      const mini = root.classList.contains("side-mini");
+      btn.textContent = mini ? "»" : "«";
+      btn.title = mini ? "Agrandir le menu" : "Réduire le menu aux icônes";
+      btn.setAttribute("aria-label", btn.title);
+      btn.setAttribute("aria-expanded", String(!mini));
+    };
+    btn.addEventListener("click", () => {
+      const mini = root.classList.toggle("side-mini");
+      try { localStorage.setItem("hark-side", mini ? "mini" : "full"); } catch {}
+      sync();
+      window.dispatchEvent(new Event("resize")); // aperçus et cadres : nouvelle largeur
+    });
+    sync();
+    side.append(btn);
+    // Menu réduit : le nom de chaque entrée en bulle d'aide (entrées ajoutées en direct comprises).
+    document.querySelector(".sidebar").addEventListener("mouseover", (e) => {
+      const item = e.target.closest(".nav-item, .tab, .side-foot .chip");
+      if (!item || item.title) return;
+      const text = (item.querySelector(".nav-text") || item).textContent.trim();
+      if (text) item.title = text;
+    });
+  }
+
   window.HarkShell = Object.freeze({ toast });
 })();

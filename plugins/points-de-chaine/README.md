@@ -2,8 +2,14 @@
 
 Des actions pour tes récompenses de points de chaîne (il faut être affilié ou partenaire Twitch).
 
-Réglages : panel de Hark!, onglet **Points de chaîne** : une carte par récompense, reconnue par son **titre exact**
-(les majuscules ne comptent pas ; les titres de ta chaîne sont proposés).
+Réglages : panel de Hark!, onglet **Points de chaîne** : **une carte par récompense**. Crée d'abord la récompense sur
+Twitch, puis « + Ajouter une récompense » et choisis-la dans la liste **« Quand un viewer utilise »** (les récompenses de ta
+chaîne y sont listées ; sans elles — pas affilié, Twitch non connecté — tape son titre exact, majuscules sans importance).
+Sous le choix, un état : ✓ trouvée sur ta chaîne (et son prix), ⚠️ aucune récompense de ce nom, ou ⚠️ déjà utilisée par
+une autre carte (seule la première compte).
+
+L'alerte « Points de chaîne » du plugin **Alertes** est la même pour toutes les récompenses ; ce plugin-ci sert pour des
+effets propres à chaque récompense.
 
 Pour chaque récompense, au choix :
 

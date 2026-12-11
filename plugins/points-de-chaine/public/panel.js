@@ -23,6 +23,9 @@ const OBS_OPTIONS = [
   ["mute", "Couper le son de…"], ["unmute", "Rétablir le son de…"], ["togglemute", "Couper / rétablir le son de…"],
 ];
 let data = { list: [] };
+// Récompenses de la chaîne Twitch (titre, coût) : null tant qu'elles ne sont pas chargées ou indisponibles.
+let twitch = null;
+const norm = (t) => String(t || "").trim().toLowerCase();
 let saveTimer = null;
 const setStatus = (t, cls = "") => { statusEl.textContent = t; statusEl.className = "hark-status " + cls; };
 
@@ -65,8 +68,47 @@ function card(r, i) {
   const on = el("input", { type: "checkbox", title: "Activer" });
   on.checked = r.enabled;
   on.addEventListener("change", () => { c.classList.toggle("off", !on.checked); set("enabled", on.checked); });
-  const title = el("input", { type: "text", value: r.reward, list: "tw-rewards", placeholder: "Titre exact de la récompense", spellcheck: "false" });
-  title.addEventListener("input", () => set("reward", title.value));
+  // Lien avec Twitch : la récompense choisie dans la liste de ta chaîne (ou un titre tapé à la main).
+  const OTHER = "\u0000autre";
+  const title = el("input", { type: "text", value: r.reward, placeholder: "Titre exact de la récompense sur Twitch", spellcheck: "false" });
+  const pickReward = el("select", { class: "rw-pick", title: "Récompense de ta chaîne qui déclenche cette carte" });
+  const state = el("span", { class: "rw-state" });
+  const syncState = () => {
+    const k = norm(r.reward);
+    const tw = twitch && twitch.find((x) => norm(x.title) === k);
+    const twin = k && data.list.find((x) => x !== r && norm(x.reward) === k);
+    let text = "", cls = "";
+    if (!k) { text = "Choisis la récompense"; cls = "warn"; }
+    else if (twin && data.list.indexOf(twin) < data.list.indexOf(r)) { text = "⚠️ Déjà utilisée par une carte au-dessus : celle-ci est ignorée"; cls = "warn"; }
+    else if (twitch && !tw) { text = "⚠️ Aucune récompense de ce nom sur ta chaîne"; cls = "warn"; }
+    else if (tw) { text = "✓ Sur ta chaîne · " + tw.cost + " points" + (tw.enabled ? "" : " · désactivée sur Twitch"); cls = "ok"; }
+    state.textContent = text;
+    state.className = "rw-state " + cls;
+  };
+  const fillPick = () => {
+    const opts = [el("option", { value: "", text: "— Choisis une récompense —" })];
+    const titles = (twitch || []).map((x) => x.title);
+    for (const t of titles) opts.push(el("option", { value: t, text: t }));
+    if (r.reward && !titles.some((t) => norm(t) === norm(r.reward))) opts.push(el("option", { value: r.reward, text: r.reward + " (pas sur ta chaîne)" }));
+    opts.push(el("option", { value: OTHER, text: "✏️ Autre : taper le titre…" }));
+    pickReward.replaceChildren(...opts);
+    const match = titles.find((t) => norm(t) === norm(r.reward));
+    pickReward.value = match ?? r.reward;
+    const typing = !twitch; // liste indisponible (pas affilié, Twitch non connecté) : saisie directe
+    pickReward.hidden = typing;
+    title.hidden = !typing;
+  };
+  pickReward.addEventListener("change", () => {
+    if (pickReward.value === OTHER) { pickReward.hidden = true; title.hidden = false; title.value = r.reward; title.focus(); return; }
+    title.value = pickReward.value;
+    set("reward", pickReward.value);
+    syncAll();
+  });
+  title.addEventListener("input", () => { set("reward", title.value); syncAll(); });
+  c._sync = () => { syncState(); };
+  c._fill = () => { fillPick(); syncState(); };
+  fillPick();
+  syncState();
   const tryBtn = el("button", { type: "button", class: "btn", text: "▶ Essayer" });
   tryBtn.addEventListener("click", async () => {
     clearTimeout(saveTimer);
@@ -106,7 +148,8 @@ function card(r, i) {
   secs.addEventListener("input", () => set("showSeconds", Number(secs.value) || 5));
 
   c.append(
-    el("div", { class: "rw-head" }, [on, title, tryBtn, del]),
+    el("div", { class: "rw-head" }, [on, el("span", { class: "rw-when", text: "Quand un viewer utilise" }), pickReward, title, tryBtn, del]),
+    state,
     el("div", { class: "rw-grid" }, [
       el("label", { class: "wide" }, ["Message dans le chat", chat]),
       el("label", {}, ["Action OBS", action]), tLabel, sLabel, dLabel,
@@ -119,22 +162,32 @@ function card(r, i) {
   return c;
 }
 
+// État de chaque carte (doublons, récompense trouvée sur Twitch), après un changement de titre.
+function syncAll() { listEl.querySelectorAll(".rw-card").forEach((c) => c._sync?.()); }
+
 function render() {
   listEl.replaceChildren(...data.list.map(card));
   if (!data.list.length) listEl.append(el("p", { class: "help", text: "Aucune récompense pour l'instant : clique « + Ajouter une récompense »." }));
 }
 
 document.getElementById("add").addEventListener("click", () => {
-  data.list.unshift({ id: "", reward: "", enabled: true, chat: "", obs: { action: "", target: "", scene: "", duration: 0 }, sound: "", image: "", text: "", showSeconds: 5 });
+  // Nouvelle carte : la première récompense de la chaîne qui n'a pas encore la sienne.
+  const free = (twitch || []).find((x) => !data.list.some((r) => norm(r.reward) === norm(x.title)));
+  data.list.unshift({ id: "", reward: free ? free.title : "", enabled: true, chat: "", obs: { action: "", target: "", scene: "", duration: 0 }, sound: "", image: "", text: "", showSeconds: 5 });
   render();
-  listEl.querySelector(".rw-head input[type=text]")?.focus();
+  const first = listEl.querySelector(".rw-card");
+  (first?.querySelector(".rw-pick:not([hidden])") || first?.querySelector(".rw-head input[type=text]"))?.focus();
+  if (free) saveSoon();
 });
 
 Hark.api("rewards").then((d) => { data = d; render(); setStatus("Les modifications sont enregistrées automatiquement"); })
   .catch((err) => setStatus("Indisponible : " + err.message, "err"));
 Hark.api("twitch-rewards").then((r) => {
-  datalist("tw-rewards", r.rewards.map((x) => x.title));
-  document.getElementById("twitch-note").textContent = r.error || (r.rewards.length ? r.rewards.length + " récompenses trouvées sur ta chaîne (proposées dans le titre)." : "");
+  twitch = r.error ? null : r.rewards;
+  document.getElementById("twitch-note").textContent = r.error
+    ? r.error + " : tape le titre exact de chaque récompense."
+    : r.rewards.length ? r.rewards.length + " récompenses sur ta chaîne." : "Aucune récompense sur ta chaîne : crée-les d'abord sur Twitch.";
+  listEl.querySelectorAll(".rw-card").forEach((c) => c._fill?.());
 }).catch(() => {});
 Hark.api("obs").then((o) => {
   const note = document.getElementById("obs-note");

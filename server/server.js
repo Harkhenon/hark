@@ -927,8 +927,8 @@ ${themeManager.slot("home.before-tabs", {}, "")}
       ton chat (ex. <i>TonPseudoBot</i>). Il est public et ne peut être changé que tous les 60 jours.</li>
     <li><b>Adresse e-mail</b> : il en faut une à laquelle tu as accès, pour le code de confirmation. Astuce Gmail : <code>ton.adresse+bot@gmail.com</code>
       arrive dans ta boîte habituelle, mais Twitch la voit comme une adresse différente.</li>
-    <li><b>Confirme l'adresse e-mail</b> avec le code reçu. Selon les réglages de ta chaîne (« Vérification du chat »), Twitch peut aussi demander
-      un numéro de téléphone avant d'écrire ; les modérateurs (étape 7) en sont normalement dispensés.</li>
+    <li><b>Confirme l'adresse e-mail</b> avec le code reçu, puis <b>ajoute un numéro de téléphone</b> au bot (Paramètres → Sécurité et
+      confidentialité → Téléphone) : <b>obligatoire</b>, sans lui le bot ne peut pas écrire dans le chat, même modérateur.</li>
     <li><b>Active la double authentification</b> du bot (Paramètres → Sécurité et confidentialité). Il sera modérateur de ta chaîne :
       protège-le comme ton propre compte.</li>
     <li>Ici, clique <b>« Connecter un compte bot »</b>, puis <b>« Copier le lien »</b>. Colle-le dans la fenêtre privée (où le bot est connecté)
@@ -959,22 +959,6 @@ ${themeManager.slot("home.before-tabs", {}, "")}
 </details>
 </section>
 
-<section class="home-pane" data-pane="test" id="test-pane" hidden>
-<p class="pane-help">Envoie un faux événement aux plugins pour vérifier tes overlays (alertes, objectifs, chat…) sans attendre un vrai follow ou un vrai raid.
-  Les plugins de Hark! n'écrivent jamais dans le chat pour un test. Un « Message du chat » qui commence par <code>!</code>
-  essaie une commande comme si tu l'avais tapée (<code>!cam</code>, <code>!mort</code>…) : elle agit vraiment dans Hark!, mais sa réponse n'est pas écrite dans le chat.</p>
-<div class="panel-card obs-form test-form">
-  <div class="row">
-    <label class="field" style="flex:1;min-width:160px">Pseudo<input type="text" id="test-name" maxlength="25" value="Testeur"></label>
-    <label class="field" style="width:130px">Nombre<input type="number" id="test-amount" min="1" max="100000" placeholder="auto"></label>
-  </div>
-  <label class="field">Message (réabonnement, bits, chat, points de chaîne)<input type="text" id="test-message" maxlength="300" placeholder="facultatif"></label>
-  <label class="field">Récompense (points de chaîne)<input type="text" id="test-reward" maxlength="45" placeholder="Récompense de test"></label>
-  <div class="test-buttons" id="test-buttons"></div>
-  <p class="sub" id="test-result" aria-live="polite"></p>
-</div>
-</section>
-
 <section class="home-pane" data-pane="backup" id="backup-pane" hidden>
 <div class="obs-state" id="update-notice" hidden>
   <span class="ico">↩️</span>
@@ -985,7 +969,7 @@ ${themeManager.slot("home.before-tabs", {}, "")}
   <span class="ico">🆕</span>
   <div class="update-body"><b id="update-title"></b><p id="update-help"></p>
     <div class="update-progress" id="update-progress" hidden><div id="update-bar"></div></div>
-    <details class="update-notes" id="update-notes" hidden><summary>Nouveautés</summary><pre id="update-notes-text"></pre></details>
+    <details class="update-notes" id="update-notes" hidden><summary>Nouveautés</summary><div id="update-notes-text"></div></details>
   </div>
   <div class="update-actions">
     <button type="button" class="btn primary small" id="update-install" hidden>⬇️ Mettre à jour</button>
@@ -1104,7 +1088,6 @@ const TABS = {
   plugins: ["Plugins", "Installer, activer ou mettre en pause tes outils"],
   obs: ["Connexion OBS", "Live, débit et images perdues sur le tableau de bord, et pilotage par les plugins si tu l'autorises"],
   bot: ["Bot du chat", "Les réponses de Hark! dans le chat, avec un autre pseudo que le tien"],
-  test: ["Tester les overlays", "De faux événements Twitch, rien n'est envoyé sur Twitch"],
   backup: ["Sauvegarde et mises à jour", "Tes réglages dans un fichier, et les nouvelles versions de Hark!"],
   settings: ["Apparence", "Mode clair ou sombre, et thèmes"],
   about: ["À propos", "Hark!, son auteur et celles et ceux qui le soutiennent"],
@@ -1285,7 +1268,6 @@ setInterval(async () => {
 <script src="/assets/home/obs.js"></script>
 <script src="/assets/home/sources.js"></script>
 <script src="/assets/home/bot.js"></script>
-<script src="/assets/home/test.js"></script>
 <script src="/assets/home/backup.js"></script>
 <script src="/assets/home/dashboard.js"></script>
 <script src="/assets/home/settings.js"></script>
@@ -1527,7 +1509,8 @@ async function updateAction(req, res, action) {
   return send(res, 404, "text/plain", "Action inconnue");
 }
 
-// Mode test : faux événement envoyé aux plugins (depuis l'accueil seulement). Rien ne part vers Twitch.
+// Mode test : faux événement envoyé aux plugins (fenêtre « Tester » du panel, pages du cœur seulement ;
+// body.plugin : à ce plugin seulement). Rien ne part vers Twitch.
 async function testEvent(req, res) {
   if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
   if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
@@ -1535,7 +1518,8 @@ async function testEvent(req, res) {
   try {
     const body = JSON.parse((await readBody(req, 4000)) || "{}");
     const e = makeTestEvent(String(body.type || ""), body, broadcaster);
-    const got = pluginManager.dispatchEvent(body.type, e);
+    const only = typeof body.plugin === "string" && body.plugin ? body.plugin : null;
+    const got = pluginManager.dispatchEvent(body.type, e, only);
     log(`Test : ${TEST_TYPES[body.type]} (${got.length ? got.join(", ") : "aucun plugin"}).`);
     return sendJson(res, { type: body.type, plugins: got });
   } catch (err) {
@@ -1756,7 +1740,6 @@ function pilotageNav(home) {
     item("plugins", "plugins", "Plugins", dot("plugins-alert") + `<span class="count"${home ? ' id="plugins-count"' : ""}>${list.length}</span>`),
     item("obs", "obs", "Connexion OBS", dot("obs-alert")),
     item("bot", "bot", "Bot du chat", dot("bot-alert")),
-    item("test", "test", "Tester les overlays"),
     item("backup", "backup", "Sauvegarde", dot("update-alert")),
     item("settings", "appearance", "Apparence"),
     item("about", "about", "À propos"),
@@ -1879,7 +1862,14 @@ const handler = async (req, res) => {
     if (url.pathname.startsWith("/api/themes/")) return await themeAction(req, res, url.pathname.slice(12));
     if (url.pathname.startsWith("/api/obs/")) return await obsAction(req, res, url.pathname.slice(9));
     if (url.pathname.startsWith("/api/bot/")) return await botAction(req, res, url.pathname.slice(9));
-    if (url.pathname === "/api/test/types") return sendJson(res, TEST_TYPES);
+    if (url.pathname === "/api/test/types") {
+      // ?plugin=<id> : seulement les événements que ce plugin écoute (et qu'il peut recevoir : plugin lancé).
+      const id = url.searchParams.get("plugin");
+      if (!id) return sendJson(res, TEST_TYPES);
+      const p = pluginManager.get(id);
+      const events = p && p.child ? p.manifest.permissions.events : [];
+      return sendJson(res, Object.fromEntries(Object.entries(TEST_TYPES).filter(([t]) => events.includes(t))));
+    }
     if (url.pathname.startsWith("/api/backup/")) return await backupAction(req, res, url.pathname.slice(12));
     if (url.pathname === "/api/sources") {
       // Noms des sources et des scènes d'OBS : pour les pages du cœur seulement (pas pour les pages des plugins).

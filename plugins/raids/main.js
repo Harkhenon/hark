@@ -5,7 +5,7 @@
 //  - message de bienvenue dans le chat ;
 //  - shoutout officiel de Twitch (/shoutout) après un délai, sinon un message « Allez voir … » ;
 //  - carte du raideur sur l'overlay (avatar, pseudo, dernier jeu).
-// Raid de test (accueil → Tester les overlays) : seulement la carte, rien dans le chat ni sur Twitch.
+// Raid de test (bouton « 🧪 Tester » des réglages) : seulement la carte, rien dans le chat ni sur Twitch.
 
 const fill = (text, v) => String(text || "").replace(/\{(raider|login|viewers|game)\}/g, (m, k) => String(v[k] ?? ""));
 

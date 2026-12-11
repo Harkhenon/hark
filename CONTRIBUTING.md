@@ -51,7 +51,7 @@ $env:HARK_DATA = "$env:TEMP\hark-dev"; $env:PORT = "3100"; deno run --no-prompt 
 Puis ouvre http://localhost:3100. Les plugins se rechargent avec « Rechercher dans le dossier plugins » sur la page Plugins de l'accueil ;
 une modification du cœur demande de relancer le serveur.
 
-Sans compte Twitch connecté, la section **Tester les overlays** de l'accueil envoie de faux événements aux plugins
+Sans compte Twitch connecté, le bouton **🧪 Tester** en haut des réglages d'un plugin (panel) lui envoie de faux événements
 (follow, sub, raid, message du chat…) : c'est le moyen le plus rapide d'essayer un changement.
 
 ## Règles du code

@@ -6,7 +6,7 @@
 //  - action OBS (scène, source, son), avec retour en arrière après une durée si on veut ;
 //  - son et / ou image joués par la source OBS du plugin (overlay.html).
 // Les récompenses sont reconnues par leur titre (sans tenir compte des majuscules).
-// Récompense de test (accueil → Tester les overlays) : tout se fait, sauf le message dans le chat.
+// Récompense de test (bouton « 🧪 Tester » des réglages) : tout se fait, sauf le message dans le chat.
 
 const OBS_ACTIONS = ["", "scene", "show", "hide", "toggle", "mute", "unmute", "togglemute"];
 const clean = (v, max) => String(v ?? "").trim().slice(0, max);

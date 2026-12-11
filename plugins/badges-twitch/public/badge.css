@@ -50,7 +50,7 @@ body {
 }
 .full .badge { width: 100%; }
 .badge.hidden { opacity: 0; transform: translateY(8px) scale(0.97); }
-.no-icon .b-icon { display: none; }
+.no-icon .b-icon:not(.art) { display: none; } /* la jaquette du jeu reste, même sans icônes */
 .align-center .b-body { text-align: center; align-items: center; }
 .align-right .badge { flex-direction: row-reverse; }
 .align-right .b-body { text-align: right; align-items: flex-end; }

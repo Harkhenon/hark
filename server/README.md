@@ -103,9 +103,9 @@ Points de chaîne (action pour une récompense, avec retour en arrière après u
 
 ## Tester les overlays
 
-Section **Tester les overlays** de l'accueil : un bouton par événement (follow, sub, resub, subs offerts, bits, raid,
-points de chaîne, message du chat, début / fin du live), avec pseudo, nombre et message modifiables. Le cœur fabrique un
-faux événement de la forme d'EventSub, marqué `_test: true`, et l'envoie aux plugins qui l'écoutent. Rien ne part vers
+Bouton **🧪 Tester** en haut des réglages d'un plugin (panel) : un bouton par événement que ce plugin écoute (follow, sub,
+resub, subs offerts, bits, raid, points de chaîne, message du chat, début / fin du live), avec pseudo, nombre et message
+modifiables. Le cœur fabrique un faux événement de la forme d'EventSub, marqué `_test: true`, et l'envoie à ce plugin seulement. Rien ne part vers
 Twitch : les plugins officiels n'écrivent jamais dans le chat pour un test, et un faux follow, sub ou don n'est pas
 enregistré (il ne devient pas « dernier follower »). Un message de test qui commence par `!` est traité comme tapé par
 toi : la commande agit vraiment dans Hark! (action OBS comme `!cam`, compteur `!mort`, file d'attente…), mais sa
@@ -163,7 +163,8 @@ Par défaut, Hark! écrit dans le chat (réponses des commandes, `!musique`…) 
 - Réglages rangés dans `chat-style.json`, avec un aperçu en direct dans la section.
 
 **Avec un compte bot : un vrai second pseudo.** Connecte un **second compte Twitch**, et tous ces messages partent sous son
-pseudo. Il faut créer ce compte sur Twitch (adresse e-mail à confirmer) ; la section donne la marche à suivre pas à pas et
+pseudo. Il faut créer ce compte sur Twitch (adresse e-mail à confirmer, et **numéro de téléphone obligatoire** : sans lui, le
+bot ne peut pas écrire dans le chat) ; la section donne la marche à suivre pas à pas et
 ce que cela implique (compte public, double authentification conseillée, responsabilité du streamer).
 
 - Connexion par code, comme le compte principal, mais avec **le compte du bot** : ouvre le lien de validation dans une

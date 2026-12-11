@@ -1,5 +1,31 @@
 # Journal des versions
 
+## 0.4.0 — stabilité et confort (11 décembre 2026)
+
+- **Plugins officiels installés depuis l'accueil mis à jour avec Hark!** (Objectifs, Raids, Sondages, File d'attente,
+  Compteurs, Fin de live, Points de chaîne) : jusqu'ici, la mise à jour ne remplaçait que leur copie de référence et
+  la copie installée restait à sa version d'origine (d'où, par exemple, les dégradés absents de leurs réglages). Au
+  lancement, une copie non modifiée suit maintenant la nouvelle version ; une copie modifiée à la main est gardée.
+  Les installations d'avant ce suivi sont mises à jour une fois, l'ancienne copie étant gardée dans
+  `plugins-anciens` (dossier des données).
+- **Tester un plugin depuis ses réglages** : bouton « 🧪 Tester » à côté de « Ajouter dans OBS », avec seulement les
+  événements utiles à ce plugin, envoyés à lui seul. La section « Tester les overlays » du Pilotage est retirée.
+- **Badges Twitch** : « Afficher la jaquette du jeu » marche aussi quand les icônes sont désactivées.
+- **Réglages des plugins** : formulaire plus large sur les grands écrans (620 à 900 px), la barre de version tient
+  sur une ligne ; les aperçus se font défiler quand leur contenu dépasse du cadre.
+- **Chat** : emotes Twitch, 7TV, BTTV, FFZ et cheermotes en grande taille, nettes même agrandies.
+- **Menu principal réductible** : bouton « « » en haut du menu pour ne garder que les icônes (nom au survol) et
+  laisser plus de place au reste ; le choix est retenu pour l'accueil et le panel.
+- **Points de chaîne** : chaque carte se lie à sa récompense par une liste « Quand un viewer utilise » (récompenses de
+  ta chaîne), avec un état visible : trouvée sur Twitch et son prix, introuvable, ou déjà prise par une autre carte.
+  Explication en haut de la page ; l'alerte « Points de chaîne » du plugin Alertes précise qu'elle vaut pour toutes.
+- **Bot du chat** : le tuto précise qu’un numéro de téléphone est obligatoire sur le compte du bot pour qu’il puisse
+  écrire dans le chat.
+- **Connexion OBS** : le tuto « Activer le serveur WebSocket » ne se referme plus tout seul pendant la lecture
+  (il n’était remis ouvert ou fermé qu’à chaque relevé de l’état d’OBS, toutes les 4 s).
+- **Nouveautés dans Hark!** : la description de chaque version sur GitHub reprend sa partie du journal des versions,
+  affichée mise en forme dans « Mise à jour » (Sauvegarde) avant d'installer.
+
 ## 0.3.1 — À propos et soutien (11 décembre 2026)
 
 - **Bouton « Soutenez mon travail »** avec le logo Tipeee, discret, à côté de l'heure (accueil et panel).

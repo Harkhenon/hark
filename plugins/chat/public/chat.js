@@ -54,16 +54,17 @@
     }
   }
 
+  // Emotes en grande taille (3x / 4x) : nettes même quand le chat est grand ou agrandi dans OBS.
   const from7tv = (emotes) => Object.fromEntries((emotes || []).map((e) => [e.name, {
-    url: "https:" + e.data.host.url + "/2x.webp",
+    url: "https:" + e.data.host.url + "/4x.webp",
     zeroWidth: ((e.data.flags || 0) & 256) !== 0, // emote « superposée » (se place sur la précédente)
   }]));
   const fromBttv = (emotes) => Object.fromEntries((emotes || []).map((e) => [e.code, {
-    url: `https://cdn.betterttv.net/emote/${e.id}/2x`,
+    url: `https://cdn.betterttv.net/emote/${e.id}/3x`,
     zeroWidth: ["cvHazmat", "cvMask", "IceCold", "SoSnowy", "SantaHat", "TopHat", "ReinDeer", "CandyCane"].includes(e.code),
   }]));
   const fromFfz = (emotes) => Object.fromEntries((emotes || []).map((e) => [e.code, {
-    url: e.images["2x"] || e.images["1x"], zeroWidth: false,
+    url: e.images["4x"] || e.images["2x"] || e.images["1x"], zeroWidth: false,
   }]));
 
   async function loadGlobalEmotes() {
@@ -412,8 +413,7 @@
         html += `<img class="chat-gif" alt="GIF" src="${escapeHtml(r.gifUrl)}">`;
       } else {
         const isGiant = giant && r === lastEmote;
-        const size = isGiant ? "3.0" : "2.0";
-        html += `<img class="emote${isGiant ? " giant" : ""}" alt="${name}" src="https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(r.id)}/default/dark/${size}">`;
+        html += `<img class="emote${isGiant ? " giant" : ""}" alt="${name}" src="https://static-cdn.jtvnw.net/emoticons/v2/${encodeURIComponent(r.id)}/default/dark/3.0">`;
       }
       cursor = r.end + 1;
     }

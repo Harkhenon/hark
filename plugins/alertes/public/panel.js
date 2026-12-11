@@ -71,6 +71,7 @@ HarkForms.mount({
       { key: "radius", label: "Arrondi (px)", type: "range", min: 0, max: 60 },
     ]},
     ...TYPES.map(([type, legend, vars]) => ({ legend, footer: testButtons(type), fields: [
+      ...(type === "redeem" ? [{ key: "redeemHelp", type: "info", help: "Cette alerte est la même pour toutes les récompenses. Pour un son, une image, un texte ou une action OBS propres à une récompense, utilise le plugin « Points de chaîne » (une carte par récompense)." }] : []),
       { key: type + "Enabled", label: "Activer", type: "checkbox" },
       { key: type + "Text", label: "Texte", type: "text", help: "Variables : " + vars, showIf: (s) => s[type + "Enabled"] },
       { key: type + "Image", label: "Image / GIF / vidéo", type: "media", showIf: (s) => s[type + "Enabled"],

@@ -407,6 +407,17 @@
     const bar = vinfo ? el("div", { class: "hark-versions" }) : null;
     const linkOf = (s, vid) => (vid ? s.url + (s.url.includes("?") ? "&" : "?") + "v=" + vid : s.url);
     let menuOpen = false;
+    // Bouton « Tester » : le cœur (panel) dit si ce plugin écoute des événements Twitch.
+    let testable = false;
+    if (window.parent !== window) {
+      const core = "http://localhost:" + location.port;
+      window.addEventListener("message", (e) => {
+        if (e.origin !== core || e.data?.type !== "hark:test-caps" || testable === !!e.data.test) return;
+        testable = !!e.data.test;
+        renderBar();
+      });
+      window.parent.postMessage({ type: "hark:test-hello" }, core);
+    }
 
     async function selectVersion(vid) {
       if (saveTimer) await save(); // modification en attente : dans la version où elle a été faite
@@ -480,6 +491,12 @@
         const obs = el("button", { type: "button", class: "btn primary hark-add-obs", title: "Créer la source navigateur dans OBS, avec la bonne taille", text: "🎬 Ajouter dans OBS" });
         obs.addEventListener("click", () => window.parent.postMessage({ type: "hark:add-source", version: current }, "http://localhost:" + location.port));
         children.push(obs);
+        // « Tester » : seulement si le plugin réagit à des événements Twitch (le cœur répond à hark:test-hello).
+        if (testable) {
+          const test = el("button", { type: "button", class: "btn hark-test-btn", title: "Envoyer un faux follow, raid, message… à ce plugin (rien n'est envoyé sur Twitch)", text: "🧪 Tester" });
+          test.addEventListener("click", () => window.parent.postMessage({ type: "hark:test" }, "http://localhost:" + location.port));
+          children.push(test);
+        }
       }
       if (menuOpen) {
         const menu = el("div", { class: "hark-vmenu" });
