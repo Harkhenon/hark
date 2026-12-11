@@ -7,6 +7,8 @@
   Follows, abonnements et hosts relayés par TipeeeStream en option (désactivés : Twitch les envoie déjà aux Alertes).
   Connexion par la **clé API** TipeeeStream, gardée sur le PC : jamais réaffichée, ni envoyée aux sources OBS, ni copiée
   dans les sauvegardes.
+- **À propos : liste complète des tipeurs** : Hark! lisait seulement la liste « top » de Tipeee, qui n'en contient
+  qu'une partie ; il lit maintenant aussi la liste de tous les tipeurs (sans doublon, anonymes exclus).
 - **Plugins : secrets hors des sauvegardes** : un fichier `*.secret.json` du dossier de données d'un plugin n'est plus
   copié dans les sauvegardes, ni restauré depuis elles (documenté dans DOC-PLUGINS).
 
