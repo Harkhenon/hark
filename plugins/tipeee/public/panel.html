@@ -17,6 +17,7 @@
   .tp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; }
   .tp-grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12.5px; }
   .tp-key { display: flex; gap: 6px; }
+  .tp-wide { grid-column: 1 / -1; }
   .tp-key input { flex: 1; min-width: 0; font-family: var(--mono, monospace); }
   .tp-tools { display: flex; gap: 8px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
   .tp-detail { color: var(--muted); font-size: 12.5px; }
@@ -29,21 +30,31 @@
 <div class="hark-page">
   <div>
     <section class="tp-card" aria-labelledby="tp-title">
-      <h2 id="tp-title">Connexion à TipeeeStream <span class="tp-state" id="tp-state">…</span></h2>
-      <p class="tp-intro">
-        Hark! écoute ton compte TipeeeStream grâce à ta <b>clé API</b>. Pour la trouver : connecte-toi sur
-        <a href="https://www.tipeeestream.com/dashboard/api-key" target="_blank" rel="noopener noreferrer">tipeeestream.com → Tableau de bord → Clé API</a>,
-        copie-la puis colle-la ici.
+      <h2 id="tp-title">Connexion à <span id="tp-service-name">Tipeee</span> <span class="tp-state" id="tp-state">…</span></h2>
+      <p class="tp-intro" id="tp-help-tipeee">
+        Sur <a href="https://fr.tipeee.com/" target="_blank" rel="noopener noreferrer">fr.tipeee.com</a> : ton tableau de bord →
+        <b>Streaming</b> → <b>Alerte de Tip</b> → bouton <b>« Copier »</b> à côté de l'URL. Colle cette adresse ici : Hark! en tire
+        tout seul la clé de ton projet.
+      </p>
+      <p class="tp-intro" id="tp-help-tipeeestream" hidden>
+        Sur <a href="https://www.tipeeestream.com/dashboard/api-key" target="_blank" rel="noopener noreferrer">tipeeestream.com → Tableau de bord → Clé API</a> :
+        copie ta clé et colle-la ici.
       </p>
       <div class="tp-grid">
-        <label>Clé API
-          <span class="tp-key">
-            <input type="password" id="tp-key" autocomplete="off" spellcheck="false" placeholder="Colle ta clé API">
-            <button type="button" class="btn" id="tp-show" title="Afficher ce que tu as collé" aria-label="Afficher la clé saisie">👁</button>
-          </span>
+        <label>Service
+          <select id="tp-service">
+            <option value="tipeee">Tipeee (fr.tipeee.com)</option>
+            <option value="tipeeestream">TipeeeStream</option>
+          </select>
         </label>
-        <label>Pseudo TipeeeStream
+        <label id="tp-user-row" hidden>Pseudo TipeeeStream
           <input type="text" id="tp-user" autocomplete="off" spellcheck="false" placeholder="Retrouvé avec la clé si vide">
+        </label>
+        <label class="tp-wide"><span id="tp-key-label">Adresse du widget « Alerte de Tip »</span>
+          <span class="tp-key">
+            <input type="password" id="tp-key" autocomplete="off" spellcheck="false" placeholder="https://fr.tipeee.com/widgets/…">
+            <button type="button" class="btn" id="tp-show" title="Afficher ce que tu as collé" aria-label="Afficher ce que tu as collé">👁</button>
+          </span>
         </label>
       </div>
       <div class="tp-tools">
@@ -53,7 +64,7 @@
         <span class="tp-detail" id="tp-detail"></span>
       </div>
       <p class="tp-safe">🔒 La clé reste sur ce PC : elle n'est plus jamais affichée après l'enregistrement, n'est pas copiée dans
-        les sauvegardes de Hark! et ne part que vers TipeeeStream. Ne l'affiche pas en live : avec elle, on peut lire tes dons.</p>
+        les sauvegardes de Hark! et ne part que vers Tipeee. Ne montre pas l'adresse du widget en live : elle contient ta clé.</p>
     </section>
     <span class="hark-status" id="status">Chargement…</span>
     <form id="form"></form>

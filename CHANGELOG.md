@@ -2,11 +2,11 @@
 
 ## 0.5.0 — en préparation
 
-- **Nouveau plugin « Tipeee »** (à installer depuis l'accueil) : alertes animées pour les dons TipeeeStream, avec
-  image, son, texte (`{name}`, `{amount}`, `{message}`) et don minimum ; mêmes réglages de style que les Alertes.
-  Follows, abonnements et hosts relayés par TipeeeStream en option (désactivés : Twitch les envoie déjà aux Alertes).
-  Connexion par la **clé API** TipeeeStream, gardée sur le PC : jamais réaffichée, ni envoyée aux sources OBS, ni copiée
-  dans les sauvegardes.
+- **Nouveau plugin « Tipeee »** (à installer depuis l'accueil) : alertes animées pour les tips Tipeee, avec image,
+  son, texte (`{name}`, `{amount}`, `{periode}`, `{message}` si public) et tip minimum ; mêmes réglages de style que
+  les Alertes. Connexion en collant l'adresse du widget « Alerte de Tip » de Tipeee (Hark! en tire la clé). La clé
+  reste sur le PC : jamais réaffichée, ni envoyée aux sources OBS, ni copiée dans les sauvegardes. TipeeeStream est
+  aussi pris en charge (clé API ; follows, abonnements et hosts en option).
 - **À propos : liste complète des tipeurs** : Hark! lisait seulement la liste « top » de Tipeee, qui n'en contient
   qu'une partie ; il lit maintenant aussi la liste de tous les tipeurs (sans doublon, anonymes exclus).
 - **Plugins : secrets hors des sauvegardes** : un fichier `*.secret.json` du dossier de données d'un plugin n'est plus

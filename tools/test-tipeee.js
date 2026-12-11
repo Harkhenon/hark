@@ -22,7 +22,12 @@ const sockets = [];
 // --- Faux réseau ------------------------------------------------------------------------------
 globalThis.fetch = async (url) => {
   const u = new URL(url);
-  const json = (status, body) => ({ status, ok: status < 300, json: async () => body });
+  const json = (status, body) => ({ status, ok: status < 300, json: async () => body, text: async () => JSON.stringify(body) });
+  if (u.pathname === "/socket.io/") { // poignée de main Engine.IO (vérification de la clé)
+    const good = u.searchParams.get("access_token") === KEY && server.acceptKey;
+    return good ? { status: 200, ok: true, text: async () => '96:0{"sid":"p"}' } : json(403, { code: 4, message: "Forbidden" });
+  }
+  if (u.pathname.startsWith("/v2.0/widgets/")) return json(200, { project: { slug: "harkhenon" } });
   if (u.pathname === "/v2.0/site/socket") return json(200, { code: 200, datas: { port: "443", host: "https://sso-cf.tipeeestream.com" } });
   if (u.pathname === "/v1.0/events.json") return u.searchParams.get("apiKey") === KEY && server.acceptKey ? json(200, { events: [] }) : json(401, {});
   if (u.pathname === "/v1.0/me.json") return u.searchParams.get("apiKey") === KEY ? json(200, { username: "harkhenon" }) : json(401, {});
@@ -74,10 +79,10 @@ const hark = {
 
   const bad = await routes["POST /cle"]({ json: { apiKey: "pas une clé !" } });
   check("clé mal formée refusée", bad.status === 400);
-  const wrong = await routes["POST /cle"]({ json: { apiKey: "autreCle0123456789abcdef" } });
+  const wrong = await routes["POST /cle"]({ json: { apiKey: "autreCle0123456789abcdef", service: "tipeeestream" } });
   check("clé refusée par TipeeeStream", wrong.status === 400 && /refuse/.test(wrong.text));
 
-  const ok = await routes["POST /cle"]({ json: { apiKey: KEY } });
+  const ok = await routes["POST /cle"]({ json: { apiKey: KEY, service: "tipeeestream" } });
   check("bonne clé enregistrée, pseudo retrouvé", ok.json && ok.json.configured && ok.json.username === "harkhenon", JSON.stringify(ok.json));
   check("la clé n'est pas renvoyée au panel", !JSON.stringify(ok.json).includes(KEY) && ok.json.hint === "••••cdef");
   check("clé rangée dans un fichier .secret.json", JSON.parse(files["cle-api.secret.json"]).apiKey === KEY);
@@ -114,6 +119,36 @@ const hark = {
   await sleep(80);
   ws = sockets[sockets.length - 1];
   check("repli en EIO=3, connecté", ws.eio === 3 && ws.sent.some((s) => s.startsWith('42["join-room"')) && !ws.sent.includes("40"));
+
+  // --- Tipeee (fr.tipeee.com) : adresse du widget collée ---
+  server.eio4 = true;
+  const notTipeee = await routes["POST /cle"]({ json: { input: "https://example.com/widgets/abc?api_key=" + KEY } });
+  check("adresse d'un autre site refusée", notTipeee.status === 400);
+  const noKey = await routes["POST /cle"]({ json: { input: "https://fr.tipeee.com/widgets/AbCdEf123" } });
+  check("adresse sans clé refusée", noKey.status === 400 && /Copier/.test(noKey.text));
+  const tp = await routes["POST /cle"]({ json: { input: "https://fr.tipeee.com/widgets/AbCdEf123?api_key=" + KEY } });
+  check("adresse du widget Tipeee acceptée, projet retrouvé", tp.json && tp.json.service === "tipeee" && tp.json.username === "harkhenon", JSON.stringify(tp.json || tp.text));
+  check("clé tirée de l'adresse", JSON.parse(files["cle-api.secret.json"]).apiKey === KEY && JSON.parse(files["cle-api.secret.json"]).widget === "AbCdEf123");
+  await sleep(80);
+  ws = sockets[sockets.length - 1];
+  check("Tipeee : sso.tipeee.com en EIO=3, sans join-room", ws.url.startsWith("wss://sso.tipeee.com/socket.io/?EIO=3&transport=websocket&access_token=") && !ws.sent.some((x) => x.includes("join-room")));
+  check("Tipeee : connecté", (await routes["GET /etat"]({})).json.state === "connected");
+  const n0 = broadcasts.filter((b) => b.e === "alert").length;
+  const tip = (extra, params) => ws.recv("42" + JSON.stringify(["new-event", { event: { id: Math.random(), parameters: { username: "Jonas", amount: 10, message: "Coucou", publicMessage: true, ...params }, ...extra } }]));
+  tip({ donation_type: "PER_MONTH" }, {});
+  tip({}, { publicMessage: false, username: "Discret" });
+  tip({ private_tips: true }, { username: "Prive" });
+  tip({ simulation: true }, { username: "Simu" });
+  await sleep(30);
+  const tips = broadcasts.filter((b) => b.e === "alert").slice(n0).map((b) => b.d);
+  check("tip mensuel → alerte « 10,00 € par mois »", tips[0] && tips[0].type === "donation" && tips[0].name === "Jonas" && /^10,00\s€$/.test(tips[0].amount) && tips[0].periode === " par mois" && tips[0].message === "Coucou", JSON.stringify(tips[0]));
+  check("message privé non affiché", tips[1] && tips[1].name === "Discret" && tips[1].message === "");
+  check("tip privé ignoré", !tips.some((t) => t.name === "Prive"));
+  check("simulation du tableau de bord → alerte de test", tips.some((t) => t.name === "Simu" && t.test === true));
+  server.acceptKey = false;
+  const refused = await routes["POST /cle"]({ json: { input: "https://fr.tipeee.com/widgets/AbCdEf123?api_key=" + KEY } });
+  check("clé refusée par Tipeee", refused.status === 400 && /refuse/.test(refused.text));
+  server.acceptKey = true;
 
   // La clé ne sort jamais vers les pages ni le journal.
   const outside = JSON.stringify({ logs, cards, broadcasts });

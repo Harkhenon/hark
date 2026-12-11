@@ -1,32 +1,49 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Plugin « Tipeee » : écoute les événements de TipeeeStream (dons, et si on le veut follows, abonnements, hosts)
-// et les envoie en alertes à l'overlay alerts.html, qui gère la file d'attente, l'image, le son et l'animation.
+// Plugin « Tipeee » : écoute les tips en direct et les envoie en alertes à l'overlay alerts.html, qui gère la file
+// d'attente, l'image, le son et l'animation. Deux services, qui utilisent le même serveur temps réel (socket.io) :
 //
-// Connexion : socket.io de TipeeeStream (https://api.tipeeestream.com/api-doc/socketio), parlé directement en
-// WebSocket (pas de module téléchargé dans Hark!) :
-//   1. GET https://api.tipeeestream.com/v2.0/site/socket → { datas: { host, port } }
-//   2. wss://<host>/socket.io/?EIO=4&transport=websocket&access_token=<clé API>
-//   3. une fois connecté : 42["join-room", { room: <clé API>, username: <pseudo TipeeeStream> }]
-//   4. les événements arrivent en 42["new-event", { event: { type, parameters, formattedAmount… } }]
+// • Tipeee (fr.tipeee.com), d'après le code public de ses widgets (vérifié le 11/12/2026) :
+//   - adresse d'un widget : https://fr.tipeee.com/widgets/<jeton>?api_key=<clé API du projet> ;
+//   - wss://sso.tipeee.com/socket.io/?EIO=3&transport=websocket&access_token=<clé> (client socket.io 2) ;
+//   - pas d'étape « join » : les événements arrivent en 42["new-event", { event: { parameters: { username, amount,
+//     message, publicMessage }, donation_type, simulation, private_tips… } }] (montant en euros).
+// • TipeeeStream (https://api.tipeeestream.com/api-doc/socketio) :
+//   - GET https://api.tipeeestream.com/v2.0/site/socket → { datas: { host } } ;
+//   - wss://<host>/socket.io/?EIO=4&transport=websocket&access_token=<clé> ;
+//   - puis 42["join-room", { room: <clé>, username }] ; événements 42["new-event", { event: { type, parameters,
+//     formattedAmount… } }] (types donation, follow, subscription, hosting).
+// Le protocole socket.io (Engine.IO 3 ou 4) est parlé directement en WebSocket : aucun module téléchargé.
 //
 // La clé API est un secret : elle est rangée dans « cle-api.secret.json » (dossier de données du plugin), que les
 // sauvegardes de Hark! ne copient jamais. Elle n'est ni dans les réglages (diffusés aux pages et aux sources OBS),
 // ni renvoyée aux pages, ni écrite dans le journal.
 
-const API = "https://api.tipeeestream.com";
 const SECRET_FILE = "cle-api.secret.json";
 const TYPES = ["donation", "follow", "subscription", "hosting"];
+const SERVICES = {
+  tipeee: { label: "Tipeee", host: async () => "sso.tipeee.com", eio: [3, 4], join: false },
+  tipeeestream: {
+    label: "TipeeeStream",
+    host: async () => {
+      const r = await fetch("https://api.tipeeestream.com/v2.0/site/socket", { headers: { Accept: "application/json" } });
+      const j = await r.json();
+      return new URL(String(j?.datas?.host || "https://sso-cf.tipeeestream.com")).hostname;
+    },
+    eio: [4, 3],
+    join: true,
+  },
+};
 const SAMPLES = {
-  donation: { name: "GentilDonateur", amount: "5,00 €", value: 5, currency: "EUR", message: "Merci pour les lives !" },
+  donation: { name: "GentilTipeur", amount: "5,00 €", value: 5, currency: "EUR", periode: "", message: "Merci pour les lives !" },
   follow: { name: "NouveauFollower" },
   subscription: { name: "NouvelAbonne", months: 3 },
   hosting: { name: "StreamerAmi", amount: 42 },
 };
 const sample = (type) => (SAMPLES[type] ? { type, test: true, ...SAMPLES[type] } : null);
 
-// Montant lisible : « 5,00 € » (monnaie de TipeeeStream, à la française).
+// Montant lisible : « 5,00 € » (à la française).
 function money(amount, currency) {
   const n = Number(amount);
   if (!Number.isFinite(n)) return "";
@@ -35,6 +52,23 @@ function money(amount, currency) {
 }
 
 const clean = (s, max = 500) => String(s ?? "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().slice(0, max);
+const KEY_RE = /^[A-Za-z0-9_\-]{8,200}$/;
+
+// Ce que l'utilisateur a collé : l'adresse d'un widget Tipeee (on en tire la clé) ou la clé elle-même.
+function parseInput(text) {
+  const s = String(text || "").trim();
+  if (/^https?:\/\//i.test(s)) {
+    let u;
+    try { u = new URL(s); } catch { return { error: "Adresse illisible." }; }
+    if (!/(^|\.)tipeee\.com$/i.test(u.hostname)) return { error: "Ce n'est pas une adresse de widget Tipeee (fr.tipeee.com/widgets/…)." };
+    const key = u.searchParams.get("api_key") || "";
+    if (!KEY_RE.test(key)) return { error: "Cette adresse ne contient pas de clé : copie-la avec le bouton « Copier » de ton widget Tipeee." };
+    const m = /\/widgets\/([A-Za-z0-9_\-]{4,200})/.exec(u.pathname);
+    return { service: "tipeee", apiKey: key, widget: m ? m[1] : "" };
+  }
+  if (!KEY_RE.test(s)) return { error: "Colle l'adresse de ton widget Tipeee (bouton « Copier »), ou une clé API." };
+  return { apiKey: s };
+}
 
 let stopFn = null;
 
@@ -46,32 +80,35 @@ module.exports = {
     let pingTimer = null;
     let retryDelay = 5000;
     let stopped = false;
-    let attempt = 0; // pour alterner entre les deux versions du protocole si l'une est refusée
+    let attempt = 0; // pour alterner entre les deux versions du protocole si l'une échoue
     const status = { state: "idle", detail: "", since: null, last: null };
     const seen = []; // identifiants des derniers événements (pas d'alerte en double après une reconnexion)
 
+    const service = () => SERVICES[secret.service] || SERVICES.tipeee;
     const hasKey = () => typeof secret.apiKey === "string" && secret.apiKey.length > 0;
     const hint = () => (hasKey() ? "••••" + secret.apiKey.slice(-4) : "");
+    const publicStatus = () => ({
+      ...status, configured: hasKey(), hint: hint(), username: secret.username || "",
+      service: SERVICES[secret.service] ? secret.service : "tipeee", serviceLabel: service().label,
+    });
 
     function setStatus(state, detail = "") {
-      if (status.state !== state || status.detail !== detail) {
-        status.state = state;
-        status.detail = detail;
-        status.since = new Date().toISOString();
-        if (state === "connected") hark.log("Connecté à TipeeeStream.");
-        else if (state === "error" || state === "refused") hark.log("TipeeeStream :", detail);
-        // Le flux des pages est lisible par tous les sites : seulement l'état, le panel relit le reste (/etat).
-        hark.broadcast("status", { state });
-        card();
-      }
+      if (status.state === state && status.detail === detail) return;
+      status.state = state;
+      status.detail = detail;
+      status.since = new Date().toISOString();
+      if (state === "connected") hark.log("Connecté à " + service().label + ".");
+      else if (state === "error" || state === "refused") hark.log(service().label + " :", detail);
+      // Le flux des pages est lisible par tous les sites : seulement l'état, le panel relit le reste (/etat).
+      hark.broadcast("status", { state });
+      card();
     }
-    const publicStatus = () => ({ ...status, configured: hasKey(), hint: hint(), username: secret.username || "" });
 
     function card() {
-      const labels = { connected: "connecté", connecting: "connexion…", refused: "clé refusée", error: "injoignable", idle: "clé API à saisir" };
+      const labels = { connected: "connecté", connecting: "connexion…", refused: "clé refusée", error: "injoignable", idle: "adresse du widget à coller" };
       hark.home.set([{
-        icon: "💸", label: "TipeeeStream", value: labels[status.state] || status.state,
-        sub: status.last ? `dernier : ${status.last.name}${status.last.amount ? " · " + status.last.amount : ""}` : "dons en alertes",
+        icon: "💸", label: service().label, value: labels[status.state] || status.state,
+        sub: status.last ? `dernier : ${status.last.name}${status.last.amount ? " · " + status.last.amount : ""}` : "tips en alertes",
       }]);
     }
 
@@ -80,30 +117,38 @@ module.exports = {
       hark.broadcast("alert", alert);
     }
 
-    // Événement reçu de TipeeeStream → alerte.
+    // Événement reçu → alerte.
     function onEvent(data) {
       const ev = data && typeof data === "object" ? data.event || data : null;
-      if (!ev || !TYPES.includes(ev.type)) return;
-      if (ev.id != null) {
-        if (seen.includes(ev.id)) return;
-        seen.push(ev.id);
+      if (!ev || typeof ev !== "object") return;
+      const type = secret.service === "tipeeestream" ? ev.type : "donation"; // Tipeee : uniquement des tips
+      if (!TYPES.includes(type)) return;
+      if (ev.private_tips) return; // tip privé : jamais à l'écran (comme les widgets de Tipeee)
+      const id = ev.id ?? ev.ref;
+      if (id != null) {
+        if (seen.includes(id)) return;
+        seen.push(id);
         if (seen.length > 200) seen.shift();
       }
       const p = ev.parameters && typeof ev.parameters === "object" ? ev.parameters : {};
       const name = clean(p.username || ev.user?.username || "Anonyme", 60) || "Anonyme";
-      const alert = { type: ev.type, name };
-      if (ev.type === "donation") {
+      const alert = { type, name };
+      if (ev.simulation) alert.test = true; // « Relancer l'animation » du tableau de bord Tipeee
+      if (type === "donation") {
         alert.value = Number(p.amount) || 0;
-        alert.currency = clean(p.currency, 5);
-        alert.amount = clean(ev.formattedAmount, 30) || money(p.amount, p.currency);
-        alert.message = clean(p.message || p.formattedMessage);
-      } else if (ev.type === "subscription") {
+        alert.currency = clean(p.currency || "EUR", 5);
+        alert.amount = secret.service === "tipeeestream" ? clean(ev.formattedAmount, 30) || money(p.amount, p.currency) : money(p.amount, "EUR");
+        alert.periode = ev.donation_type === "PER_MONTH" ? " par mois" : ev.donation_type === "PER_CONTENT" ? " par contenu" : "";
+        // Tipeee : le message n'est montré que si le tipeur l'a rendu public.
+        const isPublic = secret.service === "tipeeestream" || p.publicMessage === true || p.publicMessage === 1 || p.publicMessage === "1";
+        alert.message = isPublic ? clean(p.message || p.formattedMessage) : "";
+      } else if (type === "subscription") {
         alert.months = Number(p.resub) || 0;
         alert.message = clean(p.message);
-      } else if (ev.type === "hosting") {
+      } else if (type === "hosting") {
         alert.amount = Number(p.viewers) || 0;
       }
-      status.last = { type: alert.type, name: alert.name, amount: alert.amount ?? "", at: new Date().toISOString() };
+      status.last = { type, name, amount: alert.amount ?? "", at: new Date().toISOString() };
       card();
       send(alert);
     }
@@ -123,12 +168,23 @@ module.exports = {
       }
     }
 
-    function retry(reason) {
+    function retry(reason, state = "error") {
       if (stopped || !hasKey()) return;
       clearTimers();
       timer = setTimeout(connect, retryDelay);
       retryDelay = Math.min(120000, retryDelay * 2);
-      if (reason) setStatus(status.state === "refused" ? "refused" : "error", reason);
+      if (reason) setStatus(state, reason);
+    }
+
+    // Clé acceptée par le serveur temps réel ? (poignée de main Engine.IO en HTTPS : « Forbidden » si refusée).
+    // true / false, ou null si on ne sait pas (réseau).
+    async function checkKey(host, key) {
+      try {
+        const r = await fetch(`https://${host}/socket.io/?EIO=3&transport=polling&access_token=${encodeURIComponent(key)}`);
+        const t = await r.text();
+        if (/"code"\s*:\s*4|forbidden|unauthori/i.test(t.slice(0, 200))) return false;
+        return r.ok ? true : null;
+      } catch { return null; }
     }
 
     async function connect() {
@@ -136,27 +192,23 @@ module.exports = {
       if (stopped) return;
       if (!hasKey()) return setStatus("idle", "");
       setStatus("connecting", "");
-      let base;
-      try {
-        const r = await fetch(API + "/v2.0/site/socket", { headers: { Accept: "application/json" } });
-        const j = await r.json();
-        const host = String(j?.datas?.host || "https://sso-cf.tipeeestream.com");
-        const u = new URL(host);
-        base = "wss://" + u.hostname; // toujours en HTTPS (port 443) : seul port autorisé aux plugins
-      } catch (err) {
-        return retry("adresse du serveur introuvable (" + err.message + ")");
-      }
-      const eio = attempt % 2 === 0 ? 4 : 3; // socket.io récent, sinon l'ancien protocole
-      const url = `${base}/socket.io/?EIO=${eio}&transport=websocket&access_token=${encodeURIComponent(secret.apiKey)}`;
+      const svc = service();
+      let host;
+      try { host = await svc.host(); } catch { return retry("adresse du serveur introuvable, nouvel essai…"); }
+      if (stopped || !hasKey()) return;
+      const ok = await checkKey(host, secret.apiKey);
+      if (ok === false) return retry(`clé refusée par ${svc.label} : recopie l'adresse du widget`, "refused");
+      const eio = svc.eio[attempt % svc.eio.length];
+      const url = `wss://${host}/socket.io/?EIO=${eio}&transport=websocket&access_token=${encodeURIComponent(secret.apiKey)}`;
       let socket;
       // (message d'erreur jamais repris : il pourrait contenir l'adresse, donc la clé)
-      try { socket = new WebSocket(url); } catch { attempt++; return retry("connexion impossible"); }
+      try { socket = new WebSocket(url); } catch { attempt++; return retry("connexion impossible, nouvel essai…"); }
       ws = socket;
       let joined = false;
-      const join = () => {
+      const ready = () => {
         if (joined) return;
         joined = true;
-        socket.send("42" + JSON.stringify(["join-room", { room: secret.apiKey, username: secret.username || "" }]));
+        if (svc.join) socket.send("42" + JSON.stringify(["join-room", { room: secret.apiKey, username: secret.username || "" }]));
         retryDelay = 5000;
         setStatus("connected", "");
       };
@@ -168,59 +220,52 @@ module.exports = {
           try { info = JSON.parse(s.slice(1)); } catch {}
           if (eio === 4) socket.send("40"); // socket.io v3+ : on demande la connexion à « / »
           else {
-            // Ancien protocole : c'est le client qui envoie les pings.
+            // Engine.IO 3 : c'est le client qui envoie les pings.
             const every = Math.max(5000, Number(info.pingInterval) || 25000);
             pingTimer = setInterval(() => { try { socket.send("2"); } catch {} }, every);
           }
           return;
         }
-        if (s === "2") { try { socket.send("3"); } catch {} return; } // ping du serveur
+        if (s === "2") { try { socket.send("3"); } catch {} return; } // ping du serveur (Engine.IO 4)
         if (s === "3") return;
-        if (s.startsWith("40")) return join();
-        if (s.startsWith("44")) { // connexion refusée par socket.io (clé invalide…)
+        if (s.startsWith("40")) return ready();
+        if (s.startsWith("44")) { // connexion refusée par socket.io
           let msg = "connexion refusée";
           try { msg = JSON.parse(s.slice(2))?.message || msg; } catch {}
-          setStatus("refused", "clé API refusée par TipeeeStream (" + clean(msg, 120) + ")");
+          setStatus("refused", `clé refusée par ${svc.label} (${clean(msg, 120)})`);
           return;
         }
         if (s.startsWith("42")) {
           let packet = null;
           try { packet = JSON.parse(s.slice(2)); } catch { return; }
           if (!Array.isArray(packet)) return;
-          if (!joined) join();
+          if (!joined) ready();
           if (packet[0] === "new-event") onEvent(packet[1]);
         }
       };
       socket.onerror = () => {};
-      socket.onclose = (e) => {
+      socket.onclose = () => {
         if (ws !== socket) return;
         ws = null;
         clearInterval(pingTimer);
         if (!joined) attempt++; // l'autre version du protocole la prochaine fois
-        const forbidden = e && (e.code === 1008 || /forbidden|unauthori/i.test(String(e.reason || "")));
-        if (forbidden) status.state = "refused";
-        retry(forbidden ? "clé API refusée par TipeeeStream" : joined ? "connexion perdue, nouvel essai…" : "TipeeeStream injoignable, nouvel essai…");
+        retry(joined ? "connexion perdue, nouvel essai…" : `${svc.label} injoignable, nouvel essai…`);
       };
     }
 
-    // Clé acceptée par TipeeeStream ? (route des événements, documentée avec apiKey). null si on ne sait pas.
-    async function checkKey(key) {
+    // Nom du projet Tipeee (depuis le widget) ou pseudo TipeeeStream : pour l'affichage, et le « join » de TipeeeStream.
+    async function lookupName(next) {
       try {
-        const r = await fetch(API + "/v1.0/events.json?limit=1&apiKey=" + encodeURIComponent(key), { headers: { Accept: "application/json" } });
-        if (r.status === 401 || r.status === 403) return false;
-        return r.ok ? true : null;
-      } catch { return null; }
-    }
-
-    // Pseudo TipeeeStream retrouvé avec la clé (facultatif : on peut aussi le taper).
-    async function lookupUsername(key) {
-      try {
-        const r = await fetch(API + "/v1.0/me.json?apiKey=" + encodeURIComponent(key), { headers: { Accept: "application/json" } });
-        if (!r.ok) return {};
+        const url = next.service === "tipeeestream"
+          ? "https://api.tipeeestream.com/v1.0/me.json?apiKey=" + encodeURIComponent(next.apiKey)
+          : next.widget ? "https://api.tipeee.com/v2.0/widgets/" + encodeURIComponent(next.widget) : "";
+        if (!url) return "";
+        const r = await fetch(url, { headers: { Accept: "application/json" } });
+        if (!r.ok) return "";
         const j = await r.json();
-        const u = j?.username || j?.user?.username || j?.datas?.username;
-        return typeof u === "string" ? { username: clean(u, 60) } : {};
-      } catch { return {}; }
+        const u = j?.username || j?.user?.username || j?.project?.slug || j?.project?.name || j?.datas?.username;
+        return typeof u === "string" ? clean(u, 60) : "";
+      } catch { return ""; }
     }
 
     // --- Routes du panel ----------------------------------------------------------------------
@@ -232,24 +277,32 @@ module.exports = {
         hark.storage.write(SECRET_FILE, secret);
         disconnect();
         setStatus("idle", "");
-        hark.log("Clé API TipeeeStream effacée.");
+        hark.log("Clé API effacée.");
         return { json: publicStatus() };
       }
-      const key = typeof body.apiKey === "string" ? body.apiKey.trim() : "";
+      const input = typeof body.input === "string" ? body.input.trim() : typeof body.apiKey === "string" ? body.apiKey.trim() : "";
       const username = typeof body.username === "string" ? clean(body.username, 60) : undefined;
-      if (key && !/^[A-Za-z0-9_\-]{8,200}$/.test(key)) return { status: 400, text: "Cette clé ne ressemble pas à une clé API TipeeeStream." };
-      if (!key && !hasKey()) return { status: 400, text: "Colle d'abord ta clé API." };
-      const next = { apiKey: key || secret.apiKey, username: username !== undefined ? username : secret.username || "" };
-      if (key) {
-        if (await checkKey(key) === false) return { status: 400, text: "TipeeeStream refuse cette clé : vérifie-la sur ta page « Clé API »." };
-        if (!next.username) {
-          const found = await lookupUsername(key);
-          if (found.username) next.username = found.username;
+      const wanted = SERVICES[body.service] ? body.service : undefined;
+      if (!input && !hasKey()) return { status: 400, text: "Colle d'abord l'adresse de ton widget Tipeee." };
+      let next = { ...secret };
+      if (input) {
+        const parsed = parseInput(input);
+        if (parsed.error) return { status: 400, text: parsed.error };
+        next = { service: parsed.service || wanted || "tipeee", apiKey: parsed.apiKey, widget: parsed.widget || "", username: "" };
+      } else if (wanted) next.service = wanted;
+      if (username !== undefined && username) next.username = username;
+      const svc = SERVICES[next.service] || SERVICES.tipeee;
+      if (input) {
+        let host = null;
+        try { host = await svc.host(); } catch {}
+        if (host && await checkKey(host, next.apiKey) === false) {
+          return { status: 400, text: `${svc.label} refuse cette clé : recopie l'adresse avec le bouton « Copier » de ton widget.` };
         }
+        if (!next.username) next.username = await lookupName(next);
       }
       secret = next;
       hark.storage.write(SECRET_FILE, secret);
-      hark.log("Clé API TipeeeStream enregistrée.");
+      hark.log(`Clé API ${svc.label} enregistrée.`);
       retryDelay = 5000;
       attempt = 0;
       connect();

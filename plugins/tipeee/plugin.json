@@ -6,17 +6,34 @@
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "💸",
-  "description": "Alertes animées pour les dons TipeeeStream (et, si tu veux, ses follows, abonnements et hosts), avec image, son et texte.",
+  "description": "Alertes animées pour les tips Tipeee (et TipeeeStream), avec image, son et texte.",
   "main": "main.js",
   "permissions": {
-    "network": ["api.tipeeestream.com", "sso-cf.tipeeestream.com", "sso.tipeeestream.com"],
+    "network": [
+      "sso.tipeee.com",
+      "api.tipeee.com",
+      "api.tipeeestream.com",
+      "sso-cf.tipeeestream.com",
+      "sso.tipeeestream.com"
+    ],
     "media": true
   },
   "panel": [
-    { "id": "reglages", "label": "Tipeee", "page": "panel.html" }
+    {
+      "id": "reglages",
+      "label": "Tipeee",
+      "page": "panel.html"
+    }
   ],
   "sources": [
-    { "label": "Alertes Tipeee", "icon": "💸", "description": "Dons TipeeeStream, à l'écran avec image, son et texte", "page": "alerts.html", "width": 800, "height": 600 }
+    {
+      "label": "Alertes Tipeee",
+      "icon": "💸",
+      "description": "Tips Tipeee, à l'écran avec image, son et texte",
+      "page": "alerts.html",
+      "width": 800,
+      "height": 600
+    }
   ],
   "settings": {
     "duration": 7,
@@ -41,7 +58,7 @@
     "radius": 16,
     "customCss": "",
     "donationEnabled": true,
-    "donationText": "{name} envoie {amount} !",
+    "donationText": "{name} vient de faire un tip de {amount}{periode} !",
     "donationImage": "",
     "donationSound": "",
     "followEnabled": false,
