@@ -163,7 +163,8 @@ Par défaut, Hark! écrit dans le chat (réponses des commandes, `!musique`…) 
 - Réglages rangés dans `chat-style.json`, avec un aperçu en direct dans la section.
 
 **Avec un compte bot : un vrai second pseudo.** Connecte un **second compte Twitch**, et tous ces messages partent sous son
-pseudo. Il faut créer ce compte sur Twitch (adresse e-mail à confirmer) ; la section donne la marche à suivre pas à pas et
+pseudo. Il faut créer ce compte sur Twitch (adresse e-mail à confirmer, et **numéro de téléphone obligatoire** : sans lui, le
+bot ne peut pas écrire dans le chat) ; la section donne la marche à suivre pas à pas et
 ce que cela implique (compte public, double authentification conseillée, responsabilité du streamer).
 
 - Connexion par code, comme le compte principal, mais avec **le compte du bot** : ouvre le lien de validation dans une

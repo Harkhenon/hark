@@ -927,8 +927,8 @@ ${themeManager.slot("home.before-tabs", {}, "")}
       ton chat (ex. <i>TonPseudoBot</i>). Il est public et ne peut être changé que tous les 60 jours.</li>
     <li><b>Adresse e-mail</b> : il en faut une à laquelle tu as accès, pour le code de confirmation. Astuce Gmail : <code>ton.adresse+bot@gmail.com</code>
       arrive dans ta boîte habituelle, mais Twitch la voit comme une adresse différente.</li>
-    <li><b>Confirme l'adresse e-mail</b> avec le code reçu. Selon les réglages de ta chaîne (« Vérification du chat »), Twitch peut aussi demander
-      un numéro de téléphone avant d'écrire ; les modérateurs (étape 7) en sont normalement dispensés.</li>
+    <li><b>Confirme l'adresse e-mail</b> avec le code reçu, puis <b>ajoute un numéro de téléphone</b> au bot (Paramètres → Sécurité et
+      confidentialité → Téléphone) : <b>obligatoire</b>, sans lui le bot ne peut pas écrire dans le chat, même modérateur.</li>
     <li><b>Active la double authentification</b> du bot (Paramètres → Sécurité et confidentialité). Il sera modérateur de ta chaîne :
       protège-le comme ton propre compte.</li>
     <li>Ici, clique <b>« Connecter un compte bot »</b>, puis <b>« Copier le lien »</b>. Colle-le dans la fenêtre privée (où le bot est connecté)
