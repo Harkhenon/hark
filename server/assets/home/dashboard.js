@@ -4,7 +4,7 @@
 // Tableau de bord de l'accueil : consommation de Hark! et activité du live, relevées par le serveur
 // toutes les 5 s (/api/stats). Rien n'est demandé quand l'onglet du navigateur ou le tableau de bord est caché.
 (() => {
-  const root = document.getElementById("dashboard");
+  const root = document.getElementById("dashboard-cards");
   if (!root) return;
 
   const EVENTS = {

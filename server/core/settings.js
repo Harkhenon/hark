@@ -27,6 +27,17 @@ function sanitizeSettings(input, defaults) {
       if (!(key + "Angle" in defaults) && input[key + "Angle"] !== undefined && Number.isFinite(angle)) out[key + "Angle"] = Math.min(360, Math.max(0, angle));
     }
   }
+  // Arrondi réglable coin par coin (formulaires : corners: true) : <clé>Corners et <clé>TL, TR, BR, BL.
+  if (input && typeof input === "object") {
+    for (const [key, def] of Object.entries(defaults)) {
+      if (typeof def !== "number" || !/radius$/i.test(key)) continue;
+      if (!(key + "Corners" in defaults) && typeof input[key + "Corners"] === "boolean") out[key + "Corners"] = input[key + "Corners"];
+      for (const c of ["TL", "TR", "BR", "BL"]) {
+        const v = Number(input[key + c]);
+        if (!(key + c in defaults) && input[key + c] !== undefined && input[key + c] !== null && Number.isFinite(v)) out[key + c] = Math.min(1000, Math.max(0, v));
+      }
+    }
+  }
   return out;
 }
 

@@ -41,7 +41,7 @@
     root.setProperty("--bg", s.bgMode === "gradient"
       ? `linear-gradient(${(Math.round(Number(s.bgAngle)) || 0) % 360}deg, ${hexToRgba(safeHex(s.bgColor, "#0f0f14"), s.bgOpacity)}, ${hexToRgba(safeHex(s.bgColor2, "#9147ff"), s.bgOpacity)})`
       : hexToRgba(s.bgColor, s.bgOpacity));
-    root.setProperty("--radius", s.radius + "px");
+    Hark.radius(s); // --radius et --radius-box (coin par coin)
     root.setProperty("--text-offset", (Number(s.textOffset) || 0) + "px");
     document.getElementById("custom-css").textContent = s.customCss || "";
 

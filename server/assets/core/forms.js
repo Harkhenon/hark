@@ -108,9 +108,9 @@
       } catch { vinfo = null; }
     }
     const VKEY = "hark-version:" + location.pathname;
-    const ownerOf = (k) => (defaults && Object.prototype.hasOwnProperty.call(defaults, k) ? k : k.replace(/(Mode|2|Angle)$/, ""));
+    const ownerOf = (k) => (defaults && Object.prototype.hasOwnProperty.call(defaults, k) ? k : k.replace(/(Mode|2|Angle|Corners|TL|TR|BR|BL)$/, ""));
     const isShared = (k) => !!vinfo && vinfo.shared.includes(ownerOf(k));
-    const same = (k, a, b) => JSON.stringify(a) === JSON.stringify(b) || (b === undefined && /Mode$/.test(k) && a === "solid");
+    const same = (k, a, b) => JSON.stringify(a) === JSON.stringify(b) || (b === undefined && /Mode$/.test(k) && a === "solid") || (b === undefined && /Corners$/.test(k) && a === false);
     const versionOf = (id) => vinfo?.versions.find((v) => v.id === id) || null;
     // Ce qui diffère de la Principale (sans les réglages communs).
     function overrides() {
@@ -185,6 +185,7 @@
         range.addEventListener("input", () => { num.value = range.value; onChange(f.key, Number(range.value)); });
         num.addEventListener("input", () => { range.value = num.value; if (num.value !== "") onChange(f.key, Number(num.value)); });
         control = el("div", { class: "range" }, [range, num]);
+        if (f.corners) control = cornersControl(f, control, range, num);
       } else if (f.type === "color") {
         const picker = el("input", { type: "color" });
         const hex = el("input", { type: "text", id, spellcheck: "false" });
@@ -253,7 +254,8 @@
       if (f.help) row.append(el("div", { class: "help", text: f.help }));
       if (current) {
         // Réglage et ses réglages liés (dégradé) : pastille s'ils diffèrent de la Principale.
-        const keys = [f.key, ...(f.gradient ? (typeof f.gradient === "object" ? Object.values(f.gradient) : [f.key + "Mode", f.key + "2", f.key + "Angle"]) : [])];
+        const keys = [f.key, ...(f.gradient ? (typeof f.gradient === "object" ? Object.values(f.gradient) : [f.key + "Mode", f.key + "2", f.key + "Angle"]) : []),
+          ...(f.corners ? ["Corners", "TL", "TR", "BR", "BL"].map((c) => f.key + c) : [])];
         row.dataset.keys = JSON.stringify(keys);
         if (isShared(f.key)) {
           row.classList.add("shared");
@@ -274,6 +276,50 @@
         }
       }
       return row;
+    }
+
+    // Arrondi : valeur commune, et un bouton ▾ qui ouvre un réglage par coin (<clé>Corners, <clé>TL, TR, BR, BL).
+    function cornersControl(f, line, range, num) {
+      const k = f.key;
+      const C = [["TL", "↖ Haut gauche"], ["TR", "↗ Haut droit"], ["BL", "↙ Bas gauche"], ["BR", "↘ Bas droit"]];
+      const toggle = el("button", { type: "button", class: "corner-toggle", "aria-expanded": "false" });
+      const box = el("div", { class: "corner-box" });
+      const inputs = {};
+      for (const [c, label] of C) {
+        const r = el("input", { type: "range", min: f.min, max: f.max, step: f.step || 1, "aria-label": label });
+        const nb = el("input", { type: "number", min: f.min, step: f.step || 1, "aria-label": label });
+        r.addEventListener("input", () => { nb.value = r.value; onChange(k + c, Number(r.value)); });
+        nb.addEventListener("input", () => { r.value = nb.value; if (nb.value !== "") onChange(k + c, Number(nb.value)); });
+        inputs[c] = [r, nb];
+        box.append(el("div", { class: "corner" }, [el("span", { text: label }), el("div", { class: "range" }, [r, nb])]));
+      }
+      const val = (c) => (Number.isFinite(Number(settings[k + c])) && settings[k + c] !== undefined ? Number(settings[k + c]) : Number(settings[k]) || 0);
+      const show = () => {
+        const on = settings[k + "Corners"] === true;
+        box.hidden = !on;
+        toggle.textContent = on ? "▴" : "▾";
+        toggle.title = on ? "Revenir à un arrondi commun aux quatre coins" : "Régler chaque coin séparément";
+        toggle.setAttribute("aria-expanded", String(on));
+        toggle.classList.toggle("on", on);
+        for (const [c] of C) inputs[c][0].value = inputs[c][1].value = val(c);
+      };
+      toggle.addEventListener("click", () => {
+        const on = settings[k + "Corners"] !== true;
+        if (on) for (const [c] of C) settings[k + c] = val(c); // départ : la valeur commune
+        onChange(k + "Corners", on);
+        show();
+      });
+      // Coins ouverts : la valeur commune les règle tous d'un coup.
+      const all = () => {
+        if (settings[k + "Corners"] !== true) return;
+        for (const [c] of C) settings[k + c] = Number(range.value);
+        show();
+      };
+      range.addEventListener("input", all);
+      num.addEventListener("input", () => { if (num.value !== "") all(); });
+      line.append(toggle);
+      show();
+      return el("div", { class: "corners" }, [line, box]);
     }
 
     // Couleur unie ou dégradé, sur une ligne : menu Uni / Dégradé, 1re couleur, et en dégradé un aperçu cliquable

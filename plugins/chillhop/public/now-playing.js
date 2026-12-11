@@ -48,7 +48,7 @@
     Hark.paint(S, "accentColor", "accent"); // --accent (contours, halos) et --accent-bg (barres)
     root.setProperty("--accent-soft", `rgba(${ar}, ${ag}, ${ab}, 0.26)`);
     Hark.paint(S, "cardColor", "card", S.cardOpacity); // fond uni ou en dégradé (--card-bg)
-    root.setProperty("--radius", px(S.radius, 16));
+    Hark.radius({ ...S, radius: Number.isFinite(Number(S.radius)) ? S.radius : 16 }); // --radius et --radius-box
     // Couleurs de texte unies ou en dégradé (Hark.fill).
     Hark.fill(S, "labelColor", "label-color");
     root.setProperty("--label-size", px(S.labelSize, 13));

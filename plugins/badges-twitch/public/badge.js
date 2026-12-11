@@ -355,7 +355,7 @@
       const [r2, g2, b2] = hexToRgb(S.cardColor2);
       root.setProperty("--card-bg", `linear-gradient(${(Math.round(Number(S.cardAngle)) || 0) % 360}deg, rgba(${r}, ${g}, ${b}, ${alpha}), rgba(${r2}, ${g2}, ${b2}, ${alpha}))`);
     } else root.removeProperty("--card-bg");
-    root.setProperty("--radius", (Number(S.radius) || 0) + "px");
+    Hark.radius(S); // --radius et --radius-box (coin par coin)
     // Couleurs de texte unies ou en dégradé (Hark.fill).
     Hark.fill(S, "labelColor", "label-color");
     root.setProperty("--label-size", S.labelSize + "px");

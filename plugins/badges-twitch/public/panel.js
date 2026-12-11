@@ -185,7 +185,7 @@ HarkForms.mount({
         help: "En dégradé : barre de côté, icône ronde et barre d'objectif ; contours et halos gardent la 1re couleur" },
       { key: "cardColor", label: "Couleur du fond", type: "color", gradient: { mode: "cardMode", second: "cardColor2", angle: "cardAngle" }, showIf: (s) => s.style !== "minimal" },
       { key: "cardOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100, showIf: (s) => s.style !== "minimal" },
-      { key: "radius", label: "Arrondi des coins (px)", type: "range", min: 0, max: 40, showIf: (s) => s.style === "carte" || s.style === "neon" },
+      { key: "radius", label: "Arrondi des coins (px)", type: "range", corners: true, min: 0, max: 40, showIf: (s) => s.style === "carte" || s.style === "neon" },
       { key: "glow", label: "Halo lumineux", type: "checkbox" },
       { key: "showIcon", label: "Afficher les icônes", type: "checkbox" },
       { key: "animation", label: "Animations (arrivée, chiffres qui défilent)", type: "checkbox" },

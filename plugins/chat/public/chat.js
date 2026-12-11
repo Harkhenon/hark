@@ -206,7 +206,8 @@
     root.setProperty("--bg", S.bgMode === "gradient"
       ? `linear-gradient(${(Math.round(Number(S.bgAngle)) || 0) % 360}deg, ${hexToRgba(safeHex(S.bgColor, "#0f0f14"), S.bgOpacity)}, ${hexToRgba(safeHex(S.bgColor2, "#9147ff"), S.bgOpacity)})`
       : hexToRgba(S.bgColor, S.bgOpacity));
-    root.setProperty("--radius", S.radius + "px");
+    if (window.Hark?.radius) Hark.radius(S); // --radius et --radius-box (coin par coin)
+    else root.setProperty("--radius", S.radius + "px");
     root.setProperty("--gap", S.gap + "px");
     root.setProperty("--shadow", S.textShadow ? "0 1px 2px rgba(0, 0, 0, 0.8)" : "none");
     // Couleurs unies ou en dégradé : badges (fond), mise en avant (fond teinté + étiquette), premier message (étiquette).
@@ -685,7 +686,15 @@
         const vid = VERSION || (FOLLOW && versions.auto) || "";
         if (base) applySettings({ ...base, ...(vid && versions.versions && versions.versions[vid]) });
       };
-      events.addEventListener("versions", (e) => { versions = JSON.parse(e.data) || {}; apply(); });
+      let firstBuild = null; // mise à jour de Hark! ou du plugin pendant que la source est ouverte : rechargement
+      events.addEventListener("versions", (e) => {
+        versions = JSON.parse(e.data) || {};
+        if (typeof versions.build === "string") {
+          if (firstBuild === null) firstBuild = versions.build;
+          else if (versions.build !== firstBuild) return location.reload();
+        }
+        apply();
+      });
       events.addEventListener("settings", (e) => { base = JSON.parse(e.data) || {}; apply(); });
       events.addEventListener("channel", (e) => setAccountChannel(JSON.parse(e.data)));
     } catch { /* pas de serveur : valeurs par défaut */ }

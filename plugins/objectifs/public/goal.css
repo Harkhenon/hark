@@ -10,7 +10,7 @@ body { font-family: var(--font, "Segoe UI"), system-ui, sans-serif; color: var(-
 
 .goal { position: relative; }
 .goal-track {
-  position: relative; height: var(--height, 44px); border-radius: var(--radius, 22px); overflow: hidden;
+  position: relative; height: var(--height, 44px); border-radius: var(--radius-box, var(--radius, 22px)); overflow: hidden;
   background: var(--track-bg, var(--track, rgba(15, 15, 20, .7))); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .08);
 }
 .goal-fill {

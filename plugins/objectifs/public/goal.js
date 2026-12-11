@@ -29,7 +29,7 @@
     root.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
     root.setProperty("--size", (Number(S.textSize) || 22) + "px");
     root.setProperty("--height", (Number(S.height) || 44) + "px");
-    root.setProperty("--radius", (Number(S.radius) || 0) + "px");
+    Hark.radius(S); // --radius et --radius-box (coin par coin)
     document.body.className = ["style-" + (S.style || "barre"), S.celebrate ? "celebrate" : ""].join(" ");
     document.getElementById("custom-css").textContent = S.customCss || "";
     let link = document.getElementById("google-font");

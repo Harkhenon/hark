@@ -157,7 +157,7 @@ Tout le reste se style normalement. Quelques repères (inspecte les pages avec F
   `.side-foot` (état de la connexion), `.content`, `.topbar` (titre de la page, `.crumb`, `#page-title`, `.tipeee-btn`, `.clock`), `.btn`,
   `.btn.primary`, `.chip`, `.toast`.
 - **Accueil** : `.home-pane` (une par section), `.hero`, `.logo`, `.hello`, `.tagline`, `.actions` ; tableau de bord :
-  `#dashboard`, `.kpis` / `.kpi` (chiffres clés), `.charts`, `.panel-card` (cartes à coins de viseur), `.chart-card`,
+  `#dashboard-cards` (avant la 0.4.1 : `#dashboard`), `.kpis` / `.kpi` (chiffres clés), `.charts`, `.panel-card` (cartes à coins de viseur), `.chart-card`,
   `.donut` (graphique rond : `.track`, `.seg`, `.donut-value`), `.legend`, `.spark` (courbe), `.hype` (Hype-mètre,
   `.hype.legendary` au niveau maximum), cartes OBS : `.obs-live` (`.on-air` pendant le live, `.on-air-time`,
   `.obs-facts`, `.obs-help` si OBS n'est pas connecté), `.obs-rate` (`.rate-now`, `.congestion`) ; `.grid` et `.card` (cartes des plugins), `.url` (sources OBS), `.plugin`

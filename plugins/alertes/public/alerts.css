@@ -33,7 +33,7 @@ body {
   max-width: 92%;
   padding: 18px 28px;
   background: var(--bg);
-  border-radius: var(--radius);
+  border-radius: var(--radius-box, var(--radius));
   text-align: center;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.85);
 }

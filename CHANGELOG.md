@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 0.4.1 — finitions (11 décembre 2026)
+
+- **Sources OBS à jour après une mise à jour** : une source ouverte dans OBS se recharge d'elle-même quand Hark! ou
+  son plugin a changé. Jusqu'ici, elle gardait l'ancienne page jusqu'à un rafraîchissement manuel (d'où, par
+  exemple, la jaquette du jeu des badges absente dans OBS alors qu'elle s'affichait dans l'aperçu).
+- **Arrondis coin par coin** (Alertes, Badges, Chat, Chillhop, Compteurs, Objectifs) : une valeur commune, et le
+  bouton ▾ à côté ouvre un réglage pour chacun des quatre coins.
+- **Raids** : la carte affiche l'avatar du raideur (désactivable). Sans photo (aperçu, test), une pastille avec son
+  initiale.
+- **Tableau de bord** : chaque section s'ouvre en haut de la page, au lieu de garder le défilement de la précédente
+  ou de descendre toute seule. Thèmes : la zone des cartes du tableau de bord s'appelle désormais `#dashboard-cards`.
+
 ## 0.4.0 — stabilité et confort (11 décembre 2026)
 
 - **Plugins officiels installés depuis l'accueil mis à jour avec Hark!** (Objectifs, Raids, Sondages, File d'attente,

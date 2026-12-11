@@ -94,7 +94,7 @@ HarkForms.mount({
       { key: "valueColor", label: "Couleur du nombre", type: "color", gradient: true },
       { key: "bgColor", label: "Couleur du fond", type: "color", gradient: true },
       { key: "bgOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100 },
-      { key: "radius", label: "Arrondi (px)", type: "range", min: 0, max: 60 },
+      { key: "radius", label: "Arrondi (px)", type: "range", corners: true, min: 0, max: 60 },
       { key: "bump", label: "Petit saut quand le nombre change", type: "checkbox" },
       { key: "customCss", label: "CSS personnalisé", type: "textarea", wide: true, help: 'Classes : .counter, .counter[data-id="mort"], .label, .value' },
     ]},

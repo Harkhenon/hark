@@ -56,6 +56,7 @@
     return type.includes("json") ? res.json() : res.text();
   }
 
+  let firstBuild = null; // empreinte des fichiers à l'ouverture de la page
   let port = null; // connexion partagée par toutes les pages du plugin (voir /core/events-worker.js)
 
   const dispatch = (event, raw) => {
@@ -64,6 +65,11 @@
     // Réglages : ceux de la version de la page (le serveur envoie les versions avant les réglages).
     if (event === "versions") {
       lastVersions = data && typeof data === "object" ? data : {};
+      // Hark! ou le plugin a changé (mise à jour) pendant que la page était ouverte : on la recharge.
+      if (typeof lastVersions.build === "string") {
+        if (firstBuild === null) firstBuild = lastVersions.build;
+        else if (lastVersions.build !== firstBuild) return location.reload();
+      }
       if (versioned() && lastBase) (handlers.settings || []).forEach((h) => h(merged()));
       return (handlers.versions || []).forEach((h) => h(data));
     }
@@ -202,11 +208,25 @@
     el.classList.toggle("grad-" + name, gradient);
   }
 
+  // Arrondi commun ou coin par coin (réglage <clé>Corners). Pose --nom (valeur commune, pour les calculs) et
+  // --nom-box (les quatre coins, ou la valeur commune). CSS : border-radius: var(--nom-box, var(--nom));
+  function radius(settings, key = "radius", name = "radius", el = document.documentElement) {
+    const s = settings || {};
+    const n = (v, d) => (Number.isFinite(Number(v)) && v !== "" && v !== null ? Math.max(0, Number(v)) : d);
+    const common = n(s[key], 0);
+    el.style.setProperty("--" + name, common + "px");
+    const box = s[key + "Corners"] === true
+      ? ["TL", "TR", "BR", "BL"].map((c) => n(s[key + c], common) + "px").join(" ")
+      : common + "px";
+    el.style.setProperty("--" + name + "-box", box);
+  }
+
   window.Hark = Object.freeze({
     id,
     base,
     fill,
     paint,
+    radius,
     version: VERSION || null,
     settings: () => fetch(base + "/settings" + (VERSION ? "?v=" + VERSION : FOLLOW ? "?v=auto" : ""), { cache: "no-store" }).then(check),
     saveSettings: (partial) =>

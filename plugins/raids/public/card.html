@@ -19,7 +19,7 @@
   }
   .card.on { opacity: 1; transform: none; }
   .avatar { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; border: 4px solid var(--accent, #9147ff); flex: none; background: #222; }
-  .avatar[src=""] { display: none; }
+  .avatar[src=""], .no-avatar .avatar { display: none; }
   .title { font-size: 22px; font-weight: 900; letter-spacing: 3px; color: var(--accent, #9147ff); }
   .name { font-size: 42px; font-weight: 800; line-height: 1.1; }
   .text { font-size: 22px; opacity: .9; margin-top: 4px; }
@@ -67,9 +67,17 @@
     draw();
   }
 
+  // Pas de photo (aperçu, raid de test, profil introuvable) : pastille avec l'initiale du pseudo.
+  function initialAvatar(name) {
+    const letter = (String(name || "?").trim()[0] || "?").toUpperCase().replace(/[<>&"']/g, "?");
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9147ff"/><stop offset="1" stop-color="#ff6ec7"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><text x="60" y="78" font-family="Segoe UI, sans-serif" font-size="56" font-weight="800" fill="#fff" text-anchor="middle">${letter}</text></svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
   function draw() {
     if (!current) return;
-    $("avatar").src = current.avatar || "";
+    $("avatar").src = current.avatar || initialAvatar(current.raider);
+    document.documentElement.classList.toggle("no-avatar", S.cardAvatar === false);
     $("title").textContent = S.cardTitle || "";
     $("name").textContent = current.raider;
     $("text").textContent = fill(S.cardText, current);
