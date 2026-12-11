@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.4.2 — en préparation
+## 0.4.2 — sources OBS à jour (11 décembre 2026)
 
 - **Sources OBS actualisées après une mise à jour** : à la première connexion à OBS dans une nouvelle version,
   Hark! actualise une fois ses sources navigateur (comme « Actualiser le cache de la page actuelle »). Les sources
