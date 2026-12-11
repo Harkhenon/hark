@@ -14,6 +14,10 @@
 - **Réglages des plugins** : formulaire plus large sur les grands écrans (620 à 900 px), la barre de version tient
   sur une ligne ; les aperçus se font défiler quand leur contenu dépasse du cadre.
 - **Chat** : emotes Twitch, 7TV, BTTV, FFZ et cheermotes en grande taille, nettes même agrandies.
+- **Menu principal réductible** : bouton « « » en haut du menu pour ne garder que les icônes (nom au survol) et
+  laisser plus de place au reste ; le choix est retenu pour l'accueil et le panel.
+- **Nouveautés dans Hark!** : la description de chaque version sur GitHub reprend sa partie du journal des versions,
+  affichée mise en forme dans « Mise à jour » (Sauvegarde) avant d'installer.
 
 ## 0.3.1 — À propos et soutien (11 décembre 2026)
 

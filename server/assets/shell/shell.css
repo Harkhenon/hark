@@ -103,6 +103,29 @@
   .nav-item.active .count { border-color: var(--highlight-line); color: var(--accent2); }
   .alert-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff9800; box-shadow: 0 0 8px #ff9800; flex: none; }
 
+  /* Bouton « réduire le menu » et menu réduit aux icônes (classe side-mini sur <html>, grands écrans seulement) */
+  .side-brand { position: relative; }
+  .side-toggle {
+    margin-left: auto; align-self: center; width: 26px; height: 26px; flex: none; display: grid; place-items: center;
+    border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--muted); font: 700 14px/1 var(--mono); cursor: pointer;
+  }
+  .side-toggle:hover { color: var(--text); border-color: var(--line-strong); }
+  @media (min-width: 901px) {
+    .side-mini { --sidebar-w: 68px; }
+    .side-mini .sidebar { padding-left: 10px; padding-right: 10px; }
+    .side-mini .side-brand { justify-content: center; padding: 2px 0 12px; }
+    .side-mini .side-brand > :not(.side-toggle) { display: none; }
+    .side-mini .side-toggle { margin: 0; }
+    .side-mini .side-label { margin: 10px 4px 6px; font-size: 0; }
+    .side-mini .nav-item, .side-mini .tab { justify-content: center; padding: 10px 0; }
+    .side-mini .nav-text, .side-mini .count { display: none; }
+    .side-mini .nav-item.active::before, .side-mini .tab.active::before { left: -10px; }
+    .side-mini .alert-dot { position: absolute; top: 6px; right: 10px; }
+    .side-mini .side-foot { padding: 10px 0 2px; }
+    .side-mini .side-foot .chip { font-size: 0; gap: 0; justify-content: center; padding: 8px 0; }
+    .side-mini .side-foot .btn, .side-mini .side-version { display: none; }
+  }
+
   /* Bas de la barre latérale : état de la connexion */
   .side-foot { margin-top: auto; padding: 12px 10px 2px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
   .side-foot .chip { width: 100%; }
@@ -198,6 +221,7 @@
     .side-label { display: none; }
     .nav-item.active::before, .tab.active::before { display: none; }
     .side-foot { display: none; }
+    .side-toggle { display: none; }
     .content { padding: 0 16px 40px; }
     .topbar { margin: 0 -16px 20px; padding: 12px 16px; position: static; }
   }

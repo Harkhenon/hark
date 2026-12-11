@@ -969,7 +969,7 @@ ${themeManager.slot("home.before-tabs", {}, "")}
   <span class="ico">🆕</span>
   <div class="update-body"><b id="update-title"></b><p id="update-help"></p>
     <div class="update-progress" id="update-progress" hidden><div id="update-bar"></div></div>
-    <details class="update-notes" id="update-notes" hidden><summary>Nouveautés</summary><pre id="update-notes-text"></pre></details>
+    <details class="update-notes" id="update-notes" hidden><summary>Nouveautés</summary><div id="update-notes-text"></div></details>
   </div>
   <div class="update-actions">
     <button type="button" class="btn primary small" id="update-install" hidden>⬇️ Mettre à jour</button>

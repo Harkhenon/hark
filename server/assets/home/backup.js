@@ -3,6 +3,46 @@
 
 // Section « Sauvegarde » de l'accueil : télécharger / restaurer les réglages, et avis de mise à jour.
 (() => {
+  // Nouveautés d'une version (partie du CHANGELOG.md, en Markdown simple) : titres « ## », puces « - », **gras** et
+  // `code`. Construit en éléments DOM, jamais en HTML : le texte vient de GitHub. Après « --- » : rappel de téléchargement, ignoré.
+  function renderNotes(md) {
+    const inline = (text) => {
+      const out = [];
+      for (const part of text.split(/(\*\*[^*]+\*\*|`[^`]+`)/)) {
+        if (!part) continue;
+        if (part.startsWith("**") && part.endsWith("**")) { const b = document.createElement("b"); b.textContent = part.slice(2, -2); out.push(b); }
+        else if (part.startsWith("`") && part.endsWith("`")) { const c = document.createElement("code"); c.textContent = part.slice(1, -1); out.push(c); }
+        else out.push(document.createTextNode(part));
+      }
+      return out;
+    };
+    const blocks = [];
+    let list = null;
+    let last = null; // paragraphe ou puce en cours : les lignes coupées s'y ajoutent
+    for (const raw of String(md).split(/\r?\n/)) {
+      const line = raw.trim();
+      if (line === "---") break;
+      if (!line) { last = null; list = null; continue; }
+      if (/^#{1,6}\s/.test(line)) {
+        const h = document.createElement("h4");
+        h.append(...inline(line.replace(/^#+\s*/, "")));
+        blocks.push(h); last = null; list = null;
+      } else if (/^[-*]\s/.test(line)) {
+        if (!list) { list = document.createElement("ul"); blocks.push(list); }
+        last = document.createElement("li");
+        last.append(...inline(line.replace(/^[-*]\s+/, "")));
+        list.append(last);
+      } else if (last) {
+        last.append(" ", ...inline(line));
+      } else {
+        last = document.createElement("p");
+        last.append(...inline(line));
+        blocks.push(last); list = null;
+      }
+    }
+    return blocks;
+  }
+
   const pane = document.getElementById("backup-pane");
   if (!pane) return;
   const $ = (id) => document.getElementById(id);
@@ -105,7 +145,10 @@
     if (u.latest && u.latest.url) $("update-link").href = u.latest.url;
     const notes = u.latest && u.latest.notes && !working ? u.latest.notes : "";
     $("update-notes").hidden = !notes;
-    $("update-notes-text").textContent = notes; // texte brut : jamais interprété comme du HTML
+    if ($("update-notes-text").dataset.src !== notes) {
+      $("update-notes-text").dataset.src = notes;
+      $("update-notes-text").replaceChildren(...renderNotes(notes));
+    }
 
     if (up.phase === "restart") waitForRestart(up.version);
   }
