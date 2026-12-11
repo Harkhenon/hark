@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.5.0 — en préparation
+## 0.5.0 — alertes Tipeee (11 décembre 2026)
 
 - **Nouveau plugin « Tipeee »** (à installer depuis l'accueil) : alertes animées pour les tips Tipeee, avec image,
   son, texte (`{name}`, `{amount}`, `{periode}`, `{message}` si public) et tip minimum ; mêmes réglages de style que
