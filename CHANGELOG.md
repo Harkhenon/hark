@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.4.0 — en préparation
+## 0.4.0 — stabilité et confort (11 décembre 2026)
 
 - **Plugins officiels installés depuis l'accueil mis à jour avec Hark!** (Objectifs, Raids, Sondages, File d'attente,
   Compteurs, Fin de live, Points de chaîne) : jusqu'ici, la mise à jour ne remplaçait que leur copie de référence et
