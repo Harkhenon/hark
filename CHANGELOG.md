@@ -16,6 +16,8 @@
 - **Chat** : emotes Twitch, 7TV, BTTV, FFZ et cheermotes en grande taille, nettes même agrandies.
 - **Menu principal réductible** : bouton « « » en haut du menu pour ne garder que les icônes (nom au survol) et
   laisser plus de place au reste ; le choix est retenu pour l'accueil et le panel.
+- **Connexion OBS** : le tuto « Activer le serveur WebSocket » ne se referme plus tout seul pendant la lecture
+  (il n’était remis ouvert ou fermé qu’à chaque relevé de l’état d’OBS, toutes les 4 s).
 - **Nouveautés dans Hark!** : la description de chaque version sur GitHub reprend sa partie du journal des versions,
   affichée mise en forme dans « Mise à jour » (Sauvegarde) avant d'installer.
 

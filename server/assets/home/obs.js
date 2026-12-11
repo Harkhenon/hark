@@ -53,9 +53,13 @@
     $("obs-enabled").checked = s.enabled;
     $("obs-port").value = s.port;
     $("obs-password").placeholder = s.hasPassword ? "•••••••• (enregistré, laisse vide pour le garder)" : "aucun";
-    // Les étapes d'installation sont mises en avant tant qu'OBS n'est pas joignable.
-    $("obs-steps").open = s.state !== "connected";
+    // Les étapes d'installation sont mises en avant tant qu'OBS n'est pas joignable : ouvertes ou fermées seulement
+    // à l'affichage et quand la connexion change, jamais à chaque relevé (sinon le tuto se referme pendant la lecture).
+    const connected = s.state === "connected";
+    if (lastConnected !== connected) { $("obs-steps").open = !connected; lastConnected = connected; }
   }
+
+  let lastConnected = null; // dernier état de connexion pour lequel le tuto a été ouvert ou fermé
 
   async function load() {
     try { render(await fetch("/api/obs", { cache: "no-store" }).then((r) => r.json())); } catch {}
