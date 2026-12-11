@@ -148,7 +148,7 @@ l'utilisateur le souhaite, lors d'une désinstallation. Selon l'installation, le
 | `main` | chaîne | non | chemin d'un fichier `.js` **à l'intérieur** du plugin. Sans `main`, le plugin n'a que des pages (pas de processus). |
 | `permissions` | objet | non | voir § 4. Tout ce qui n'est pas déclaré est refusé. |
 | `panel` | tableau | non | **6 onglets max** : `{ id (30 car.), label (30 car.), page }`. `page` est relatif à `public/`. |
-| `sources` | tableau | non | **12 max** : `{ label (40), description (160), icon, page, width, height }`. Listées dans l'onglet « 🎬 Sources OBS » de l'accueil avec leur adresse complète. Défauts : 800 × 600. |
+| `sources` | tableau | non | **12 max** : `{ label (40), description (160), icon, page, width, height }`. L'onglet « 🎬 Sources OBS » de l'accueil et le bouton « Ajouter dans OBS » des pages de réglages les créent dans OBS à cette taille (ou donnent le lien). Défauts : 800 × 600. |
 | `settings` | objet | non | réglages et **valeurs par défaut** (voir § 5). |
 | `sharedSettings` | tableau de clés de `settings` | non | réglages **communs à toutes les versions** d'affichage (voir « Versions d'affichage ») : ce que lit le code du plugin (commandes, objectifs, minuteurs…). Les autres réglages peuvent changer d'une version à l'autre. |
 
@@ -408,8 +408,9 @@ un simple F5 recharge tes modifications.
 
 ### Overlays (sources OBS)
 
-- Déclarés dans `sources` : l'utilisateur copie l'adresse depuis l'accueil (onglet « 🎬 Sources OBS »)
-  et crée une source « Navigateur » à la taille indiquée.
+- Déclarés dans `sources` : l'utilisateur les ajoute dans OBS depuis l'accueil (onglet « 🎬 Sources OBS ») ou
+  avec le bouton « Ajouter dans OBS » de la page de réglages. Hark! crée la source « Navigateur » à la taille
+  indiquée, ou réutilise celle qui affiche déjà la même page. Sans connexion OBS, il donne le lien à copier.
 - Fond transparent : ne mets pas de couleur de fond sur `html`/`body`.
 - Utilise `Hark.on("settings", …)` pour appliquer les réglages **en direct**, et `Hark.on("<événement>", …)`
   pour les données envoyées par `hark.broadcast`.

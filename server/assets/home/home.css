@@ -201,6 +201,20 @@
   .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--tag-bg); color: var(--tag-text); margin-left: 6px; vertical-align: middle; }
 
   /* --- Sources OBS --- */
+  .srcs-bar { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin: 0 0 12px; }
+  .srcs-bar .sub { color: var(--muted); font-size: 13.5px; }
+  .srcs { display: grid; gap: 10px; }
+  .src-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; display: grid; gap: 6px; }
+  .src-head { display: flex; align-items: center; gap: 10px; }
+  .src-head .sub { color: var(--muted); font-size: 12.5px; }
+  .src-icon { font-size: 20px; width: 36px; height: 36px; display: grid; place-items: center; border-radius: 10px; background: var(--card2); flex: none; }
+  .src-actions { margin-left: auto; display: flex; gap: 8px; }
+  .src-line { display: flex; align-items: center; gap: 10px; padding: 4px 0 4px 46px; font-size: 14px; }
+  .src-line i { width: 8px; height: 8px; border-radius: 50%; border: 2px solid var(--faint); flex: none; }
+  .src-line.on i { background: var(--ok); border-color: var(--ok); box-shadow: 0 0 6px var(--ok); }
+  .src-name { font-weight: 600; }
+  .src-where { color: var(--muted); flex: 1; min-width: 0; }
+  .src-line .btn { padding: 4px 10px; font-size: 12.5px; }
   .urls { display: grid; gap: 10px; }
   .url { display: flex; align-items: center; gap: 14px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; transition: border-color .15s; }
   .url:hover { border-color: var(--line-strong); }

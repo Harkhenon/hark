@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 0.2.3 — ajouter les widgets dans OBS en un clic (11 décembre 2026)
+
+- **« 🎬 Ajouter dans OBS »** dans la page de réglages de chaque plugin, à côté du menu « Version » : Hark! crée la
+  source « Navigateur » dans la scène choisie, à la bonne taille, avec un nom clair (« Hark! · Chat · Jeu »).
+  Plus de lien à copier ni de taille à recopier. Une source qui affiche déjà la même page (même avec une ancienne
+  adresse) est réutilisée : un seul navigateur dans OBS. Sans connexion à OBS, la même fenêtre donne le lien à copier.
+- **Onglet « Sources OBS » de l'accueil** : à la place des 27 liens, une carte par plugin avec ses versions et les
+  scènes d'OBS où elles sont (● dans Jeu, Discussion / ○ pas encore dans OBS), et un bouton « Ajouter ».
+  Les badges, objectifs et Chillhop ont « + Ajouter un widget » pour choisir lequel.
+- À l'activation d'un plugin, Hark! propose une fois de l'ajouter dans OBS (« Plus tard » pour passer).
+- L'ajout passe par la connexion OBS de Hark! et se fait toujours depuis une page du cœur : un plugin ne peut pas
+  créer de source lui-même, ni lire la liste des sources d'OBS.
+
 ## 0.2.2 — versions d'affichage des widgets (11 décembre 2026)
 
 - **Versions** : en haut de la page de réglages d'un plugin, le menu « Version » permet de créer des versions

@@ -71,7 +71,7 @@ Pour désactiver cette ouverture, sélectionne le script dans **Outils → Scrip
 
 - **Accueil** (http://localhost:3000) : un menu latéral et quatre sections. **Tableau de bord** : consommation de Hark! et
   activité du live en graphiques ronds (mis à jour toutes les 5 s), cartes des plugins (dernier follower…).
-  **🎬 Sources OBS** (adresses à copier), **🧩 Plugins** (installer, activer, désactiver, désinstaller, mémoire utilisée)
+  **🎬 Sources OBS** (ce que les plugins affichent dans OBS et dans quelles scènes, bouton « Ajouter »), **🧩 Plugins** (installer, activer, désactiver, désinstaller, mémoire utilisée)
   **Connexion OBS** (voir ci-dessous) et **Apparence** (mode clair / sombre, thèmes). Le menu mène aussi aux onglets de
   réglages des plugins.
   `http://localhost:3000/#plugins` ouvre directement la section Plugins (`#dashboard`, `#sources`, `#settings` aussi).
@@ -186,8 +186,8 @@ ce que cela implique (compte public, double authentification conseillée, respon
 | 💬 Chat | `http://localhost:3000/chat` | `plugins/chat/README.md` |
 | 🎉 Alertes | `http://localhost:3000/overlay/alerts` | `plugins/alertes/README.md` |
 | 🤖 Commandes | aucune (répond dans le chat) | `plugins/commandes/README.md` |
-| 🏷️ Badges Twitch | `http://localhost:3000/overlay/follower`, `/overlay/subscriber` (les autres badges : adresses sur l'accueil) | `plugins/badges-twitch/README.md` |
-| 🎧 Chillhop | aucune ancienne adresse (lecteur et titre en cours : adresses sur l'accueil) | `plugins/chillhop/README.md` |
+| 🏷️ Badges Twitch | `http://localhost:3000/overlay/follower`, `/overlay/subscriber` (les autres badges : « 🎬 Sources OBS » sur l'accueil) | `plugins/badges-twitch/README.md` |
+| 🎧 Chillhop | aucune ancienne adresse (lecteur et titre en cours : « 🎬 Sources OBS » sur l'accueil) | `plugins/chillhop/README.md` |
 | 🎯 Objectifs, 🏆 Points de chaîne, 🚀 Raids, 🔢 Compteurs, 🎬 Fin de live, 📊 Sondages, 🙋 File d'attente | fournis sans être installés : page Plugins → « Plugins officiels » | `plugins/<plugin>/README.md` |
 
 Les adresses complètes (ex. `http://chat.localhost:3000/plugins/chat/chat.html`) sont affichées sur l'accueil : chaque plugin a sa

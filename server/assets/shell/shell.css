@@ -139,6 +139,19 @@
   .warn a, .warning a { color: var(--warn-strong); font-weight: 700; }
   .empty { color: var(--muted); background: var(--card); border: 1px dashed var(--line); border-radius: var(--radius); padding: 18px; text-align: center; }
 
+  /* Fenêtre « Ajouter dans OBS » (assets/shell/sources.js), sur l'accueil et le panel. */
+  dialog.hark-add { background: var(--card); color: var(--text); border: 1px solid var(--line); border-radius: 16px; padding: 22px 24px; max-width: 480px; width: calc(100% - 40px); }
+  dialog.hark-add::backdrop { background: var(--backdrop); backdrop-filter: blur(3px); }
+  .hark-add h3 { margin: 0 0 14px; display: flex; gap: 10px; align-items: center; }
+  .hark-add-field { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px; margin: 10px 0; font-size: 14px; }
+  .hark-add-field[hidden] { display: none; }
+  .hark-add-field > span { color: var(--muted); }
+  .hark-add select { font: inherit; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--card2); color: var(--text); }
+  .hark-add-where, .hark-add-status, .hark-add-off { color: var(--muted); font-size: 13.5px; line-height: 1.5; margin: 8px 0 0; overflow-wrap: anywhere; }
+  .hark-add-status:empty, .hark-add-where:empty { display: none; }
+  .hark-add .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
+  .hark-add .btn:disabled { opacity: .55; cursor: default; transform: none; }
+
   /* Notifications (succès cachés, code Konami…) */
   .toasts { position: fixed; right: 20px; bottom: 20px; z-index: 100; display: grid; gap: 10px; pointer-events: none; }
   .toast {

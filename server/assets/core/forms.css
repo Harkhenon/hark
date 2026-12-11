@@ -115,6 +115,8 @@
     padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2);
   }
   .hark-versions-label { font-weight: 700; color: var(--accent-2); }
+  .hark-versions .hark-add-obs { margin-left: auto; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   .hark-versions select { width: auto; flex: 0 1 240px; min-width: 150px; }
   .hark-versions .btn { width: auto; flex: none; }
   .hark-versions input[type=text] { flex: 1; min-width: 160px; }
