@@ -16,6 +16,7 @@ function ask(question) {
 
 (async () => {
   const input = await ask("Adresse du widget Tipeee (https://fr.tipeee.com/widgets/…?api_key=…) : ");
+  if (process.stdout.isTTY) process.stdout.write("\x1b[1A\x1b[2K\r(adresse collée, effacée de l'écran)\n");
   let key = "";
   try { key = new URL(input).searchParams.get("api_key") || ""; } catch {}
   if (!/^[A-Za-z0-9_\-]{8,200}$/.test(key)) { console.log("✗ Pas de clé « api_key » dans cette adresse."); process.exit(1); }
@@ -41,7 +42,12 @@ function ask(question) {
       ws.onopen = () => log("ouvert");
       ws.onmessage = (m) => {
         const s = String(m.data);
-        log("reçu :", s.slice(0, 1500));
+        // Les événements sont longs (fiche complète du projet) : on retire « project » pour voir tout le reste.
+        let shown = s;
+        if (s.startsWith("42")) {
+          try { const p = JSON.parse(s.slice(2)); if (p?.[1]?.event?.project) p[1].event.project = "(retiré)"; shown = "42" + JSON.stringify(p); } catch {}
+        }
+        log("reçu :", shown.slice(0, 1500));
         if (s[0] === "0") {
           opened = true;
           if (eio === 4) ws.send("40");

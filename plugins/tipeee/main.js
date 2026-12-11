@@ -125,7 +125,7 @@ module.exports = {
       if (!TYPES.includes(type)) return;
       if (ev.private_tips) return; // tip privé : jamais à l'écran (comme les widgets de Tipeee)
       const id = ev.id ?? ev.ref;
-      if (id != null) {
+      if (id != null && !ev.simulation) { // (les « Relancer l'animation » peuvent réutiliser le même identifiant)
         if (seen.includes(id)) return;
         seen.push(id);
         if (seen.length > 200) seen.shift();
