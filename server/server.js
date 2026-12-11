@@ -15,6 +15,7 @@ const path = require("path");
 
 const os = require("os");
 const crypto = require("crypto");
+const { sanitizeSettings } = require("./core/settings");
 const { createPluginManager, RENAMED_PLUGINS, EVENT_TYPES } = require("./core/plugins");
 const { createThemeManager } = require("./core/themes");
 const { migrate } = require("./core/migrate");
@@ -139,33 +140,6 @@ process.on("unhandledRejection", (err) => log("Erreur non gérée :", (err && (e
 // ---------------------------------------------------------------------------
 // Réglages des plugins et événements en direct des pages du cœur
 // ---------------------------------------------------------------------------
-
-// Ne garde que les clés connues, converties dans le type de la valeur par défaut.
-function sanitizeSettings(input, defaults) {
-  const out = {};
-  for (const [key, def] of Object.entries(defaults)) {
-    const val = input && typeof input === "object" ? input[key] : undefined;
-    // Listes (réglages de plugins) : gardées telles quelles si elles restent raisonnables.
-    if (Array.isArray(def)) out[key] = Array.isArray(val) && JSON.stringify(val).length <= 200000 ? JSON.parse(JSON.stringify(val)) : def;
-    else if (def && typeof def === "object") out[key] = sanitizeSettings(val, def);
-    else if (val === undefined || val === null) out[key] = def;
-    else if (typeof def === "number") out[key] = Number.isFinite(Number(val)) ? Number(val) : def;
-    else if (typeof def === "boolean") out[key] = val === true || val === "true";
-    else out[key] = String(val).slice(0, 20000);
-  }
-  // Toute couleur peut passer en dégradé (formulaires : gradient: true) : <clé>Mode, <clé>2 et <clé>Angle,
-  // gardés seulement s'ils ont été réglés et s'ils ne sont pas déjà des réglages du plugin.
-  if (input && typeof input === "object") {
-    for (const [key, def] of Object.entries(defaults)) {
-      if (typeof def !== "string" || !/^#[0-9a-f]{6}$/i.test(def)) continue;
-      const mode = input[key + "Mode"], second = input[key + "2"], angle = Number(input[key + "Angle"]);
-      if (!(key + "Mode" in defaults) && (mode === "solid" || mode === "gradient")) out[key + "Mode"] = mode;
-      if (!(key + "2" in defaults) && /^#[0-9a-f]{6}$/i.test(String(second))) out[key + "2"] = String(second);
-      if (!(key + "Angle" in defaults) && input[key + "Angle"] !== undefined && Number.isFinite(angle)) out[key + "Angle"] = Math.min(360, Math.max(0, angle));
-    }
-  }
-  return out;
-}
 
 // Pages du cœur ouvertes (panel) prévenues en direct (liste des plugins).
 const eventClients = new Set();

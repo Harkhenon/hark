@@ -1,0 +1,127 @@
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Tests des versions d'affichage des plugins (server/core/plugins.js) : création, identifiant fixe au renommage,
+// nettoyage des différences (réglages inconnus et communs écartés), fusion ?v=, ordre des événements en direct.
+// Avec un petit plugin sans code dans un dossier temporaire : pas besoin de Deno.
+//   node tools/test-versions.js
+
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { EventEmitter } = require("events");
+const { createPluginManager } = require("../server/core/plugins");
+const { sanitizeSettings } = require("../server/core/settings");
+
+let passed = 0;
+let failed = 0;
+function check(name, ok, detail = "") {
+  if (ok) passed++;
+  else failed++;
+  console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? " — " + detail : ""}`);
+}
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hark-versions-"));
+const rootDir = path.join(tmp, "app");
+const dataDir = path.join(tmp, "data");
+const pluginDir = path.join(rootDir, "plugins", "test-versions");
+fs.mkdirSync(path.join(pluginDir, "public"), { recursive: true });
+fs.mkdirSync(dataDir, { recursive: true });
+fs.writeFileSync(path.join(pluginDir, "public", "page.html"), "<!DOCTYPE html>");
+fs.writeFileSync(path.join(pluginDir, "plugin.json"), JSON.stringify({
+  id: "test-versions",
+  name: "Test versions",
+  sources: [{ label: "Page", page: "page.html", width: 400, height: 200 }],
+  sharedSettings: ["command", "inconnu"],
+  settings: { command: "!go", size: 40, color: "#ffffff", title: "Titre", show: true },
+}));
+
+const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
+const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2));
+const pm = createPluginManager({ rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: () => {}, readJson, writeJson, sanitizeSettings, onPluginsChanged: () => {} });
+pm.scan();
+
+// Requête simulée vers /plugins/test-versions/<rest>.
+async function call(method, rest, body) {
+  const url = new URL(`http://test-versions.localhost:3000/plugins/test-versions/${rest}`);
+  const req = new EventEmitter();
+  req.method = method;
+  req.headers = { "content-type": body === undefined ? "" : "application/json" };
+  const out = { status: 200, body: "" };
+  const res = new EventEmitter();
+  res.writeHead = (status) => { out.status = status; };
+  res.write = (chunk) => { out.body += chunk; };
+  res.end = () => {};
+  const helpers = {
+    send: (r, status, type, text) => { out.status = status; out.body = text; },
+    sendJson: (r, value) => { out.body = value; },
+    readBody: async () => JSON.stringify(body),
+  };
+  await pm.handleHttp(req, res, url, helpers);
+  return { ...out, req, res };
+}
+const act = (body) => call("POST", "versions", body);
+
+(async () => {
+  const p = pm.get("test-versions");
+  check("plugin actif", p && p.status === "active", p && p.status);
+  check("réglages communs du manifeste (clés connues seulement)", JSON.stringify(p.manifest.shared) === '["command"]', JSON.stringify(p.manifest.shared));
+
+  let r = await act({ action: "create", name: "Début de live" });
+  check("identifiant tiré du nom (accents retirés)", r.body.version?.id === "debut-de-live", JSON.stringify(r.body));
+
+  r = await act({ action: "save", id: "debut-de-live", overrides: { size: "22", command: "!autre", inconnu: 1, colorMode: "gradient", color2: "#ff0000", show: false } });
+  const o = r.body.version?.overrides || {};
+  check("différences gardées et converties", o.size === 22 && o.show === false && o.colorMode === "gradient" && o.color2 === "#ff0000", JSON.stringify(o));
+  check("réglage commun et réglage inconnu écartés", !("command" in o) && !("inconnu" in o), JSON.stringify(o));
+
+  r = await call("GET", "settings?v=debut-de-live");
+  check("GET /settings?v= : Principale + différences", r.body.version === "debut-de-live" && r.body.settings.size === 22 && r.body.settings.title === "Titre" && r.body.settings.command === "!go", JSON.stringify(r.body));
+  r = await call("GET", "settings?v=inconnue");
+  check("version inconnue : la Principale", r.body.version === null && r.body.settings.size === 40, JSON.stringify(r.body));
+
+  r = await act({ action: "rename", id: "debut-de-live", name: "Intro" });
+  check("renommer garde l'identifiant (le lien ne change pas)", r.body.version?.id === "debut-de-live" && r.body.version?.name === "Intro", JSON.stringify(r.body));
+
+  r = await act({ action: "create", name: "Début de live", from: "debut-de-live" });
+  check("identifiant déjà pris : suffixe", r.body.version?.id === "debut-de-live-2", r.body.version?.id);
+  check("créer depuis une version copie ses différences", r.body.version?.overrides?.size === 22, JSON.stringify(r.body.version));
+
+  r = await act({ action: "create", name: "   " });
+  check("nom vide refusé", r.status === 400, String(r.status));
+  r = await act({ action: "delete", id: "nope" });
+  check("version inconnue refusée", r.status === 400, String(r.status));
+
+  const saved = readJson(path.join(dataDir, "plugins", "test-versions", "versions.json"), null);
+  check("enregistré dans versions.json", Array.isArray(saved) && saved.length === 2, JSON.stringify(saved));
+
+  // Événements en direct : les versions arrivent avant les réglages.
+  r = await call("GET", "events");
+  const first = r.body.indexOf("event: versions"), second = r.body.indexOf("event: settings");
+  check("flux en direct : versions puis réglages", first >= 0 && second > first, r.body.slice(0, 120));
+  r.req.emit("close");
+
+  r = await act({ action: "delete", id: "debut-de-live-2" });
+  check("supprimer", r.body.versions?.length === 1, JSON.stringify(r.body.versions));
+
+  // Rechargement depuis le disque (redémarrage de Hark!) : versions relues et nettoyées.
+  fs.writeFileSync(path.join(dataDir, "plugins", "test-versions", "versions.json"), JSON.stringify([
+    { id: "intro", name: "Intro", overrides: { size: 30, command: "!x" } },
+    { id: "intro", name: "Doublon" },
+    { id: "principale", name: "Interdit" },
+    { id: "../x", name: "Mauvais identifiant" },
+  ]));
+  const pm2 = createPluginManager({ rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: () => {}, readJson, writeJson, sanitizeSettings, onPluginsChanged: () => {} });
+  pm2.scan();
+  const v2 = pm2.get("test-versions").versions;
+  check("relu au démarrage : doublons, « principale » et identifiants invalides écartés", v2.length === 1 && v2[0].id === "intro" && v2[0].overrides.size === 30 && !("command" in v2[0].overrides), JSON.stringify(v2));
+
+  pm.stopAll();
+  pm2.stopAll();
+  fs.rmSync(tmp, { recursive: true, force: true });
+  console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
+  process.exit(failed ? 1 : 0);
+})().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

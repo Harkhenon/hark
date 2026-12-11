@@ -20,6 +20,9 @@
 // Options d'un groupe : legend, fields, footer: (api) => élément ajouté en bas du groupe,
 // collapsible (menu déroulant), open (ouvert par défaut quand il est repliable).
 // Option de mount : collapsible: true rend tous les groupes repliables (un groupe peut mettre collapsible: false).
+// Versions d'affichage : au-dessus du formulaire, menu « Version » (Principale + versions du plugin). Une version
+// garde seulement les réglages qui diffèrent de la Principale ; les réglages « sharedSettings » du manifeste
+// sont grisés (communs à toutes les versions). versions: false les retire (formulaire sans overlay).
 // Pour une page construite à la main : HarkForms.group(titre, enfants, { open }) crée le même menu déroulant.
 (() => {
   const FONTS = [
@@ -94,6 +97,31 @@
     }
     ensureDatalist("hark-fonts", FONTS);
 
+    // --- Versions d'affichage ---------------------------------------------------------------
+    let base = settings; // réglages de la Principale
+    let current = null; // version affichée (null : Principale)
+    let vinfo = null; // { versions, shared, sources }
+    if (opts.versions !== false && !opts.settings && !opts.save && window.Hark?.versions) {
+      try {
+        vinfo = await window.Hark.versions();
+        if (!vinfo.sources.length) vinfo = null; // pas d'overlay : pas de versions
+      } catch { vinfo = null; }
+    }
+    const VKEY = "hark-version:" + location.pathname;
+    const ownerOf = (k) => (defaults && Object.prototype.hasOwnProperty.call(defaults, k) ? k : k.replace(/(Mode|2|Angle)$/, ""));
+    const isShared = (k) => !!vinfo && vinfo.shared.includes(ownerOf(k));
+    const same = (k, a, b) => JSON.stringify(a) === JSON.stringify(b) || (b === undefined && /Mode$/.test(k) && a === "solid");
+    const versionOf = (id) => vinfo?.versions.find((v) => v.id === id) || null;
+    // Ce qui diffère de la Principale (sans les réglages communs).
+    function overrides() {
+      const out = {};
+      for (const k of new Set([...Object.keys(settings), ...Object.keys(base)])) {
+        if (isShared(k) || settings[k] === undefined || same(k, settings[k], base[k])) continue;
+        out[k] = settings[k];
+      }
+      return out;
+    }
+
     const setStatus = (text, cls = "") => {
       if (!statusEl) return;
       statusEl.textContent = text;
@@ -115,7 +143,16 @@
     let saveTimer = null;
     async function save() {
       clearTimeout(saveTimer);
+      saveTimer = null;
       try {
+        if (current) {
+          const v = versionOf(current);
+          const r = await window.Hark.versionAction({ action: "save", id: current, overrides: overrides() });
+          if (v && r.version) v.overrides = r.version.overrides;
+          markOverrides();
+          setStatus(`✓ Enregistré dans la version « ${v ? v.name : current} »`, "ok");
+          return;
+        }
         await saveFn(settings);
         setStatus("✓ Enregistré et appliqué dans OBS", "ok");
       } catch (err) {
@@ -214,6 +251,28 @@
       if (f.label) row.append(el("label", { for: id, text: f.label }));
       row.append(wrapper);
       if (f.help) row.append(el("div", { class: "help", text: f.help }));
+      if (current) {
+        // Réglage et ses réglages liés (dégradé) : pastille s'ils diffèrent de la Principale.
+        const keys = [f.key, ...(f.gradient ? (typeof f.gradient === "object" ? Object.values(f.gradient) : [f.key + "Mode", f.key + "2", f.key + "Angle"]) : [])];
+        row.dataset.keys = JSON.stringify(keys);
+        if (isShared(f.key)) {
+          row.classList.add("shared");
+          for (const c of row.querySelectorAll("input, select, textarea, button")) c.disabled = true;
+          row.append(el("div", { class: "help", text: "Commun à toutes les versions : se règle dans la Principale." }));
+        } else {
+          const back = el("button", { type: "button", class: "version-back", title: "Reprendre le réglage de la Principale", text: "↺ Principale" });
+          back.addEventListener("click", () => {
+            for (const k of keys) {
+              if (base[k] === undefined) delete settings[k];
+              else settings[k] = structuredClone(base[k]);
+            }
+            build();
+            pushPreviews();
+            save();
+          });
+          row.append(back);
+        }
+      }
       return row;
     }
 
@@ -313,8 +372,16 @@
       }
       if (collapsibles > 1) form.prepend(groupTools(form));
       if (defaults && opts.reset !== false) {
-        const reset = el("button", { type: "button", class: "reset", text: "Réinitialiser cette page" });
+        const reset = el("button", { type: "button", class: "reset", text: current ? "Reprendre la Principale partout" : "Réinitialiser cette page" });
         reset.addEventListener("click", () => {
+          if (current) {
+            if (!confirm("Reprendre tous les réglages de la Principale dans cette version ?")) return;
+            settings = structuredClone(base);
+            api.settings = settings;
+            build();
+            pushPreviews();
+            return save();
+          }
           if (!confirm("Remettre tous les réglages de cette page aux valeurs par défaut ?")) return;
           settings = structuredClone(defaults);
           api.settings = settings;
@@ -325,17 +392,142 @@
         form.append(reset);
       }
       updateVisibility();
+      markOverrides();
+    }
+
+    function markOverrides() {
+      for (const row of form.querySelectorAll(".row[data-keys]")) {
+        const keys = JSON.parse(row.dataset.keys);
+        row.classList.toggle("overridden", !row.classList.contains("shared") && keys.some((k) => !same(k, settings[k], base[k])));
+      }
+    }
+
+    // Barre des versions, au-dessus du formulaire.
+    const SUGGESTED = ["Jeu", "Discussion", "Pause", "Début de live", "Fin de live"];
+    const bar = vinfo ? el("div", { class: "hark-versions" }) : null;
+    const linkOf = (s, vid) => (vid ? s.url + (s.url.includes("?") ? "&" : "?") + "v=" + vid : s.url);
+    let menuOpen = false;
+
+    async function selectVersion(vid) {
+      if (saveTimer) await save(); // modification en attente : dans la version où elle a été faite
+      try {
+        const [r, info] = await Promise.all([window.Hark.settings(), window.Hark.versions()]);
+        vinfo = info;
+        base = r.settings;
+        const v = versionOf(vid);
+        current = v ? v.id : null;
+        settings = current ? { ...structuredClone(base), ...structuredClone(v.overrides) } : base;
+      } catch (err) {
+        return setStatus("Erreur : " + err.message, "err");
+      }
+      try { current ? localStorage.setItem(VKEY, current) : localStorage.removeItem(VKEY); } catch {}
+      api.settings = settings;
+      menuOpen = false;
+      renderBar();
+      build();
+      pushPreviews();
+      statusIdle();
+    }
+    const statusIdle = () => setStatus(current ? `Version « ${versionOf(current).name} » : les réglages marqués ● diffèrent de la Principale, les autres la suivent.` : "Les modifications sont enregistrées automatiquement");
+
+    // Saisie d'un nom dans la barre (nouvelle version, renommer).
+    function askName(label, value, onOk) {
+      const input = el("input", { type: "text", maxlength: "40", list: "hark-version-names", placeholder: "Nom (ex : Jeu, Pause…)" });
+      input.value = value;
+      const ok = el("button", { type: "button", class: "btn", text: label });
+      const cancel = el("button", { type: "button", class: "btn", text: "Annuler" });
+      const done = async () => {
+        const name = input.value.trim();
+        if (!name) return input.focus();
+        ok.disabled = true;
+        try { await onOk(name); } catch (err) { ok.disabled = false; setStatus("Erreur : " + err.message, "err"); }
+      };
+      ok.addEventListener("click", done);
+      cancel.addEventListener("click", renderBar);
+      input.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); done(); } if (e.key === "Escape") renderBar(); });
+      bar.replaceChildren(el("span", { class: "hark-versions-label", text: "Version" }), input, ok, cancel);
+      input.focus();
+      input.select();
+    }
+
+    function renderBar() {
+      if (!bar) return;
+      // Adresses affichées par la page (<code class="obs-url" data-page="…">) : celles de la version choisie.
+      for (const c of document.querySelectorAll(".obs-url[data-page]")) {
+        c.textContent = linkOf({ url: location.origin + window.Hark.base + "/" + c.dataset.page }, current);
+      }
+      ensureDatalist("hark-version-names", SUGGESTED.filter((n) => !vinfo.versions.some((v) => v.name === n)));
+      const select = el("select", { title: "Version affichée et réglée ici" }, [
+        el("option", { value: "", text: "Principale" }),
+        ...vinfo.versions.map((v) => el("option", { value: v.id, text: v.name })),
+      ]);
+      select.value = current || "";
+      select.addEventListener("change", () => selectVersion(select.value));
+
+      const add = el("button", { type: "button", class: "btn", title: "Nouvelle version, à partir de celle affichée", text: "+ Nouvelle" });
+      add.addEventListener("click", () => askName("Créer", "", async (name) => {
+        const body = current ? { action: "create", name, from: current } : { action: "create", name };
+        const r = await window.Hark.versionAction(body);
+        await selectVersion(r.version.id);
+      }));
+
+      const more = el("button", { type: "button", class: "btn", title: "Liens, renommer, supprimer", text: "⋯" });
+      more.addEventListener("click", () => { menuOpen = !menuOpen; renderBar(); });
+
+      const children = [el("span", { class: "hark-versions-label", text: "Version" }), select, add, more];
+      if (menuOpen) {
+        const menu = el("div", { class: "hark-vmenu" });
+        for (const s of vinfo.sources) {
+          const url = linkOf(s, current);
+          const copy = el("button", { type: "button", class: "btn", title: url, text: "🔗 Copier le lien" + (vinfo.sources.length > 1 ? " · " + s.label : "") });
+          copy.addEventListener("click", async () => {
+            try { await navigator.clipboard.writeText(url); setStatus("✓ Lien copié : " + url, "ok"); }
+            catch { setStatus("Lien : " + url); }
+          });
+          menu.append(copy);
+        }
+        if (current) {
+          const v = versionOf(current);
+          const rename = el("button", { type: "button", class: "btn", text: "✏️ Renommer" });
+          rename.addEventListener("click", () => askName("Renommer", v.name, async (name) => {
+            await window.Hark.versionAction({ action: "rename", id: v.id, name });
+            await selectVersion(v.id);
+          }));
+          const del = el("button", { type: "button", class: "btn danger", text: "🗑️ Supprimer" });
+          del.addEventListener("click", async () => {
+            if (!confirm(`Supprimer la version « ${v.name} » ?\n\nLes sources OBS qui l'utilisent afficheront la Principale.`)) return;
+            try {
+              await window.Hark.versionAction({ action: "delete", id: v.id });
+              await selectVersion("");
+            } catch (err) { setStatus("Erreur : " + err.message, "err"); }
+          });
+          menu.append(rename, del);
+        }
+        children.push(menu);
+      }
+      bar.replaceChildren(...children);
     }
 
     form.addEventListener("submit", (e) => e.preventDefault());
     const api = { settings, setStatus, save, rebuild: build, pushPreviews, el };
+    if (bar) {
+      form.before(bar);
+      let saved = null;
+      try { saved = localStorage.getItem(VKEY); } catch {}
+      if (saved && versionOf(saved)) {
+        current = saved;
+        settings = { ...structuredClone(base), ...structuredClone(versionOf(saved).overrides) };
+        api.settings = settings;
+      }
+      renderBar();
+    }
     build();
     loadMediaList();
     // Les aperçus reçoivent les réglages dès qu'ils sont chargés.
     const frames = typeof opts.previews === "function" ? opts.previews() : opts.previews || [];
     for (const f of frames) f.addEventListener("load", pushPreviews);
     pushPreviews();
-    setStatus("Les modifications sont enregistrées automatiquement");
+    statusIdle();
     return api;
   }
 

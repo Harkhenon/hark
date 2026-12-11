@@ -21,6 +21,7 @@
     { "label": "Chillhop · Lecteur (son)", "icon": "🎧", "description": "Joue la musique. Coche « Contrôler l'audio via OBS »", "page": "player.html", "width": 400, "height": 80 },
     { "label": "Chillhop · Titre en cours", "icon": "🎵", "description": "Pochette, titre et artiste du morceau en cours", "page": "now-playing.html", "width": 640, "height": 160 }
   ],
+  "sharedSettings": ["station", "playing", "volume", "fadeSeconds", "textFormat", "chatEnabled", "chatCommand", "chatReply", "chatPausedReply", "chatCooldown"],
   "settings": {
     "station": 12355,
     "playing": true,

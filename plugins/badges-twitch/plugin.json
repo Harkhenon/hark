@@ -30,6 +30,7 @@
     { "label": "Badge · Texte libre", "icon": "📝", "description": "Ton propre texte", "page": "text.html", "width": 600, "height": 150 },
     { "label": "Badge · Réseaux sociaux", "icon": "🌐", "description": "Tes réseaux, un par un ou tous ensemble", "page": "socials.html", "width": 600, "height": 140 }
   ],
+  "sharedSettings": ["countdownMode", "countdownTarget", "countdownMinutes"],
   "settings": {
     "style": "carte",
     "accentColor": "#9147ff",

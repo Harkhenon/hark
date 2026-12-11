@@ -36,6 +36,8 @@ jobs:
             || { echo "package.json ne correspond pas au tag ${GITHUB_REF_NAME}"; exit 1; }
       - name: Tester la mise à jour (signature, refus, retour arrière)
         run: node tools/test-updater.js
+      - name: Tester les versions d'affichage des plugins
+        run: node tools/test-versions.js
       - name: Fabriquer toutes les archives
         run: node tools/build.js
       - uses: actions/upload-artifact@v7

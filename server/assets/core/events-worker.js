@@ -10,6 +10,7 @@ const ports = new Set();
 const listening = new Set();
 let source = null;
 let lastSettings = null; // les réglages sont renvoyés à chaque page qui arrive
+let lastVersions = null; // de même pour les versions d'affichage (avant les réglages)
 
 function send(event, data, only) {
   for (const port of only ? [only] : ports) port.postMessage({ event, data });
@@ -18,6 +19,10 @@ function send(event, data, only) {
 function listen(event, port) {
   if (event === "settings") {
     if (lastSettings !== null) send("settings", lastSettings, port);
+    return;
+  }
+  if (event === "versions") {
+    if (lastVersions !== null) send("versions", lastVersions, port);
     return;
   }
   if (listening.has(event)) return;
@@ -30,6 +35,10 @@ function open() {
   source = new EventSource(base + "/events");
   source.onmessage = () => {};
   source.onopen = () => send("hark:ready", null); // la page sait que le relais fonctionne
+  source.addEventListener("versions", (e) => {
+    lastVersions = e.data;
+    send("versions", e.data);
+  });
   source.addEventListener("settings", (e) => {
     lastSettings = e.data;
     send("settings", e.data);

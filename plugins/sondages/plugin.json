@@ -18,6 +18,7 @@
   "sources": [
     { "label": "Sondage", "icon": "📊", "description": "Question, choix et résultats en direct (invisible sans sondage)", "page": "poll.html", "width": 700, "height": 500 }
   ],
+  "sharedSettings": ["voteCommand", "pollCommand", "announce", "announceResults", "showAfter"],
   "settings": {
     "voteCommand": "!vote",
     "pollCommand": "!sondage",
