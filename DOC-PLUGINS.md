@@ -473,6 +473,8 @@ Détecte tout seul l'id du plugin d'après l'adresse (`/plugins/<id>/…`).
 | `Hark.api("route", données)` | `Promise<json\|texte>` | `POST` JSON vers `/plugins/<id>/api/route` |
 | `Hark.media.list()` | `Promise<string[]>` | adresses des médias du plugin (`/plugins/<id>/media/<fichier>`) |
 | `Hark.media.upload(fichier)` | `Promise<{ url, name }>` | envoie un `File` (input type=file) dans `media/` |
+| `Hark.fill(réglages, clé, nom)` | | couleur de texte unie ou en dégradé (champ `color` avec `gradient: true`), voir ci-dessous |
+| `Hark.paint(réglages, clé, nom, opacité)` | | couleur de fond unie ou en dégradé : `--nom` (1re couleur) et `--nom-bg`, voir ci-dessous |
 
 Les promesses échouent avec le texte de l'erreur du serveur si le code HTTP n'est pas 2xx.
 Le flux SSE se reconnecte tout seul (3 s). Toutes les pages ouvertes d'un même plugin **partagent une seule connexion**
@@ -542,7 +544,7 @@ Champs (`fields[]`) :
 | `textarea` | chaîne | `placeholder` |
 | `number` | nombre | `min`, `max`, `step` |
 | `range` | nombre | `min`, `max`, `step` (curseur + champ numérique) |
-| `color` | `#rrggbb` | (sélecteur + champ texte) |
+| `color` | `#rrggbb` | (sélecteur + champ texte) ; `gradient: true` : choix Uni / Dégradé ; `gradient: { mode, second, angle }` : idem, sous ces clés (à déclarer dans le manifeste) |
 | `checkbox` | booléen | |
 | `select` | chaîne | `options: [[valeur, texte], …]` |
 | `font` | chaîne | liste de polices suggérées |
@@ -550,6 +552,30 @@ Champs (`fields[]`) :
 | `info` | — | `help` : texte d'aide seul |
 
 Options communes : `key` (clé du réglage), `label`, `help`, `wide` (pleine largeur), `showIf: (réglages) => booléen`.
+
+**Texte en dégradé.** Un champ `color` avec `gradient: true` propose « Uni » ou « Dégradé » sur une ligne ; en dégradé,
+un aperçu cliquable ouvre une petite fenêtre pour la deuxième couleur et la direction. Il enregistre `<clé>Mode` (`"solid"` ou `"gradient"`), `<clé>2` et `<clé>Angle` : inutile de les
+déclarer dans le manifeste, Hark! les accepte pour toute couleur. Dans l'overlay, `Hark.fill(réglages, "textColor", "text")`
+pose `--text` (1re couleur), et pendant un dégradé `--text-ink`, `--text-fill`, `--text-shadow`, `--text-drop` et la
+classe `fill-text` sur `<html>`. Le CSS du texte :
+
+```css
+.titre {
+  color: var(--text-ink, var(--text));
+  background-image: var(--text-fill, none);
+  -webkit-background-clip: text; background-clip: text;
+  text-shadow: var(--text-shadow);          /* non défini : ombre héritée */
+  filter: var(--text-drop, none);          /* une ombre de texte se verrait par-dessus le dégradé */
+}
+.fill-text .titre { width: fit-content; } /* bloc : le dégradé suit la longueur du texte */
+```
+
+**Fond en dégradé.** Pour un fond, une barre ou une pastille, `Hark.paint(réglages, "cardColor", "card", opacité)` pose
+`--card` (1re couleur avec l'opacité, pour les contours et les halos) et `--card-bg` (le dégradé, ou la couleur), plus la
+classe `grad-card` sur `<html>` pendant un dégradé. CSS : `background: var(--card-bg, var(--card));`.
+
+Pour le texte, posez-le sur l'élément qui contient le texte, pas sur la page : le fond d'une carte cacherait le dégradé. Pendant un
+dégradé, les emoji de la page sont placés dans un `<span class="hark-emoji">` pour garder leurs couleurs.
 
 Enregistrement automatique 350 ms après la dernière modification. `mount` renvoie
 `{ settings, setStatus(texte, "ok"|"err"), save(), rebuild(), pushPreviews(), el }`.

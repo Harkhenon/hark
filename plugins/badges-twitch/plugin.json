@@ -33,7 +33,10 @@
   "settings": {
     "style": "carte",
     "accentColor": "#9147ff",
+    "cardMode": "solid",
     "cardColor": "#14141c",
+    "cardColor2": "#9147ff",
+    "cardAngle": 135,
     "cardOpacity": 88,
     "radius": 16,
     "showIcon": true,

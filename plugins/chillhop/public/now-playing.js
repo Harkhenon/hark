@@ -45,15 +45,16 @@
     const [r, g, b] = hexToRgb(S.cardColor);
     const [ar, ag, ab] = hexToRgb(S.accentColor);
     root.setProperty("--font", `"${S.fontFamily}", "Segoe UI", Roboto, Arial, sans-serif`);
-    root.setProperty("--accent", S.accentColor);
+    Hark.paint(S, "accentColor", "accent"); // --accent (contours, halos) et --accent-bg (barres)
     root.setProperty("--accent-soft", `rgba(${ar}, ${ag}, ${ab}, 0.26)`);
-    root.setProperty("--card", `rgba(${r}, ${g}, ${b}, ${Math.min(100, Math.max(0, Number(S.cardOpacity))) / 100})`);
+    Hark.paint(S, "cardColor", "card", S.cardOpacity); // fond uni ou en dégradé (--card-bg)
     root.setProperty("--radius", px(S.radius, 16));
-    root.setProperty("--label-color", S.labelColor);
+    // Couleurs de texte unies ou en dégradé (Hark.fill).
+    Hark.fill(S, "labelColor", "label-color");
     root.setProperty("--label-size", px(S.labelSize, 13));
-    root.setProperty("--title-color", S.titleColor);
+    Hark.fill(S, "titleColor", "title-color");
     root.setProperty("--title-size", px(S.titleSize, 26));
-    root.setProperty("--artist-color", S.artistColor);
+    Hark.fill(S, "artistColor", "artist-color");
     root.setProperty("--artist-size", px(S.artistSize, 17));
     root.setProperty("--justify", { center: "center", right: "flex-end" }[S.align] || "flex-start");
 

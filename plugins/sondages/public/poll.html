@@ -10,18 +10,25 @@
   html, body { margin: 0; background: transparent; overflow: hidden; }
   body { font-family: var(--font, "Segoe UI"), system-ui, sans-serif; color: var(--text, #fff); padding: 10px; font-size: var(--size, 26px); }
   .preview-bg { background: repeating-conic-gradient(#1b1b24 0% 25%, #23232e 0% 50%) 50% / 24px 24px; }
-  .poll { background: var(--card, rgba(15,15,20,.88)); border-radius: 18px; padding: .8em 1em; border-top: 4px solid var(--accent, #9147ff);
+  .poll { background: var(--card-bg, var(--card, rgba(15,15,20,.88))); border-radius: 18px; padding: .8em 1em; border-top: 4px solid var(--accent, #9147ff);
     opacity: 0; transform: translateY(20px); transition: opacity .4s, transform .4s; }
   .poll.on { opacity: 1; transform: none; }
   .q { font-weight: 800; font-size: 1.1em; margin-bottom: .2em; }
   .meta { font-size: .6em; opacity: .7; margin-bottom: .6em; }
   .opt { position: relative; margin: .35em 0; border-radius: 10px; overflow: hidden; background: rgba(255,255,255,.07); }
-  .bar { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent, #9147ff); opacity: .55; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+  .bar { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent-bg, var(--accent, #9147ff)); opacity: .55; transition: width .6s cubic-bezier(.2,.8,.2,1); }
   .row { position: relative; display: flex; justify-content: space-between; gap: 1em; padding: .3em .6em; font-weight: 700; }
   .row .n { opacity: .65; margin-right: .4em; }
   .row .pct { font-variant-numeric: tabular-nums; }
-  .opt.win .bar { background: var(--winner, #00c27a); opacity: .8; }
+  .opt.win .bar { background: var(--winner-bg, var(--winner, #00c27a)); opacity: .8; }
   .opt.win .row::after { content: " 🏆"; }
+  /* Couleur du texte unie ou en dégradé (Hark.fill), posée sur chaque texte (le fond de la carte cacherait un
+     dégradé posé sur la page). En dégradé, la question et l'info prennent la largeur de leur texte. */
+  .q, .meta, .row .label, .row .pct {
+    -webkit-background-clip: text; background-clip: text;
+    color: var(--text-ink, var(--text, #fff)); background-image: var(--text-fill, none);
+  }
+  .fill-text .q, .fill-text .meta { width: fit-content; }
 </style>
 <style id="custom-css"></style>
 </head>
@@ -43,9 +50,11 @@
     const hex = String(S.cardColor || "#0f0f14").replace("#", "");
     const rgb = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") : "15,15,20";
     r.setProperty("--card", `rgba(${rgb},${(Number(S.cardOpacity) || 0) / 100})`);
-    r.setProperty("--accent", S.accentColor || "#9147ff");
-    r.setProperty("--winner", S.winnerColor || "#00c27a");
-    r.setProperty("--text", S.textColor || "#fff");
+    // Fond, barres et gagnant unis ou en dégradé (--card-bg, --accent-bg, --winner-bg).
+    Hark.paint({ ...S, cardColor: S.cardColor || "#0f0f14" }, "cardColor", "card", Number(S.cardOpacity) || 0);
+    Hark.paint({ ...S, accentColor: S.accentColor || "#9147ff" }, "accentColor", "accent");
+    Hark.paint({ ...S, winnerColor: S.winnerColor || "#00c27a" }, "winnerColor", "winner");
+    Hark.fill({ ...S, textColor: S.textColor || "#ffffff" }, "textColor", "text"); // uni ou dégradé
     r.setProperty("--size", (Number(S.textSize) || 26) + "px");
     r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
     document.getElementById("custom-css").textContent = S.customCss || "";

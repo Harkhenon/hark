@@ -208,8 +208,8 @@ son propre contenu (déjà sûr). Chaque bloc ne peut être placé qu'une fois.
 | `panel.brand` | logo en haut du menu latéral du panel | `{{brand}}` | — |
 | `panel.footer` | pied de page du panel | `{{credits}}` `{{theme}}` | `{{credits}}` |
 
-« Toujours présent » : si le gabarit oublie ce bloc, Hark! l'ajoute à la fin. Les boutons « Ouvrir le panel » / « Connecter
-Twitch » et les crédits de Hark! ne peuvent donc pas disparaître. `{{theme}}` affiche « thème X par Y (licence) ».
+« Toujours présent » : si le gabarit oublie ce bloc, Hark! l'ajoute à la fin. La version installée, le bouton
+« Mettre à jour », « Connecter Twitch » et les crédits de Hark! ne peuvent donc pas disparaître. `{{theme}}` affiche « thème X par Y (licence) ».
 
 Exemple (`templates/hero.html`) :
 

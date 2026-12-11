@@ -131,8 +131,9 @@ function deck(api) {
 
       { legend: "🎵 Titre en cours · style", fields: [
         { key: "style", label: "Style", type: "select", options: [["carte", "Carte (barre de couleur)"], ["neon", "Néon"], ["pilule", "Pilule"], ["vinyle", "Vinyle (pochette qui tourne)"], ["minimal", "Minimal (sans fond)"]] },
-        { key: "accentColor", label: "Couleur d'accent", type: "color" },
-        { key: "cardColor", label: "Couleur du fond", type: "color", showIf: (s) => s.style !== "minimal" },
+        { key: "accentColor", label: "Couleur d'accent", type: "color", gradient: true,
+          help: "En dégradé : barre de côté, progression et égaliseur ; contours et halos gardent la 1re couleur" },
+        { key: "cardColor", label: "Couleur du fond", type: "color", gradient: true, showIf: (s) => s.style !== "minimal" },
         { key: "cardOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100, showIf: (s) => s.style !== "minimal" },
         { key: "radius", label: "Arrondi des coins (px)", type: "range", min: 0, max: 40, showIf: (s) => s.style !== "pilule" && s.style !== "minimal" },
         { key: "glow", label: "Halo lumineux", type: "checkbox" },
@@ -156,11 +157,11 @@ function deck(api) {
         { key: "hideWhenPaused", label: "Masquer quand la musique est en pause", type: "checkbox" },
       ]},
       { legend: "Textes et police", fields: [
-        { key: "labelColor", label: "Couleur du titre au-dessus", type: "color" },
+        { key: "labelColor", label: "Couleur du titre au-dessus", type: "color", gradient: true },
         { key: "labelSize", label: "Taille du titre au-dessus (px)", type: "range", min: 8, max: 40 },
-        { key: "titleColor", label: "Couleur du morceau", type: "color" },
+        { key: "titleColor", label: "Couleur du morceau", type: "color", gradient: true },
         { key: "titleSize", label: "Taille du morceau (px)", type: "range", min: 12, max: 80 },
-        { key: "artistColor", label: "Couleur de l'artiste", type: "color" },
+        { key: "artistColor", label: "Couleur de l'artiste", type: "color", gradient: true },
         { key: "artistSize", label: "Taille de l'artiste (px)", type: "range", min: 8, max: 60 },
         { key: "fontFamily", label: "Police", type: "font" },
         { key: "googleFont", label: "Charger depuis Google Fonts", type: "checkbox" },

@@ -41,7 +41,7 @@ body {
   min-width: 0;
   padding: 12px 22px 12px 12px;
   border-radius: var(--radius);
-  background: var(--card);
+  background: var(--card-bg, var(--card));
   color: var(--title-color);
   transition: opacity 0.5s ease, transform 0.5s ease;
 }
@@ -104,14 +104,14 @@ body {
 
 .np-progress { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
 .np-bar { position: relative; flex: 1 1 auto; min-width: 80px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
-.np-bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent); border-radius: inherit; transition: width 1s linear; }
+.np-bar i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent-bg, var(--accent)); border-radius: inherit; transition: width 1s linear; }
 .np-time { flex: none; color: var(--artist-color); font-size: calc(var(--artist-size) * 0.72); font-variant-numeric: tabular-nums; }
 .np-time:empty { display: none; }
 .no-progress .np-progress { display: none; }
 
 /* Égaliseur animé (arrêté en pause). */
 .np-eq { display: inline-flex; align-items: flex-end; gap: 2px; height: calc(var(--label-size) * 0.95); }
-.np-eq b { width: 3px; height: 100%; background: var(--accent); border-radius: 1px; transform-origin: bottom; animation: eq 1s ease-in-out infinite; }
+.np-eq b { width: 3px; height: 100%; background: var(--accent-bg, var(--accent)); border-radius: 1px; transform-origin: bottom; animation: eq 1s ease-in-out infinite; }
 .np-eq b:nth-child(2) { animation-delay: -0.35s; animation-duration: 0.8s; }
 .np-eq b:nth-child(3) { animation-delay: -0.6s; animation-duration: 1.15s; }
 .np-eq b:nth-child(4) { animation-delay: -0.15s; animation-duration: 0.9s; }
@@ -137,7 +137,7 @@ body {
   left: 0; top: 14px; bottom: 14px;
   width: 4px;
   border-radius: 0 4px 4px 0;
-  background: var(--accent);
+  background: var(--accent-bg, var(--accent));
 }
 .style-carte .np { padding-left: 16px; }
 .style-carte.align-right .np::before { left: auto; right: 0; border-radius: 4px 0 0 4px; }
@@ -173,3 +173,14 @@ body {
 
 /* Aperçu du panel : damier pour voir la transparence. */
 .preview-bg { background: repeating-conic-gradient(#1b1b24 0% 25%, #23232e 0% 50%) 50% / 24px 24px; }
+
+/* Couleurs en dégradé (Hark.fill). Pendant un dégradé (classe fill-…), l'ombre du texte devient une ombre portée. */
+.np-label > span, .np-title > span, .np-artist > span, .np-credit > span, .np-time { -webkit-background-clip: text; background-clip: text; }
+.np-label > span { color: var(--label-color-ink, var(--label-color)); background-image: var(--label-color-fill, none); }
+.np-title > span { color: var(--title-color-ink, var(--title-color)); background-image: var(--title-color-fill, none); }
+.np-artist > span, .np-credit > span, .np-time { color: var(--artist-color-ink, var(--artist-color)); background-image: var(--artist-color-fill, none); }
+.fill-label-color .np-label > span, .fill-title-color .np-title > span,
+.fill-artist-color .np-artist > span, .fill-artist-color .np-credit > span, .fill-artist-color .np-time { text-shadow: none !important; }
+.fill-label-color .style-minimal .np-label > span, .fill-title-color .style-minimal .np-title > span,
+.fill-artist-color .style-minimal .np-artist > span, .fill-artist-color .style-minimal .np-credit > span { filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8)); }
+.fill-title-color .style-neon .np-title > span { filter: drop-shadow(0 0 8px var(--accent-soft)); }

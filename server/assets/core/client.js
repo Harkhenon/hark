@@ -69,9 +69,106 @@
     connectDirect();
   }
 
+  // Couleur de texte unie ou en dégradé (réglage color avec gradient: true). Pose sur el (la page par défaut) :
+  // --nom (1re couleur, toujours), et en dégradé --nom-ink: transparent, --nom-fill (le dégradé),
+  // --nom-shadow: none et --nom-drop (ombre qui remplace text-shadow, invisible sous un dégradé).
+  // CSS du texte : color: var(--nom-ink, var(--nom)); background-image: var(--nom-fill, none);
+  //   -webkit-background-clip: text; background-clip: text;  (+ text-shadow: var(--nom-shadow); filter: var(--nom-drop, none))
+  // L'élément reçoit aussi la classe fill-<nom> pendant un dégradé, pour les ombres propres à un style.
+  const HEX = /^#[0-9a-f]{6}$/i;
+
+  // Dans un texte en dégradé, les emoji deviendraient des silhouettes : dès qu'un dégradé est utilisé,
+  // chaque emoji de la page est placé dans un <span class="hark-emoji"> qui garde ses vraies couleurs.
+  const EMOJI = /(?:\p{Extended_Pictographic}|\p{Regional_Indicator})(?:\uFE0F|\u20E3|[\u{1F3FB}-\u{1F3FF}]|\p{Regional_Indicator}|\u200D\p{Extended_Pictographic})*/gu;
+  let emojiWatch = null;
+  function wrapEmoji(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      const p = node.parentElement;
+      if (!p || p.closest(".hark-emoji, script, style, textarea, input")) return;
+      if (node.data.search(EMOJI) < 0) return; // search() ne dépend pas de lastIndex (test() avec /g, si)
+      const frag = document.createDocumentFragment();
+      let at = 0;
+      for (const m of node.data.matchAll(EMOJI)) {
+        if (m.index > at) frag.append(node.data.slice(at, m.index));
+        const span = document.createElement("span");
+        span.className = "hark-emoji";
+        span.textContent = m[0];
+        frag.append(span);
+        at = m.index + m[0].length;
+      }
+      if (!at) return; // rien à envelopper : ne pas remplacer le texte (sinon l'observateur repasserait sans fin)
+      if (at < node.data.length) frag.append(node.data.slice(at));
+      node.replaceWith(frag);
+    } else if (node.nodeType === Node.ELEMENT_NODE && !node.matches(".hark-emoji, script, style, textarea")) {
+      [...node.childNodes].forEach(wrapEmoji);
+    }
+  }
+  function watchEmoji() {
+    if (emojiWatch || !document.body) return;
+    const style = document.createElement("style");
+    style.textContent = ".hark-emoji { color: #fff !important; -webkit-text-fill-color: currentColor !important; background: none !important; text-shadow: none !important; filter: none !important; }";
+    document.head.append(style);
+    wrapEmoji(document.body);
+    emojiWatch = new MutationObserver((list) => {
+      for (const m of list) {
+        if (m.type === "characterData") wrapEmoji(m.target);
+        else m.addedNodes.forEach(wrapEmoji);
+      }
+    });
+    emojiWatch.observe(document.body, { childList: true, subtree: true, characterData: true });
+  }
+
+  function fill(settings, key, name, el = document.documentElement) {
+    const s = settings || {};
+    const st = el.style;
+    const first = String(s[key] ?? "");
+    st.setProperty("--" + name, first);
+    if (s[key + "Mode"] === "gradient" && HEX.test(first)) {
+      const second = HEX.test(String(s[key + "2"])) ? s[key + "2"] : first;
+      const angle = Number.isFinite(Number(s[key + "Angle"])) ? Math.round(Number(s[key + "Angle"])) % 361 : 90;
+      st.setProperty("--" + name + "-ink", "transparent");
+      st.setProperty("--" + name + "-fill", `linear-gradient(${angle}deg, ${first}, ${second})`);
+      st.setProperty("--" + name + "-shadow", "none");
+      st.setProperty("--" + name + "-drop", "drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8))");
+      el.classList.add("fill-" + name);
+      if (document.body) watchEmoji();
+      else addEventListener("DOMContentLoaded", watchEmoji, { once: true });
+    } else {
+      for (const p of ["-ink", "-fill", "-shadow", "-drop"]) st.removeProperty("--" + name + p);
+      el.classList.remove("fill-" + name);
+    }
+  }
+
+  // Couleur de fond (ou d'accent) unie ou en dégradé, avec une opacité en % (100 par défaut). Pose sur el :
+  // --nom (1re couleur, pour les contours, ombres et halos), --nom-bg (dégradé, ou la couleur) pour les fonds,
+  // et la classe grad-<nom> pendant un dégradé. CSS : background: var(--nom-bg, var(--nom));
+  function rgba(hex, opacity) {
+    const n = parseInt(hex.slice(1), 16);
+    return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${Math.min(100, Math.max(0, Number(opacity))) / 100})`;
+  }
+  function paint(settings, key, name, opacity = 100, el = document.documentElement) {
+    const s = settings || {};
+    const first = String(s[key] ?? "");
+    const st = el.style;
+    const op = Number.isFinite(Number(opacity)) ? Number(opacity) : 100;
+    const c1 = HEX.test(first) ? rgba(first, op) : first;
+    st.setProperty("--" + name, c1);
+    const gradient = s[key + "Mode"] === "gradient" && HEX.test(first);
+    if (gradient) {
+      const second = HEX.test(String(s[key + "2"])) ? s[key + "2"] : first;
+      const angle = Number.isFinite(Number(s[key + "Angle"])) ? Math.round(Number(s[key + "Angle"])) % 361 : 90;
+      st.setProperty("--" + name + "-bg", `linear-gradient(${angle}deg, ${c1}, ${rgba(second, op)})`);
+    } else {
+      st.setProperty("--" + name + "-bg", c1);
+    }
+    el.classList.toggle("grad-" + name, gradient);
+  }
+
   window.Hark = Object.freeze({
     id,
     base,
+    fill,
+    paint,
     settings: () => fetch(base + "/settings", { cache: "no-store" }).then(check),
     saveSettings: (partial) =>
       fetch(base + "/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(partial) }).then(check),

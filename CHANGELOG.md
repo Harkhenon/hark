@@ -1,5 +1,24 @@
 # Journal des versions
 
+## 0.2.1 — dégradés et tableau de bord (11 décembre 2026)
+
+- **Tableau de bord** : l'en-tête affiche la version installée et, quand une nouvelle version sort, un bouton
+  « Mettre à jour » (le bouton « Ouvrir le panel », devenu inutile, disparaît).
+- **Menu de gauche** : les pages des plugins affichent désormais tous les liens « Pilotage » (Connexion OBS, Bot du chat,
+  Tester les overlays, Sauvegarde manquaient), avec le nombre de sources et de plugins.
+- **Fond en dégradé** : le chat (bulles), les alertes (boîte) et les badges Twitch (cartes) peuvent avoir un fond en
+  dégradé de deux couleurs, avec la direction au choix, en plus de la couleur unie.
+- **Textes en dégradé** : chaque couleur de texte des overlays (chat, alertes, badges Twitch, Chillhop, compteurs,
+  objectifs, file d'attente, générique de fin, raids, sondages, points de chaîne) peut passer de « Uni » à « Dégradé ».
+  Les emoji gardent leurs couleurs ; l'ombre du texte devient une ombre portée. Points de chaîne : nouvelle couleur
+  pour les textes affichés. Pour les créateurs de plugins : `gradient: true` sur un champ couleur et `Hark.fill()`
+  dans l'overlay (voir DOC-PLUGINS.md).
+- **Dégradés partout** : toutes les couleurs des overlays peuvent passer en dégradé : fonds (cartes, boîtes,
+  compteurs, générique, fond de la barre d'objectif), accents (barres, pastilles, barre de côté, égaliseur), badges et
+  fond du pseudo du chat, messages mis en avant et premiers messages, barres et gagnant des sondages. Les contours et
+  les halos gardent la 1re couleur. Le réglage tient sur une ligne ; un clic sur l'aperçu du dégradé ouvre une petite
+  fenêtre (2e couleur, direction). La colonne des réglages des plugins est plus large.
+
 ## 0.2.0 — mise à jour en un clic (10 décembre 2026)
 
 - **Mise à jour en un clic** : bouton « Mettre à jour » dans la section Sauvegarde de l'accueil. Hark! télécharge la

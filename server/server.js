@@ -153,6 +153,17 @@ function sanitizeSettings(input, defaults) {
     else if (typeof def === "boolean") out[key] = val === true || val === "true";
     else out[key] = String(val).slice(0, 20000);
   }
+  // Toute couleur peut passer en dégradé (formulaires : gradient: true) : <clé>Mode, <clé>2 et <clé>Angle,
+  // gardés seulement s'ils ont été réglés et s'ils ne sont pas déjà des réglages du plugin.
+  if (input && typeof input === "object") {
+    for (const [key, def] of Object.entries(defaults)) {
+      if (typeof def !== "string" || !/^#[0-9a-f]{6}$/i.test(def)) continue;
+      const mode = input[key + "Mode"], second = input[key + "2"], angle = Number(input[key + "Angle"]);
+      if (!(key + "Mode" in defaults) && (mode === "solid" || mode === "gradient")) out[key + "Mode"] = mode;
+      if (!(key + "2" in defaults) && /^#[0-9a-f]{6}$/i.test(String(second))) out[key + "2"] = String(second);
+      if (!(key + "Angle" in defaults) && input[key + "Angle"] !== undefined && Number.isFinite(angle)) out[key + "Angle"] = Math.min(360, Math.max(0, angle));
+    }
+  }
   return out;
 }
 
@@ -773,7 +784,11 @@ function homePage(nonce) {
     greeting: `<p class="hello">${connected ? `GG <b>${escapeHtml(broadcaster.login)}</b>, tout est prêt.` : "Bienvenue sur <b>Hark!</b>"}</p>`,
     tagline: `<p class="tagline">Les outils de stream${connected ? ` de <b>${escapeHtml(broadcaster.login)}</b>` : ""}, à la carte grâce aux plugins.</p>`,
     chips: `<div class="chips">${chip(connected, connected ? "Twitch : " + escapeHtml(broadcaster.login) : "Twitch non connecté")}${chip(eventSubStatus === "connecté", "Temps réel : " + escapeHtml(eventSubStatus))}</div>`,
-    actions: `<div class="actions"><a class="btn primary" href="/panel">⚙️ Ouvrir le panel</a><a class="btn" href="/auth">🔑 ${connected ? "Reconnecter" : "Connecter"} Twitch</a></div>`,
+    // Version installée et mise à jour (rempli en direct par assets/home/backup.js).
+    actions: `<div class="actions"><div class="hero-update" id="hero-update"><span class="chip" id="hero-version"><i></i>Hark! v${escapeHtml(APP_VERSION)}</span>`
+      + `<button type="button" class="btn primary" id="hero-update-btn" hidden>⬇️ Mettre à jour</button>`
+      + `<a class="btn" id="hero-update-more" href="#backup" hidden>Détails</a></div>`
+      + `<a class="btn" href="/auth">🔑 ${connected ? "Reconnecter" : "Connecter"} Twitch</a></div>`,
   };
   const footerParts = {
     credits: 'Hark! par Harkhenon · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> · gratuit, même pour vos lives monétisés',
@@ -782,8 +797,6 @@ function homePage(nonce) {
   };
 
   const version = readJson(path.join(ROOT_DIR, "package.json"), {}).version || "?";
-  const navItem = (tab, icon, label, extra = "") =>
-    `<a class="nav-item" href="#${tab}" data-tab="${tab}"><span class="nav-ico">${ICONS[icon]}</span><span class="nav-text">${label}</span>${extra}</a>`;
 
   return `<!DOCTYPE html><html lang="fr" data-appearance="${escapeHtml(JSON.stringify(look))}"><head><meta charset="UTF-8">
 <script src="/core/appearance.js"></script>
@@ -798,14 +811,7 @@ function homePage(nonce) {
   <div class="side-brand">${heroParts.logo}</div>
   <nav class="side-nav" aria-label="Menu principal">
     <div class="side-label">Pilotage</div>
-    ${navItem("dashboard", "dashboard", "Tableau de bord")}
-    ${navItem("sources", "sources", "Sources OBS", `<span class="count">${sources.length}</span>`)}
-    ${navItem("plugins", "plugins", "Plugins", `<span class="alert-dot" id="plugins-alert" hidden></span><span class="count" id="plugins-count">${pluginList.length}</span>`)}
-    ${navItem("obs", "obs", "Connexion OBS", '<span class="alert-dot" id="obs-alert" hidden></span>')}
-    ${navItem("bot", "bot", "Bot du chat", '<span class="alert-dot" id="bot-alert" hidden></span>')}
-    ${navItem("test", "test", "Tester les overlays")}
-    ${navItem("backup", "backup", "Sauvegarde", '<span class="alert-dot" id="update-alert" hidden></span>')}
-    ${navItem("settings", "appearance", "Apparence")}
+    ${pilotageNav(true)}
     <div class="side-label">Réglages</div>
     <div id="side-plugin-tabs"></div>
     <a class="nav-item" href="/panel#server"><span class="nav-ico">${ICONS.server}</span><span class="nav-text">Serveur</span></a>
@@ -1636,6 +1642,25 @@ function serveTheme(req, res, url) {
   return reply(f.type, f.data);
 }
 
+// Liens « Pilotage » du menu de gauche, les mêmes sur l'accueil et sur le panel (sur le panel, ils mènent à l'accueil).
+function pilotageNav(home) {
+  const list = pluginManager.list();
+  const sources = list.filter((p) => p.status === "active").reduce((n, p) => n + p.sources.length, 0);
+  const item = (tab, icon, label, extra = "") => `<a class="nav-item" href="${home ? "" : "/"}#${tab}"${home ? ` data-tab="${tab}"` : ""}>`
+    + `<span class="nav-ico">${ICONS[icon]}</span><span class="nav-text">${label}</span>${extra}</a>`;
+  const dot = (id) => (home ? `<span class="alert-dot" id="${id}" hidden></span>` : "");
+  return [
+    item("dashboard", "dashboard", "Tableau de bord"),
+    item("sources", "sources", "Sources OBS", `<span class="count">${sources}</span>`),
+    item("plugins", "plugins", "Plugins", dot("plugins-alert") + `<span class="count"${home ? ' id="plugins-count"' : ""}>${list.length}</span>`),
+    item("obs", "obs", "Connexion OBS", dot("obs-alert")),
+    item("bot", "bot", "Bot du chat", dot("bot-alert")),
+    item("test", "test", "Tester les overlays"),
+    item("backup", "backup", "Sauvegarde", dot("update-alert")),
+    item("settings", "appearance", "Apparence"),
+  ].join("\n    ");
+}
+
 // Panel : page statique du cœur, complétée par les réglages d'apparence et les emplacements du thème.
 function panelPage() {
   const credits = 'Hark! par Harkhenon · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> · gratuit, même pour vos lives monétisés';
@@ -1649,8 +1674,9 @@ function panelPage() {
     port: String(PORT),
     ...Object.fromEntries(Object.entries(ICONS).map(([k, v]) => ["icon:" + k, v])),
     "slot:panel.footer": themeManager.slot("panel.footer", { credits, theme: themeCredit() }, '<p class="credits">{{credits}}{{theme}}</p>'),
+    "nav:pilotage": pilotageNav(false),
   };
-  return fs.readFileSync(PANEL_FILE, "utf8").replace(/\{\{(appearance|stamp|version|port|icon:\w+|slot:[\w.-]+)\}\}/g, (m, key) => fills[key] ?? "");
+  return fs.readFileSync(PANEL_FILE, "utf8").replace(/\{\{(appearance|stamp|version|port|nav:pilotage|icon:\w+|slot:[\w.-]+)\}\}/g, (m, key) => fills[key] ?? "");
 }
 
 // Actions sur les plugins depuis l'accueil (POST JSON, page du cœur uniquement).

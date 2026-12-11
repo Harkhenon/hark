@@ -7,7 +7,8 @@
 <title>Générique de fin</title>
 <!-- Réglages : onglet « Fin de live » du panel. ?preview=1 : données d'exemple. -->
 <style>
-  html, body { margin: 0; height: 100%; overflow: hidden; background: var(--bg, transparent); }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  html { background: var(--bg-bg, var(--bg, transparent)); }
   body { font-family: var(--font, "Segoe UI"), system-ui, sans-serif; color: var(--text, #fff); text-align: center; }
   .roll { position: absolute; left: 0; right: 0; top: 100%; padding: 0 5vw; will-change: transform; }
   .roll.go { animation: roll var(--duration, 30s) linear forwards; }
@@ -23,6 +24,16 @@
   .stats b { display: block; font-size: 1.5em; color: var(--heading, #bf94ff); }
   .end { height: 30vh; }
   .roll * { text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+  /* Couleurs unies ou en dégradé (Hark.fill), posées sur chaque texte. En dégradé, chaque ligne prend la largeur
+     de son texte (le dégradé va d'un bout à l'autre du texte) et l'ombre devient une ombre portée. */
+  h1, .sub, .names span, .stats > div, h2, .stats b { -webkit-background-clip: text; background-clip: text; }
+  h1, .sub, .names span, .stats > div { color: var(--text-ink, var(--text, #fff)); background-image: var(--text-fill, none); }
+  h2, .stats b { color: var(--heading-ink, var(--heading, #bf94ff)); background-image: var(--heading-fill, none); }
+  .fill-text h1, .fill-text .sub, .fill-text .names span { width: fit-content; margin-left: auto; margin-right: auto; }
+  .fill-heading h2 { width: fit-content; margin-left: auto; margin-right: auto; }
+  .fill-text h1, .fill-text .sub, .fill-text .names span, .fill-text .stats > div { text-shadow: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+  .fill-heading h2, .fill-heading .stats b { text-shadow: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+  .fill-text .names small, .fill-text .stats > div > * { text-shadow: none; }
 </style>
 <style id="custom-css"></style>
 </head>
@@ -56,8 +67,11 @@
     const hex = String(S.bgColor || "#000000").replace("#", "");
     const rgb = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") : "0,0,0";
     r.setProperty("--bg", PREVIEW && !(Number(S.bgOpacity) > 0) ? "#14141a" : `rgba(${rgb},${(Number(S.bgOpacity) || 0) / 100})`);
-    r.setProperty("--heading", S.headingColor || "#bf94ff");
-    r.setProperty("--text", S.textColor || "#fff");
+    // Fond uni ou en dégradé (l'aperçu garde un fond sombre quand l'opacité est à 0).
+    if (PREVIEW && !(Number(S.bgOpacity) > 0)) r.removeProperty("--bg-bg");
+    else Hark.paint({ ...S, bgColor: S.bgColor || "#000000" }, "bgColor", "bg", Number(S.bgOpacity) || 0);
+    Hark.fill({ ...S, headingColor: S.headingColor || "#bf94ff" }, "headingColor", "heading"); // uni ou dégradé
+    Hark.fill({ ...S, textColor: S.textColor || "#ffffff" }, "textColor", "text");
     r.setProperty("--title", (Number(S.titleSize) || 72) + "px");
     r.setProperty("--size", (Number(S.textSize) || 34) + "px");
     r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);

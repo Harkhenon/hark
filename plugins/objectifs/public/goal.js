@@ -16,12 +16,16 @@
   function applySettings(s) {
     S = s || {};
     const root = document.documentElement.style;
+    Hark.paint({ ...S, trackColor: S.trackColor || "#0f0f14" }, "trackColor", "track", Number(S.trackOpacity) || 0); // fond uni ou en dégradé
     const hex = String(S.trackColor || "#0f0f14").replace("#", "");
     const rgb = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") : "15,15,20";
     root.setProperty("--track", `rgba(${rgb},${(Number(S.trackOpacity) || 0) / 100})`);
     root.setProperty("--bar", S.barColor || "#9147ff");
     root.setProperty("--bar2", S.barColor2 || S.barColor || "#bf94ff");
-    root.setProperty("--text", S.textColor || "#fff");
+    // Barre : dégradé (réglage par défaut) ou couleur unie.
+    const angle = Number.isFinite(Number(S.barAngle)) ? Math.round(Number(S.barAngle)) : 90;
+    root.setProperty("--bar-bg", S.barMode === "solid" ? "var(--bar)" : `linear-gradient(${angle}deg, var(--bar), var(--bar2))`);
+    Hark.fill({ ...S, textColor: S.textColor || "#ffffff" }, "textColor", "text"); // uni ou dégradé
     root.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
     root.setProperty("--size", (Number(S.textSize) || 22) + "px");
     root.setProperty("--height", (Number(S.height) || 44) + "px");
