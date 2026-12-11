@@ -33,6 +33,14 @@
   // pour une page ouverte seule (source OBS) : pas pour les pages de réglages ni leurs aperçus (dans un cadre).
   const SETTINGS_PAGE = !!document.querySelector('link[href*="/core/forms.css"]');
   const FOLLOW = !VERSION && !SETTINGS_PAGE && window.top === window;
+  // Aperçu d'une page de réglages (?preview=1 ou ?demo=1, dans un cadre) : ce qui dépasse du cadre se fait défiler.
+  // Jamais dans OBS (pas de cadre, pas de paramètre d'aperçu).
+  const PREVIEW_PARAMS = new URLSearchParams(location.search);
+  if (window.top !== window && (PREVIEW_PARAMS.get("preview") === "1" || PREVIEW_PARAMS.get("demo") === "1")) {
+    const scroll = document.createElement("style");
+    scroll.textContent = "html, body { overflow: auto !important; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.35) transparent; }";
+    document.head.append(scroll);
+  }
   let lastBase = null;
   let lastVersions = null; // { versions: { id: différences }, auto }
   const chosen = () => VERSION || (FOLLOW && lastVersions?.auto) || "";

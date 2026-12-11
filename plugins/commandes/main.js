@@ -235,7 +235,7 @@ module.exports = {
           name: e.chatter_user_name, login: e.chatter_user_login, userId: e.chatter_user_id, args: parts.slice(1),
           dryRun: !!e._test, // un test ne fait pas avancer {count}
         });
-        // Message de test (accueil → Tester les overlays) : l'action OBS est faite, la réponse n'est pas envoyée.
+        // Message de test (bouton « 🧪 Tester » des réglages) : l'action OBS est faite, la réponse n'est pas envoyée.
         if (e._test) { hark.log(`Test de ${cmd.name} : réponse non envoyée : ${message || "(aucune)"}`); return; }
         if (message) await hark.chat.send(message, cmd.reply ? e.message_id : null);
         hark.log(`Commande ${cmd.name} (${e.chatter_user_login})`);

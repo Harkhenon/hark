@@ -243,7 +243,7 @@ HarkForms.mount({
     ]},
     { legend: "🎮 Infos du stream", fields: [
       ...labelIcon("stream", "Vide = pas de titre (le titre du live est déjà la valeur)"),
-      { key: "streamBoxArt", label: "Jaquette du jeu à la place de l'icône", type: "checkbox" },
+      { key: "streamBoxArt", label: "Afficher la jaquette du jeu", type: "checkbox", help: "Même quand les icônes sont désactivées." },
     ]},
     { legend: "🕐 Horloge", fields: [
       ...labelIcon("clock"),

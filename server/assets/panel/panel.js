@@ -48,7 +48,7 @@ function renderPluginTabs(list) {
     .flatMap((p) => p.panel.map((t) => ({ key: "plugin:" + p.id + ":" + t.id, icon: p.icon, label: t.label, name: p.name, url: t.url })));
   sep.hidden = !tabs.length;
   for (const t of tabs) {
-    const b = el("button", { class: "tab plugin", "data-tab": t.key, "data-url": t.url, "data-title": t.label, "data-sub": "Réglages du plugin " + t.name },
+    const b = el("button", { class: "tab plugin", "data-tab": t.key, "data-url": t.url, "data-title": t.label, "data-name": t.name, "data-icon": t.icon, "data-sub": "Réglages du plugin " + t.name },
       [el("span", { class: "nav-ico", text: t.icon }), el("span", { class: "nav-text", text: t.label })]);
     nav.insertBefore(b, sep);
   }

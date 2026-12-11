@@ -1,5 +1,20 @@
 # Journal des versions
 
+## 0.4.0 — en préparation
+
+- **Plugins officiels installés depuis l'accueil mis à jour avec Hark!** (Objectifs, Raids, Sondages, File d'attente,
+  Compteurs, Fin de live, Points de chaîne) : jusqu'ici, la mise à jour ne remplaçait que leur copie de référence et
+  la copie installée restait à sa version d'origine (d'où, par exemple, les dégradés absents de leurs réglages). Au
+  lancement, une copie non modifiée suit maintenant la nouvelle version ; une copie modifiée à la main est gardée.
+  Les installations d'avant ce suivi sont mises à jour une fois, l'ancienne copie étant gardée dans
+  `plugins-anciens` (dossier des données).
+- **Tester un plugin depuis ses réglages** : bouton « 🧪 Tester » à côté de « Ajouter dans OBS », avec seulement les
+  événements utiles à ce plugin, envoyés à lui seul. La section « Tester les overlays » du Pilotage est retirée.
+- **Badges Twitch** : « Afficher la jaquette du jeu » marche aussi quand les icônes sont désactivées.
+- **Réglages des plugins** : formulaire plus large sur les grands écrans (620 à 900 px), la barre de version tient
+  sur une ligne ; les aperçus se font défiler quand leur contenu dépasse du cadre.
+- **Chat** : emotes Twitch, 7TV, BTTV, FFZ et cheermotes en grande taille, nettes même agrandies.
+
 ## 0.3.1 — À propos et soutien (11 décembre 2026)
 
 - **Bouton « Soutenez mon travail »** avec le logo Tipeee, discret, à côté de l'heure (accueil et panel).

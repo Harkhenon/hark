@@ -317,7 +317,7 @@ module.exports = {
     // --- Événements Twitch ---------------------------------------------------------------
 
     hark.on("connected", pollAll);
-    // Événements de test (accueil → Tester les overlays) : affichage temporaire, rien n'est enregistré.
+    // Événements de test (bouton « 🧪 Tester » des réglages) : affichage temporaire, rien n'est enregistré.
     const testDate = () => new Date().toISOString();
     hark.on("twitch:channel.follow", (e) => {
       if (e._test) return setTest("follower", { name: e.user_name, date: testDate(), test: true });

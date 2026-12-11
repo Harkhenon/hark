@@ -19,7 +19,7 @@ Issue liée : <!-- ex. « Corrige #12 » ou « Voir #12 » (« Corrige » ferme 
 
 ## Comment je l'ai testé
 
-<!-- Système, étapes suivies, événements de test utilisés (« Tester les overlays »)… -->
+<!-- Système, étapes suivies, événements de test utilisés (bouton « 🧪 Tester »)… -->
 
 ## Captures d'écran
 

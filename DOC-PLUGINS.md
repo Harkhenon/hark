@@ -383,7 +383,7 @@ Particularités :
   le plugin) **ne sont pas** renvoyés aux plugins : pas de boucle infinie possible. Les messages tapés à la
   main par le streamer, eux, arrivent normalement.
 - Pas d'événement tant que le compte Twitch n'est pas connecté.
-- **Événements de test** : l'accueil (« Tester les overlays ») envoie aux plugins de faux événements de la même forme, avec
+- **Événements de test** : le bouton « 🧪 Tester » des réglages (panel) envoie au plugin de faux événements de la même forme, avec
   **`_test: true`**. Pour eux, un plugin doit montrer ce qu'il montrerait (overlay, compteur, action OBS locale…) mais
   **ne jamais agir hors de Hark!** : pas de `hark.chat.send`, pas d'appel Helix qui modifie quelque chose. Un faux
   événement Twitch (follow, sub, bits…) ne doit rien enregistrer pour de bon (il ne devient pas « dernier follower »).

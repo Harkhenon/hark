@@ -8,5 +8,5 @@ Accueille les raids reçus (à partir d'un nombre de viewers choisi). Réglages 
 - **Carte du raideur** à l'écran (avatar, pseudo, nombre de viewers, dernier jeu) :
   `http://raids.localhost:3000/plugins/raids/card.html` (900 × 300).
 
-Un raid de test (accueil → Tester les overlays) n'affiche que la carte : rien dans le chat ni sur Twitch.
+Un raid de test (bouton « 🧪 Tester » des réglages) n'affiche que la carte : rien dans le chat ni sur Twitch.
 CSS personnalisé : `.card`, `.avatar`, `.title`, `.name`, `.text`, `.game`.

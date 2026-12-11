@@ -26,7 +26,7 @@ La case « Essayer une commande » calcule la réponse sans rien envoyer dans le
 Chaque commande peut aussi agir sur OBS : passer sur une scène, afficher / cacher une source, couper / rétablir un son
 (ex. `!cam` affiche ou cache la webcam). Il faut cocher « Autoriser les plugins à piloter OBS » (accueil → Connexion OBS).
 La réponse devient alors facultative. Les noms de tes scènes, sources et sons sont proposés quand OBS est connecté.
-Pense à réserver ces commandes aux modos. Pour essayer sans rien écrire dans le chat : accueil → Tester les overlays →
+Pense à réserver ces commandes aux modos. Pour essayer sans rien écrire dans le chat : bouton « 🧪 Tester » en haut des réglages →
 « Message du chat » avec le texte `!cam` (pour un test, la réponse n'est pas envoyée).
 
 ## Messages automatiques (timers)

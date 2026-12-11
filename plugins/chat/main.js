@@ -29,7 +29,7 @@ module.exports = {
       const cheermotes = (await hark.twitch.helix("GET", `/bits/cheermotes?broadcaster_id=${b.id}`)).data.map((c) => ({
         prefix: c.prefix.toLowerCase(),
         tiers: c.tiers
-          .map((t) => ({ min: t.min_bits, color: t.color, url: t.images.dark.animated["2"] || t.images.dark.static["2"] }))
+          .map((t) => ({ min: t.min_bits, color: t.color, url: t.images.dark.animated["4"] || t.images.dark.static["4"] || t.images.dark.animated["2"] || t.images.dark.static["2"] }))
           .sort((x, y) => x.min - y.min),
       }));
       assets = { badges, cheermotes, loadedAt: Date.now(), for: b.id };

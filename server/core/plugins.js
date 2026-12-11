@@ -205,6 +205,69 @@ function createPluginManager(deps) {
   if (!state.plugins) state.plugins = {};
   const saveState = () => deps.writeJson(STATE_FILE, state);
   renameOfficialPlugins();
+  refreshOfficialCopies();
+
+  // Empreinte d'un dossier (chemins et contenus de tous ses fichiers).
+  function folderDigest(dir) {
+    const h = crypto.createHash("sha256");
+    const walk = (sub) => {
+      const list = fs.readdirSync(path.join(dir, sub), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
+      for (const e of list) {
+        const rel = sub ? sub + "/" + e.name : e.name;
+        if (e.isDirectory()) walk(rel);
+        else if (e.isFile()) h.update(rel + "\0").update(crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, rel))).digest("hex") + "\0");
+      }
+    };
+    walk("");
+    return h.digest("hex");
+  }
+
+  // Plugins officiels installés depuis l'accueil (copies de server/plugins-officiels dans plugins/) : la mise à jour
+  // de Hark! ne remplace que la copie de référence. Au lancement, une copie installée encore identique à la
+  // version officielle d'avant est remplacée par la nouvelle ; une copie modifiée à la main est laissée telle quelle.
+  // Installations d'avant ce suivi (aucune empreinte retenue) : remplacées une fois, l'ancienne copie étant gardée
+  // dans <données>/plugins-anciens/.
+  function refreshOfficialCopies() {
+    if (!fs.existsSync(BUNDLED_DIR)) return;
+    let changed = false;
+    for (const e of fs.readdirSync(BUNDLED_DIR, { withFileTypes: true })) {
+      const id = e.name;
+      const src = path.join(BUNDLED_DIR, id);
+      const dest = path.join(PLUGINS_DIR, id);
+      if (!e.isDirectory() || !ID_RE.test(id) || !fs.existsSync(path.join(src, "plugin.json")) || !fs.existsSync(dest)) continue;
+      try {
+        const official = folderDigest(src);
+        const current = folderDigest(dest);
+        const st = state.plugins[id];
+        if (!st) continue; // pas encore vu par Hark! : le parcours normal (accord, etc.) s'en charge
+        if (current === official) {
+          if (st.official !== official) { st.official = official; changed = true; }
+          continue;
+        }
+        if (st.official && st.official !== current) {
+          if (st.kept !== current) { log(`Plugin ${id} modifié à la main : pas mis à jour avec Hark!.`); st.kept = current; changed = true; }
+          continue;
+        }
+        if (!st.official) {
+          const backup = path.join(dataDir, "plugins-anciens", id + "-" + new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-"));
+          fs.mkdirSync(path.dirname(backup), { recursive: true });
+          fs.cpSync(dest, backup, { recursive: true });
+        }
+        const tmp = path.join(PLUGINS_DIR, ".install-" + id);
+        fs.rmSync(tmp, { recursive: true, force: true });
+        fs.cpSync(src, tmp, { recursive: true });
+        fs.rmSync(dest, { recursive: true, force: true });
+        fs.renameSync(tmp, dest);
+        st.official = official;
+        delete st.kept;
+        changed = true;
+        log(`Plugin ${id} mis à jour avec Hark!.`);
+      } catch (err) {
+        log(`Mise à jour du plugin ${id} en échec :`, err.message);
+      }
+    }
+    if (changed) saveState();
+  }
 
   // Plugins officiels renommés : données, réglages et état suivent le nouvel identifiant, et
   // l'ancien dossier est retiré dès que le nouveau est là (mise à jour de Hark! par-dessus l'ancienne).
@@ -697,9 +760,11 @@ function createPluginManager(deps) {
   }
 
   // Renvoie les noms des plugins qui ont reçu l'événement (pour le mode test de l'accueil).
-  function dispatchEvent(type, data) {
+  // only : un seul plugin (test lancé depuis sa page de réglages).
+  function dispatchEvent(type, data, only = null) {
     const got = [];
     for (const p of plugins.values()) {
+      if (only && p.manifest.id !== only) continue;
       if (p.child && p.manifest.permissions.events.includes(type)) {
         try { p.child.send({ type: "event", name: type, data }); got.push(p.manifest.name); } catch {}
       }

@@ -62,7 +62,8 @@
   /* Mise en page : formulaire à gauche, aperçus à droite. */
   .hark-page {
     display: grid;
-    grid-template-columns: minmax(420px, 620px) minmax(320px, 1fr);
+    /* Le formulaire grandit avec l’écran (620 à 900 px) : barre de version et lignes de couleur sur une seule ligne. */
+    grid-template-columns: minmax(420px, clamp(620px, 54%, 900px)) minmax(320px, 1fr);
     gap: 24px;
     padding: 16px 8px 24px;
     align-items: start;
@@ -117,7 +118,7 @@
   .hark-versions-label { font-weight: 700; color: var(--accent-2); }
   .hark-versions .hark-add-obs { margin-left: auto; }
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .hark-versions select { width: auto; flex: 0 1 240px; min-width: 150px; }
+  .hark-versions select { width: auto; flex: 1 1 130px; max-width: 260px; } /* rétrécit avant de faire passer les boutons à la ligne */
   .hark-versions .btn { width: auto; flex: none; }
   .hark-versions input[type=text] { flex: 1; min-width: 160px; }
   .hark-vmenu { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; padding-top: 6px; border-top: 1px solid var(--line); }

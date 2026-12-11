@@ -171,9 +171,6 @@
   .obs-control-help { margin: -8px 0 0 26px; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
 
   /* Tester les overlays */
-  .test-form { max-width: 720px; }
-  .test-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
-  .test-form .sub { margin: 0; color: var(--muted); font-size: 13px; min-height: 1.4em; }
 
   /* Bot du chat : style des messages et compte bot côte à côte. */
   .bot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
