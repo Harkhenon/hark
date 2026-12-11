@@ -16,6 +16,9 @@
 - **Chat** : emotes Twitch, 7TV, BTTV, FFZ et cheermotes en grande taille, nettes même agrandies.
 - **Menu principal réductible** : bouton « « » en haut du menu pour ne garder que les icônes (nom au survol) et
   laisser plus de place au reste ; le choix est retenu pour l'accueil et le panel.
+- **Points de chaîne** : chaque carte se lie à sa récompense par une liste « Quand un viewer utilise » (récompenses de
+  ta chaîne), avec un état visible : trouvée sur Twitch et son prix, introuvable, ou déjà prise par une autre carte.
+  Explication en haut de la page ; l'alerte « Points de chaîne » du plugin Alertes précise qu'elle vaut pour toutes.
 - **Bot du chat** : le tuto précise qu’un numéro de téléphone est obligatoire sur le compte du bot pour qu’il puisse
   écrire dans le chat.
 - **Connexion OBS** : le tuto « Activer le serveur WebSocket » ne se referme plus tout seul pendant la lecture
