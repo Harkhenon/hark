@@ -154,7 +154,7 @@ Tout le reste se style normalement. Quelques repères (inspecte les pages avec F
 
 - **Coquille (accueil et panel)** : `.app` (grille), `.sidebar` (menu latéral), `.side-brand` (logo), `.side-nav`,
   `.side-label` (titres de groupes), `.nav-item` / `.nav-item.active` (liens du menu ; `.tab` dans le panel), `.nav-ico`,
-  `.side-foot` (état de la connexion), `.content`, `.topbar` (titre de la page, `.crumb`, `#page-title`, `.clock`), `.btn`,
+  `.side-foot` (état de la connexion), `.content`, `.topbar` (titre de la page, `.crumb`, `#page-title`, `.tipeee-btn`, `.clock`), `.btn`,
   `.btn.primary`, `.chip`, `.toast`.
 - **Accueil** : `.home-pane` (une par section), `.hero`, `.logo`, `.hello`, `.tagline`, `.actions` ; tableau de bord :
   `#dashboard`, `.kpis` / `.kpi` (chiffres clés), `.charts`, `.panel-card` (cartes à coins de viseur), `.chart-card`,

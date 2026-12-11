@@ -119,6 +119,12 @@
   .topbar h1 { margin: 2px 0 0; font-size: 22px; font-weight: 800; letter-spacing: .2px; }
   .topbar-sub { color: var(--muted); font-size: 13px; margin-top: 2px; }
   .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+  /* Soutien Tipeee : discret, à côté de l'heure. */
+  .tipeee-btn { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--card); color: var(--muted); font-size: 12.5px; text-decoration: none; transition: border-color .15s, color .15s; }
+  .tipeee-btn img { height: 15px; width: auto; display: block; }
+  .tipeee-btn:hover { border-color: #d64758; color: var(--text); }
+  @media (max-width: 760px) { .tipeee-btn span { display: none; } }
   .clock { font-family: var(--mono); font-size: 13px; color: var(--muted); padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); letter-spacing: 1px; }
 
   /* --- Éléments communs --- */

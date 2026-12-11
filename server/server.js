@@ -16,6 +16,7 @@ const path = require("path");
 const os = require("os");
 const crypto = require("crypto");
 const { sanitizeSettings } = require("./core/settings");
+const { createSupporters, TIPEEE_PAGE } = require("./core/supporters");
 const { createPluginManager, RENAMED_PLUGINS, EVENT_TYPES } = require("./core/plugins");
 const { createThemeManager } = require("./core/themes");
 const { migrate } = require("./core/migrate");
@@ -66,7 +67,7 @@ const CLIENT_SECRET = config.clientSecret || "";
 const USE_DEVICE_FLOW = !CLIENT_SECRET;
 // Dossiers dont les fichiers CSS et JS sont servis en /assets/<page>/<fichier>.
 const ASSET_PAGES = new Set(["shell", "panel", "home", "theme"]);
-const ASSET_TYPES = { ".css": "text/css", ".js": "application/javascript" };
+const ASSET_TYPES = { ".css": "text/css", ".js": "application/javascript", ".svg": "image/svg+xml" };
 // Autorisations demandées à Twitch. En ajouter une impose de reconnecter le compte (lien sur l'accueil).
 const SCOPES = [
   "moderator:read:followers",   // follows
@@ -797,6 +798,7 @@ function homePage(nonce) {
   </div>
   <div class="topbar-right">
     <span class="refresh" id="refresh" title="Prochain relevé"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="8" pathLength="100"/><circle class="fg" cx="10" cy="10" r="8" pathLength="100"/></svg>5 s</span>
+    ${tipeeeButton}
     <span class="clock" id="clock"></span>
   </div>
 </div>
@@ -1030,6 +1032,10 @@ ${themeManager.slot("home.before-tabs", {}, "")}
 </div>
 </section>
 
+<section class="home-pane" data-pane="about" hidden>
+${aboutPane()}
+</section>
+
 <section class="home-pane" data-pane="settings" hidden>
 <div class="settings-block">
   <h2>🌗 Apparence</h2>
@@ -1101,6 +1107,7 @@ const TABS = {
   test: ["Tester les overlays", "De faux événements Twitch, rien n'est envoyé sur Twitch"],
   backup: ["Sauvegarde et mises à jour", "Tes réglages dans un fichier, et les nouvelles versions de Hark!"],
   settings: ["Apparence", "Mode clair ou sombre, et thèmes"],
+  about: ["À propos", "Hark!, son auteur et celles et ceux qui le soutiennent"],
 };
 function showTab(name) {
   if (!TABS[name]) name = "dashboard";
@@ -1286,12 +1293,39 @@ setInterval(async () => {
 </body></html>`;
 }
 
+// Volet « À propos » : auteur, liens publics, tipeurs (pseudos séparés par un tiret).
+function aboutPane() {
+  const { names, updatedAt } = supporters.list();
+  const link = (href, label) => `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
+  const when = updatedAt ? new Date(updatedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }) : null;
+  return `<div class="about">
+  <div class="about-card">
+    <h2>Hark! <span class="sub">v${escapeHtml(APP_VERSION)}</span></h2>
+    <p>Outil gratuit pour streamer sur Twitch avec OBS, créé par <b>Harkhenon</b>.</p>
+    <ul class="about-links">
+      <li>🎮 Twitch : ${link("https://twitch.tv/harkhenon", "twitch.tv/harkhenon")}</li>
+      <li>💻 Code, suggestions et bugs : ${link("https://github.com/Harkhenon/hark", "github.com/Harkhenon/hark")} (${link("https://github.com/Harkhenon/hark/issues", "signaler un problème")})</li>
+      <li>💜 Soutenir le projet : ${link(TIPEEE_PAGE, "tipeee.com/harkhenon")}</li>
+    </ul>
+    <p class="sub">Licence CC BY-NC-SA 4.0, avec autorisation pour les lives monétisés (fichiers LICENSE et NOTICE).</p>
+  </div>
+  <div class="about-card">
+    <h3>💜 Merci aux tipeurs</h3>
+    ${names.length
+      ? `<p class="about-tippers">${names.map(escapeHtml).join(" - ")}</p>`
+      : `<p class="sub">Pas encore de tipeur : ${link(TIPEEE_PAGE, "sois le premier ou la première")} !</p>`}
+    <p class="sub">${when ? "Liste de Tipeee mise à jour le " + when + "." : "Liste lue sur Tipeee au lancement de Hark! (si le site répond)."} Les tipeurs anonymes n'apparaissent pas.</p>
+  </div>
+</div>`;
+}
+
 // Icônes du menu latéral (accueil et panel), dessinées au trait.
 const ICONS = Object.fromEntries(Object.entries({
   dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
   sources: '<rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="M15.5 10.5 21 7v10l-5.5-3.5"/>',
   plugins: '<path d="M9 3h6v3.5a1.5 1.5 0 0 0 3 0V6h3v6h-1.5a1.5 1.5 0 0 0 0 3H21v6H3v-6h1.5a1.5 1.5 0 0 0 0-3H3V6h6"/>',
   appearance: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>',
+  about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/>',
   server: '<path d="M12 3 20 6v6c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6z"/><path d="m9 12 2 2 4-4"/>',
   obs: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M12 3v5.5M4.2 16.5l4.8-2.8M19.8 16.5 15 13.7"/>',
   backup: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
@@ -1300,6 +1334,13 @@ const ICONS = Object.fromEntries(Object.entries({
 }).map(([k, v]) => [k, `<svg viewBox="0 0 24 24" aria-hidden="true">${v}</svg>`]));
 
 // Connexion à OBS (obs-websocket) : lecture, et pilotage par les plugins si le streamer l'autorise. Voir core/obs.js.
+// Tipeurs (« À propos ») : liste publique de Tipeee relue au lancement, dernière liste connue sinon.
+const supporters = createSupporters({ file: path.join(DATA_DIR, "supporters.json"), log });
+
+// Bouton discret de la barre du haut (accueil et panel).
+const tipeeeButton = `<a class="tipeee-btn" href="${TIPEEE_PAGE}" target="_blank" rel="noopener" title="Soutenir Harkhenon sur Tipeee">`
+  + `<span>Soutenez mon travail</span><img src="/assets/shell/tipeee.svg" alt="Tipeee" width="54" height="20"></a>`;
+
 // Scène d'OBS changée : les plugins qui changent de version selon la scène préviennent leurs pages.
 const obs = createObsClient({ file: path.join(DATA_DIR, "obs.json"), log, onScene: (scene) => {
   try { pluginManager.sceneChanged(scene); } catch {} // (pas encore créé au tout début)
@@ -1718,6 +1759,7 @@ function pilotageNav(home) {
     item("test", "test", "Tester les overlays"),
     item("backup", "backup", "Sauvegarde", dot("update-alert")),
     item("settings", "appearance", "Apparence"),
+    item("about", "about", "À propos"),
   ].join("\n    ");
 }
 
@@ -1735,8 +1777,9 @@ function panelPage() {
     ...Object.fromEntries(Object.entries(ICONS).map(([k, v]) => ["icon:" + k, v])),
     "slot:panel.footer": themeManager.slot("panel.footer", { credits, theme: themeCredit() }, '<p class="credits">{{credits}}{{theme}}</p>'),
     "nav:pilotage": pilotageNav(false),
+    tipeee: tipeeeButton,
   };
-  return fs.readFileSync(PANEL_FILE, "utf8").replace(/\{\{(appearance|stamp|version|port|nav:pilotage|icon:\w+|slot:[\w.-]+)\}\}/g, (m, key) => fills[key] ?? "");
+  return fs.readFileSync(PANEL_FILE, "utf8").replace(/\{\{(appearance|stamp|version|port|tipeee|nav:pilotage|icon:\w+|slot:[\w.-]+)\}\}/g, (m, key) => fills[key] ?? "");
 }
 
 // Actions sur les plugins depuis l'accueil (POST JSON, page du cœur uniquement).
@@ -2018,6 +2061,7 @@ server.listen(PORT, "127.0.0.1", () => {
   start();
   obs.connect();
   updater.start();
+  supporters.refresh();
 });
 
 // Les plugins s'arrêtent avec le serveur (ils le font aussi seuls s'il plante).

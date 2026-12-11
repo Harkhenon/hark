@@ -200,6 +200,16 @@
   .card.highlight { border-color: var(--highlight-line); background: linear-gradient(160deg, var(--highlight-bg), var(--card) 60%); }
   .tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 4px; background: var(--tag-bg); color: var(--tag-text); margin-left: 6px; vertical-align: middle; }
 
+  /* --- À propos --- */
+  .about { display: grid; gap: 14px; max-width: 760px; }
+  .about-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px; }
+  .about-card h2, .about-card h3 { margin: 0 0 8px; }
+  .about-card .sub { color: var(--muted); font-size: 13px; }
+  .about-card p { line-height: 1.55; }
+  .about-links { list-style: none; padding: 0; margin: 10px 0; display: grid; gap: 6px; }
+  .about-links a, .about-card a { color: var(--accent2); }
+  .about-tippers { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+
   /* --- Sources OBS --- */
   .srcs-bar { display: flex; align-items: center; gap: 12px; justify-content: space-between; margin: 0 0 12px; }
   .srcs-bar .sub { color: var(--muted); font-size: 13.5px; }
