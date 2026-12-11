@@ -12,7 +12,7 @@
   .preview-bg { background: repeating-conic-gradient(#1b1b24 0% 25%, #23232e 0% 50%) 50% / 24px 24px; }
   #list { display: flex; flex-wrap: wrap; gap: 10px; }
   .layout-colonne #list { flex-direction: column; align-items: flex-start; }
-  .counter { display: inline-flex; align-items: baseline; gap: .45em; padding: .25em .6em; border-radius: var(--radius, 14px);
+  .counter { display: inline-flex; align-items: baseline; gap: .45em; padding: .25em .6em; border-radius: var(--radius-box, var(--radius, 14px));
     background: var(--bg-bg, var(--bg, rgba(15,15,20,.7))); font-size: var(--size, 40px); font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,.5); }
   /* Couleurs unies ou en dégradé (Hark.fill) ; en dégradé, l'ombre du texte devient une ombre portée. */
   .label, .value { -webkit-background-clip: text; background-clip: text; }
@@ -47,7 +47,7 @@
     Hark.fill({ ...S, labelColor: S.labelColor || "#bf94ff" }, "labelColor", "label");
     Hark.fill({ ...S, valueColor: S.valueColor || "#ffffff" }, "valueColor", "value");
     r.setProperty("--size", (Number(S.textSize) || 40) + "px");
-    r.setProperty("--radius", (Number(S.radius) || 0) + "px");
+    Hark.radius(S); // --radius et --radius-box (coin par coin)
     r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
     document.body.className = "layout-" + (S.layout || "ligne");
     document.getElementById("custom-css").textContent = S.customCss || "";

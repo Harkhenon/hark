@@ -102,7 +102,7 @@ HarkForms.mount({
     { legend: "Bulles", fields: [
       { key: "bgColor", label: "Couleur de fond", type: "color", gradient: { mode: "bgMode", second: "bgColor2", angle: "bgAngle" } },
       { key: "bgOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100 },
-      { key: "radius", label: "Arrondi (px)", type: "range", min: 0, max: 40 },
+      { key: "radius", label: "Arrondi (px)", type: "range", corners: true, min: 0, max: 40 },
       { key: "gap", label: "Espace entre messages (px)", type: "range", min: 0, max: 40 },
     ]},
     { legend: "Badges", fields: [

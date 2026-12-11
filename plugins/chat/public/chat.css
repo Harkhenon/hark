@@ -50,7 +50,7 @@ body {
 }
 .msg {
   background: var(--bg);
-  border-radius: var(--radius);
+  border-radius: var(--radius-box, var(--radius));
   padding: 6px 10px;
   line-height: 1.35;
   word-wrap: break-word;

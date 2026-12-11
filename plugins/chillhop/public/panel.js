@@ -135,7 +135,7 @@ function deck(api) {
           help: "En dégradé : barre de côté, progression et égaliseur ; contours et halos gardent la 1re couleur" },
         { key: "cardColor", label: "Couleur du fond", type: "color", gradient: true, showIf: (s) => s.style !== "minimal" },
         { key: "cardOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100, showIf: (s) => s.style !== "minimal" },
-        { key: "radius", label: "Arrondi des coins (px)", type: "range", min: 0, max: 40, showIf: (s) => s.style !== "pilule" && s.style !== "minimal" },
+        { key: "radius", label: "Arrondi des coins (px)", type: "range", corners: true, min: 0, max: 40, showIf: (s) => s.style !== "pilule" && s.style !== "minimal" },
         { key: "glow", label: "Halo lumineux", type: "checkbox" },
         { key: "animation", label: "Animation à chaque nouveau morceau", type: "checkbox" },
         { key: "cardWidth", label: "Largeur", type: "select", options: [["auto", "Selon le contenu"], ["full", "Toute la largeur de la source"]] },

@@ -206,6 +206,8 @@ function createPluginManager(deps) {
   const saveState = () => deps.writeJson(STATE_FILE, state);
   renameOfficialPlugins();
   refreshOfficialCopies();
+  const APP_VERSION = String(deps.readJson(path.join(rootDir, "package.json"), {})?.version || "");
+  const buildOf = (dir) => { try { return APP_VERSION + "-" + folderDigest(dir).slice(0, 16); } catch { return APP_VERSION; } };
 
   // Empreinte d'un dossier (chemins et contenus de tous ses fichiers).
   function folderDigest(dir) {
@@ -376,7 +378,9 @@ function createPluginManager(deps) {
 
   // Ce que reçoivent les pages : { versions: { id: overrides }, auto } (la Principale n'y est pas ; auto : version
   // de la scène en cours pour les pages sans ?v=, null sinon).
-  const versionsMap = (p) => ({ versions: Object.fromEntries(p.versions.map((v) => [v.id, v.overrides])), auto: autoVersion(p) });
+  // build : empreinte de Hark! et des fichiers du plugin. Une page (source OBS) qui la voit changer en se reconnectant
+  // se recharge : après une mise à jour, elle prend les nouveaux fichiers sans rafraîchir la source à la main.
+  const versionsMap = (p) => ({ versions: Object.fromEntries(p.versions.map((v) => [v.id, v.overrides])), auto: autoVersion(p), build: p.build });
   const settingsFor = (p, vid) => {
     if (vid === "auto") vid = autoVersion(p);
     const v = vid && p.versions.find((x) => x.id === vid);
@@ -500,6 +504,7 @@ function createPluginManager(deps) {
       const p = {
         id,
         dir,
+        build: buildOf(dir),
         manifest: manifest || { id, name: id, icon: "⚠️", version: "", author: "", description: "", permissions: { events: [], helix: [], chat: [], output: [], media: false }, panel: [], sources: [], settings: {} },
         status: "disabled",
         error,

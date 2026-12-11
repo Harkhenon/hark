@@ -43,7 +43,7 @@ body {
   max-width: 100%;
   min-width: 0;
   padding: 14px 22px 14px 16px;
-  border-radius: var(--radius);
+  border-radius: var(--radius-box, var(--radius));
   background: var(--card-bg, var(--card));
   color: var(--name-color);
   transition: opacity 0.4s ease, transform 0.4s ease;

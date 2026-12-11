@@ -137,6 +137,19 @@
   .grad-arrows { display: grid; grid-template-columns: repeat(3, 30px); gap: 4px; }
   .grad-arrows .btn { padding: 2px 0; min-width: 0; line-height: 22px; }
   .grad-pop .range input[type=number] { width: 64px; }
+  .corner-toggle { flex: none; width: 34px; height: 34px; padding: 0; font: inherit; font-size: 14px; color: var(--muted);
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+  .corner-toggle:hover, .corner-toggle.on { color: var(--accent-2); border-color: var(--accent); }
+  .corner-box { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 14px; margin-top: 8px; padding: 10px;
+    border: 1px dashed var(--line); border-radius: 8px; }
+  .corner-box[hidden] { display: none; }
+  .corner > span { display: block; color: var(--muted); font-size: 12px; margin-bottom: 2px; }
+  .corners { min-width: 0; }
+  .corners .range input[type=range] { min-width: 0; }
+  .corner { min-width: 0; }
+  .corner .range { gap: 6px; }
+  .corner .range input[type=number] { width: 58px; }
+  @media (max-width: 560px) { .corner-box { grid-template-columns: 1fr; } }
   input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
   .media-field { display: flex; gap: 6px; }
   .media-field input[type=text] { flex: 1; min-width: 0; }

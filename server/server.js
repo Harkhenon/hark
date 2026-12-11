@@ -809,7 +809,7 @@ ${missing.length ? `<div class="warn">⚠️ Des autorisations manquent (${escap
 <section class="home-pane" data-pane="dashboard">
 ${themeManager.slot("home.hero", heroParts, HOME_HERO)}
 ${themeManager.slot("home.before-tabs", {}, "")}
-<div id="dashboard"></div>
+<div id="dashboard-cards"></div>
 <div class="section" id="home-cards-section"${pluginList.some((p) => p.home.length) ? "" : " hidden"}>
   <h2>Infos des plugins <small>mises à jour en direct</small></h2>
   <div class="grid" id="home-cards">
@@ -832,7 +832,7 @@ ${themeManager.slot("home.before-tabs", {}, "")}
   <span class="sub">Ou dépose le dossier d'un plugin dans <code>${escapeHtml(pluginManager.PLUGINS_DIR)}</code>.</span>
   <input type="file" id="zip-input" accept=".zip,application/zip" hidden>
 </div>
-<div class="plugins" id="plugins"></div>
+<div class="plugins" id="plugin-list"></div>
 <div id="bundled"></div>
 </section>
 
@@ -1103,7 +1103,12 @@ function showTab(name) {
   document.getElementById("page-sub").textContent = TABS[name][1];
   document.getElementById("refresh").hidden = name !== "dashboard";
   window.dispatchEvent(new Event("hark-tab"));
+  // Chaque onglet s'ouvre en haut : sans ça, la page gardait le défilement de l'onglet d'avant, et le navigateur
+  // descendait jusqu'à l'élément qui porte le même nom que l'onglet (#plugins, par exemple).
+  window.scrollTo(0, 0);
+  requestAnimationFrame(() => window.scrollTo(0, 0));
 }
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
 showTab(location.hash.slice(1));
 
@@ -1114,7 +1119,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 // Licence d'un plugin ou d'un thème : lien vers son texte si l'auteur en donne un.
 const licenseHtml = (x) => !x.license ? "" : " · " + (x.licenseUrl ? '<a href="' + esc(x.licenseUrl) + '" target="_blank" rel="noopener">' + esc(x.license) + "</a>" : esc(x.license));
 const STATES = { active: "Actif", starting: "Démarrage…", disabled: "Désactivé", pending: "En attente de ton accord", error: "Arrêté (erreur)", invalid: "Invalide" };
-const box = document.getElementById("plugins");
+const box = document.getElementById("plugin-list");
 
 // Menu latéral : un lien par onglet de réglages des plugins actifs (ouvert dans le panel).
 function renderSide() {

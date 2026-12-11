@@ -68,7 +68,7 @@ HarkForms.mount({
         help: "Négatif : le texte remonte vers l'image, et passe dessus au-delà de l'espace qui les sépare. Positif : il s'éloigne. 0 = position normale" },
       { key: "bgColor", label: "Couleur du fond", type: "color", gradient: { mode: "bgMode", second: "bgColor2", angle: "bgAngle" } },
       { key: "bgOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100, help: "À 0, pas de fond (ni couleur ni dégradé)" },
-      { key: "radius", label: "Arrondi (px)", type: "range", min: 0, max: 60 },
+      { key: "radius", label: "Arrondi (px)", type: "range", corners: true, min: 0, max: 60 },
     ]},
     ...TYPES.map(([type, legend, vars]) => ({ legend, footer: testButtons(type), fields: [
       ...(type === "redeem" ? [{ key: "redeemHelp", type: "info", help: "Cette alerte est la même pour toutes les récompenses. Pour un son, une image, un texte ou une action OBS propres à une récompense, utilise le plugin « Points de chaîne » (une carte par récompense)." }] : []),

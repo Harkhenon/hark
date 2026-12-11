@@ -28,6 +28,7 @@
     "shoutoutDelay": 10,
     "soText": "Allez voir {raider} sur https://twitch.tv/{login} ! Dernier jeu : {game}.",
     "cardEnabled": true,
+    "cardAvatar": true,
     "cardSeconds": 12,
     "cardTitle": "RAID !",
     "cardText": "{raider} arrive avec {viewers} viewers",

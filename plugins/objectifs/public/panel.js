@@ -36,7 +36,7 @@ HarkForms.mount({
       { key: "trackColor", label: "Couleur du fond", type: "color", gradient: true },
       { key: "trackOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100 },
       { key: "height", label: "Hauteur (px)", type: "range", min: 12, max: 120 },
-      { key: "radius", label: "Arrondi (px)", type: "range", min: 0, max: 60 },
+      { key: "radius", label: "Arrondi (px)", type: "range", corners: true, min: 0, max: 60 },
       { key: "fontFamily", label: "Police", type: "font" },
       { key: "googleFont", label: "Charger depuis Google Fonts", type: "checkbox" },
       { key: "textSize", label: "Taille du texte (px)", type: "range", min: 10, max: 60 },
