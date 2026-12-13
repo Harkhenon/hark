@@ -10,6 +10,16 @@
   désinstallation sont dans « Détails » ; l'installation depuis le dossier dans « Options avancées ».
 - **Réglages en mode Simple ou Avancé** : l'essentiel d'abord (textes, images, sons, couleurs principales), la police,
   les réglages fins et le CSS en mode Avancé. Le choix vaut pour tous les outils. Recherche dans les réglages.
+- **Accueil guidé** : une **mise en route** en 4 étapes (Twitch, OBS, choix des outils, premier outil dans une scène),
+  avec le bouton de l'étape suivante ; elle disparaît une fois finie (ou avec « Masquer »). **Actions rapides** :
+  tester une alerte, régler les alertes, ajouter dans OBS… Chaque bloc de l'accueil (Mise en route, Actions
+  rapides, OBS, Activité du live, Détails techniques, Infos des outils) se replie d'un clic sur son titre, et Hark!
+  retient ce qui est ouvert ; « Détails techniques » (processeur, mémoire, Hark! en détail) est replié au départ.
+- Le message de bienvenue de l'accueil se ferme d'une croix ; il revient avec la case « Afficher le message de bienvenue » dans **Apparence**. La version de Hark! et le bouton « Connecter / Reconnecter Twitch » passent dans la barre du haut, et ce bouton n'apparaît que si c'est nécessaire. La version est un lien vers **À propos** ; une nouvelle version s'annonce dans la même bulle, et la mise à jour se lance depuis À propos, avec les nouveautés sous les yeux.
+- Les **mises à jour** (avis, bouton « Mettre à jour », retour à la version précédente) passent de la page Sauvegarde à
+  la page **À propos**, avec le point qui signale une nouvelle version.
+- **Page Connexions** : Twitch, OBS et le bot du chat sur une seule page, avec leur état et le bon bouton ; une seule
+  entrée « Connexions » dans le menu au lieu de deux. Le rappel « Connecte Twitch » ne fait plus doublon avec l'accueil.
 - « Sources OBS » s'appelle maintenant « Dans OBS », et le « Tableau de bord » « Accueil ».
 
 ## 0.5.0 — alertes Tipeee (11 décembre 2026)

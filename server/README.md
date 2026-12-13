@@ -72,7 +72,7 @@ Pour désactiver cette ouverture, sélectionne le script dans **Outils → Scrip
 - **Accueil** (http://localhost:3000) : un menu latéral et quatre sections. **Tableau de bord** : consommation de Hark! et
   activité du live en graphiques ronds (mis à jour toutes les 5 s), cartes des plugins (dernier follower…).
   **🎬 Sources OBS** (ce que les plugins affichent dans OBS et dans quelles scènes, bouton « Ajouter »), **🧩 Plugins** (installer, activer, désactiver, désinstaller, mémoire utilisée)
-  **Connexion OBS** (voir ci-dessous) et **Apparence** (mode clair / sombre, thèmes). Le menu mène aussi aux onglets de
+  **Connexions** (Twitch, OBS, bot du chat ; voir ci-dessous) et **Apparence** (mode clair / sombre, thèmes). Le menu mène aussi aux onglets de
   réglages des plugins.
   `http://localhost:3000/#plugins` ouvre directement la section Plugins (`#dashboard`, `#sources`, `#settings` aussi).
 - **Panel** (http://localhost:3000/panel) : même menu latéral, un onglet par plugin actif (adresse directe :
@@ -88,13 +88,13 @@ seconde, processeur et mémoire d'OBS, scène affichée. Tout apparaît sur le t
 - **Lecture seule** : Hark! n'envoie aucune commande à OBS (ni scène, ni démarrage ou arrêt du live).
 - La connexion reste dans le cœur : les plugins n'y ont pas accès, et le mot de passe n'est jamais renvoyé au navigateur.
   Il est enregistré dans `obs.json`, dans le dossier de données (comme `tokens.json`).
-- Réglage : section **Connexion OBS** de l'accueil (port, 4455 par défaut, et mot de passe). Les étapes à suivre dans OBS
+- Réglage : page **Connexions → OBS** de l'accueil (port, 4455 par défaut, et mot de passe). Les étapes à suivre dans OBS
   et les solutions aux problèmes courants y sont affichées tant que la connexion échoue.
 - Si OBS est fermé ou son serveur WebSocket désactivé, Hark! réessaie seul, de plus en plus calmement (30 s au plus).
 
 ## Pilotage d'OBS par les plugins (facultatif)
 
-Section **Connexion OBS** de l'accueil, case « Autoriser les plugins à piloter OBS » (décochée par défaut). Seuls les plugins
+Page **Connexions → OBS** de l'accueil, case « Autoriser les plugins à piloter OBS » (décochée par défaut). Seuls les plugins
 qui ont la permission `obs` (affichée « 🎬 Pilote OBS » et acceptée sur la page Mes outils) peuvent alors :
 changer de scène, afficher / cacher une source, couper / rétablir un son. Rien d'autre : ni lancer ou couper le live
 ou l'enregistrement, ni modifier les réglages d'OBS. Chaque action est notée dans `server.log`
@@ -113,7 +113,7 @@ réponse n'est pas écrite dans le chat. Marche aussi avant d'avoir connecté to
 
 ## Sauvegarde et mises à jour
 
-Section **Sauvegarde** de l'accueil :
+Page **Sauvegarde** de l'accueil pour les réglages, page **À propos** pour les mises à jour :
 
 - **Télécharger une sauvegarde** : un fichier `.json` avec `appearance.json`, `chat-style.json`, `obs.json` (sans le mot de
   passe), `plugins.json`, `migrations.json`, `updates.json` et le dossier `plugins/` des données (réglages, commandes,
@@ -122,7 +122,7 @@ Section **Sauvegarde** de l'accueil :
   du fichier (liste fermée de chemins, rien en dehors du dossier de données). Redémarrer Hark! ensuite.
 - **Avis de mise à jour** : `package.json` contient `harkUpdateUrl` (liste des versions publiées sur GitHub, bêtas comprises).
   Hark! regarde au démarrage puis toutes les 12 h si une version plus récente existe, et l'indique (point dans le menu).
-  Requête anonyme à `api.github.com`, désactivable dans la section Sauvegarde. Sans `harkUpdateUrl`, rien n'est demandé.
+  Requête anonyme à `api.github.com`, désactivable dans la page À propos. Sans `harkUpdateUrl`, rien n'est demandé.
 - **Mettre à jour** (bouton, jamais automatique) : voir ci-dessous. Si tu es en live, Hark! demande confirmation.
 - **Revenir à la version précédente** : bouton disponible après une mise à jour réussie, tant qu'aucune autre n'a été faite.
 

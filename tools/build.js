@@ -81,6 +81,7 @@ const APP_FILES = [
   "server/core/targz.js",
   "server/core/test-events.js",
   "server/assets/home/settings.js",
+  "server/assets/home/start.js",
   "server/assets/theme/host.js",
   "server/assets/theme/runtime.js",
   "server/assets/panel/panel.html",

@@ -264,7 +264,7 @@ function createUpdater({ rootDir, checker, keys, log, onChange = () => {}, befor
     }
   }
 
-  // Retour à la version précédente, à la demande (onglet Sauvegarde).
+  // Retour à la version précédente, à la demande (page À propos).
   async function revert() {
     if (busy) throw new Error("Une mise à jour est en cours.");
     if (!state().canRollback) throw new Error("Pas de version précédente à remettre.");

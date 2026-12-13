@@ -160,7 +160,7 @@ Tout le reste se style normalement. Quelques repères (inspecte les pages avec F
   `#dashboard-cards` (avant la 0.4.1 : `#dashboard`), `.kpis` / `.kpi` (chiffres clés), `.charts`, `.panel-card` (cartes à coins de viseur), `.chart-card`,
   `.donut` (graphique rond : `.track`, `.seg`, `.donut-value`), `.legend`, `.spark` (courbe), `.hype` (Hype-mètre,
   `.hype.legendary` au niveau maximum), cartes OBS : `.obs-live` (`.on-air` pendant le live, `.on-air-time`,
-  `.obs-facts`, `.obs-help` si OBS n'est pas connecté), `.obs-rate` (`.rate-now`, `.congestion`) ; `.grid` et `.card` (cartes des plugins), `.url` (sources OBS), `.tool` (cartes de « Mes outils » : `.tool-head`, `.tool-desc`, `.tool-foot`, `.switch`, `.tool-pin`), `.plugin`
+  `.obs-facts`, `.obs-help` si OBS n'est pas connecté), `.obs-rate` (`.rate-now`, `.congestion`) ; `.grid` et `.card` (cartes des plugins), `.url` (sources OBS), `.setup` (mise en route : `.setup-steps`, `.setup-dot`), `details.home-box` (boîtes dépliables de l'accueil : `[data-box="setup|quick|obs|activite|plugins-info|tech"]`), `.quick-row` (actions rapides), `.conn-card` (page Connexions), `.tool` (cartes de « Mes outils » : `.tool-head`, `.tool-desc`, `.tool-foot`, `.switch`, `.tool-pin`), `.plugin`
   (section Plugins), `.settings-block`, `footer`.
 - **Panel** : `.brand`, `.tab.plugin` (onglets des plugins), `.tab.core` (Serveur), `#plugin-view` (cadre des onglets des
   plugins), `#server-view`, `#form-server`.
@@ -202,7 +202,7 @@ son propre contenu (déjà sûr). Chaque bloc ne peut être placé qu'une fois.
 | Emplacement | Où | Blocs disponibles | Toujours présent |
 |---|---|---|---|
 | `background` | fond décoratif de l'accueil et du panel | — | — |
-| `home.hero` | bandeau en haut du tableau de bord | `{{logo}}` `{{greeting}}` `{{tagline}}` `{{chips}}` `{{actions}}` | `{{actions}}` |
+| `home.hero` | bandeau en haut du tableau de bord | `{{logo}}` `{{greeting}}` `{{tagline}}` `{{chips}}` `{{actions}}` (vide depuis la 0.6.0 : la version et le bouton Twitch sont dans la barre du haut, `.top-actions`) | `{{actions}}` |
 | `home.before-tabs` | tableau de bord, juste sous le bandeau | — | — |
 | `home.footer` | pied de page de l'accueil | `{{credits}}` `{{theme}}` `{{port}}` | `{{credits}}` |
 | `panel.brand` | logo en haut du menu latéral du panel | `{{brand}}` | — |

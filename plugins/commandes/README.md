@@ -1,7 +1,7 @@
 # Plugin « Commandes »
 
 Commandes du chat (`!discord`, `!uptime`…) et messages automatiques, envoyés **avec ton compte Twitch**, ou avec ton
-compte bot si tu en as connecté un (accueil, section « 🤖 Bot du chat »).
+compte bot si tu en as connecté un (accueil, « Connexions → Bot du chat »).
 
 ## Commandes du chat
 
@@ -24,7 +24,7 @@ La case « Essayer une commande » calcule la réponse sans rien envoyer dans le
 ## Action OBS d'une commande
 
 Chaque commande peut aussi agir sur OBS : passer sur une scène, afficher / cacher une source, couper / rétablir un son
-(ex. `!cam` affiche ou cache la webcam). Il faut cocher « Autoriser les plugins à piloter OBS » (accueil → Connexion OBS).
+(ex. `!cam` affiche ou cache la webcam). Il faut cocher « Autoriser les plugins à piloter OBS » (accueil → Connexions → OBS).
 La réponse devient alors facultative. Les noms de tes scènes, sources et sons sont proposés quand OBS est connecté.
 Pense à réserver ces commandes aux modos. Pour essayer sans rien écrire dans le chat : bouton « 🧪 Tester » en haut des réglages →
 « Message du chat » avec le texte `!cam` (pour un test, la réponse n'est pas envoyée).

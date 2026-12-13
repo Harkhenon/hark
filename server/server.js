@@ -751,12 +751,16 @@ function homePage(nonce) {
     greeting: `<p class="hello">${connected ? `GG <b>${escapeHtml(broadcaster.login)}</b>, tout est prêt.` : "Bienvenue sur <b>Hark!</b>"}</p>`,
     tagline: `<p class="tagline">Les outils de stream${connected ? ` de <b>${escapeHtml(broadcaster.login)}</b>` : ""}, à la carte grâce aux plugins.</p>`,
     chips: `<div class="chips">${chip(connected, connected ? "Twitch : " + escapeHtml(broadcaster.login) : "Twitch non connecté")}${chip(eventSubStatus === "connecté", "Temps réel : " + escapeHtml(eventSubStatus))}</div>`,
-    // Version installée et mise à jour (rempli en direct par assets/home/backup.js).
-    actions: `<div class="actions"><div class="hero-update" id="hero-update"><span class="chip" id="hero-version"><i></i>Hark! v${escapeHtml(APP_VERSION)}</span>`
-      + `<button type="button" class="btn primary" id="hero-update-btn" hidden>⬇️ Mettre à jour</button>`
-      + `<a class="btn" id="hero-update-more" href="#backup" hidden>Détails</a></div>`
-      + `<a class="btn" href="/auth">🔑 ${connected ? "Reconnecter" : "Connecter"} Twitch</a></div>`,
+    // La version et le bouton Twitch sont maintenant dans la barre du haut (topActions) : {{actions}} reste vide.
+    actions: "",
   };
+  // Barre du haut, à gauche du relevé : la version installée, lien vers « À propos » (où se font les mises à jour et où
+  // l'on lit les nouveautés) ; une nouvelle version s'annonce dans la même bulle (texte rempli par assets/home/backup.js).
+  // « Connecter / Reconnecter Twitch » seulement s'il le faut (pas connecté, ou autorisations manquantes).
+  const needAuth = !connected || missing.length > 0;
+  const topActions = `<div class="actions top-actions"><a class="chip" id="hero-version" href="#about" title="À propos de Hark! et mises à jour"><i></i>Hark! v${escapeHtml(APP_VERSION)}</a>`
+    + (needAuth ? `<a class="btn small${connected ? "" : " primary"}" id="top-auth" href="/auth">🔑 ${connected ? "Reconnecter" : "Connecter"} Twitch</a>` : "")
+    + "</div>";
   const footerParts = {
     credits: 'Hark! par Harkhenon · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> · gratuit, même pour vos lives monétisés',
     theme: themeCredit(),
@@ -799,25 +803,28 @@ function homePage(nonce) {
     <div class="topbar-sub" id="page-sub"></div>
   </div>
   <div class="topbar-right">
+    ${topActions}
     <span class="refresh" id="refresh" title="Prochain relevé"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="8" pathLength="100"/><circle class="fg" cx="10" cy="10" r="8" pathLength="100"/></svg>5 s</span>
     ${tipeeeButton}
     <span class="clock" id="clock"></span>
   </div>
 </div>
 
-${!connected ? `<div class="warn">⚠️ Connecte ton compte Twitch pour que les plugins reçoivent les follows, subs, messages du chat… <a href="/auth">Connecter mon compte</a></div>` : ""}
+${!connected ? `<div class="warn" id="twitch-warn">⚠️ Connecte ton compte Twitch pour que les plugins reçoivent les follows, subs, messages du chat… <a href="/auth">Connecter mon compte</a></div>` : ""}
 ${missing.length ? `<div class="warn">⚠️ Des autorisations manquent (${escapeHtml(missing.join(", "))}). <a href="/auth">Reconnecte ton compte Twitch</a> une fois pour les accorder.</div>` : ""}
 
 <section class="home-pane" data-pane="dashboard">
 ${themeManager.slot("home.hero", heroParts, HOME_HERO)}
 ${themeManager.slot("home.before-tabs", {}, "")}
+<details class="home-box setup panel-card" id="setup" data-box="setup" open hidden></details>
+<details class="home-box quick" id="quick" data-box="quick" open><summary><h2>Actions rapides</h2></summary><div class="quick-row" id="quick-row"></div></details>
 <div id="dashboard-cards"></div>
-<div class="section" id="home-cards-section"${pluginList.some((p) => p.home.length) ? "" : " hidden"}>
-  <h2>Infos des plugins <small>mises à jour en direct</small></h2>
+<details class="home-box" data-box="plugins-info" id="home-cards-section" open${pluginList.some((p) => p.home.length) ? "" : " hidden"}>
+  <summary><h2>Infos des outils <small>mises à jour en direct</small></h2></summary>
   <div class="grid" id="home-cards">
     ${pluginList.flatMap((p) => p.home).sort((x, y) => y.highlight - x.highlight).map(homeCard).join("")}
   </div>
-</div>
+</details>
 </section>
 
 <section class="home-pane" data-pane="sources" hidden>
@@ -841,6 +848,11 @@ ${themeManager.slot("home.before-tabs", {}, "")}
   <div class="row"><button class="btn small" id="scan-btn">🔍 Rechercher dans le dossier des outils</button></div>
   <p class="sub">Chaque outil tourne à part, avec ses propres autorisations : en désactiver un libère sa mémoire.</p>
 </details>
+</section>
+
+<section class="home-pane" data-pane="connexions" hidden>
+<p class="pane-help">Ce qui relie Hark! à ton live. Twitch est indispensable, OBS très conseillé, le bot facultatif.</p>
+<div class="conn-list" id="connexions-list"><div class="empty">Chargement…</div></div>
 </section>
 
 <section class="home-pane" data-pane="obs" id="obs-pane" hidden>
@@ -967,22 +979,6 @@ ${themeManager.slot("home.before-tabs", {}, "")}
 </section>
 
 <section class="home-pane" data-pane="backup" id="backup-pane" hidden>
-<div class="obs-state" id="update-notice" hidden>
-  <span class="ico">↩️</span>
-  <div><b id="update-notice-title"></b><p id="update-notice-help"></p></div>
-  <button type="button" class="btn small" id="update-notice-ok">OK</button>
-</div>
-<div class="obs-state" id="update-state" hidden>
-  <span class="ico">🆕</span>
-  <div class="update-body"><b id="update-title"></b><p id="update-help"></p>
-    <div class="update-progress" id="update-progress" hidden><div id="update-bar"></div></div>
-    <details class="update-notes" id="update-notes" hidden><summary>Nouveautés</summary><div id="update-notes-text"></div></details>
-  </div>
-  <div class="update-actions">
-    <button type="button" class="btn primary small" id="update-install" hidden>⬇️ Mettre à jour</button>
-    <a class="btn small" id="update-link" target="_blank" rel="noopener" hidden>Voir la version</a>
-  </div>
-</div>
 <div class="bot-grid">
 <div class="panel-card obs-form">
   <h3 class="bot-h">💾 Sauvegarder mes réglages</h3>
@@ -1001,14 +997,33 @@ ${themeManager.slot("home.before-tabs", {}, "")}
   <p class="sub" id="restore-note"></p>
 </div>
 </div>
-<div class="panel-card obs-form" style="max-width:none">
+</section>
+
+<section class="home-pane" data-pane="about" id="about-pane" hidden>
+<div class="obs-state" id="update-notice" hidden>
+  <span class="ico">↩️</span>
+  <div><b id="update-notice-title"></b><p id="update-notice-help"></p></div>
+  <button type="button" class="btn small" id="update-notice-ok">OK</button>
+</div>
+<div class="obs-state" id="update-state" hidden>
+  <span class="ico">🆕</span>
+  <div class="update-body"><b id="update-title"></b><p id="update-help"></p>
+    <div class="update-progress" id="update-progress" hidden><div id="update-bar"></div></div>
+    <details class="update-notes" id="update-notes" hidden><summary>Nouveautés</summary><div id="update-notes-text"></div></details>
+  </div>
+  <div class="update-actions">
+    <button type="button" class="btn primary small" id="update-install" hidden>⬇️ Mettre à jour</button>
+    <a class="btn small" id="update-link" target="_blank" rel="noopener" hidden>Voir la version</a>
+  </div>
+</div>
+<div class="panel-card obs-form" style="max-width:none;margin-bottom:22px">
   <h3 class="bot-h">🆕 Mises à jour</h3>
   <label class="check"><input type="checkbox" id="update-enabled"> Me prévenir quand une nouvelle version de Hark! est publiée</label>
   <p class="sub" id="update-status"></p>
   <details class="obs-steps" style="margin:0">
     <summary>📋 Mettre Hark! à jour à la main (si le bouton « Mettre à jour » n'est pas proposé)</summary>
     <ol>
-      <li>Télécharge une <b>sauvegarde</b> ci-dessus (par précaution).</li>
+      <li>Télécharge une <b>sauvegarde</b> sur la page <a href="#backup">Sauvegarde</a> (par précaution).</li>
       <li>Télécharge l'archive de la nouvelle version pour ton système, et décompresse-la.</li>
       <li><b>Ferme OBS</b> (il arrête Hark!).</li>
       <li>Copie le contenu du nouveau dossier <b>par-dessus</b> ton dossier Hark! actuel, en acceptant de remplacer les fichiers.
@@ -1021,9 +1036,6 @@ ${themeManager.slot("home.before-tabs", {}, "")}
     <span class="sub" id="update-revert-note"></span>
   </div>
 </div>
-</section>
-
-<section class="home-pane" data-pane="about" hidden>
 ${aboutPane()}
 </section>
 
@@ -1036,6 +1048,10 @@ ${aboutPane()}
     <button type="button" role="radio" data-mode="dark">🌙 Sombre</button>
   </div>
   <p class="mode-note" id="mode-note"></p>
+</div>
+<div class="settings-block">
+  <h2>🏠 Accueil</h2>
+  <label class="check"><input type="checkbox" id="show-hero"> Afficher le message de bienvenue en haut de l'accueil</label>
 </div>
 <div class="settings-block">
   <h2>🎨 Thèmes</h2>
@@ -1090,21 +1106,27 @@ document.querySelectorAll(".copy").forEach(b => b.addEventListener("click", asyn
 
 // --- Sections du menu latéral : retenues dans l'adresse (#plugins), donc après un rechargement aussi ---
 const TABS = {
-  dashboard: ["Accueil", "Consommation et activité en direct · relevé toutes les 5 secondes"],
+  dashboard: ["Accueil", "Ton live en un coup d'œil, et ce qu'il reste à préparer"],
   sources: ["Dans OBS", "Ce que tes outils affichent dans OBS, et dans quelles scènes"],
   plugins: ["Mes outils", "Active, règle et ajoute dans OBS tes outils de stream"],
-  obs: ["Connexion OBS", "Live, débit et images perdues sur le tableau de bord, et pilotage par les plugins si tu l'autorises"],
-  bot: ["Bot du chat", "Les réponses de Hark! dans le chat, avec un autre pseudo que le tien"],
-  backup: ["Sauvegarde et mises à jour", "Tes réglages dans un fichier, et les nouvelles versions de Hark!"],
+  obs: ["Connexions · OBS", "Live, débit et images perdues sur le tableau de bord, et pilotage par les plugins si tu l'autorises"],
+  bot: ["Connexions · Bot du chat", "Les réponses de Hark! dans le chat, avec un autre pseudo que le tien"],
+  backup: ["Sauvegarde", "Tes réglages dans un fichier : avant une mise à jour, pour changer de PC ou revenir en arrière"],
   settings: ["Apparence", "Mode clair ou sombre, et thèmes"],
-  about: ["À propos", "Hark!, son auteur et celles et ceux qui le soutiennent"],
+  connexions: ["Connexions", "Twitch, OBS et le bot du chat : leur état et leurs réglages"],
+  about: ["À propos", "Ta version de Hark! et ses mises à jour, son auteur et celles et ceux qui le soutiennent"],
 };
 function showTab(name) {
   if (!TABS[name]) name = "dashboard";
   document.querySelectorAll(".nav-item[data-tab]").forEach((t) => {
-    t.classList.toggle("active", t.dataset.tab === name);
-    if (t.dataset.tab === name) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
+    // « Connexions » reste en surbrillance sur ses sous-pages (OBS, bot).
+    const on = t.dataset.tab === name || (t.dataset.also || "").split(" ").includes(name);
+    t.classList.toggle("active", on);
+    if (on) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
   });
+  // Le rappel « Connecte Twitch » ne double pas la mise en route (accueil) ni la page Connexions.
+  const warn = document.getElementById("twitch-warn");
+  if (warn) warn.hidden = name === "dashboard" || name === "connexions";
   document.querySelectorAll(".home-pane").forEach((p) => { p.hidden = p.dataset.pane !== name; });
   document.getElementById("page-title").textContent = TABS[name][0];
   document.getElementById("page-sub").textContent = TABS[name][1];
@@ -1354,12 +1376,14 @@ setInterval(async () => {
 </script>
 <script src="/assets/shell/shell.js"></script>
 <script src="/assets/shell/sources.js"></script>
+<script src="/assets/shell/test.js"></script>
 <script src="/assets/home/obs.js"></script>
 <script src="/assets/home/sources.js"></script>
 <script src="/assets/home/bot.js"></script>
 <script src="/assets/home/backup.js"></script>
 <script src="/assets/home/dashboard.js"></script>
 <script src="/assets/home/settings.js"></script>
+<script src="/assets/home/start.js"></script>
 <script src="/assets/theme/host.js"></script>
 </body></html>`;
 }
@@ -1844,15 +1868,14 @@ function pilotageNav(home) {
 
 // Liens « Réglages » de Hark! lui-même (connexions, sauvegarde, apparence…), sous les raccourcis des outils.
 function reglagesNav(home) {
-  const item = (tab, icon, label, extra = "") => `<a class="nav-item" href="${home ? "" : "/"}#${tab}"${home ? ` data-tab="${tab}"` : ""}>`
+  const item = (tab, icon, label, extra = "", also = "") => `<a class="nav-item" href="${home ? "" : "/"}#${tab}"${home ? ` data-tab="${tab}"` : ""}${home && also ? ` data-also="${also}"` : ""}>`
     + `<span class="nav-ico">${ICONS[icon]}</span><span class="nav-text">${label}</span>${extra}</a>`;
   const dot = (id) => (home ? `<span class="alert-dot" id="${id}" hidden></span>` : "");
   return [
-    item("obs", "obs", "Connexion OBS", dot("obs-alert")),
-    item("bot", "bot", "Bot du chat", dot("bot-alert")),
-    item("backup", "backup", "Sauvegarde", dot("update-alert")),
+    item("connexions", "obs", "Connexions", dot("obs-alert") + dot("bot-alert"), "obs bot"),
+    item("backup", "backup", "Sauvegarde"),
     item("settings", "appearance", "Apparence"),
-    item("about", "about", "À propos"),
+    item("about", "about", "À propos", dot("update-alert")),
   ].join("\n    ");
 }
 

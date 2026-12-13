@@ -172,7 +172,7 @@ Au tout premier lancement, seuls les plugins officiels fournis avec l'archive (i
 | `output` | tableau de noms `.txt` | écrire ces fichiers dans `output/` (sources « Texte (GDI+) » d'OBS) | non |
 | `media` | `true` | recevoir des images / sons choisis par l'utilisateur (dossier `media/` du plugin) | non |
 | `network` | tableau de noms de domaine (10 max) | contacter ces sites depuis `main.js`, en **HTTPS (port 443) uniquement** | **oui** |
-| `obs` | tableau parmi `"scene"`, `"source"`, `"audio"` | piloter OBS avec `hark.obs` (§ 6) : changer de scène, afficher / cacher une source, couper un son. Seulement si le streamer a coché « Autoriser les plugins à piloter OBS » (accueil → Connexion OBS) | **oui** |
+| `obs` | tableau parmi `"scene"`, `"source"`, `"audio"` | piloter OBS avec `hark.obs` (§ 6) : changer de scène, afficher / cacher une source, couper un son. Seulement si le streamer a coché « Autoriser les plugins à piloter OBS » (accueil → Connexions → OBS) | **oui** |
 
 Format exact :
 
@@ -184,7 +184,7 @@ Format exact :
   les adresses IP. `www.exemple.com` et `exemple.com` sont deux sites différents. N'en déclare aucun si tu n'en as pas besoin :
   l'API Twitch passe par `hark.twitch.helix`, et les images ou emotes peuvent être chargées par les **pages** du plugin.
 - `obs` : la lecture (`hark.obs.status`, listes de scènes, sources, sons) marche dès qu'une des trois est déclarée ;
-  les actions demandent la permission correspondante **et** l'accord du streamer dans « Connexion OBS ». Lancer ou couper
+  les actions demandent la permission correspondante **et** l'accord du streamer dans « Connexions → OBS ». Lancer ou couper
   le live, l'enregistrement ou modifier les réglages d'OBS est **impossible** (liste fermée de requêtes).
 - Un plugin sans `main` n'a besoin d'aucune autorisation (simple page).
 
@@ -253,7 +253,7 @@ module.exports = {
 | `hark.settings.set(partiel)` | objet | `Promise<objet>` | modifie seulement les clés données ; renvoie les réglages complets après nettoyage. Prévient aussi les pages. |
 | `hark.twitch.broadcaster` | `{ id, login }` ou `null` | | compte Twitch connecté (getter, toujours à jour) |
 | `hark.twitch.helix(méthode, route, corps?)` | | `Promise<objet\|null>` | appel Helix (`https://api.twitch.tv/helix` + route). Route avec ses paramètres (`"/users?login=x"`). Renvoie le JSON de Twitch. Erreur si route non déclarée, compte non connecté, ou réponse non-2xx (`"Helix GET /… -> 404 : …"`). Le jeton est rafraîchi automatiquement. |
-| `hark.chat.send(message, répondreA?)` | chaîne, id de message | `Promise<{ sent, id, reason, sender }>` | écrit dans le chat (500 caractères max). `répondreA` = `message_id` d'un `channel.chat.message` pour répondre en fil. `sent: false` + `reason` si Twitch refuse (AutoMod, doublon…). Part avec le **compte bot du chat** s'il est connecté et activé (accueil, « 🤖 Bot du chat »), sinon avec le compte du streamer ; `sender` = pseudo qui a envoyé le message. Le **style des messages** choisi par le streamer (préfixe, `/me`) est appliqué tout seul : n'ajoute pas ton propre « 🤖 ». Un message envoyé en `/me` renvoie `id: null` (pas d'identifiant côté IRC). Le plugin n'a rien à faire pour en profiter. |
+| `hark.chat.send(message, répondreA?)` | chaîne, id de message | `Promise<{ sent, id, reason, sender }>` | écrit dans le chat (500 caractères max). `répondreA` = `message_id` d'un `channel.chat.message` pour répondre en fil. `sent: false` + `reason` si Twitch refuse (AutoMod, doublon…). Part avec le **compte bot du chat** s'il est connecté et activé (accueil, « Connexions → Bot du chat »), sinon avec le compte du streamer ; `sender` = pseudo qui a envoyé le message. Le **style des messages** choisi par le streamer (préfixe, `/me`) est appliqué tout seul : n'ajoute pas ton propre « 🤖 ». Un message envoyé en `/me` renvoie `id: null` (pas d'identifiant côté IRC). Le plugin n'a rien à faire pour en profiter. |
 | `hark.output.write(nom, texte)` | | `Promise<true>` | écrit `output/<nom>` (10 000 caractères max). Nom déclaré dans `permissions.output`. |
 | `hark.storage.read(nom, défaut = null)` | | valeur | lit un fichier JSON du dossier de données ; `défaut` si absent ou illisible. |
 | `hark.storage.write(nom, valeur)` | | `undefined` | écrit un fichier JSON (écriture atomique). `nom` = simple nom de fichier, sans chemin. Un nom en `.secret.json` (clé API, mot de passe…) n'est **jamais** copié dans les sauvegardes de Hark! ni restauré depuis elles. |
