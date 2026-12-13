@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.6.1 — en préparation
+## 0.6.1 — relance après un plantage et signalement (13 décembre 2026)
 
 - **Hark! redémarre tout seul après une erreur** : lancé par OBS, `Lancer Hark.bat` ou `lancer-hark.sh`, il est relancé
   en 3 secondes au lieu de rester arrêté (« localhost n'autorise pas la connexion »). Trois plantages en 5 minutes : il
