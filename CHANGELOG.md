@@ -2,6 +2,16 @@
 
 ## 0.6.0 — en préparation
 
+- **Nouveau plugin « Infos de stream »** (fourni, à installer depuis Mes outils) : règle le titre, la catégorie, les tags,
+  la langue, la classification du contenu et le contenu promotionnel de ton live, **directement sur l'accueil**.
+  Recherche de catégorie comme sur Twitch (suggestions pendant la frappe, jaquette, spectateurs estimés), tags
+  suggérés propres au jeu choisi (ceux de ses lives, sans les tags génériques, de langue ou d'autres jeux) et proposés
+  pendant la frappe, mise à jour en direct si tu changes tes infos ailleurs. Les réglages que Twitch n'ouvre pas
+  aux autres applis (notification de live, rediffusion, live réservé aux abonnés) s'ouvrent sur Twitch en un clic.
+  Il faut **reconnecter Twitch** une fois (nouvelle autorisation « gérer les infos de la chaîne »).
+- Plugins : un plugin peut afficher une page sur l'accueil (`homePanel`), suivre les changements d'infos de la chaîne
+  (événement `channel.update`) et connaître les autorisations Twitch accordées (`hark.twitch.broadcaster.scopes`).
+
 - **Menu plus court** : Pilotage (Accueil, Mes outils, Dans OBS), puis **Raccourcis** vers les réglages des outils
   épinglés (5 par défaut, 📌 sur la carte de l'outil pour en ajouter ou en retirer), puis les réglages de Hark!.
 - **Mes outils** remplace la page Plugins : une carte par outil avec un interrupteur, sa place dans OBS (« Dans Jeu »,

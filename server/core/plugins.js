@@ -42,6 +42,7 @@ const EVENT_TYPES = {
   "channel.chat.message": { label: "les messages du chat", version: "1", condition: (id) => ({ broadcaster_user_id: id, user_id: id }) },
   "stream.online": { label: "le début du live", version: "1" },
   "stream.offline": { label: "la fin du live", version: "1" },
+  "channel.update": { label: "les changements de titre, de catégorie et de tags de la chaîne", version: "2" },
 };
 
 const STATIC_TYPES = {
@@ -77,6 +78,7 @@ function validateManifest(raw, dir) {
     permissions: { events: [], helix: [], chat: [], output: [], media: false },
     panel: [],
     sources: [],
+    homePanel: null,
     settings: raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings) ? raw.settings : {},
     shared: [],
   };
@@ -135,6 +137,15 @@ function validateManifest(raw, dir) {
   };
   for (const t of Array.isArray(raw.panel) ? raw.panel.slice(0, 6) : []) {
     m.panel.push({ id: str(t.id, 30) || "reglages", label: str(t.label, 30) || name, page: page(t.page) });
+  }
+  // Boîte dépliable sur l'accueil, qui affiche une page du plugin (réglages rapides, à portée de main).
+  if (raw.homePanel && typeof raw.homePanel === "object") {
+    m.homePanel = {
+      title: str(raw.homePanel.title, 40) || name,
+      icon: str(raw.homePanel.icon, 8) || m.icon,
+      page: page(raw.homePanel.page),
+      height: Math.min(1200, Math.max(80, Number(raw.homePanel.height) || 300)),
+    };
   }
   for (const s of Array.isArray(raw.sources) ? raw.sources.slice(0, 12) : []) {
     m.sources.push({
@@ -782,7 +793,8 @@ function createPluginManager(deps) {
   }
 
   function setBroadcaster(b) {
-    broadcaster = b ? { id: b.id, login: b.login } : null;
+    // scopes : autorisations accordées par le streamer (un plugin peut ainsi proposer de reconnecter Twitch).
+    broadcaster = b ? { id: b.id, login: b.login, scopes: Array.isArray(b.scopes) ? [...b.scopes] : [] } : null;
     for (const p of plugins.values()) if (p.child) p.child.send({ type: "connected", broadcaster });
   }
 
@@ -1066,6 +1078,7 @@ function createPluginManager(deps) {
       memory: p.rss || 0,
       hasCode: !!m.main,
       home: p.status === "active" ? p.home || [] : [],
+      homePanel: p.status === "active" && m.homePanel ? { ...m.homePanel, url: `${originOf(m.id)}/plugins/${m.id}/${m.homePanel.page}` } : null,
       permissions: describePermissions(m),
       origin: originOf(m.id),
       panel: m.panel.map((t) => ({ ...t, url: `${originOf(m.id)}/plugins/${m.id}/${t.page}` })),

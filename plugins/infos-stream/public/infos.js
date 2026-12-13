@@ -1,0 +1,400 @@
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Page « Infos de stream » (onglet du panel et boîte de l'accueil) : formulaire relié à /api/state, /api/search,
+// /api/tags et /api/save du plugin. Rien n'est envoyé à Twitch avant « Enregistrer ».
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const HOME = new URLSearchParams(location.search).get("home") === "1";
+  const CORE = location.protocol + "//localhost:" + location.port;
+  const TAG_RE = /^[\p{L}\p{N}]{1,25}$/u;
+  // Langues proposées par Twitch (codes ISO 639-1), noms en français.
+  const LANGS = ["fr", "en", "es", "de", "it", "pt", "nl", "ar", "bg", "ca", "cs", "da", "el", "fi", "hi", "hu", "id", "ja", "ko",
+    "ms", "no", "pl", "ro", "ru", "sk", "sv", "th", "tl", "tr", "uk", "vi", "zh", "zh-hk", "asl", "other"];
+  const langName = (() => {
+    let dn = null; try { dn = new Intl.DisplayNames(["fr"], { type: "language" }); } catch {}
+    const fixed = { asl: "Langue des signes américaine", other: "Autre", "zh-hk": "Cantonais", no: "Norvégien", tl: "Tagalog" };
+    return (c) => { const n = fixed[c] || (dn && dn.of(c)) || c; return n.charAt(0).toUpperCase() + n.slice(1); };
+  })();
+  const art = (url, w, h) => (url ? url.replace("{width}", w).replace("{height}", h) : "");
+  const fmt = new Intl.NumberFormat("fr-FR", { notation: "compact", maximumFractionDigits: 1 });
+  // Spectateurs estimés (somme des 100 plus gros lives) : « plus de » quand la catégorie en a davantage.
+  const viewersText = (g) => (g.viewers == null ? "" : !g.viewers ? "Personne en live" : (g.capped ? "plus de " : "") + fmt.format(g.viewers) + " spectateur" + (g.viewers > 1 ? "s" : ""));
+
+  if (HOME) document.documentElement.classList.add("home");
+  let base = null; // infos telles que sur Twitch
+  let edit = null; // infos en cours de modification
+  let labels = [];
+  let login = "";
+  let busy = false;
+
+  // --- Hauteur pour l'accueil ---------------------------------------------------------------
+  const postHeight = () => {
+    // Hauteur du contenu (pas celle du cadre, qui ne ferait que grandir).
+    if (HOME && parent !== window) parent.postMessage({ type: "hark:height", height: Math.ceil($("app").getBoundingClientRect().bottom) + 4 }, CORE);
+  };
+  if (HOME && "ResizeObserver" in window) new ResizeObserver(postHeight).observe($("app"));
+
+  // --- Affichage ----------------------------------------------------------------------------
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const snapshot = (info) => ({
+    title: info.title, game: info.game ? { ...info.game } : null, tags: [...info.tags], language: info.language,
+    labels: [...info.labels].sort(), branded: info.branded,
+  });
+  const dirty = () => !!base && !same({ ...edit, game: edit.game?.id || null }, { ...base, game: base.game?.id || null });
+
+  function notice(text, warn, action) {
+    const n = $("notice");
+    n.hidden = !text;
+    n.className = "si-note" + (warn ? " warn" : "");
+    n.replaceChildren(text || "");
+    if (action) n.append(action);
+  }
+
+  function setStatus(text, kind) {
+    const s = $("status");
+    s.textContent = text || "";
+    s.className = "hark-status" + (kind ? " " + kind : "");
+  }
+
+  function refreshButtons() {
+    const d = dirty();
+    $("save").disabled = busy || !d || !edit.title.trim();
+    $("reset").disabled = busy || !d;
+    if (d && !busy && $("status").className.indexOf("err") < 0) setStatus("Modifications pas encore envoyées à Twitch.");
+    if (!d && !busy && $("status").textContent === "Modifications pas encore envoyées à Twitch.") setStatus("");
+  }
+
+  function renderTitle() {
+    const n = edit.title.length;
+    $("title-count").textContent = n + " / 140";
+    $("title-count").classList.toggle("full", n >= 140);
+  }
+
+  function renderGame() {
+    const g = edit.game;
+    const img = $("game-art");
+    img.hidden = !g || !g.boxArt;
+    if (g && g.boxArt) img.src = art(g.boxArt, 104, 144);
+    $("game-input").placeholder = g ? "Change de catégorie…" : "Cherche une catégorie…";
+    $("game-sub").textContent = g ? "Catégorie : " + g.name : "Aucune catégorie";
+  }
+
+  function renderTags() {
+    const box = $("tags");
+    box.querySelectorAll(".si-tag").forEach((t) => t.remove());
+    for (const t of edit.tags) {
+      const x = document.createElement("button");
+      x.type = "button";
+      x.textContent = "×";
+      x.setAttribute("aria-label", "Retirer le tag " + t);
+      x.addEventListener("click", () => { edit.tags = edit.tags.filter((y) => y !== t); renderTags(); renderSuggest(); refreshButtons(); $("tag-input").focus(); });
+      const chip = document.createElement("span");
+      chip.className = "si-tag";
+      chip.append(t, x);
+      box.insertBefore(chip, $("tag-input"));
+    }
+    $("tags-count").textContent = edit.tags.length + " / 10";
+    $("tags-count").classList.toggle("full", edit.tags.length >= 10);
+    $("tag-input").disabled = edit.tags.length >= 10;
+    $("tag-input").placeholder = edit.tags.length >= 10 ? "10 tags au maximum" : "Ajoute un tag, puis Entrée";
+  }
+
+  let suggestTags = [];
+  function renderSuggest() {
+    const list = suggestTags.filter((t) => !edit.tags.some((x) => x.toLowerCase() === t.toLowerCase())).slice(0, 8);
+    $("tag-suggest").hidden = !list.length || edit.tags.length >= 10;
+    $("tag-suggest-title").textContent = "Suggérés pour " + (edit.game?.name || "cette catégorie") + " :";
+    $("tag-suggest-list").replaceChildren(...list.map((t) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "si-chip";
+      b.textContent = "+ " + t;
+      b.setAttribute("aria-label", "Ajouter le tag " + t);
+      b.addEventListener("click", () => addTag(t));
+      return b;
+    }));
+  }
+  async function loadSuggest() {
+    suggestTags = [];
+    renderSuggest();
+    if (!edit.game) return;
+    const id = edit.game.id;
+    try {
+      const r = await Hark.api("tags?game=" + encodeURIComponent(id) + "&name=" + encodeURIComponent(edit.game.name || "") + "&lang=" + encodeURIComponent(edit.language || ""));
+      if (edit.game && edit.game.id === id) { suggestTags = r.tags || []; renderSuggest(); }
+    } catch {}
+  }
+
+  function renderLabels() {
+    const box = $("ccl");
+    box.replaceChildren(...labels.map((l) => {
+      const locked = l.id === "MatureGame";
+      const row = document.createElement("label");
+      row.className = "si-check" + (locked ? " locked" : "");
+      const cb = document.createElement("input");
+      cb.type = "checkbox";
+      cb.checked = edit.labels.includes(l.id);
+      cb.disabled = locked;
+      cb.addEventListener("change", () => {
+        edit.labels = cb.checked ? [...edit.labels, l.id].sort() : edit.labels.filter((x) => x !== l.id);
+        renderLabelSum(); refreshButtons();
+      });
+      const txt = document.createElement("span");
+      const b = document.createElement("b");
+      b.textContent = l.name;
+      const small = document.createElement("small");
+      small.className = "si-sub";
+      small.textContent = locked ? "Réglé par Twitch selon la catégorie (jeu réservé aux adultes)." : l.description;
+      txt.append(b, small);
+      row.append(cb, txt);
+      return row;
+    }));
+    renderLabelSum();
+  }
+  function renderLabelSum() {
+    const on = labels.filter((l) => edit.labels.includes(l.id)).map((l) => l.name);
+    $("ccl-sum").textContent = on.length ? on.join(", ") : "aucune";
+  }
+
+  function renderAll() {
+    $("title").value = edit.title;
+    renderTitle();
+    renderGame();
+    renderTags();
+    const sel = $("language");
+    const langs = LANGS.includes(edit.language) ? LANGS : [edit.language, ...LANGS];
+    sel.replaceChildren(...langs.map((c) => new Option(langName(c), c)));
+    sel.value = edit.language;
+    renderLabels();
+    $("branded").checked = edit.branded;
+    refreshButtons();
+    loadSuggest();
+  }
+
+  // --- Chargement -----------------------------------------------------------------------------
+  function apply(s, keepEdits) {
+    document.getElementById("app").setAttribute("aria-busy", "false");
+    if (!s || !s.connected) {
+      $("form").hidden = true;
+      const a = document.createElement("a");
+      a.className = "btn primary small"; a.href = CORE + "/auth"; a.target = "_top"; a.textContent = "Connecter Twitch";
+      notice("Connecte ton compte Twitch pour régler les infos de ton live.", true, a);
+      postHeight();
+      return;
+    }
+    if (!s.info) { notice("Infos de la chaîne introuvables sur Twitch. Réessaie dans un instant.", true); return; }
+    login = s.info.login;
+    labels = s.labels || [];
+    const fresh = snapshot(s.info);
+    if (keepEdits && dirty() && !same(fresh, base)) {
+      base = fresh;
+      setStatus("Tes infos ont changé sur Twitch pendant que tu les modifiais : tes changements sont gardés, « Annuler les changements » reprend celles de Twitch.", "err");
+      refreshButtons();
+      return;
+    }
+    base = fresh;
+    edit = snapshot(s.info);
+    $("form").hidden = false;
+    if (!s.canEdit) {
+      const a = document.createElement("a");
+      a.className = "btn primary small"; a.href = CORE + "/auth"; a.target = "_top"; a.textContent = "Reconnecter Twitch";
+      notice("Pour modifier ces infos depuis Hark!, reconnecte ton compte Twitch : Twitch te demandera l'autorisation « gérer les infos de la chaîne ».", true, a);
+    } else notice("");
+    renderAll();
+  }
+
+  async function load() {
+    try { apply(await Hark.api("state")); }
+    catch (err) { notice("Infos indisponibles : " + (err.message || err), true); }
+  }
+  Hark.on("info", (s) => apply(s, true));
+
+  // --- Titre, langue, classification, contenu promotionnel ---------------------------------------
+  $("title").addEventListener("input", () => { edit.title = $("title").value; renderTitle(); refreshButtons(); });
+  $("language").addEventListener("change", () => { edit.language = $("language").value; refreshButtons(); loadSuggest(); });
+  $("branded").addEventListener("change", () => { edit.branded = $("branded").checked; refreshButtons(); });
+
+  // --- Tags -----------------------------------------------------------------------------------
+  function addTag(raw) {
+    const t = String(raw).trim().replace(/^#/, "");
+    if (!t) return;
+    if (!TAG_RE.test(t)) { setStatus(`« ${t.slice(0, 30)} » : 25 caractères au plus, lettres et chiffres seulement (pas d'espace ni de symbole).`, "err"); return; }
+    if (edit.tags.some((x) => x.toLowerCase() === t.toLowerCase())) { $("tag-input").value = ""; return; }
+    if (edit.tags.length >= 10) return;
+    edit.tags.push(t);
+    $("tag-input").value = "";
+    clearTimeout(tagTimer); tagSeq++;
+    closeTags();
+    setStatus("");
+    renderTags(); renderSuggest(); refreshButtons();
+  }
+  // Complétion pendant la frappe, comme sur Twitch : tags de la catégorie, de ta langue, de Twitch, et les tiens.
+  const tagInput = $("tag-input");
+  const tagList = $("tag-list");
+  let tagResults = [];
+  let tagActive = -1;
+  let tagTimer = 0;
+  let tagSeq = 0;
+  function closeTags() {
+    tagList.hidden = true; tagResults = []; tagActive = -1;
+    tagInput.setAttribute("aria-expanded", "false"); tagInput.removeAttribute("aria-activedescendant");
+    postHeight();
+  }
+  function renderTagList() {
+    const typed = tagInput.value.trim().replace(/^#/, "");
+    // Aucun tag connu : rappeler qu'on peut l'ajouter tel quel (s'il est valide).
+    if (!tagResults.length) {
+      if (!typed || edit.tags.length >= 10) { closeTags(); return; }
+      const li = document.createElement("li");
+      li.className = "si-empty";
+      li.textContent = TAG_RE.test(typed) ? `Aucun tag connu : Entrée pour ajouter « ${typed} »` : "Lettres et chiffres seulement, sans espace (25 au plus)";
+      tagList.replaceChildren(li);
+      tagList.hidden = false;
+      tagInput.setAttribute("aria-expanded", "false");
+      postHeight();
+      return;
+    }
+    tagList.replaceChildren(...tagResults.map((t, i) => {
+      const li = document.createElement("li");
+      li.id = "tag-opt-" + i;
+      li.setAttribute("role", "option");
+      li.setAttribute("aria-selected", String(i === tagActive));
+      // Partie tapée mise en évidence (quand elle apparaît telle quelle).
+      const at = t.toLowerCase().indexOf(typed.toLowerCase());
+      if (typed && at >= 0) {
+        const m = document.createElement("mark");
+        m.textContent = t.slice(at, at + typed.length);
+        li.append(t.slice(0, at), m, t.slice(at + typed.length));
+      } else li.textContent = t;
+      li.addEventListener("mousedown", (e) => { e.preventDefault(); addTag(t); });
+      return li;
+    }));
+    tagList.hidden = false;
+    tagInput.setAttribute("aria-expanded", "true");
+    if (tagActive >= 0) tagInput.setAttribute("aria-activedescendant", "tag-opt-" + tagActive); else tagInput.removeAttribute("aria-activedescendant");
+    postHeight();
+  }
+  tagInput.addEventListener("input", () => {
+    clearTimeout(tagTimer);
+    const q = tagInput.value.trim().replace(/^#/, "");
+    if (!q) { closeTags(); return; }
+    tagTimer = setTimeout(async () => {
+      const my = ++tagSeq;
+      try {
+        const r = await Hark.api("tag-complete?q=" + encodeURIComponent(q) + "&game=" + encodeURIComponent(edit.game?.id || "") + "&lang=" + encodeURIComponent(edit.language || ""));
+        if (my !== tagSeq || tagInput.value.trim().replace(/^#/, "") !== q) return;
+        tagResults = (r.tags || []).filter((t) => !edit.tags.some((x) => x.toLowerCase() === t.toLowerCase()));
+        tagActive = -1;
+        renderTagList();
+      } catch { if (my === tagSeq) closeTags(); }
+    }, 150);
+  });
+  tagInput.addEventListener("keydown", (e) => {
+    const open = !tagList.hidden && tagResults.length;
+    if (open && e.key === "ArrowDown") { e.preventDefault(); tagActive = (tagActive + 1) % tagResults.length; renderTagList(); }
+    else if (open && e.key === "ArrowUp") { e.preventDefault(); tagActive = (tagActive - 1 + tagResults.length) % tagResults.length; renderTagList(); }
+    else if (!tagList.hidden && e.key === "Escape") { e.preventDefault(); closeTags(); }
+    else if (e.key === "Enter" || e.key === "," || e.key === " ") {
+      e.preventDefault();
+      addTag(open && tagActive >= 0 ? tagResults[tagActive] : tagInput.value);
+    } else if (e.key === "Backspace" && !tagInput.value && edit.tags.length) { edit.tags.pop(); renderTags(); renderSuggest(); refreshButtons(); }
+  });
+  tagInput.addEventListener("blur", () => {
+    setTimeout(() => { if (document.activeElement !== tagInput) { closeTags(); if (tagInput.value.trim()) addTag(tagInput.value); } }, 120);
+  });
+
+  // --- Catégorie : recherche pendant la frappe, comme sur Twitch -------------------------------------
+  const input = $("game-input");
+  const list = $("game-list");
+  let results = [];
+  let active = -1;
+  let timer = 0;
+  let seq = 0;
+
+  function closeList() {
+    list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); active = -1;
+    postHeight();
+  }
+  function renderList(message) {
+    list.replaceChildren();
+    if (message) {
+      const li = document.createElement("li"); li.className = "si-empty"; li.textContent = message; list.append(li);
+    }
+    results.forEach((g, i) => {
+      const li = document.createElement("li");
+      li.id = "game-opt-" + i;
+      li.setAttribute("role", "option");
+      li.setAttribute("aria-selected", String(i === active));
+      const img = document.createElement("img"); img.alt = ""; img.loading = "lazy"; if (g.boxArt) img.src = art(g.boxArt, 80, 106);
+      const t = document.createElement("div");
+      const b = document.createElement("b"); b.textContent = g.name;
+      const s = document.createElement("small"); s.className = "si-sub"; s.textContent = viewersText(g) || "Personne en live dans cette catégorie";
+      t.append(b, s);
+      li.append(img, t);
+      li.addEventListener("mousedown", (e) => { e.preventDefault(); pick(g); });
+      list.append(li);
+    });
+    list.hidden = false;
+    input.setAttribute("aria-expanded", "true");
+    if (active >= 0) input.setAttribute("aria-activedescendant", "game-opt-" + active); else input.removeAttribute("aria-activedescendant");
+    postHeight();
+  }
+  function pick(g) {
+    edit.game = { id: g.id, name: g.name, boxArt: g.boxArt };
+    input.value = "";
+    closeList();
+    renderGame(); refreshButtons(); loadSuggest();
+  }
+  input.addEventListener("input", () => {
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (!q) { results = []; closeList(); return; }
+    timer = setTimeout(async () => {
+      const my = ++seq;
+      renderList("Recherche…");
+      try {
+        const r = await Hark.api("search?q=" + encodeURIComponent(q));
+        if (my !== seq) return;
+        results = r.results || [];
+        active = results.length ? 0 : -1;
+        renderList(results.length ? "" : "Aucune catégorie trouvée");
+      } catch (err) { if (my === seq) { results = []; renderList("Recherche impossible : " + (err.message || err)); } }
+    }, 250);
+  });
+  input.addEventListener("keydown", (e) => {
+    if (list.hidden || !results.length) { if (e.key === "Escape") closeList(); return; }
+    if (e.key === "ArrowDown") { e.preventDefault(); active = (active + 1) % results.length; renderList(); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); active = (active - 1 + results.length) % results.length; renderList(); }
+    else if (e.key === "Enter") { e.preventDefault(); if (active >= 0) pick(results[active]); }
+    else if (e.key === "Escape") { e.preventDefault(); closeList(); }
+  });
+  input.addEventListener("blur", () => setTimeout(closeList, 120));
+
+  // --- Twitch, enregistrer, annuler -----------------------------------------------------------
+  $("open-twitch").addEventListener("click", () => {
+    const url = "https://dashboard.twitch.tv/popout/u/" + encodeURIComponent(login) + "/stream-manager/edit-stream-info";
+    window.open(url, "hark-twitch-infos", "popup,width=520,height=860");
+  });
+  $("reset").addEventListener("click", () => { edit = JSON.parse(JSON.stringify(base)); setStatus(""); renderAll(); });
+  $("form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if ($("tag-input").value.trim()) addTag($("tag-input").value);
+    if (!dirty() || busy) return;
+    busy = true; refreshButtons();
+    setStatus("Envoi à Twitch…");
+    const body = { title: edit.title, gameId: edit.game ? edit.game.id : null, tags: edit.tags, language: edit.language, branded: edit.branded,
+      labels: Object.fromEntries(labels.map((l) => [l.id, edit.labels.includes(l.id)])) };
+    try {
+      const r = await Hark.api("save", body);
+      busy = false;
+      apply(r);
+      setStatus("✓ Enregistré sur Twitch.", "ok");
+    } catch (err) {
+      busy = false; refreshButtons();
+      setStatus(String(err.message || err), "err");
+    }
+  });
+
+  load();
+})();

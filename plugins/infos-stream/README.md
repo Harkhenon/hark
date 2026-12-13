@@ -1,0 +1,48 @@
+# 📝 Infos de stream
+
+Règle les infos de ton live **depuis l'accueil de Hark!** (boîte « Infos du stream »), ou depuis son onglet du panel :
+
+- **Titre** (140 caractères au plus) ;
+- **Catégorie** : recherche pendant la frappe, comme sur Twitch, avec la jaquette et le nombre de spectateurs ;
+- **Tags** (10 au plus, 25 caractères, lettres et chiffres) et **tags suggérés** pour la catégorie choisie (voir plus bas) ;
+- **Langue** du live ;
+- **Classification du contenu** (politique, drogues, paris, vulgarité, thèmes sexuels, violence) ;
+- **Contenu promotionnel** (placement de produit, sponsor…).
+
+Rien n'est envoyé à Twitch avant **« Enregistrer sur Twitch »** ; « Annuler les changements » reprend les infos de Twitch.
+Si tu modifies tes infos ailleurs (site de Twitch, dock d'OBS…), la page se met à jour toute seule.
+
+## Première utilisation
+
+Le plugin a besoin d'une autorisation de plus : **« gérer les infos de la chaîne »** (`channel:manage:broadcast`).
+Clique sur **Reconnecter Twitch** dans la boîte et accepte. Sans elle, le plugin affiche tes infos sans pouvoir les changer.
+
+## Ce que Twitch ne permet pas
+
+L'API officielle de Twitch ne donne pas accès à la **notification de live**, à la case **rediffusion** ni au **live réservé
+aux abonnés**. Le bouton **« Autres réglages sur Twitch »** ouvre la page « Infos du stream » de ton tableau de bord Twitch
+dans une petite fenêtre (la même que le dock d'OBS). Twitch interdit de l'afficher à l'intérieur d'une autre page.
+
+## Tags suggérés
+
+Hark! regarde les tags des lives de la catégorie (jusqu'à 300, et ceux dans ta langue comptent double) et garde ceux
+qui sont **propres au jeu** : bien plus fréquents dans cette catégorie que sur l'ensemble de Twitch. Sont écartés les tags
+de langue, ceux qui parlent du streameur (Vtuber, 18+, SafeSpace…), la rediffusion, les noms et sigles d'autres jeux
+(« CS2 », « gta »…), les tags d'un autre alphabet que celui de ta langue, et ceux d'un seul live. Les tags qui reprennent
+le nom du jeu passent devant (3 au plus). Une catégorie avec peu de lives propose donc peu de tags, mais pertinents.
+
+**Pendant la frappe**, une liste propose les tags connus qui commencent par ce que tu tapes (puis ceux qui le
+contiennent) : tes tags déjà utilisés d'abord, puis ceux de la catégorie, des lives dans ta langue et de l'ensemble de
+Twitch (environ 900 lives relus toutes les 30 min). Flèches pour choisir, Entrée pour ajouter, Échap pour fermer.
+Twitch n'ouvre pas sa liste de tags aux autres applis : un tag que personne n'utilise en ce moment n'est pas proposé,
+mais tu peux toujours l'ajouter tel quel.
+
+Les **spectateurs** d'une catégorie sont une estimation : la somme des 100 plus gros lives (« plus de … » quand il y en
+a davantage). Twitch ne donne pas le nombre de followers d'une catégorie.
+
+## Autorisations
+
+- API Twitch : lire les infos de la chaîne (`GET /channels`), les modifier (`PATCH /channels`), chercher les catégories
+  (`GET /search/categories`, `GET /games`), compter les spectateurs et les tags des lives (`GET /streams`), jeux les plus
+  regardés pour écarter leurs tags (`GET /games/top`), noms des classifications (`GET /content_classification_labels`).
+- Événement `channel.update` : changements faits ailleurs.

@@ -81,6 +81,7 @@ const SCOPES = [
 const OPTIONAL_SCOPES = [
   "chat:edit",                  // messages « /me » (chat IRC), option du bot du chat
   "moderator:manage:shoutouts", // shoutout officiel de Twitch (plugin Raids)
+  "channel:manage:broadcast",   // titre, catégorie, tags… de la chaîne (plugin Infos de stream)
 ];
 const ALL_SCOPES = [...SCOPES, ...OPTIONAL_SCOPES];
 const hasScope = (scope) => !!(tokens && Array.isArray(tokens.scope) && tokens.scope.includes(scope));
@@ -366,7 +367,7 @@ async function start() {
     const users = await helix("GET", "/users");
     broadcaster = { id: users.data[0].id, login: users.data[0].login };
     log(`Connecté en tant que ${broadcaster.login} (${broadcaster.id}).`);
-    pluginManager.setBroadcaster(broadcaster);
+    pluginManager.setBroadcaster({ ...broadcaster, scopes: Array.isArray(tokens.scope) ? tokens.scope : [] });
     if (missingScopes().length) {
       log(`Autorisations manquantes (${missingScopes().join(", ")}) : reconnecte ton compte sur http://localhost:${PORT}`);
     }
@@ -818,6 +819,7 @@ ${themeManager.slot("home.hero", heroParts, HOME_HERO)}
 ${themeManager.slot("home.before-tabs", {}, "")}
 <details class="home-box setup panel-card" id="setup" data-box="setup" open hidden></details>
 <details class="home-box quick" id="quick" data-box="quick" open><summary><h2>Actions rapides</h2></summary><div class="quick-row" id="quick-row"></div></details>
+<div id="plugin-boxes"></div>
 <div id="dashboard-cards"></div>
 <details class="home-box" data-box="plugins-info" id="home-cards-section" open${pluginList.some((p) => p.home.length) ? "" : " hidden"}>
   <summary><h2>Infos des outils <small>mises à jour en direct</small></h2></summary>

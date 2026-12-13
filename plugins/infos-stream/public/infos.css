@@ -1,0 +1,62 @@
+/* Hark! — Copyright (c) 2026 Harkhenon
+   Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. */
+.si { padding: 16px 18px; max-width: 1100px; }
+html.home body { background: transparent; }
+html.home .si { padding: 0; max-width: none; }
+/* Sur l'accueil : intitulés comme les titres des cartes (petites capitales), contrôles sur le fond de la carte. */
+html.home .si-label { font-size: 12px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; color: var(--muted); }
+html.home .si-label .si-count { letter-spacing: 0; text-transform: none; font-weight: 400; }
+html.home .si-ccl { background: transparent; }
+html.home .si-ccl > summary .si-sub { text-transform: none; letter-spacing: 0; }
+html.home .si-actions { margin-top: 16px; padding-top: 14px; }
+.si-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px 28px; }
+@media (max-width: 760px) { .si-grid { grid-template-columns: 1fr; } }
+.si-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.si-field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.si-label { font-weight: 600; display: flex; align-items: baseline; gap: 8px; }
+.si-count { margin-left: auto; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.si-count.full { color: var(--err); }
+.si-sub { display: block; color: var(--muted); font-size: 12px; font-weight: 400; }
+.si-note { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.si-note.warn { border-color: var(--warn-line); background: var(--warn-bg); color: var(--warn-text); }
+.si-note .btn { margin-left: 8px; }
+.si input[type=text], .si input[type=search], .si select { width: 100%; }
+
+/* Catégorie : jaquette + champ de recherche, puis la liste des résultats (dans le flux, pour ne pas être coupée). */
+.si-game { display: flex; gap: 12px; align-items: center; }
+.si-art { width: 52px; height: 72px; border-radius: 4px; object-fit: cover; flex: none; background: var(--panel-2); }
+.si-combo { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.si-results { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); max-height: 360px; overflow: auto; }
+.si-results li { display: flex; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 8px; cursor: pointer; }
+.si-results li[aria-selected=true], .si-results li:hover { background: var(--panel-2); }
+.si-results li[aria-selected=true] { outline: 1px solid var(--accent); }
+.si-results img { width: 40px; height: 53px; border-radius: 3px; object-fit: cover; flex: none; background: var(--panel-2); }
+.si-results b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.si-results .si-empty { cursor: default; color: var(--muted); }
+
+/* Tags : pastilles + champ dans la même boîte, comme sur Twitch. */
+.si-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+.si-tags:focus-within { border-color: var(--accent); }
+.si-tags input[type=text] { flex: 1; min-width: 140px; width: auto; border: 0; background: none; padding: 4px; }
+.si-tags input[type=text]:focus { outline: none; }
+.si-tag { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); font-size: 13px; }
+.si-tag button { border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 15px; line-height: 1; padding: 0 4px; border-radius: 999px; }
+.si-tag button:hover, .si-tag button:focus-visible { color: var(--text); background: var(--panel-2); }
+.si-tag-results li { display: block; padding: 7px 10px; }
+.si-tag-results mark { background: none; color: var(--accent-2); font-weight: 700; }
+.si-suggest { display: flex; flex-direction: column; gap: 6px; }
+.si-suggest #tag-suggest-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.si-chip { padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--line); background: none; color: var(--text); cursor: pointer; font: inherit; font-size: 13px; }
+.si-chip:hover, .si-chip:focus-visible { border-color: var(--accent); border-style: solid; }
+
+.si-ccl { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.si-ccl > summary { cursor: pointer; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.si-ccl[open] > summary { margin-bottom: 6px; }
+.si-check { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+.si-check input { margin-top: 2px; flex: none; }
+.si-check b { font-weight: 600; }
+#ccl .si-check { padding: 6px 0; border-top: 1px solid var(--line); }
+#ccl .si-check.locked { cursor: default; opacity: .75; }
+.si-twitch { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.si-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.si-actions .hark-status { margin: 0; }

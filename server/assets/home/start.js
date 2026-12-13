@@ -16,6 +16,7 @@
   };
   // Volet de l'accueil affiché (le bloc lui-même peut être masqué : c'est le volet qui compte).
   const shown = (id) => { const p = $(id)?.closest(".home-pane"); return !!p && !p.hidden; };
+  const BOX_KEY = (id) => "hark-box:" + id; // boîte de l'accueil ouverte (1) ou fermée (0)
   const get = (url) => fetch(url, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
   const store = {
     get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -34,6 +35,7 @@
   // Le premier passage sur « Mes outils » compte comme l'étape « Choisir tes outils ».
   window.addEventListener("hark-tab", () => {
     if (location.hash === "#plugins") store.set("hark-setup-tools", "1");
+    if (shown("quick")) renderQuick(); // un outil a pu être activé ou mis en pause entre-temps
     if (shown("setup")) refreshSetup();
     if (shown("connexions-list")) refreshConnexions();
   });
@@ -80,11 +82,36 @@
   }
 
   // --- Actions rapides --------------------------------------------------------------------
+  // --- Boîtes des plugins sur l'accueil (homePanel) : une par plugin actif qui en déclare une, ajoutées ou retirées
+  // dès qu'un outil est activé ou mis en pause (sans recharger les pages déjà ouvertes).
+  function syncPluginBoxes(list) {
+    const host = $("plugin-boxes");
+    if (!host) return;
+    const wanted = list.filter((p) => p.status === "active" && p.homePanel);
+    for (const d of [...host.children]) if (!wanted.some((p) => "plugin-" + p.id === d.dataset.box)) d.remove();
+    wanted.forEach((p, i) => {
+      const id = "plugin-" + p.id;
+      let d = host.querySelector(`details[data-box="${CSS.escape(id)}"]`);
+      if (!d) {
+        d = el("details", { class: "home-box plugin-box", "data-box": id }, [
+          el("summary", {}, [el("h2", { text: p.homePanel.icon + " " + p.homePanel.title })]),
+          el("div", { class: "panel-card home-frame-card" }, [
+            el("iframe", { class: "home-frame", src: p.homePanel.url + "?home=1", title: p.homePanel.title, loading: "lazy", style: `height:${p.homePanel.height}px` }),
+          ]),
+        ]);
+        const saved = store.get(BOX_KEY(id));
+        d.open = saved === null ? true : saved === "1";
+      }
+      if (host.children[i] !== d) host.insertBefore(d, host.children[i] || null);
+    });
+  }
+
   async function renderQuick() {
     const box = $("quick-row");
     if (!box) return;
     let list = [];
     try { list = await get("/api/plugins"); } catch {}
+    syncPluginBoxes(list);
     const on = (id) => list.find((p) => p.id === id && p.status === "active");
     const acts = [];
     const alerts = on("alertes");
@@ -143,8 +170,17 @@
   showHero(store.get("hark-hero-hidden") !== "1");
   if (heroBox) heroBox.addEventListener("change", () => showHero(heroBox.checked));
 
+  // --- Pages des plugins sur l'accueil (homePanel) : la page donne sa hauteur, pour éviter une barre de défilement ---
+  window.addEventListener("message", (e) => {
+    if (!e.data || e.data.type !== "hark:height") return;
+    for (const f of document.querySelectorAll("iframe.home-frame")) {
+      if (f.contentWindow !== e.source) continue;
+      const h = Math.round(Number(e.data.height));
+      if (h >= 40 && h <= 3000) f.style.height = h + "px";
+    }
+  });
+
   // --- Boîtes dépliables de l'accueil : chacune retient si elle est ouverte ou fermée ---
-  const BOX_KEY = (id) => "hark-box:" + id;
   document.addEventListener("toggle", (e) => {
     const d = e.target;
     if (d instanceof HTMLDetailsElement && d.matches("details.home-box[data-box]")) store.set(BOX_KEY(d.dataset.box), d.open ? "1" : "0");

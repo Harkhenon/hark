@@ -384,6 +384,10 @@
   .setup-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .setup-text span { color: var(--muted); font-size: 13px; }
   .setup-steps li.done .setup-text b { color: var(--muted); font-weight: 600; }
+  /* Page d'un plugin sur l'accueil (homePanel) : dans une carte comme les autres. Le cadre garde le mode clair / sombre de
+     l'accueil (même color-scheme que la page du plugin, sinon le navigateur peint un fond opaque derrière). */
+  .home-frame-card { padding: 16px 18px; }
+  .home-frame { display: block; width: 100%; border: 0; background: transparent; }
   .quick-row { display: flex; gap: 8px; flex-wrap: wrap; }
   .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 

@@ -150,6 +150,7 @@ l'utilisateur le souhaite, lors d'une désinstallation. Selon l'installation, le
 | `permissions` | objet | non | voir § 4. Tout ce qui n'est pas déclaré est refusé. |
 | `panel` | tableau | non | **6 onglets max** : `{ id (30 car.), label (30 car.), page }`. `page` est relatif à `public/`. |
 | `sources` | tableau | non | **12 max** : `{ label (40), description (160), icon, page, width, height }`. La page « Dans OBS » de l'accueil et le bouton « Ajouter dans OBS » des pages de réglages les créent dans OBS à cette taille (ou donnent le lien). Défauts : 800 × 600. |
+| `homePanel` | objet | non | boîte dépliable sur l'**accueil** de Hark!, qui affiche une page du plugin (réglages à portée de main) : `{ title (40), icon, page, height }`. `page` est relatif à `public/` ; elle est ouverte avec `?home=1`. `height` (80 à 1200, défaut 300) est la hauteur de départ : la page peut l'ajuster en envoyant `parent.postMessage({ type: "hark:height", height }, "http://localhost:" + location.port)` (hauteur de son contenu, 40 à 3000 px). Mets un fond transparent quand `?home=1`. |
 | `settings` | objet | non | réglages et **valeurs par défaut** (voir § 5). |
 | `sharedSettings` | tableau de clés de `settings` | non | réglages **communs à toutes les versions** d'affichage (voir « Versions d'affichage ») : ce que lit le code du plugin (commandes, objectifs, minuteurs…). Les autres réglages peuvent changer d'une version à l'autre. |
 
@@ -190,8 +191,9 @@ Format exact :
 
 **Portée du jeton Twitch.** Les appels Helix utilisent le jeton du cœur, qui a ces scopes :
 `moderator:read:followers`, `channel:read:subscriptions`, `bits:read`, `channel:read:redemptions`,
-`user:read:chat`, `user:write:chat`, et en option (si le streamer a reconnecté son compte depuis) `chat:edit` et
-`moderator:manage:shoutouts` (`POST /chat/shoutouts`). Une route Helix qui exige un autre scope échouera avec une erreur `401/403`
+`user:read:chat`, `user:write:chat`, et en option (si le streamer a reconnecté son compte depuis) `chat:edit`,
+`moderator:manage:shoutouts` (`POST /chat/shoutouts`) et `channel:manage:broadcast` (`PATCH /channels` : titre, catégorie, tags…).
+`hark.twitch.broadcaster.scopes` donne les autorisations accordées : propose de reconnecter Twitch s'il en manque une. Une route Helix qui exige un autre scope échouera avec une erreur `401/403`
 (dans ce cas, il faut faire évoluer le cœur, pas le plugin). Les routes publiques (utilisateurs, chaînes, streams,
 badges, cheermotes, emotes…) fonctionnent.
 
@@ -251,7 +253,7 @@ module.exports = {
 | `hark.on(nom, fn)` | | `undefined` | abonne `fn` à un événement (voir ci-dessous). `fn` peut être `async` ; ses erreurs sont journalisées, pas fatales. |
 | `hark.settings.get()` | | objet | réglages actuels (synchrone, toujours à jour) |
 | `hark.settings.set(partiel)` | objet | `Promise<objet>` | modifie seulement les clés données ; renvoie les réglages complets après nettoyage. Prévient aussi les pages. |
-| `hark.twitch.broadcaster` | `{ id, login }` ou `null` | | compte Twitch connecté (getter, toujours à jour) |
+| `hark.twitch.broadcaster` | `{ id, login, scopes }` ou `null` | | compte Twitch connecté (getter, toujours à jour) ; `scopes` = autorisations accordées par le streamer |
 | `hark.twitch.helix(méthode, route, corps?)` | | `Promise<objet\|null>` | appel Helix (`https://api.twitch.tv/helix` + route). Route avec ses paramètres (`"/users?login=x"`). Renvoie le JSON de Twitch. Erreur si route non déclarée, compte non connecté, ou réponse non-2xx (`"Helix GET /… -> 404 : …"`). Le jeton est rafraîchi automatiquement. |
 | `hark.chat.send(message, répondreA?)` | chaîne, id de message | `Promise<{ sent, id, reason, sender }>` | écrit dans le chat (500 caractères max). `répondreA` = `message_id` d'un `channel.chat.message` pour répondre en fil. `sent: false` + `reason` si Twitch refuse (AutoMod, doublon…). Part avec le **compte bot du chat** s'il est connecté et activé (accueil, « Connexions → Bot du chat »), sinon avec le compte du streamer ; `sender` = pseudo qui a envoyé le message. Le **style des messages** choisi par le streamer (préfixe, `/me`) est appliqué tout seul : n'ajoute pas ton propre « 🤖 ». Un message envoyé en `/me` renvoie `id: null` (pas d'identifiant côté IRC). Le plugin n'a rien à faire pour en profiter. |
 | `hark.output.write(nom, texte)` | | `Promise<true>` | écrit `output/<nom>` (10 000 caractères max). Nom déclaré dans `permissions.output`. |
@@ -376,6 +378,7 @@ Le plugin reçoit l'objet `event` **brut** de Twitch (voir la doc officielle « 
 | `channel.chat.message` | `twitch:channel.chat.message` | 1 | `message_id`, `chatter_user_id`, `chatter_user_login`, `chatter_user_name`, `message.text`, `message.fragments`, `badges`, `color`, `reply` |
 | `stream.online` | `twitch:stream.online` | 1 | `type`, `started_at` |
 | `stream.offline` | `twitch:stream.offline` | 1 | (identité de la chaîne) |
+| `channel.update` | `twitch:channel.update` | 2 | `title`, `language`, `category_id`, `category_name`, `content_classification_labels` (changement fait sur Twitch, dans OBS ou par un plugin) |
 
 Particularités :
 
