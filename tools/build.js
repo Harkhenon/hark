@@ -80,8 +80,11 @@ const APP_FILES = [
   "server/core/update-key.js",
   "server/core/targz.js",
   "server/core/test-events.js",
+  "server/core/crash.js",
+  "server/core/report.js",
   "server/assets/home/settings.js",
   "server/assets/home/start.js",
+  "server/assets/home/report.js",
   "server/assets/theme/host.js",
   "server/assets/theme/runtime.js",
   "server/assets/panel/panel.html",
@@ -231,7 +234,32 @@ async function fetchDeno(target) {
   return out;
 }
 
+// Fichiers du serveur oubliés dans APP_FILES : un module chargé par require (« ./core/x ») ou un fichier
+// /assets/<dossier>/<fichier> cité par server.js. Sans cette vérification, l'archive se fabriquait sans eux et
+// Hark! ne démarrait plus.
+function checkAppFiles() {
+  const listed = new Set(APP_FILES.map((f) => f.replace(/\?$/, "")));
+  const missing = new Set();
+  for (const rel of listed) {
+    if (!/^server\/.*\.js$/.test(rel) || rel.startsWith("server/assets/")) continue;
+    const text = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    for (const m of text.matchAll(/require\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g)) {
+      let dep = path.posix.normalize(path.posix.join(path.posix.dirname(rel), m[1]));
+      if (!/\.(js|json)$/.test(dep)) dep += ".js";
+      if (!dep.startsWith("server/")) continue; // package.json, plugins… : listés à part
+      if (!listed.has(dep)) missing.add(dep + " (chargé par " + rel + ")");
+    }
+  }
+  const server = fs.readFileSync(path.join(ROOT, "server/server.js"), "utf8");
+  for (const m of server.matchAll(/\/assets\/([a-z]+)\/([\w.-]+\.(?:js|css|svg|html))/g)) {
+    const rel = `server/assets/${m[1]}/${m[2]}`;
+    if (!listed.has(rel) && fs.existsSync(path.join(ROOT, rel))) missing.add(rel + " (cité par server/server.js)");
+  }
+  if (missing.size) throw new Error("Fichiers absents de APP_FILES (tools/build.js) :\n  " + [...missing].join("\n  "));
+}
+
 function copyApp(dest) {
+  checkAppFiles();
   for (const entry of APP_FILES) {
     const optional = entry.endsWith("?");
     const rel = entry.replace(/\?$/, "");
