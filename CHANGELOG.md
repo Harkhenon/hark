@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.0 — en préparation
+## 0.7.0 — profils d'Infos de stream et scène Hark! (13 décembre 2026)
 
 - **Profils d'Infos de stream** : enregistre tes infos (titre, catégorie, tags, langue, classification, contenu
   promotionnel) sous un nom, puis renvoie-les sur Twitch **en un clic** depuis la boîte de l'accueil. Un profil peut être
