@@ -27,6 +27,8 @@ const { TEST_TYPES, makeTestEvent } = require("./core/test-events");
 const { createBackup, restoreBackup, checkBackup } = require("./core/backup");
 const { createUpdateChecker } = require("./core/updates");
 const { createUpdater } = require("./core/updater");
+const { createCrashGuard } = require("./core/crash");
+const { buildReport } = require("./core/report");
 
 const DIR = __dirname; // fichiers de l'application (pages, scripts)
 
@@ -109,6 +111,7 @@ function writeJson(file, value) {
 
 // Écrit dans la console et dans server.log (utile quand le serveur est lancé par OBS, sans fenêtre).
 const LOG_FILE = path.join(DATA_DIR, "server.log");
+const PREVIOUS_LOG_FILE = path.join(DATA_DIR, "server-precedent.log");
 
 function log(...args) {
   const line = `[${new Date().toLocaleTimeString("fr-FR")}] ` +
@@ -132,8 +135,18 @@ if (PARENT_PID) {
   }, 5000).unref();
 }
 
+// Erreur fatale : notée dans plantages.log, puis le lanceur relance Hark! (3 fois en 5 minutes au plus).
+const LAUNCHER = process.env.HARK_LAUNCHER || "";
+const crashGuard = createCrashGuard({
+  dataDir: DATA_DIR, serverDir: DIR, launcher: LAUNCHER, logFile: LOG_FILE,
+  version: readJson(path.join(ROOT_DIR, "package.json"), {}).version || "?",
+});
 process.on("uncaughtException", (err) => {
   log("Erreur fatale :", err.stack || err.message);
+  let restart = false;
+  try { restart = crashGuard.record(err); } catch { /* ne jamais planter ici */ }
+  if (restart) log("Hark! va redémarrer tout seul.");
+  else if (LAUNCHER) log("Hark! a planté plusieurs fois de suite : il reste arrêté. Relance-le, et signale le problème depuis À propos.");
   process.exit(1);
 });
 // Une promesse en échec oubliée ne doit pas arrêter Hark! (Node et Deno s'arrêtent par défaut).
@@ -815,6 +828,14 @@ ${!connected ? `<div class="warn" id="twitch-warn">⚠️ Connecte ton compte Tw
 ${missing.length ? `<div class="warn">⚠️ Des autorisations manquent (${escapeHtml(missing.join(", "))}). <a href="/auth">Reconnecte ton compte Twitch</a> une fois pour les accorder.</div>` : ""}
 
 <section class="home-pane" data-pane="dashboard">
+<div class="obs-state tone-warn" id="crash-notice" hidden>
+  <span class="ico">⚠️</span>
+  <div class="update-body"><b id="crash-title"></b><p id="crash-help"></p></div>
+  <div class="update-actions">
+    <a class="btn small primary" href="#about" id="crash-report">🐞 Signaler le problème</a>
+    <button type="button" class="btn small" id="crash-ok">OK</button>
+  </div>
+</div>
 ${themeManager.slot("home.hero", heroParts, HOME_HERO)}
 ${themeManager.slot("home.before-tabs", {}, "")}
 <details class="home-box setup panel-card" id="setup" data-box="setup" open hidden></details>
@@ -1036,6 +1057,25 @@ ${themeManager.slot("home.before-tabs", {}, "")}
   <div class="row" id="update-revert-row" hidden>
     <button type="button" class="btn small" id="update-revert">↩️ Revenir à la version précédente</button>
     <span class="sub" id="update-revert-note"></span>
+  </div>
+</div>
+<div class="panel-card obs-form report-card" id="report-card" style="max-width:none;margin-bottom:22px">
+  <h3 class="bot-h">🐞 Signaler un problème</h3>
+  <p class="sub">Hark! prépare un rapport à joindre à ton signalement : versions, système, outils actifs, derniers plantages
+    et fin du journal. Les jetons, clés, mots de passe, adresses e-mail et le nom de ton compte sur l'ordinateur sont masqués.
+    Relis-le quand même avant de l'envoyer.</p>
+  <label class="report-label" for="report-problem">Ce qui s'est passé (facultatif)</label>
+  <textarea id="report-problem" rows="3" maxlength="3000" placeholder="Ex. : en cliquant sur « Désinstaller » pour Objectifs, la page est devenue inaccessible."></textarea>
+  <div class="row"><button type="button" class="btn primary" id="report-make">📋 Préparer le rapport</button></div>
+  <div id="report-out" hidden>
+    <textarea id="report-text" rows="12" readonly spellcheck="false" aria-label="Rapport à joindre au signalement"></textarea>
+    <div class="row">
+      <button type="button" class="btn small primary" id="report-copy">📋 Copier</button>
+      <button type="button" class="btn small" id="report-save">💾 Télécharger (.txt)</button>
+      <a class="btn small" id="report-github" target="_blank" rel="noopener" href="https://github.com/Harkhenon/hark/issues/new?template=bug.yml&version=${encodeURIComponent(APP_VERSION)}">↗ Ouvrir un signalement sur GitHub</a>
+    </div>
+    <p class="sub" id="report-note">Sur GitHub, colle le rapport dans « Journal du serveur ». Un compte GitHub est nécessaire ;
+      sinon, envoie le fichier à Harkhenon.</p>
   </div>
 </div>
 ${aboutPane()}
@@ -1386,6 +1426,7 @@ setInterval(async () => {
 <script src="/assets/home/dashboard.js"></script>
 <script src="/assets/home/settings.js"></script>
 <script src="/assets/home/start.js"></script>
+<script src="/assets/home/report.js"></script>
 <script src="/assets/theme/host.js"></script>
 </body></html>`;
 }
@@ -1611,6 +1652,28 @@ const updater = createUpdater({
   },
 });
 const updateState = () => ({ ...updates.state(), updater: updater.state() });
+// Avis de plantage lu, et texte du signalement. En POST : le journal n'est lisible que par les pages de Hark!
+// (les pages des plugins peuvent lire les routes GET du cœur).
+async function reportAction(req, res, pathname) {
+  if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
+  if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
+  if (pathname === "/api/crash/dismiss") { crashGuard.dismiss(); return sendJson(res, { ok: true }); }
+  let body;
+  try { body = JSON.parse((await readBody(req, 8000)) || "{}"); } catch { return send(res, 400, "text/plain", "JSON attendu"); }
+  const read = (file) => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
+  const text = buildReport({
+    problem: typeof body.problem === "string" ? body.problem : "",
+    version: APP_VERSION, launcher: LAUNCHER, port: PORT,
+    obs: obs.snapshot(),
+    twitch: { connected: !!(tokens && broadcaster), eventSub: eventSubStatus },
+    plugins: pluginManager.list(),
+    crashes: crashGuard.details(),
+    log: read(LOG_FILE),
+    previousLog: read(PREVIOUS_LOG_FILE),
+  });
+  return sendJson(res, { text });
+}
+
 async function updateAction(req, res, action) {
   if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
   if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
@@ -2015,6 +2078,7 @@ const handler = async (req, res) => {
     if (url.pathname.startsWith("/api/sources/")) return await sourcesAction(req, res, url.pathname.slice(13));
     if (url.pathname === "/api/update") return sendJson(res, updateState());
     if (url.pathname.startsWith("/api/update/")) return await updateAction(req, res, url.pathname.slice(12));
+    if (url.pathname === "/api/crash/dismiss" || url.pathname === "/api/report") return await reportAction(req, res, url.pathname);
     if (url.pathname === "/api/test/event") return await testEvent(req, res);
 
     // CSS et JS des pages : /assets/<page>/<fichier>.css|.js, uniquement dans les dossiers prévus.
@@ -2135,6 +2199,7 @@ const handler = async (req, res) => {
           eventSub: eventSubStatus,
           missingScopes: tokens ? missingScopes() : [],
           bot: botState(),
+          crash: crashGuard.notice(),
         });
 
       case "/api/events": {
@@ -2180,7 +2245,10 @@ server6.on("error", (err) => {
 
 server.listen(PORT, "127.0.0.1", () => {
   server6.listen(PORT, "::1");
-  fs.writeFileSync(LOG_FILE, ""); // nouveau journal à chaque lancement
+  // Nouveau journal à chaque lancement ; celui d'avant est gardé (utile après un plantage, pour le signalement).
+  try { fs.renameSync(LOG_FILE, PREVIOUS_LOG_FILE); } catch { /* premier lancement */ }
+  fs.writeFileSync(LOG_FILE, "");
+  crashGuard.start();
   log(`API démarrée sur http://localhost:${PORT}`);
   migrate(DATA_DIR, log); // données d'avant les plugins -> dossiers des plugins (une seule fois)
   pluginManager.scan();

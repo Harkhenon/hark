@@ -80,8 +80,11 @@ const APP_FILES = [
   "server/core/update-key.js",
   "server/core/targz.js",
   "server/core/test-events.js",
+  "server/core/crash.js",
+  "server/core/report.js",
   "server/assets/home/settings.js",
   "server/assets/home/start.js",
+  "server/assets/home/report.js",
   "server/assets/theme/host.js",
   "server/assets/theme/runtime.js",
   "server/assets/panel/panel.html",
@@ -115,6 +118,7 @@ const OFFICIAL_THEMES = ["neon"];
 const DENO_RUN = "run --no-prompt --no-remote -A";
 // Après une mise à jour, le serveur demande à être relancé (fichier server/redemarrer) ; si la nouvelle version
 // s'arrête avant d'être validée (server/maj-a-verifier), l'ancienne est remise (voir server/core/rollback.js).
+// Après une erreur fatale (server/plantage), le serveur est relancé (voir server/core/crash.js).
 const ROLLBACK = "../.version-precedente/rollback.js";
 const LAUNCHERS = {
   win: ["Lancer Hark.bat", [
@@ -132,6 +136,8 @@ const LAUNCHERS = {
     "if exist redemarrer (del redemarrer & goto lancer)",
     `if exist maj-a-verifier if exist "${ROLLBACK.replace(/\//g, "\\")}" ("%HARK_DIR%runtime\\deno.exe" ${DENO_RUN} "${ROLLBACK.replace(/\//g, "\\")}" .. & goto lancer)`,
     "if exist maj-a-verifier del maj-a-verifier",
+    // Erreur fatale : le serveur demande à être relancé (3 fois en 5 minutes au plus, voir server/core/crash.js).
+    "if exist plantage (del plantage & echo Hark! s'est arrete apres une erreur : redemarrage dans 3 s. & ping -n 4 127.0.0.1 >nul & goto lancer)",
     "pause",
   ].join("\r\n") + "\r\n"],
   darwin: ["Lancer Hark.command", unixLauncher("open http://localhost:3000/panel")],
@@ -148,6 +154,7 @@ function unixLauncher(openPanel) {
     "  if [ -f redemarrer ]; then rm -f redemarrer; continue; fi",
     `  if [ -f maj-a-verifier ] && [ -f ${ROLLBACK} ]; then "../runtime/deno" ${DENO_RUN} ${ROLLBACK} ..; rm -f maj-a-verifier; continue; fi`,
     "  rm -f maj-a-verifier",
+    '  if [ -f plantage ]; then rm -f plantage; echo "Hark! s\'est arrêté après une erreur : redémarrage dans 3 s."; sleep 3; continue; fi',
     "  break",
     "done",
   ].join("\n") + "\n";
@@ -227,7 +234,32 @@ async function fetchDeno(target) {
   return out;
 }
 
+// Fichiers du serveur oubliés dans APP_FILES : un module chargé par require (« ./core/x ») ou un fichier
+// /assets/<dossier>/<fichier> cité par server.js. Sans cette vérification, l'archive se fabriquait sans eux et
+// Hark! ne démarrait plus.
+function checkAppFiles() {
+  const listed = new Set(APP_FILES.map((f) => f.replace(/\?$/, "")));
+  const missing = new Set();
+  for (const rel of listed) {
+    if (!/^server\/.*\.js$/.test(rel) || rel.startsWith("server/assets/")) continue;
+    const text = fs.readFileSync(path.join(ROOT, rel), "utf8");
+    for (const m of text.matchAll(/require\(\s*["'](\.{1,2}\/[^"']+)["']\s*\)/g)) {
+      let dep = path.posix.normalize(path.posix.join(path.posix.dirname(rel), m[1]));
+      if (!/\.(js|json)$/.test(dep)) dep += ".js";
+      if (!dep.startsWith("server/")) continue; // package.json, plugins… : listés à part
+      if (!listed.has(dep)) missing.add(dep + " (chargé par " + rel + ")");
+    }
+  }
+  const server = fs.readFileSync(path.join(ROOT, "server/server.js"), "utf8");
+  for (const m of server.matchAll(/\/assets\/([a-z]+)\/([\w.-]+\.(?:js|css|svg|html))/g)) {
+    const rel = `server/assets/${m[1]}/${m[2]}`;
+    if (!listed.has(rel) && fs.existsSync(path.join(ROOT, rel))) missing.add(rel + " (cité par server/server.js)");
+  }
+  if (missing.size) throw new Error("Fichiers absents de APP_FILES (tools/build.js) :\n  " + [...missing].join("\n  "));
+}
+
 function copyApp(dest) {
+  checkAppFiles();
   for (const entry of APP_FILES) {
     const optional = entry.endsWith("?");
     const rel = entry.replace(/\?$/, "");

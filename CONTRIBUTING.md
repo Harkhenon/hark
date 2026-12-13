@@ -7,7 +7,9 @@ Hark! est un projet tenu sur son temps libre par une seule personne : les répon
 
 - **Une question, une idée, un bug ?** Ouvre une [issue](https://github.com/Harkhenon/hark/issues). Pour un bug,
   indique ton système (Windows, macOS, Linux), ta version de Hark! (en bas du menu de gauche, « HARK! v… ») et d'OBS, ce que tu
-  as fait, ce que tu attendais et ce qui s'est passé. Joins les lignes utiles de `server.log` (dans ton dossier de
+  as fait, ce que tu attendais et ce qui s'est passé. Le plus simple : page **À propos** de Hark! > « Signaler un problème » >
+  « Préparer le rapport » (versions, système, outils actifs, plantages et journal, avec jetons, clés et mots de passe
+  masqués), à relire puis coller dans l'issue. Sinon, joins les lignes utiles de `server.log` (dans ton dossier de
   données, voir le `README.md`), **après avoir retiré tout ce qui est personnel**.
 - **Un changement important** (nouvelle fonctionnalité du cœur, nouvelle autorisation pour les plugins, nouvelle
   dépendance…) : ouvre d'abord une issue pour en discuter, avant d'écrire le code.

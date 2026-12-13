@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 0.6.1 — en préparation
+
+- **Hark! redémarre tout seul après une erreur** : lancé par OBS, `Lancer Hark.bat` ou `lancer-hark.sh`, il est relancé
+  en 3 secondes au lieu de rester arrêté (« localhost n'autorise pas la connexion »). Trois plantages en 5 minutes : il
+  reste arrêté, pour ne pas tourner en boucle. L'accueil affiche ensuite un avis, avec « Signaler le problème ».
+- **Signaler un problème** (page À propos) : Hark! prépare un rapport à coller dans un signalement (versions, système,
+  outils actifs, derniers plantages, fin du journal et de celui du lancement précédent), avec les jetons, clés, mots de
+  passe, adresses e-mail et le nom du compte de l'ordinateur masqués. Copie, fichier .txt, ou lien vers GitHub.
+- Le journal du lancement précédent est gardé (`server-precedent.log`) et chaque plantage est détaillé dans
+  `plantages.log` (dossier de données ; jamais dans les sauvegardes).
+
 ## 0.6.0 — nouvelle interface et infos de stream (13 décembre 2026)
 
 - **Corrigé** : désinstaller ou désactiver un outil pouvait arrêter Hark! d'un coup (« Erreur fatale : IPC channel is
