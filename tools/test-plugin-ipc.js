@@ -29,13 +29,24 @@ const dir = path.join(rootDir, "plugins", "essai");
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, "plugin.json"), JSON.stringify({ id: "essai", name: "Essai", main: "main.js" }));
 fs.writeFileSync(path.join(dir, "main.js"), "exports.start = () => {};\n");
+// Plugin qui suit la scène d'OBS (permission « watch ») : note les scènes reçues et ce qu'il a le droit de faire.
+const sceneDir = path.join(rootDir, "plugins", "scene");
+fs.mkdirSync(sceneDir, { recursive: true });
+fs.writeFileSync(path.join(sceneDir, "plugin.json"), JSON.stringify({ id: "scene", name: "Scène", main: "main.js", permissions: { obs: ["watch"] } }));
+fs.writeFileSync(path.join(sceneDir, "main.js"), `exports.start = async (hark) => {
+  hark.on("obs:scene", (s) => hark.log("scène reçue : " + s));
+  const l = await hark.obs.scenes().catch((e) => ({ error: e.message }));
+  hark.log("liste : " + JSON.stringify(l));
+  await hark.obs.setScene("B").then(() => hark.log("changement : permis"), (e) => hark.log("changement : refusé"));
+};\n`);
 
 const logs = [];
 const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
 const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2));
 const pm = createPluginManager({
   rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: (...a) => logs.push(a.join(" ")),
-  readJson, writeJson, sanitizeSettings, obs: { status: () => ({}) }, onPluginsChanged: () => {},
+  readJson, writeJson, sanitizeSettings, obs: { status: () => ({ connected: true, scene: "A" }), control: async (kind, op) => (op === "list" ? { current: "A", scenes: ["A", "B"] } : { scene: "B" }) },
+  onPluginsChanged: () => {},
 });
 
 let uncaught = null;
@@ -57,6 +68,17 @@ process.on("uncaughtException", (err) => { uncaught = err; });
   threw = null;
   try { child.emit("error", new Error("autre souci")); } catch (err) { threw = err; }
   check("autre erreur du processus : notée sans arrêter Hark!", !threw && logs.some((l) => l.includes("autre souci")));
+
+  // Permission OBS « watch » : liste des scènes permise, changement de scène refusé, événement obs:scene reçu.
+  if (!pm.get("scene").child) pm.enable("scene");
+  await wait(1500);
+  pm.sceneChanged("B");
+  await wait(500);
+  const sl = logs.filter((l) => l.includes("[scene]") || l.includes("scène reçue") || l.includes("liste :") || l.includes("changement :")).join(" | ");
+  check("watch : liste des scènes lue", sl.includes('liste : {"current":"A","scenes":["A","B"]}'), sl);
+  check("watch : changer de scène refusé", sl.includes("changement : refusé") && !sl.includes("changement : permis"), sl);
+  check("watch : événement obs:scene reçu par le plugin", sl.includes("scène reçue : B"), sl);
+  pm.disable("scene");
 
   // Désinstallation pendant que le plugin tourne, puis le canal qui se ferme en double comme sous Deno.
   pm.uninstall("essai", true);

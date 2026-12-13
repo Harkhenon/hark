@@ -56,6 +56,8 @@ async function helix(method, route, body) {
 const routes = {};
 const handlers = {};
 const broadcasts = [];
+const files = {};
+let obsNow = "Jeu";
 let broadcaster = { id: "42", login: "streameur", scopes: [SCOPE] };
 const hark = {
   id: "infos-stream",
@@ -64,6 +66,11 @@ const hark = {
   broadcast: (e, d) => broadcasts.push({ e, d }),
   http: { get: (r, fn) => { routes["GET " + r] = fn; }, post: (r, fn) => { routes["POST " + r] = fn; } },
   twitch: { get broadcaster() { return broadcaster; }, helix },
+  storage: { read: (n, d) => (n in files ? JSON.parse(files[n]) : d), write: (n, v) => { files[n] = JSON.stringify(v); } },
+  obs: {
+    status: async () => ({ connected: true, scene: obsNow }),
+    scenes: async () => ({ current: obsNow, scenes: ["Jeu", "Discussion", "Pause"] }),
+  },
 };
 
 (async () => {
@@ -176,6 +183,59 @@ const hark = {
   check("complétion (route) : tags de la catégorie", r.json.tags.includes("SMP"), JSON.stringify(r.json));
   r = await get("/tag-complete", { q: "x", game: "../27471" });
   check("complétion (route) : identifiant de jeu invalide ignoré", Array.isArray(r.json.tags));
+
+  // --- Profils -----------------------------------------------------------------------------
+  const { cleanProfile, profileToInfo } = require("../plugins/infos-stream/main.js");
+  check("profil : nom et titre obligatoires", !cleanProfile({ id: "p1", name: " ", title: "x" }) && !cleanProfile({ id: "p1", name: "a", title: "" }));
+  const cp = cleanProfile({ id: "p1", name: "  Mon   jeu ", title: "Titre", game: { id: "27471", name: "Minecraft", boxArt: "javascript:alert(1)" },
+    tags: ["ok", "pas bien", "ok", "x".repeat(30)], language: "zz-zzz", labels: ["Gambling", "<b>"], scene: "Jeu" });
+  check("profil : nettoyé (espaces, tags invalides et doublons, jaquette non https, langue inconnue)", cp && cp.name === "Mon jeu"
+    && JSON.stringify(cp.tags) === '["ok"]' && cp.game.boxArt === "" && cp.language === "" && JSON.stringify(cp.labels) === '["Gambling"]', JSON.stringify(cp));
+  const pi = profileToInfo(cp);
+  check("profil → infos : classifications absentes décochées, langue vide non envoyée", pi.labels.Gambling === true && pi.labels.ProfanityVulgarity === false
+    && !("language" in pi) && pi.gameId === "27471", JSON.stringify(pi));
+
+  r = await get("/profiles");
+  check("profils : liste vide et scènes d'OBS", r.json.profiles.length === 0 && r.json.obs.connected && r.json.obs.scenes.includes("Discussion"), JSON.stringify(r.json));
+  r = await post("/profiles/save", { name: "Discussion", title: "On papote", game: null, tags: ["papote"], language: "fr", labels: [], branded: false, scene: "Discussion" });
+  const disc = r.json && r.json.profile;
+  check("profils : ajout", disc && /^p[a-z0-9]+$/.test(disc.id) && files["profils.json"] && broadcasts.some((b) => b.e === "profiles"), JSON.stringify(r));
+  r = await post("/profiles/save", { name: "discussion", title: "Autre" });
+  check("profils : nom déjà pris refusé", r.status === 409, JSON.stringify(r));
+  r = await post("/profiles/save", { name: "Jeu", title: "On joue", game: { id: "27471", name: "Minecraft" }, tags: ["SMP"], language: "fr", labels: [], branded: false, scene: "Discussion" });
+  const jeu = r.json.profile;
+  check("profils : une scène ne sert qu'à un profil", r.json.profiles.find((x) => x.id === disc.id).scene === "" && jeu.scene === "Discussion", JSON.stringify(r.json.profiles));
+  r = await post("/profiles/save", { ...jeu, scene: "Pause" });
+  check("profils : modification gardée à sa place", r.json.profiles.length === 2 && r.json.profiles[1].scene === "Pause");
+  r = await post("/profiles/save", { name: "x", title: "" });
+  check("profils : profil invalide refusé", r.status === 400);
+
+  calls.length = 0;
+  r = await post("/profiles/apply", { id: disc.id });
+  const pp = calls.find((c) => c.method === "PATCH");
+  check("profils : appliquer envoie titre, catégorie retirée et tags", r.json && r.json.changed && pp && pp.body.title === "On papote" && pp.body.game_id === "" && JSON.stringify(pp.body.tags) === '["papote"]', JSON.stringify(pp));
+  check("profils : classification du profil (aucune) appliquée", pp && JSON.stringify(pp.body.content_classification_labels) === '[{"id":"ProfanityVulgarity","is_enabled":false}]', JSON.stringify(pp && pp.body));
+  r = await post("/profiles/apply", { id: "inconnu" });
+  check("profils : profil inconnu", r.status === 404);
+
+  // Changement de scène dans OBS.
+  calls.length = 0; broadcasts.length = 0;
+  await handlers["obs:scene"]("Jeu"); // première scène vue après le démarrage = déjà connue (« Jeu ») : rien
+  await handlers["obs:scene"]("Pause");
+  const sp = calls.find((c) => c.method === "PATCH");
+  check("scène liée : le profil part sur Twitch", sp && sp.body.title === "On joue" && sp.body.game_id === "27471", JSON.stringify(calls));
+  check("scène liée : les pages sont prévenues", broadcasts.some((b) => b.e === "profile-applied" && b.d.ok && b.d.name === "Jeu"));
+  calls.length = 0;
+  await handlers["obs:scene"]("Pause");
+  await handlers["obs:scene"]("Discussion");
+  check("scène liée : même scène ou scène sans profil = rien", !calls.some((c) => c.method === "PATCH"), JSON.stringify(calls));
+  patchError = "Helix PATCH /channels -> 429 : {}";
+  broadcasts.length = 0;
+  await handlers["obs:scene"]("Pause");
+  check("scène liée : refus de Twitch signalé aux pages", broadcasts.some((b) => b.e === "profile-applied" && !b.d.ok && /attendre/.test(b.d.error)), JSON.stringify(broadcasts));
+  patchError = null;
+  r = await post("/profiles/delete", { id: jeu.id });
+  check("profils : suppression", r.json.profiles.length === 1 && r.json.profiles[0].id === disc.id);
 
   console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
   process.exit(failed ? 1 : 0);

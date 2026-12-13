@@ -153,6 +153,32 @@ function twitchError(err) {
   return { status: 502, text: `Erreur de Twitch (${code})` + (detail ? " : " + detail : "") };
 }
 
+const LANG_RE = /^([a-z]{2}(-[a-z]{2})?|asl|other)$/;
+const MAX_PROFILES = 20;
+const newId = (list) => { let id; do id = "p" + Math.random().toString(36).slice(2, 8); while (list.some((x) => x.id === id)); return id; };
+// Profil nettoyé (ou null) : { id, name, title, game: { id, name, boxArt } | null, tags, language, labels: [ids], branded, scene }.
+function cleanProfile(p) {
+  if (!p || typeof p !== "object") return null;
+  const id = String(p.id || "");
+  const name = String(p.name || "").replace(/\s+/g, " ").trim().slice(0, 40);
+  const title = String(p.title || "").replace(/\s+/g, " ").trim().slice(0, 140);
+  if (!/^[a-z0-9]{2,12}$/.test(id) || !name || !title) return null;
+  const g = p.game && typeof p.game === "object" && /^\d{1,20}$/.test(String(p.game.id || ""))
+    ? { id: String(p.game.id), name: String(p.game.name || "").slice(0, 100), boxArt: /^https:\/\//.test(p.game.boxArt || "") ? String(p.game.boxArt).slice(0, 300) : "" }
+    : null;
+  const tags = [...new Set((Array.isArray(p.tags) ? p.tags : []).map((t) => String(t).trim()).filter((t) => TAG_RE.test(t)))].slice(0, 10);
+  const language = LANG_RE.test(p.language || "") ? p.language : "";
+  const labels = [...new Set((Array.isArray(p.labels) ? p.labels : []).map(String).filter((l) => /^[A-Za-z]{1,40}$/.test(l)))].sort();
+  return { id, name, title, game: g, tags, language, labels, branded: !!p.branded, scene: String(p.scene || "").slice(0, 200) };
+}
+const cleanProfiles = (list) => (Array.isArray(list) ? list.map(cleanProfile).filter(Boolean).slice(0, MAX_PROFILES) : []);
+// Profil → corps de applyInfo. Les classifications absentes du profil sont décochées (sauf celle de Twitch, MatureGame).
+const profileToInfo = (p) => ({
+  title: p.title, gameId: p.game ? p.game.id : null, tags: p.tags, ...(p.language ? { language: p.language } : {}), branded: p.branded,
+  labels: Object.fromEntries(["DebatedSocialIssuesAndPolitics", "DrugsIntoxication", "Gambling", "ProfanityVulgarity", "SexualThemes", "ViolentGraphic"]
+    .map((id) => [id, p.labels.includes(id)])),
+});
+
 module.exports = {
   start(hark) {
     const me = () => hark.twitch.broadcaster;
@@ -312,7 +338,7 @@ module.exports = {
       const id = String(query.game || "");
       if (!/^\d{1,20}$/.test(id) || !me()) return { json: { tags: [] } };
       try {
-        const lang = /^([a-z]{2}(-[a-z]{2})?|asl|other)$/.test(query.lang || "") ? query.lang : (current?.language || "");
+        const lang = LANG_RE.test(query.lang || "") ? query.lang : (current?.language || "");
         const [s, b, t] = await Promise.all([tagSample(id, lang), base().catch(() => null), topGames().catch(() => [])]);
         return { json: { tags: rankTags(s.all, b, String(query.name || "").slice(0, 100), s.local, lang, t) } };
       } catch { return { json: { tags: [] } }; }
@@ -321,7 +347,7 @@ module.exports = {
     hark.http.get("/tag-complete", async ({ query }) => {
       const q = String(query.q || "").slice(0, 25);
       if (!norm(q) || !me()) return { json: { tags: [] } };
-      const lang = /^([a-z]{2}(-[a-z]{2})?|asl|other)$/.test(query.lang || "") ? query.lang : (current?.language || "");
+      const lang = LANG_RE.test(query.lang || "") ? query.lang : (current?.language || "");
       const id = /^\d{1,20}$/.test(query.game || "") ? query.game : "";
       const [sample, b, bl] = await Promise.all([
         id ? tagSample(id, lang).catch(() => null) : null, baseWide().catch(() => null), baseLang(lang).catch(() => null),
@@ -331,7 +357,9 @@ module.exports = {
       return { json: { tags: completeTags(q, [weigh(sample?.all, 3), weigh(sample?.local, 3), weigh(bl, 2), b], usedTags()) } };
     });
 
-    hark.http.post("/save", async ({ json }) => {
+    // Envoie à Twitch ce qui diffère des infos actuelles. json = { title, gameId, tags, language, labels: { id: bool }, branded }
+    // (chaque clé facultative). Renvoie { status, text } en cas de refus, sinon { changed, ...état }.
+    async function applyInfo(json, why = "") {
       const b = me();
       if (!b) return { status: 409, text: "Connecte d'abord ton compte Twitch." };
       if (!canEdit()) return { status: 403, text: "Reconnecte ton compte Twitch pour donner à Hark! le droit de modifier tes infos de stream." };
@@ -357,7 +385,7 @@ module.exports = {
         if (JSON.stringify(tags) !== JSON.stringify(before?.tags || [])) body.tags = tags;
       }
       if (typeof json.language === "string") {
-        if (!/^([a-z]{2}(-[a-z]{2})?|asl|other)$/.test(json.language)) return { status: 400, text: "Langue invalide." };
+        if (!LANG_RE.test(json.language)) return { status: 400, text: "Langue invalide." };
         if (json.language !== before?.language) body.broadcaster_language = json.language;
       }
       if (json.labels && typeof json.labels === "object") {
@@ -368,22 +396,82 @@ module.exports = {
         if (changes.length) body.content_classification_labels = changes;
       }
       if (typeof json.branded === "boolean" && json.branded !== before?.branded) body.is_branded_content = json.branded;
-      if (!Object.keys(body).length) return { json: { changed: false, ...(await state()) } };
+      if (!Object.keys(body).length) return { changed: false, ...(await state()) };
       try {
         await hark.twitch.helix("PATCH", "/channels?broadcaster_id=" + encodeURIComponent(b.id), body);
       } catch (err) {
-        hark.log("Infos non enregistrées :", err.message);
+        hark.log("Infos non enregistrées" + why + " :", err.message);
         return twitchError(err);
       }
-      hark.log("Infos de stream mises à jour :", Object.keys(body).join(", "));
+      hark.log("Infos de stream mises à jour" + why + " :", Object.keys(body).join(", "));
       if (body.tags && hark.storage) {
         const used = [...new Set([...body.tags, ...(hark.storage.read("tags-utilises.json", []) || [])])].slice(0, 100);
         hark.storage.write("tags-utilises.json", used);
       }
       const s = await state();
       hark.broadcast("info", s);
-      return { json: { changed: true, ...s } };
+      return { changed: true, ...s };
+    }
+    const reply = (r) => (r.status ? r : { json: r });
+
+    hark.http.post("/save", async ({ json }) => reply(await applyInfo(json)));
+
+    // --- Profils : jeux d'infos enregistrés, appliqués en un clic ou au passage sur une scène d'OBS -----------------
+    const PROFILES = "profils.json";
+    const readProfiles = () => cleanProfiles(hark.storage?.read(PROFILES, []));
+    const writeProfiles = (list) => { hark.storage.write(PROFILES, list); hark.broadcast("profiles", list); return list; };
+    let obsScene = null;
+    let obsScenes = [];
+
+    async function sceneList() {
+      try {
+        const st = await hark.obs.status();
+        if (!st.connected) return { connected: false, scenes: [], current: null };
+        const r = await hark.obs.scenes();
+        obsScenes = r.scenes || [];
+        return { connected: true, scenes: obsScenes, current: r.current || st.scene || null };
+      } catch { return { connected: false, scenes: [], current: null }; }
+    }
+
+    hark.http.get("/profiles", async () => ({ json: { profiles: readProfiles(), obs: await sceneList() } }));
+
+    // Ajoute (sans id) ou remplace (avec id) un profil.
+    hark.http.post("/profiles/save", async ({ json }) => {
+      const list = readProfiles();
+      const p = cleanProfile({ ...json, id: json?.id || newId(list) });
+      if (!p) return { status: 400, text: "Profil invalide : il faut au moins un nom et un titre." };
+      const clash = list.find((x) => x.id !== p.id && x.name.toLowerCase() === p.name.toLowerCase());
+      if (clash) return { status: 409, text: `Un profil s'appelle déjà « ${p.name} ».` };
+      if (p.scene) for (const x of list) if (x.id !== p.id && x.scene === p.scene) x.scene = ""; // une scène = un profil
+      const i = list.findIndex((x) => x.id === p.id);
+      if (i < 0 && list.length >= MAX_PROFILES) return { status: 400, text: MAX_PROFILES + " profils au maximum." };
+      if (i < 0) list.push(p); else list[i] = p;
+      return { json: { profiles: writeProfiles(list), profile: p } };
     });
+
+    hark.http.post("/profiles/delete", async ({ json }) => {
+      const list = readProfiles();
+      return { json: { profiles: writeProfiles(list.filter((x) => x.id !== String(json?.id || ""))) } };
+    });
+
+    hark.http.post("/profiles/apply", async ({ json }) => {
+      const p = readProfiles().find((x) => x.id === String(json?.id || ""));
+      if (!p) return { status: 404, text: "Profil introuvable." };
+      return reply(await applyInfo(profileToInfo(p), ` (profil « ${p.name} »)`));
+    });
+
+    // Passage sur une scène d'OBS liée à un profil : ses infos partent sur Twitch. La première scène connue (démarrage
+    // de Hark!, connexion d'OBS) ne déclenche rien : seulement un vrai changement de scène.
+    hark.on("obs:scene", async (scene) => {
+      const prev = obsScene;
+      obsScene = scene;
+      if (!scene || prev === null || prev === scene) return;
+      const p = readProfiles().find((x) => x.scene === scene);
+      if (!p || !me()) return;
+      const r = await applyInfo(profileToInfo(p), ` (scène « ${scene} »)`);
+      hark.broadcast("profile-applied", { id: p.id, name: p.name, scene, ok: !r.status, changed: !!r.changed, error: r.status ? r.text : "" });
+    });
+    Promise.resolve().then(() => hark.obs.status()).then((st) => { if (obsScene === null) obsScene = st.scene || null; }).catch(() => {});
 
     // Changement fait ailleurs (Twitch, OBS, autre outil) : toutes les pages ouvertes se mettent à jour.
     hark.on("twitch:channel.update", async (e) => {
@@ -399,3 +487,5 @@ module.exports.rankTags = rankTags; // pour tools/test-infos-stream.js
 module.exports.countTags = countTags;
 module.exports.otherGameKeys = otherGameKeys;
 module.exports.completeTags = completeTags;
+module.exports.cleanProfile = cleanProfile;
+module.exports.profileToInfo = profileToInfo;

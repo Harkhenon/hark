@@ -12,6 +12,23 @@ Règle les infos de ton live **depuis l'accueil de Hark!** (boîte « Infos du s
 Rien n'est envoyé à Twitch avant **« Enregistrer sur Twitch »** ; « Annuler les changements » reprend les infos de Twitch.
 Si tu modifies tes infos ailleurs (site de Twitch, dock d'OBS…), la page se met à jour toute seule.
 
+## Profils
+
+Un **profil** garde un jeu d'infos complet (titre, catégorie, tags, langue, classification, contenu promotionnel) pour le
+renvoyer sur Twitch d'un coup : un profil « Minecraft », un « Discussion », un « Fin de live »…
+
+- **Gérer** → donne un nom → **Enregistrer le formulaire comme profil** : le profil prend ce qui est dans le formulaire
+  (même pas encore envoyé à Twitch).
+- **Un clic sur la pastille d'un profil** l'envoie sur Twitch. La pastille en surbrillance est celle qui correspond à tes
+  infos actuelles.
+- **Charger** met le profil dans le formulaire sans l'envoyer (pour le retoucher), **Remplacer** l'écrase avec le
+  formulaire, **Supprimer** l'efface. 20 profils au plus.
+- **Scène d'OBS** : un profil lié à une scène est envoyé quand tu passes sur cette scène dans OBS (une scène ne sert qu'à
+  un profil). Rien n'est envoyé au démarrage de Hark! ni quand OBS se connecte : seulement un vrai changement de scène.
+  OBS doit être connecté à Hark! (accueil → Connexions → OBS) ; le pilotage d'OBS n'a pas besoin d'être autorisé.
+
+Les profils sont dans `profils.json`, dans le dossier de données du plugin (et donc dans les sauvegardes).
+
 ## Première utilisation
 
 Le plugin a besoin d'une autorisation de plus : **« gérer les infos de la chaîne »** (`channel:manage:broadcast`).
@@ -46,3 +63,4 @@ a davantage). Twitch ne donne pas le nombre de followers d'une catégorie.
   (`GET /search/categories`, `GET /games`), compter les spectateurs et les tags des lives (`GET /streams`), jeux les plus
   regardés pour écarter leurs tags (`GET /games/top`), noms des classifications (`GET /content_classification_labels`).
 - Événement `channel.update` : changements faits ailleurs.
+- OBS (`watch`) : savoir quelle scène est affichée, pour les profils liés à une scène. Le plugin ne pilote pas OBS.

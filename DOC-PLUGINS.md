@@ -173,7 +173,7 @@ Au tout premier lancement, seuls les plugins officiels fournis avec l'archive (i
 | `output` | tableau de noms `.txt` | écrire ces fichiers dans `output/` (sources « Texte (GDI+) » d'OBS) | non |
 | `media` | `true` | recevoir des images / sons choisis par l'utilisateur (dossier `media/` du plugin) | non |
 | `network` | tableau de noms de domaine (10 max) | contacter ces sites depuis `main.js`, en **HTTPS (port 443) uniquement** | **oui** |
-| `obs` | tableau parmi `"scene"`, `"source"`, `"audio"` | piloter OBS avec `hark.obs` (§ 6) : changer de scène, afficher / cacher une source, couper un son. Seulement si le streamer a coché « Autoriser les plugins à piloter OBS » (accueil → Connexions → OBS) | **oui** |
+| `obs` | tableau parmi `"watch"`, `"scene"`, `"source"`, `"audio"` | `"watch"` : savoir quelle scène est affichée (`hark.obs.status`, `hark.obs.scenes`, événement `obs:scene`), sans rien piloter. Les trois autres : piloter OBS avec `hark.obs` (§ 6) : changer de scène, afficher / cacher une source, couper un son. Seulement si le streamer a coché « Autoriser les plugins à piloter OBS » (accueil → Connexions → OBS) | oui, sauf `"watch"` seul |
 
 Format exact :
 
@@ -185,6 +185,7 @@ Format exact :
   les adresses IP. `www.exemple.com` et `exemple.com` sont deux sites différents. N'en déclare aucun si tu n'en as pas besoin :
   l'API Twitch passe par `hark.twitch.helix`, et les images ou emotes peuvent être chargées par les **pages** du plugin.
 - `obs` : la lecture (`hark.obs.status`, listes de scènes, sources, sons) marche dès qu'une des trois est déclarée ;
+  `"watch"` seul donne `hark.obs.status`, `hark.obs.scenes` et l'événement `obs:scene`, rien d'autre ;
   les actions demandent la permission correspondante **et** l'accord du streamer dans « Connexions → OBS ». Lancer ou couper
   le live, l'enregistrement ou modifier les réglages d'OBS est **impossible** (liste fermée de requêtes).
 - Un plugin sans `main` n'a besoin d'aucune autorisation (simple page).
@@ -264,7 +265,7 @@ module.exports = {
 | `hark.http.post(route, fn)` | | `undefined` | déclare `POST /plugins/<id>/api<route>` (corps JSON). |
 | `hark.home.set(cartes)` | tableau | `undefined` | cartes de l'accueil (4 max), remplacent les précédentes. |
 | `hark.obs.status()` | | `Promise<{ connected, control, scene, streaming, recording }>` | état d'OBS. `control` = le streamer autorise le pilotage. Permission `obs` (n'importe laquelle). |
-| `hark.obs.scenes()` | | `Promise<{ current, scenes }>` | noms des scènes. Permission `obs: ["scene"]`. |
+| `hark.obs.scenes()` | | `Promise<{ current, scenes }>` | noms des scènes. Permission `obs: ["scene"]` ou `["watch"]`. |
 | `hark.obs.setScene(nom)` | chaîne | `Promise<{ scene }>` | passe sur la scène. Permission `scene` + pilotage autorisé. |
 | `hark.obs.sources(scène?)` | chaîne | `Promise<{ scene, sources: [{ name, visible }] }>` | sources d'une scène (scène en cours par défaut). Permission `source`. |
 | `hark.obs.setSourceVisible(source, visible, scène?)` | chaîne, `true`/`false`/`"toggle"`, chaîne | `Promise<{ scene, source, visible }>` | affiche / cache une source. Permission `source` + pilotage autorisé. |
@@ -281,6 +282,7 @@ renvoient une **promesse** et échouent après **15 s** sans réponse.
 | `"twitch:<type>"` | objet `event` brut d'EventSub | à chaque événement Twitch déclaré dans `permissions.events` (§ 7) |
 | `"connected"` | `{ id, login }` | compte Twitch connecté ou reconnecté **après** le démarrage du plugin |
 | `"settings"` | réglages complets | réglages modifiés (panel ou `settings.set`) |
+| `"obs:scene"` | nom de la scène (ou `null`) | la scène affichée dans OBS a changé, ou OBS vient de se connecter. Plugins avec une permission `obs`. Pas rejoué au démarrage : lire `hark.obs.status().scene` dans `start` |
 
 > `connected` n'est **pas** rejoué au démarrage : si le compte est déjà connecté, `hark.twitch.broadcaster`
 > est déjà rempli dans `start`. Pattern conseillé :

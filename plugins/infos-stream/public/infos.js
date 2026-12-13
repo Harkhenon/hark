@@ -27,6 +27,7 @@
   let labels = [];
   let login = "";
   let busy = false;
+  let canEdit = false;
 
   // --- Hauteur pour l'accueil ---------------------------------------------------------------
   const postHeight = () => {
@@ -189,13 +190,16 @@
     const fresh = snapshot(s.info);
     if (keepEdits && dirty() && !same(fresh, base)) {
       base = fresh;
+      renderProfiles();
       setStatus("Tes infos ont changé sur Twitch pendant que tu les modifiais : tes changements sont gardés, « Annuler les changements » reprend celles de Twitch.", "err");
       refreshButtons();
       return;
     }
     base = fresh;
     edit = snapshot(s.info);
+    canEdit = !!s.canEdit;
     $("form").hidden = false;
+    renderProfiles();
     if (!s.canEdit) {
       const a = document.createElement("a");
       a.className = "btn primary small"; a.href = CORE + "/auth"; a.target = "_top"; a.textContent = "Reconnecter Twitch";
@@ -396,5 +400,143 @@
     }
   });
 
-  load();
+  // --- Profils ------------------------------------------------------------------------------------
+  let profiles = [];
+  let obsInfo = { connected: false, scenes: [], current: null };
+  // Profil qui correspond exactement aux infos de Twitch (pastille en surbrillance).
+  const matches = (p) => !!base && p.title === base.title && (p.game?.id || null) === (base.game?.id || null)
+    && same(p.tags, base.tags) && (!p.language || p.language === base.language) && same(p.labels.filter((l) => l !== "MatureGame"), base.labels.filter((l) => l !== "MatureGame"))
+    && p.branded === base.branded;
+  const fromEdit = (name, id, scene) => ({ id, name, title: edit.title.trim(), game: edit.game, tags: edit.tags, language: edit.language,
+    labels: edit.labels.filter((l) => l !== "MatureGame"), branded: edit.branded, scene: scene || "" });
+  const summary = (p) => [p.game ? p.game.name : "Sans catégorie", p.tags.length ? p.tags.length + " tag" + (p.tags.length > 1 ? "s" : "") : "", p.scene ? "🎬 " + p.scene : ""].filter(Boolean).join(" · ");
+
+  function renderProfiles() {
+    const box = $("profile-list");
+    if (!profiles.length) {
+      const e = document.createElement("span");
+      e.className = "si-empty";
+      e.textContent = "Aucun profil pour l'instant.";
+      box.replaceChildren(e);
+    } else box.replaceChildren(...profiles.map((p) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "si-profile" + (matches(p) ? " on" : "");
+      b.disabled = busy || !canEdit;
+      b.title = p.title + "\n" + summary(p) + "\n\nClic : envoyer ce profil sur Twitch";
+      b.append(p.name);
+      if (p.scene) { const s = document.createElement("small"); s.textContent = "🎬"; s.setAttribute("aria-label", "lié à la scène " + p.scene); b.append(s); }
+      b.addEventListener("click", () => applyProfile(p));
+      return b;
+    }));
+    $("profiles-help").hidden = !!profiles.length;
+    renderRows();
+    postHeight();
+  }
+
+  function renderRows() {
+    const rows = $("profile-rows");
+    rows.replaceChildren(...profiles.map((p) => {
+      const li = document.createElement("li");
+      const info = document.createElement("div");
+      const b = document.createElement("b"); b.textContent = p.name;
+      const s = document.createElement("small"); s.className = "si-sub"; s.textContent = p.title + " — " + summary(p);
+      info.append(b, s);
+      // Scène d'OBS liée : la liste d'OBS, plus la scène déjà choisie si OBS est fermé ou l'a renommée.
+      const sel = document.createElement("select");
+      sel.setAttribute("aria-label", "Scène d'OBS qui applique le profil " + p.name);
+      const names = [...new Set([...(obsInfo.scenes || []), ...(p.scene ? [p.scene] : [])])];
+      sel.append(new Option("Aucune scène", ""), ...names.map((n) => new Option("🎬 " + n + (obsInfo.connected && !obsInfo.scenes.includes(n) ? " (introuvable)" : ""), n)));
+      sel.value = p.scene;
+      sel.addEventListener("change", () => saveProfile({ ...p, scene: sel.value }, sel.value ? `« ${p.name} » s'appliquera en passant sur la scène « ${sel.value} ».` : `« ${p.name} » n'est plus lié à une scène.`));
+      const act = document.createElement("div");
+      act.className = "si-row-actions";
+      const btn = (label, title, fn, cls) => { const x = document.createElement("button"); x.type = "button"; x.className = "btn small" + (cls ? " " + cls : ""); x.textContent = label; x.title = title; x.addEventListener("click", fn); return x; };
+      act.append(
+        btn("Charger", "Mettre ce profil dans le formulaire, sans l'envoyer", () => loadProfile(p)),
+        btn("Remplacer", "Remplacer ce profil par le contenu du formulaire", () => {
+          if (!edit.title.trim()) { setStatus("Le titre ne peut pas être vide.", "err"); return; }
+          saveProfile(fromEdit(p.name, p.id, p.scene), `Profil « ${p.name} » remplacé par le formulaire.`);
+        }),
+        btn("Supprimer", "Supprimer ce profil", async () => {
+          if (!confirm(`Supprimer le profil « ${p.name} » ?`)) return;
+          try { profiles = (await Hark.api("profiles/delete", { id: p.id })).profiles || []; renderProfiles(); setStatus(`Profil « ${p.name} » supprimé.`, "ok"); }
+          catch (err) { setStatus(String(err.message || err), "err"); }
+        }, "danger"),
+      );
+      li.append(info, sel, act);
+      return li;
+    }));
+    $("profiles-obs").textContent = obsInfo.connected
+      ? "Une scène liée envoie son profil sur Twitch quand tu passes dessus dans OBS (pas au démarrage)."
+      : "Connecte OBS (accueil → Connexions → OBS) pour lier un profil à une scène.";
+  }
+
+  async function saveProfile(p, done) {
+    try {
+      const r = await Hark.api("profiles/save", p);
+      profiles = r.profiles || [];
+      renderProfiles();
+      setStatus(done, "ok");
+      return true;
+    } catch (err) { setStatus(String(err.message || err), "err"); renderProfiles(); return false; }
+  }
+
+  function loadProfile(p) {
+    edit = { title: p.title, game: p.game ? { ...p.game } : null, tags: [...p.tags], language: p.language || edit.language,
+      labels: [...new Set([...p.labels, ...(base.labels.includes("MatureGame") ? ["MatureGame"] : [])])].sort(), branded: p.branded };
+    setStatus("");
+    renderAll();
+    setStatus(`Profil « ${p.name} » chargé : vérifie, puis « Enregistrer sur Twitch ».`);
+  }
+
+  async function applyProfile(p) {
+    if (busy) return;
+    busy = true; refreshButtons(); renderProfiles();
+    setStatus(`Envoi du profil « ${p.name} » à Twitch…`);
+    try {
+      const r = await Hark.api("profiles/apply", { id: p.id });
+      busy = false;
+      apply(r);
+      setStatus(r.changed ? `✓ Profil « ${p.name} » envoyé sur Twitch.` : `Tes infos correspondent déjà au profil « ${p.name} ».`, "ok");
+    } catch (err) {
+      busy = false; refreshButtons();
+      setStatus(String(err.message || err), "err");
+    }
+    renderProfiles();
+  }
+
+  $("profiles-manage").addEventListener("click", () => {
+    const open = $("profiles-panel").hidden;
+    $("profiles-panel").hidden = !open;
+    $("profiles-manage").setAttribute("aria-expanded", String(open));
+    $("profiles-manage").textContent = open ? "Fermer" : "Gérer";
+    if (open) loadProfiles();
+    postHeight();
+  });
+  async function addProfile() {
+    const name = $("profile-name").value.replace(/\s+/g, " ").trim();
+    if (!name) { setStatus("Donne un nom au profil.", "err"); $("profile-name").focus(); return; }
+    if (!edit.title.trim()) { setStatus("Le titre ne peut pas être vide.", "err"); return; }
+    if (await saveProfile(fromEdit(name, "", ""), `Profil « ${name} » enregistré.`)) $("profile-name").value = "";
+  }
+  $("profile-add").addEventListener("click", addProfile);
+  $("profile-name").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addProfile(); } });
+
+  async function loadProfiles() {
+    try {
+      const r = await Hark.api("profiles");
+      profiles = r.profiles || [];
+      obsInfo = r.obs || obsInfo;
+      renderProfiles();
+    } catch {}
+  }
+  Hark.on("profiles", (list) => { profiles = list || []; renderProfiles(); });
+  Hark.on("profile-applied", (e) => {
+    if (!e) return;
+    if (!e.ok) setStatus(`Scène « ${e.scene} » : le profil « ${e.name} » n'a pas pu être envoyé. ${e.error}`, "err");
+    else if (e.changed) setStatus(`🎬 Scène « ${e.scene} » : profil « ${e.name} » envoyé sur Twitch.`, "ok");
+  });
+
+  load().then(loadProfiles);
 })();
