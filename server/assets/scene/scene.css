@@ -1,0 +1,10 @@
+/* Hark! — Copyright (c) 2026 Harkhenon
+   Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. */
+/* Scène Hark! : 1920×1080, fond transparent ; mise à l'échelle si la source a une autre taille. */
+html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; width: 100%; height: 100%; }
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+#stage iframe { position: absolute; border: 0; background: transparent; color-scheme: normal; }
+#stage .missing { position: absolute; display: none; }
+/* Dans l'éditeur (?edit=1) : les overlays manquants se voient. */
+body.edit #stage .missing { display: flex; align-items: center; justify-content: center; border: 3px dashed rgba(255, 120, 120, .8);
+  color: #fff; font: 600 28px system-ui, sans-serif; text-shadow: 0 1px 3px #000; text-align: center; }

@@ -6,7 +6,8 @@
 
 Outils de stream Twitch pour OBS, qui tournent sur ton ordinateur : chat personnalisable, alertes animées
 (follow, sub, bits, raid, points de chaîne…), dernier follower / abonné, commandes du chat et messages automatiques.
-Tout se règle depuis un panel dans ton navigateur.
+Tout se règle depuis un panel dans ton navigateur. La **scène Hark!** réunit plusieurs overlays dans une seule
+source d'OBS, placés à la souris.
 
 Chaque outil est un **plugin** : désactive ceux dont tu ne te sers pas pour économiser des ressources, ou ajoutes-en d'autres.
 

@@ -1,0 +1,71 @@
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Page d'une scène Hark! (/scene/<id>) : les overlays des outils, chacun dans un cadre placé sur une scène 1920×1080.
+// Les changements faits dans l'éditeur arrivent en direct (événement « hark-scene ») : un overlay déplacé ou
+// redimensionné n'est pas rechargé ; seul celui dont l'adresse change l'est.
+(() => {
+  const id = document.body.dataset.scene;
+  const stage = document.getElementById("stage");
+  const EDIT = new URLSearchParams(location.search).get("edit") === "1";
+  if (EDIT) document.body.classList.add("edit");
+  const frames = new Map(); // id de l'overlay → élément
+
+  // Taille de la source différente de 1920×1080 : la scène entière est mise à l'échelle.
+  function fit() {
+    const k = Math.min(innerWidth / 1920, innerHeight / 1080) || 1;
+    stage.style.transform = k === 1 ? "" : `scale(${k})`;
+  }
+  addEventListener("resize", fit);
+  fit();
+
+  function render(scene) {
+    const seen = new Set();
+    scene.items.forEach((it, z) => {
+      seen.add(it.id);
+      let el = frames.get(it.id);
+      const kind = it.url ? "iframe" : "div";
+      if (el && (el.tagName.toLowerCase() !== kind || (it.url && el.dataset.src !== it.url))) { el.remove(); el = null; }
+      if (!el) {
+        el = document.createElement(kind);
+        if (it.url) {
+          el.dataset.src = it.url;
+          el.src = it.url;
+          el.setAttribute("allow", "autoplay");
+          el.setAttribute("scrolling", "no");
+          el.title = it.label;
+        } else el.className = "missing";
+        frames.set(it.id, el);
+      }
+      if (!it.url) el.textContent = "Outil désactivé ou introuvable : " + it.label;
+      Object.assign(el.style, { left: it.x + "px", top: it.y + "px", width: it.w + "px", height: it.h + "px", zIndex: String(z + 1) });
+      el.hidden = !!it.hidden;
+      if (el.parentNode !== stage) stage.append(el);
+    });
+    for (const [k, el] of frames) if (!seen.has(k)) { el.remove(); frames.delete(k); }
+  }
+
+  let seq = 0;
+  async function load() {
+    const my = ++seq;
+    try {
+      const r = await fetch("/api/hark-scenes/" + encodeURIComponent(id), { cache: "no-store" });
+      if (my !== seq) return;
+      if (r.status === 404) return render({ items: [] }); // mise en page supprimée : scène vide
+      if (r.ok) render(await r.json());
+    } catch {}
+  }
+
+  // L'éditeur envoie aussi la mise en page en cours de modification, pour un aperçu sans attendre l'enregistrement.
+  addEventListener("message", (e) => {
+    if (e.origin === location.origin && e.data && e.data.type === "hark:scene-preview" && e.data.scene) { seq++; render(e.data.scene); }
+  });
+
+  load();
+  const events = new EventSource("/api/events");
+  events.addEventListener("hark-scene", (e) => {
+    let d = null; try { d = JSON.parse(e.data); } catch {}
+    if (!d || !d.id || d.id === id) load();
+  });
+  events.addEventListener("open", () => load()); // Hark! relancé : on relit la mise en page
+})();
