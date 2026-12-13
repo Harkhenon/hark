@@ -613,6 +613,11 @@ function createPluginManager(deps) {
 
     // Le code d'un plugin peut envoyer n'importe quel message : une erreur ici ne doit jamais toucher le cœur.
     child.on("message", (msg) => onChildMessage(p, child, msg).catch((err) => log(prefix, "message refusé :", err.message)));
+    // Sans écouteur, une erreur du processus d'un plugin arrête tout Hark!. Deno en émet une quand le plugin s'arrête
+    // pendant que le canal de messages se ferme des deux côtés à la fois (ERR_IPC_DISCONNECTED) : sans gravité.
+    child.on("error", (err) => {
+      if (err?.code !== "ERR_IPC_DISCONNECTED") log(prefix, "erreur du processus :", err?.message || String(err));
+    });
     child.on("exit", (code) => {
       if (p.child !== child) return;
       p.child = null;

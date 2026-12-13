@@ -2,6 +2,8 @@
 
 ## 0.6.0 — en préparation
 
+- **Corrigé** : désinstaller ou désactiver un outil pouvait arrêter Hark! d'un coup (« Erreur fatale : IPC channel is
+  already disconnected », puis « localhost n'autorise pas la connexion »).
 - **Nouveau plugin « Infos de stream »** (fourni, à installer depuis Mes outils) : règle le titre, la catégorie, les tags,
   la langue, la classification du contenu et le contenu promotionnel de ton live, **directement sur l'accueil**.
   Recherche de catégorie comme sur Twitch (suggestions pendant la frappe, jaquette, spectateurs estimés), tags

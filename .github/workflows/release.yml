@@ -46,6 +46,8 @@ jobs:
         run: node tools/test-tipeee.js
       - name: Tests du plugin Infos de stream
         run: node tools/test-infos-stream.js
+      - name: Tests de l'arrêt des plugins
+        run: node tools/test-plugin-ipc.js
       - name: Fabriquer toutes les archives
         run: node tools/build.js
       - uses: actions/upload-artifact@v7
