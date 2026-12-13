@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.6.0 — en préparation
+## 0.6.0 — nouvelle interface et infos de stream (13 décembre 2026)
 
 - **Corrigé** : désinstaller ou désactiver un outil pouvait arrêter Hark! d'un coup (« Erreur fatale : IPC channel is
   already disconnected », puis « localhost n'autorise pas la connexion »).
