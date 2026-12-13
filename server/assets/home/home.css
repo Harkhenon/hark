@@ -402,3 +402,14 @@
   .conn-state.ok { color: var(--state-ok); border-color: #00c85366; }
   .conn-state.ko { color: var(--state-warn); border-color: #ff980066; }
 }
+
+  /* Signaler un problème (À propos) et avis de plantage (accueil) */
+  .report-card .report-label { display: block; margin: 10px 0 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .report-card textarea {
+    width: 100%; box-sizing: border-box; resize: vertical; padding: 8px 10px; border-radius: 8px;
+    border: 1px solid var(--line); background: var(--card2); color: var(--text); font: inherit; font-size: 13px;
+  }
+  .report-card #report-text { margin-top: 10px; font-family: var(--mono); font-size: 12px; line-height: 1.45; }
+  .report-card .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .report-card.flash { animation: report-flash 1.6s ease-out; }
+  @keyframes report-flash { from { box-shadow: 0 0 0 3px var(--accent); } to { box-shadow: 0 0 0 3px transparent; } }

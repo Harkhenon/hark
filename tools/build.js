@@ -115,6 +115,7 @@ const OFFICIAL_THEMES = ["neon"];
 const DENO_RUN = "run --no-prompt --no-remote -A";
 // Après une mise à jour, le serveur demande à être relancé (fichier server/redemarrer) ; si la nouvelle version
 // s'arrête avant d'être validée (server/maj-a-verifier), l'ancienne est remise (voir server/core/rollback.js).
+// Après une erreur fatale (server/plantage), le serveur est relancé (voir server/core/crash.js).
 const ROLLBACK = "../.version-precedente/rollback.js";
 const LAUNCHERS = {
   win: ["Lancer Hark.bat", [
@@ -132,6 +133,8 @@ const LAUNCHERS = {
     "if exist redemarrer (del redemarrer & goto lancer)",
     `if exist maj-a-verifier if exist "${ROLLBACK.replace(/\//g, "\\")}" ("%HARK_DIR%runtime\\deno.exe" ${DENO_RUN} "${ROLLBACK.replace(/\//g, "\\")}" .. & goto lancer)`,
     "if exist maj-a-verifier del maj-a-verifier",
+    // Erreur fatale : le serveur demande à être relancé (3 fois en 5 minutes au plus, voir server/core/crash.js).
+    "if exist plantage (del plantage & echo Hark! s'est arrete apres une erreur : redemarrage dans 3 s. & ping -n 4 127.0.0.1 >nul & goto lancer)",
     "pause",
   ].join("\r\n") + "\r\n"],
   darwin: ["Lancer Hark.command", unixLauncher("open http://localhost:3000/panel")],
@@ -148,6 +151,7 @@ function unixLauncher(openPanel) {
     "  if [ -f redemarrer ]; then rm -f redemarrer; continue; fi",
     `  if [ -f maj-a-verifier ] && [ -f ${ROLLBACK} ]; then "../runtime/deno" ${DENO_RUN} ${ROLLBACK} ..; rm -f maj-a-verifier; continue; fi`,
     "  rm -f maj-a-verifier",
+    '  if [ -f plantage ]; then rm -f plantage; echo "Hark! s\'est arrêté après une erreur : redémarrage dans 3 s."; sleep 3; continue; fi',
     "  break",
     "done",
   ].join("\n") + "\n";

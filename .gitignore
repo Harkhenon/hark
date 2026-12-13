@@ -28,6 +28,7 @@ desktop.ini
 .version-precedente/
 hark-build.json
 server/redemarrer
+server/plantage
 server/maj-a-verifier
 server/maj-annulee.json
 *.maj-tmp

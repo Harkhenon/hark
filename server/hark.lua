@@ -16,6 +16,7 @@
 -- Mise à jour en un clic : le serveur demande à être relancé (fichier "redemarrer") ; si la nouvelle version
 -- s'arrête avant d'avoir été validée (fichier "maj-a-verifier"), le script remet l'ancienne version avec la copie
 -- de rollback.js gardée dans ".version-precedente", puis relance le serveur.
+-- Après une erreur fatale, le serveur pose le fichier "plantage" : le script le relance (voir core/crash.js).
 
 local obs = obslua
 local ffi = require("ffi")
@@ -303,8 +304,12 @@ local function watch_server()
     obs.script_log(obs.LOG_INFO, "Redémarrage de Hark! après une mise à jour.")
   elseif file_exists(marker("maj-a-verifier")) then
     rollback()
+  elseif file_exists(marker("plantage")) then
+    -- Erreur fatale : le serveur a demandé à être relancé (3 fois en 5 minutes au plus, voir core/crash.js).
+    os.remove(marker("plantage"))
+    obs.script_log(obs.LOG_WARNING, "Hark! s'est arrêté après une erreur : redémarrage (détails dans plantages.log).")
   else
-    return -- arrêt normal ou plantage : rien à relancer
+    return -- arrêt normal, ou plantages en boucle : rien à relancer
   end
   start_server()
   obs.timer_add(refresh_browser_sources, 3000)

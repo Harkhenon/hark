@@ -80,7 +80,8 @@ body:
     attributes:
       label: Journal du serveur
       description: |
-        Les lignes utiles de `server.log`, dans ton dossier de données (voir « Où sont mes données ? » dans le README).
+        Le plus simple : dans Hark!, page **À propos** > « Signaler un problème » > « Préparer le rapport », puis colle-le ici.
+        Sinon, les lignes utiles de `server.log`, dans ton dossier de données (voir « Où sont mes données ? » dans le README).
         Relis-les avant d'envoyer pour retirer ce qui est personnel.
       render: text
 
