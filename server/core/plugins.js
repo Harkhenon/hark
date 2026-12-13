@@ -25,6 +25,7 @@ const HOST_RE = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0
 const CPU_COUNT = Math.max(1, require("os").cpus().length);
 // Pilotage d'OBS qu'un plugin peut demander (permission « obs »), et leur description pour l'utilisateur.
 const OBS_PERMS = {
+  watch: "savoir quelle scène est affichée",
   scene: "changer de scène",
   source: "afficher ou cacher des sources",
   audio: "couper ou rétablir le son des sources audio",
@@ -125,7 +126,7 @@ function validateManifest(raw, dir) {
   // Pilotage d'OBS, ajouté seulement s'il est déclaré (même raison que « network »).
   const obsPerms = [];
   for (const o of Array.isArray(p.obs) ? p.obs : []) {
-    if (!OBS_PERMS[o]) throw new Error("Permission OBS inconnue : " + o + " (scene, source ou audio)");
+    if (!OBS_PERMS[o]) throw new Error("Permission OBS inconnue : " + o + " (watch, scene, source ou audio)");
     if (!obsPerms.includes(o)) obsPerms.push(o);
   }
   if (obsPerms.length) m.permissions.obs = obsPerms;
@@ -176,7 +177,12 @@ function describePermissions(m) {
   for (const h of m.permissions.helix) out.push({ icon: "🔌", text: "API Twitch : " + h, warn: !h.startsWith("GET ") });
   if (m.permissions.output.length) out.push({ icon: "📄", text: "Écrit dans output/ : " + m.permissions.output.join(", ") });
   if (m.permissions.media) out.push({ icon: "🖼️", text: "Enregistre des images et des sons que tu choisis" });
-  if (m.permissions.obs) out.push({ icon: "🎬", text: "Pilote OBS, si tu l'autorises dans « Connexion OBS » : " + m.permissions.obs.map((o) => OBS_PERMS[o]).join(", "), warn: true });
+  if (m.permissions.obs) {
+    // « watch » ne fait que lire la scène affichée : pas d'avertissement pour lui seul.
+    const drive = m.permissions.obs.filter((o) => o !== "watch");
+    if (drive.length) out.push({ icon: "🎬", text: "Pilote OBS, si tu l'autorises dans « Connexion OBS » : " + drive.map((o) => OBS_PERMS[o]).join(", "), warn: true });
+    else out.push({ icon: "🎬", text: "Sait quelle scène d'OBS est affichée" });
+  }
   if (m.permissions.network) out.push({ icon: "🌐", text: "Contacte ces sites Internet (HTTPS) : " + m.permissions.network.join(", "), warn: true });
   if (!out.length) out.push({ icon: "✅", text: "Aucune autorisation particulière (pages seulement)" });
   return out;
@@ -407,7 +413,11 @@ function createPluginManager(deps) {
   function sceneChanged(scene) {
     if (scene === lastScene) return;
     lastScene = scene;
-    for (const p of plugins.values()) if (p.follow && p.versions.some((v) => v.scenes.length)) broadcastTo(p.id, "versions", versionsMap(p));
+    for (const p of plugins.values()) {
+      if (p.follow && p.versions.some((v) => v.scenes.length)) broadcastTo(p.id, "versions", versionsMap(p));
+      // Plugins qui ont une permission « obs » : événement obs:scene.
+      if (p.child && p.manifest.permissions.obs) try { p.child.send({ type: "obs-scene", scene }); } catch {}
+    }
   }
 
   // Réglages « selon la scène » (depuis le cœur : accueil et panel) : scènes d'une version, interrupteur du plugin.
@@ -738,7 +748,9 @@ function createPluginManager(deps) {
         return deps.obs.status();
       case "obs": {
         const kind = String(args.kind || "");
-        if (!perms.obs || !perms.obs.includes(kind)) throw new Error("Ce plugin n'a pas le droit de piloter OBS (" + kind + ")");
+        // « watch » permet de lister les scènes (pas d'en changer).
+        const watchList = kind === "scene" && args.op !== "set" && perms.obs?.includes("watch");
+        if (!perms.obs || (!perms.obs.includes(kind) && !watchList)) throw new Error("Ce plugin n'a pas le droit de piloter OBS (" + kind + ")");
         const r = await deps.obs.control(kind, args.op === "set" ? "set" : "list", args.args && typeof args.args === "object" ? args.args : {});
         if (args.op === "set") log(`Plugin ${p.manifest.name} → OBS : ${kind} ${JSON.stringify(r)}`);
         return r;

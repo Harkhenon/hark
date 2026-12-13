@@ -32,7 +32,9 @@
   // Sans ?v= : la version de la scène d'OBS en cours, si le plugin « change de version selon la scène ». Seulement
   // pour une page ouverte seule (source OBS) : pas pour les pages de réglages ni leurs aperçus (dans un cadre).
   const SETTINGS_PAGE = !!document.querySelector('link[href*="/core/forms.css"]');
-  const FOLLOW = !VERSION && !SETTINGS_PAGE && window.top === window;
+  // hark-scene=1 : page placée dans une scène Hark! (plusieurs overlays dans une seule source OBS) : elle suit aussi la scène.
+  const IN_HARK_SCENE = new URLSearchParams(location.search).get("hark-scene") === "1";
+  const FOLLOW = !VERSION && !SETTINGS_PAGE && (window.top === window || IN_HARK_SCENE);
   // Aperçu d'une page de réglages (?preview=1 ou ?demo=1, dans un cadre) : ce qui dépasse du cadre se fait défiler.
   // Jamais dans OBS (pas de cadre, pas de paramètre d'aperçu).
   const PREVIEW_PARAMS = new URLSearchParams(location.search);

@@ -167,6 +167,9 @@ process.on("message", async (msg) => {
       ctx.settings = msg.settings;
       emit("settings", msg.settings);
       break;
+    case "obs-scene":
+      emit("obs:scene", msg.scene || null);
+      break;
     case "connected":
       ctx.broadcaster = msg.broadcaster;
       emit("connected", msg.broadcaster);

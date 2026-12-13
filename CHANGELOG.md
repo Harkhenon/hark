@@ -1,5 +1,19 @@
 # Journal des versions
 
+## 0.7.0 — en préparation
+
+- **Profils d'Infos de stream** : enregistre tes infos (titre, catégorie, tags, langue, classification, contenu
+  promotionnel) sous un nom, puis renvoie-les sur Twitch **en un clic** depuis la boîte de l'accueil. Un profil peut être
+  lié à une **scène d'OBS** : passer sur cette scène l'envoie tout seul (pas au démarrage). Le plugin demande pour cela
+  une nouvelle autorisation, « savoir quelle scène d'OBS est affichée », à accepter à la mise à jour.
+- **Scène Hark!** (menu Pilotage) : plusieurs overlays de tes outils (alertes, chat, objectifs, compteurs…) dans
+  **une seule source** d'OBS en plein écran (1920×1080). Place-les et redimensionne-les à la souris sur un aperçu en
+  direct (aimant sur une grille, les bords et le centre), choisis leur version d'affichage, l'ordre et ceux qui sont
+  visibles. Plusieurs mises en page (« Jeu », « Discussion »…), chacune avec sa propre adresse, et « Ajouter à OBS »
+  pour créer la source dans la scène voulue. Les changements arrivent dans OBS en direct, sans recharger les overlays.
+  Les mises en page sont dans `scenes-hark.json` et dans les sauvegardes.
+- Plugins : nouvelle autorisation OBS `"watch"` (lire la scène affichée, sans piloter OBS) et événement `obs:scene`.
+
 ## 0.6.1 — relance après un plantage et signalement (13 décembre 2026)
 
 - **Hark! redémarre tout seul après une erreur** : lancé par OBS, `Lancer Hark.bat` ou `lancer-hark.sh`, il est relancé

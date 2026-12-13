@@ -12,7 +12,7 @@ const fs = require("fs");
 const path = require("path");
 
 const FORMAT = "hark-sauvegarde";
-const ROOT_FILES = ["appearance.json", "chat-style.json", "obs.json", "plugins.json", "migrations.json", "updates.json"];
+const ROOT_FILES = ["appearance.json", "chat-style.json", "obs.json", "plugins.json", "migrations.json", "updates.json", "scenes-hark.json"];
 const MAX_TOTAL = 150 * 1024 * 1024; // 150 Mo de fichiers
 const MAX_FILES = 5000;
 const SEGMENT_RE = /^[\w.\- ()]{1,120}$/; // morceau de chemin sûr (pas de « .. », pas de séparateur)

@@ -413,3 +413,49 @@
   .report-card .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .report-card.flash { animation: report-flash 1.6s ease-out; }
   @keyframes report-flash { from { box-shadow: 0 0 0 3px var(--accent); } to { box-shadow: 0 0 0 3px transparent; } }
+
+/* --- Scène Hark! : mises en page, aperçu 16:9 avec cadres déplaçables, liste des overlays --- */
+.hs-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 14px; }
+.hs-layouts { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; }
+.hs-tab { padding: 6px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); font: inherit; cursor: pointer; }
+.hs-tab:hover, .hs-tab:focus-visible { border-color: var(--accent); }
+.hs-tab[aria-selected="true"] { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.hs-main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; align-items: start; }
+@media (max-width: 1100px) { .hs-main { grid-template-columns: 1fr; } }
+.hs-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 10px; border: 1px solid var(--line);
+  background-color: #1a1a1f; background-image: linear-gradient(45deg, #24242b 25%, transparent 25%, transparent 75%, #24242b 75%), linear-gradient(45deg, #24242b 25%, transparent 25%, transparent 75%, #24242b 75%);
+  background-size: 24px 24px; background-position: 0 0, 12px 12px; user-select: none; }
+/* color-scheme comme la page de la scène : sinon le navigateur peint un fond opaque sous le cadre (accueil en mode sombre). */
+.hs-stage iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; pointer-events: none; background: transparent; color-scheme: normal; }
+.hs-boxes { position: absolute; inset: 0; }
+.hs-box { position: absolute; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .55); border-radius: 3px; background: rgba(145, 71, 255, .08); cursor: move; touch-action: none; outline: none; }
+.hs-box:hover { border-color: #fff; }
+/* L'overlay choisi passe devant dans l'éditeur (pour attraper sa poignée), sans changer l'ordre de la scène. */
+.hs-box.on { z-index: 1000 !important; }
+.hs-box.on, .hs-box:focus-visible { border-color: var(--accent); background: rgba(145, 71, 255, .16); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); }
+.hs-box.off { border-style: dashed; opacity: .45; background: none; }
+.hs-box.missing { border-color: #ff7b7b; border-style: dashed; }
+.hs-box-label { position: absolute; left: 0; top: 0; max-width: 100%; padding: 2px 6px; font-size: 11px; font-weight: 600; color: #fff; background: rgba(0, 0, 0, .65);
+  border-bottom-right-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.hs-handle { position: absolute; right: -6px; bottom: -6px; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); border: 2px solid #fff; cursor: nwse-resize; }
+.hs-box:not(.on) .hs-handle { opacity: 0; }
+.hs-box:hover .hs-handle { opacity: 1; }
+.hs-tools { display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.hs-tools .sub { flex-basis: 100%; }
+.hs-check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+.hs-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.hs-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; }
+.hs-field { display: flex; flex-direction: column; gap: 4px; }
+.hs-field > span { font-size: 12px; font-weight: 700; color: var(--muted); }
+.hs-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hs-row > input, .hs-row > select { flex: 1; min-width: 0; }
+.hs-row .hark-status { margin: 0 0 0 auto; }
+.hs-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.hs-items li { padding: 6px 0; border-top: 1px solid var(--line); }
+.hs-items li.on { background: var(--panel-2); border-radius: 8px; padding: 6px; }
+.hs-item-head { display: flex; gap: 4px; align-items: center; }
+.hs-item-name { flex: 1; min-width: 0; text-align: left; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; padding: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hs-item-body { display: flex; flex-direction: column; gap: 8px; padding: 8px 4px 4px; }
+.hs-nums { display: flex; gap: 6px; flex-wrap: wrap; align-items: flex-end; }
+.hs-num { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--muted); }
+.hs-num input { width: 72px; }

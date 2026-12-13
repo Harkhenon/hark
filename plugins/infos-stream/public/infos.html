@@ -14,6 +14,23 @@
   <p class="si-note" id="notice" role="status">Chargement…</p>
 
   <form id="form" hidden novalidate>
+    <section class="si-profiles" id="profiles" aria-labelledby="profiles-label">
+      <div class="si-profiles-bar">
+        <span class="si-label" id="profiles-label">Profils</span>
+        <div class="si-profile-list" id="profile-list"></div>
+        <button type="button" class="btn small" id="profiles-manage" aria-expanded="false" aria-controls="profiles-panel">Gérer</button>
+      </div>
+      <small class="si-sub" id="profiles-help">Un profil garde titre, catégorie, tags, langue et classification. Un clic l'envoie sur Twitch.</small>
+      <div class="si-profiles-panel" id="profiles-panel" hidden>
+        <div class="si-profile-new">
+          <input type="text" id="profile-name" maxlength="40" autocomplete="off" placeholder="Nom du profil (ex. Minecraft, Discussion…)" aria-label="Nom du nouveau profil">
+          <button type="button" class="btn small" id="profile-add">＋ Enregistrer le formulaire comme profil</button>
+        </div>
+        <ul class="si-profile-rows" id="profile-rows"></ul>
+        <small class="si-sub" id="profiles-obs"></small>
+      </div>
+    </section>
+
     <div class="si-grid">
       <div class="si-col">
         <label class="si-field">

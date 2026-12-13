@@ -1,0 +1,71 @@
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Tests des mises en page de la scène Hark! (server/core/hark-scenes.js) : nettoyage de ce qui arrive de l'accueil,
+// identifiants lisibles et uniques, noms en double refusés, overlays gardés dans la scène, suppression, limites.
+//   node tools/test-hark-scenes.js
+
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { createHarkScenes, cleanLayouts, MAX_ITEMS } = require("../server/core/hark-scenes");
+
+let passed = 0;
+let failed = 0;
+function check(name, ok, detail = "") {
+  if (ok) passed++;
+  else failed++;
+  console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? " — " + detail : ""}`);
+}
+const throws = (fn) => { try { fn(); return null; } catch (err) { return err.message; } };
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hark-scenes-"));
+const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return d; } };
+const writeJson = (f, v) => fs.writeFileSync(f, JSON.stringify(v));
+const hs = createHarkScenes({ dataDir: dir, readJson, writeJson });
+
+check("aucune mise en page au départ", hs.list().length === 0);
+let r = hs.save({ name: "  Fin de   live ", items: [{ plugin: "chat", page: "chat.html", x: 10.4, y: 20, w: 800, h: 1000 }] });
+check("ajout : identifiant lisible tiré du nom", r.layout.id === "fin-de-live" && r.layout.name === "Fin de live", JSON.stringify(r.layout));
+check("ajout : overlay gardé, coordonnées entières, identifiant donné", r.layout.items[0].x === 10 && /^i[a-z0-9]+$/.test(r.layout.items[0].id));
+check("ajout : écrit dans scenes-hark.json", fs.existsSync(path.join(dir, "scenes-hark.json")));
+const fin = r.layout;
+
+r = hs.save({ name: "Écran d'accueil" });
+check("accents retirés de l'identifiant", r.layout.id === "ecran-d-accueil", r.layout.id);
+check("nom déjà pris refusé (sans tenir compte des majuscules)", /déjà/.test(throws(() => hs.save({ name: "fin de LIVE" })) || ""));
+check("nom vide refusé", !!throws(() => hs.save({ name: "   " })));
+r = hs.save({ id: "nouveau-id", name: "Fin" });
+check("id inconnu = nouvelle mise en page", r.layouts.length === 3 && r.layout.id === "fin");
+
+r = hs.save({ ...fin, name: "Fin de live", items: [...fin.items, { plugin: "alertes", page: "alerts.html", x: 0, y: 0, w: 800, h: 600 }] });
+check("modification : même id, gardée à sa place", r.layout.id === "fin-de-live" && r.layouts[0].items.length === 2);
+check("modification : l'id de l'overlay existant est gardé", r.layout.items[0].id === fin.items[0].id);
+
+const dirty = cleanLayouts([{ name: "A", items: [
+  { plugin: "../x", page: "a.html" },
+  { plugin: "chat", page: "../../config.json" },
+  { plugin: "chat", page: "https://example.com/x.html" },
+  { plugin: "objectifs", page: "goal.html?goal=follows", version: "Pas Bon!", x: 99999, y: -99999, w: 5, h: 999999 },
+  { id: "dup1", plugin: "chat", page: "chat.html" }, { id: "dup1", plugin: "chat", page: "chat.html", hidden: 1 },
+] }, { name: "A2", id: "a" }, "pas un objet", { name: "" }]);
+const its = dirty[0].items;
+check("nettoyage : plugin et page douteux écartés", its.length === 3 && its[0].plugin === "objectifs", JSON.stringify(its));
+check("nettoyage : page avec paramètres gardée", its[0].page === "goal.html?goal=follows");
+check("nettoyage : version invalide retirée", its[0].version === null);
+check("nettoyage : taille mini 20 px, maxi 2 fois la scène", its[0].w === 20 && its[0].h === 2160);
+check("nettoyage : overlay ramené pour qu'une partie reste dans la scène", its[0].x === 1900 && its[0].y === -2140, `${its[0].x} ${its[0].y}`);
+check("nettoyage : identifiants d'overlay en double refaits", its[1].id === "dup1" && its[2].id !== "dup1" && its[2].hidden === true);
+check("nettoyage : identifiant de mise en page en double refait, entrées invalides écartées", dirty.length === 2 && dirty[0].id === "a" && dirty[1].id !== "a", JSON.stringify(dirty.map((l) => l.id)));
+
+const many = cleanLayouts([{ name: "B", items: Array.from({ length: MAX_ITEMS + 5 }, () => ({ plugin: "chat", page: "chat.html" })) }]);
+check(`au plus ${MAX_ITEMS} overlays par mise en page`, many[0].items.length === MAX_ITEMS);
+
+r = hs.remove("ecran-d-accueil");
+check("suppression", r.layouts.length === 2 && !hs.get("ecran-d-accueil") && !!hs.get("fin-de-live"));
+for (let i = hs.list().length; i < 20; i++) hs.save({ name: "Scène " + i });
+check("au plus 20 mises en page", /20/.test(throws(() => hs.save({ name: "Une de trop" })) || ""));
+
+fs.rmSync(dir, { recursive: true, force: true });
+console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
+process.exit(failed ? 1 : 0);

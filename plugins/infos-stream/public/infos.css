@@ -60,3 +60,23 @@ html.home .si-actions { margin-top: 16px; padding-top: 14px; }
 .si-twitch { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .si-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .si-actions .hark-status { margin: 0; }
+
+/* Profils : pastilles en haut de la boîte, volet de gestion dessous. */
+.si-profiles { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.si-profiles-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.si-profile-list { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; }
+.si-profile-list .si-empty { color: var(--muted); font-size: 13px; }
+.si-profile { display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); cursor: pointer; font: inherit; font-size: 13px; }
+.si-profile:hover:not(:disabled), .si-profile:focus-visible { border-color: var(--accent); }
+.si-profile:disabled { cursor: default; opacity: .6; }
+.si-profile.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.si-profile small { color: var(--muted); }
+.si-profiles-panel { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.si-profile-new { display: flex; gap: 8px; flex-wrap: wrap; }
+.si-profile-new input[type=text] { flex: 1; min-width: 180px; width: auto; }
+.si-profile-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.si-profile-rows li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(140px, 220px) auto; gap: 8px 12px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.si-profile-rows li b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.si-profile-rows .si-row-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 760px) { .si-profile-rows li { grid-template-columns: 1fr; } .si-profile-rows .si-row-actions { justify-content: flex-start; } }
+.si .btn.small { padding: 4px 10px; font-size: 13px; }

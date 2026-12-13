@@ -1,0 +1,351 @@
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Onglet « Scène Hark! » de l'accueil : éditeur des mises en page (plusieurs overlays dans une seule source OBS).
+// L'aperçu est la vraie page /scene/<id> (mise à l'échelle) ; les cadres posés dessus se déplacent à la souris.
+// Chaque changement est envoyé tout de suite à l'aperçu, et enregistré une fraction de seconde plus tard.
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const pane = document.querySelector('[data-pane="scene"]');
+  if (!pane) return;
+  const W = 1920;
+  const H = 1080;
+  const GRID = 20;
+  const el = (tag, attrs = {}, children = []) => {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === "text") e.textContent = v;
+      else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? "" : v);
+    }
+    for (const c of children) if (c != null) e.append(c);
+    return e;
+  };
+  const toast = (icon, title, text) => window.HarkShell?.toast?.(icon, title, text);
+
+  let data = null; // { layouts, catalog, obs }
+  let cur = null; // mise en page en cours (copie modifiable)
+  let selected = null; // id de l'overlay choisi
+  let saveTimer = 0;
+  let saving = Promise.resolve();
+
+  async function api(path, body) {
+    const r = await fetch("/api/hark-scenes" + path, body
+      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
+      : { cache: "no-store" });
+    if (!r.ok) throw new Error(await r.text());
+    return r.json();
+  }
+  const status = (text, kind) => { $("hs-status").textContent = text || ""; $("hs-status").className = "hark-status" + (kind ? " " + kind : ""); };
+
+  // --- Chargement -------------------------------------------------------------------------
+  async function load(keep) {
+    try { data = await api(""); } catch (err) { $("hs-empty").hidden = false; $("hs-main").hidden = true; $("hs-empty").textContent = "Impossible de lire les scènes Hark! : " + err.message; return; }
+    const want = keep || cur?.id || location.hash.split("/")[1] || data.layouts[0]?.id;
+    open(data.layouts.find((l) => l.id === want) || data.layouts[0] || null);
+  }
+
+  function open(layout) {
+    cur = layout ? JSON.parse(JSON.stringify(layout)) : null;
+    if (cur && !cur.items.some((it) => it.id === selected)) selected = null;
+    renderTabs();
+    $("hs-empty").hidden = !!cur;
+    $("hs-main").hidden = !cur;
+    if (!cur) {
+      $("hs-empty").textContent = data.catalog.length
+        ? "Aucune mise en page pour l'instant : « Nouvelle mise en page » pour commencer."
+        : "Aucune mise en page. Active d'abord un outil qui s'affiche dans OBS (Mes outils), puis crée une mise en page.";
+      return;
+    }
+    const src = `/scene/${encodeURIComponent(cur.id)}?edit=1`;
+    if ($("hs-preview").dataset.src !== src) { $("hs-preview").dataset.src = src; $("hs-preview").src = src; }
+    $("hs-name").value = cur.name;
+    $("hs-url").value = cur.url;
+    renderObs();
+    renderAddList();
+    render();
+  }
+
+  function renderTabs() {
+    $("hs-layouts").replaceChildren(...data.layouts.map((l) => {
+      const b = el("button", { type: "button", role: "tab", class: "hs-tab", "aria-selected": String(cur?.id === l.id), text: l.name });
+      b.addEventListener("click", () => flush().then(() => open(data.layouts.find((x) => x.id === l.id))));
+      return b;
+    }));
+  }
+
+  function renderObs() {
+    const o = data.obs;
+    const sel = $("hs-obs-scene");
+    sel.replaceChildren(...o.scenes.map((s) => el("option", { value: s, text: s + (s === o.current ? " (en cours)" : "") })));
+    if (o.current) sel.value = o.current;
+    sel.disabled = $("hs-obs-add").disabled = !o.connected || !o.scenes.length;
+    $("hs-obs-help").textContent = o.connected
+      ? "Crée une source navigateur 1920×1080 avec cette adresse dans la scène d'OBS choisie (une seule par scène)."
+      : "OBS n'est pas connecté : copie l'adresse dans une source navigateur de 1920×1080, ou connecte OBS (Connexions).";
+  }
+
+  function renderAddList() {
+    const opts = [];
+    for (const p of data.catalog) for (const s of p.sources) {
+      opts.push(el("option", { value: p.id + "|" + s.page, text: `${s.icon || p.icon || ""} ${p.sources.length > 1 ? p.name + " · " + s.label : p.name}`.trim() }));
+    }
+    $("hs-add-src").replaceChildren(...(opts.length ? opts : [el("option", { value: "", text: "Aucun outil actif qui s'affiche dans OBS" })]));
+    $("hs-add-src").disabled = $("hs-add").disabled = !opts.length;
+  }
+
+  // --- Scène : aperçu et cadres -----------------------------------------------------------------
+  const scale = () => $("hs-stage").clientWidth / W || 0.3;
+  const labelOf = (it) => {
+    const p = data.catalog.find((x) => x.id === it.plugin);
+    const s = p && p.sources.find((x) => x.page === it.page);
+    if (!s) return it.label || it.plugin;
+    const v = it.version && p.versions.find((x) => x.id === it.version);
+    return `${s.icon || p.icon || ""} ${p.sources.length > 1 ? p.name + " · " + s.label : p.name}${v ? " · " + v.name : ""}`.trim();
+  };
+
+  function render() {
+    const k = scale();
+    $("hs-preview").style.transform = `scale(${k})`;
+    $("hs-stage").style.height = Math.round(H * k) + "px";
+    $("hs-preview").style.visibility = $("hs-live").checked ? "" : "hidden";
+    const boxes = $("hs-boxes");
+    boxes.replaceChildren(...cur.items.map((it, z) => {
+      const b = el("div", { class: "hs-box" + (it.id === selected ? " on" : "") + (it.hidden ? " off" : "") + (it.missing ? " missing" : ""), tabindex: "0",
+        role: "button", "aria-label": labelOf(it) + ` (${it.x}, ${it.y}, ${it.w}×${it.h})`, "data-id": it.id });
+      Object.assign(b.style, { left: it.x * k + "px", top: it.y * k + "px", width: it.w * k + "px", height: it.h * k + "px", zIndex: String(z + 1) });
+      b.append(el("span", { class: "hs-box-label", text: labelOf(it) }), el("span", { class: "hs-handle", "aria-hidden": "true" }));
+      b.addEventListener("pointerdown", (e) => startDrag(e, it, e.target.classList.contains("hs-handle")));
+      b.addEventListener("keydown", (e) => keyMove(e, it));
+      b.addEventListener("focus", () => { if (selected !== it.id) { selected = it.id; renderList(); markSelected(); } });
+      return b;
+    }));
+    renderList();
+  }
+  const markSelected = () => $("hs-boxes").querySelectorAll(".hs-box").forEach((b) => b.classList.toggle("on", b.dataset.id === selected));
+
+  // Liste des overlays : le premier de la liste est dessus (l'inverse de l'ordre d'empilement).
+  function renderList() {
+    const list = $("hs-items");
+    const rows = [...cur.items].reverse().map((it) => {
+      const p = data.catalog.find((x) => x.id === it.plugin);
+      const li = el("li", { class: it.id === selected ? "on" : "" });
+      const name = el("button", { type: "button", class: "hs-item-name", text: labelOf(it) + (it.missing ? " — outil désactivé" : "") });
+      name.addEventListener("click", () => { selected = it.id; markSelected(); renderList(); $("hs-boxes").querySelector(`[data-id="${it.id}"]`)?.focus(); });
+      const vis = el("input", { type: "checkbox", title: "Visible", "aria-label": "Visible : " + labelOf(it) });
+      vis.checked = !it.hidden;
+      vis.addEventListener("change", () => { it.hidden = !vis.checked; changed(); });
+      const btn = (text, title, fn, cls = "") => { const b = el("button", { type: "button", class: "btn icon small " + cls, title, "aria-label": title + " : " + labelOf(it), text }); b.addEventListener("click", fn); return b; };
+      const i = cur.items.indexOf(it);
+      const up = btn("▲", "Monter (passer devant)", () => { cur.items.splice(i, 1); cur.items.splice(i + 1, 0, it); changed(); });
+      up.disabled = i === cur.items.length - 1;
+      const down = btn("▼", "Descendre (passer derrière)", () => { cur.items.splice(i, 1); cur.items.splice(i - 1, 0, it); changed(); });
+      down.disabled = i === 0;
+      const del = btn("✕", "Retirer de la scène", () => { cur.items.splice(i, 1); if (selected === it.id) selected = null; changed(); }, "danger");
+      const head = el("div", { class: "hs-item-head" }, [vis, name, up, down, del]);
+      li.append(head);
+      if (it.id === selected) {
+        const versions = p ? p.versions : [];
+        const vsel = el("select", { "aria-label": "Version d'affichage" }, [el("option", { value: "", text: p?.follow ? "Principale (ou selon la scène d'OBS)" : "Principale" }),
+          ...versions.map((v) => el("option", { value: v.id, text: v.name }))]);
+        vsel.value = it.version || "";
+        vsel.disabled = !versions.length;
+        vsel.addEventListener("change", () => { it.version = vsel.value || null; changed(true); });
+        const num = (key, label, min, max) => {
+          const n = el("input", { type: "number", min, max, step: "1", value: it[key], "aria-label": label });
+          n.addEventListener("change", () => { it[key] = clampNum(n.value, min, max, it[key]); changed(); });
+          return el("label", { class: "hs-num" }, [label, n]);
+        };
+        const fit = btn("⤢", "Plein écran", () => { Object.assign(it, { x: 0, y: 0, w: W, h: H }); changed(); });
+        li.append(el("div", { class: "hs-item-body" }, [
+          el("label", { class: "hs-field" }, [el("span", { text: "Version" }), vsel]),
+          el("div", { class: "hs-nums" }, [num("x", "X", -W, W), num("y", "Y", -H, H), num("w", "Largeur", 20, W * 2), num("h", "Hauteur", 20, H * 2), fit]),
+        ]));
+      }
+      return li;
+    });
+    list.replaceChildren(...(rows.length ? rows : [el("li", { class: "sub", text: "Aucun overlay : choisis-en un ci-dessus, puis « Ajouter »." })]));
+  }
+  const clampNum = (v, min, max, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
+
+  // --- Déplacer, redimensionner ------------------------------------------------------------------
+  // Aimant : grille de 20 px, et les bords / le centre de la scène (à 12 px près).
+  function snap(v, size, limit, on) {
+    if (!on) return Math.round(v);
+    for (const t of [0, limit / 2 - size / 2, limit - size]) if (Math.abs(v - t) <= 12) return Math.round(t);
+    return Math.round(v / GRID) * GRID;
+  }
+  function startDrag(e, it, resize) {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    selected = it.id;
+    const box = e.currentTarget;
+    box.focus();
+    markSelected();
+    const k = scale();
+    const start = { x: e.clientX, y: e.clientY, it: { ...it } };
+    const ratio = start.it.w / start.it.h;
+    try { box.setPointerCapture(e.pointerId); } catch {}
+    const move = (ev) => {
+      const dx = (ev.clientX - start.x) / k;
+      const dy = (ev.clientY - start.y) / k;
+      const on = $("hs-snap").checked && !ev.altKey;
+      if (resize) {
+        let w = Math.max(20, start.it.w + dx);
+        let h = Math.max(20, start.it.h + dy);
+        if (ev.shiftKey) h = w / ratio;
+        w = on ? snap(start.it.x + w, 0, W, true) - start.it.x : Math.round(w);
+        h = ev.shiftKey ? Math.round(w / ratio) : on ? snap(start.it.y + h, 0, H, true) - start.it.y : Math.round(h);
+        it.w = Math.max(20, w); it.h = Math.max(20, h);
+      } else {
+        // Un overlay peut dépasser du bord, mais 40 px au moins restent dans la scène (pour pouvoir le rattraper).
+        it.x = Math.min(W - 40, Math.max(40 - it.w, snap(start.it.x + dx, it.w, W, on)));
+        it.y = Math.min(H - 40, Math.max(40 - it.h, snap(start.it.y + dy, it.h, H, on)));
+      }
+      place(box, it);
+      preview();
+    };
+    const up = () => {
+      box.removeEventListener("pointermove", move);
+      box.removeEventListener("pointerup", up);
+      box.removeEventListener("pointercancel", up);
+      if (it.x !== start.it.x || it.y !== start.it.y || it.w !== start.it.w || it.h !== start.it.h) changed();
+      else renderList();
+    };
+    box.addEventListener("pointermove", move);
+    box.addEventListener("pointerup", up);
+    box.addEventListener("pointercancel", up);
+  }
+  function place(box, it) {
+    const k = scale();
+    Object.assign(box.style, { left: it.x * k + "px", top: it.y * k + "px", width: it.w * k + "px", height: it.h * k + "px" });
+    box.setAttribute("aria-label", labelOf(it) + ` (${it.x}, ${it.y}, ${it.w}×${it.h})`);
+  }
+  function keyMove(e, it) {
+    const d = e.shiftKey ? 10 : 1;
+    const moves = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] };
+    if (moves[e.key]) {
+      e.preventDefault();
+      it.x += moves[e.key][0]; it.y += moves[e.key][1];
+      place(e.currentTarget, it);
+      changed(false, true);
+    } else if (e.key === "Delete") {
+      e.preventDefault();
+      cur.items = cur.items.filter((x) => x !== it);
+      selected = null;
+      changed();
+    }
+  }
+
+  // --- Enregistrement ----------------------------------------------------------------------------
+  // Aperçu immédiat (la page de la scène redessine sans recharger les overlays), puis enregistrement.
+  function preview() {
+    const frame = $("hs-preview").contentWindow;
+    if (!frame) return;
+    const items = cur.items.map((it) => {
+      const p = data.catalog.find((x) => x.id === it.plugin);
+      const s = p && p.sources.find((x) => x.page === it.page);
+      const v = s && it.version && p.versions.find((x) => x.id === it.version);
+      const url = s ? s.url + (s.url.includes("?") ? "&" : "?") + (v ? "v=" + v.id : "hark-scene=1") : null;
+      return { ...it, url, label: labelOf(it) };
+    });
+    frame.postMessage({ type: "hark:scene-preview", scene: { ...cur, items } }, location.origin);
+  }
+  function changed(full = true, light = false) {
+    preview();
+    if (full && !light) render();
+    clearTimeout(saveTimer);
+    status("…");
+    saveTimer = setTimeout(save, light ? 600 : 300);
+  }
+  function save() {
+    clearTimeout(saveTimer);
+    saveTimer = 0;
+    const layout = { id: cur.id, name: cur.name, items: cur.items.map(({ id, plugin, page, version, x, y, w, h, hidden }) => ({ id, plugin, page, version, x, y, w, h, hidden })) };
+    saving = saving.then(async () => {
+      try {
+        const r = await api("/save", { layout });
+        data.layouts = r.layouts;
+        if (cur && cur.id === r.layout.id) { cur.url = r.layout.url; cur.items.forEach((it) => { const n = r.layout.items.find((x) => x.id === it.id); if (n) it.missing = n.missing; }); }
+        status("✓ Enregistré", "ok");
+      } catch (err) { status(err.message, "err"); }
+    });
+    return saving;
+  }
+  const flush = () => (saveTimer ? save() : saving);
+
+  // --- Actions -------------------------------------------------------------------------------
+  $("hs-add").addEventListener("click", () => {
+    const [plugin, page] = $("hs-add-src").value.split("|");
+    const p = data.catalog.find((x) => x.id === plugin);
+    const s = p && p.sources.find((x) => x.page === page);
+    if (!s) return;
+    let w = Math.min(W, s.width || 800);
+    let h = Math.min(H, s.height || 600);
+    // Décalé à chaque ajout, pour ne pas empiler les cadres exactement au même endroit.
+    const n = cur.items.length % 8;
+    const it = { id: "i" + Math.random().toString(36).slice(2, 8), plugin, page, version: null, x: Math.round((W - w) / 2) + n * 40 - 140, y: Math.round((H - h) / 2) + n * 40 - 140, w, h, hidden: false };
+    it.x = Math.max(0, Math.min(W - w, it.x)); it.y = Math.max(0, Math.min(H - h, it.y));
+    cur.items.push(it);
+    selected = it.id;
+    changed();
+  });
+
+  $("hs-name").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("hs-name").blur(); } });
+  $("hs-name").addEventListener("change", async () => {
+    const name = $("hs-name").value.replace(/\s+/g, " ").trim();
+    if (!name) { $("hs-name").value = cur.name; return; }
+    cur.name = name;
+    await save();
+    renderTabs();
+  });
+
+  async function create(base) {
+    await flush();
+    const taken = new Set(data.layouts.map((l) => l.name.toLowerCase()));
+    let name = base ? base.name + " (copie)" : "Scène " + (data.layouts.length + 1);
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = (base ? base.name + " (copie " + n + ")" : "Scène " + (data.layouts.length + n));
+    try {
+      const r = await api("/save", { layout: { name, items: base ? base.items : [] } });
+      data.layouts = r.layouts;
+      open(r.layout);
+      $("hs-name").focus();
+      $("hs-name").select();
+    } catch (err) { toast("⚠️", "Scène Hark!", err.message); }
+  }
+  $("hs-new").addEventListener("click", () => create(null));
+  $("hs-dup").addEventListener("click", () => create(cur));
+
+  $("hs-del").addEventListener("click", async () => {
+    if (!confirm(`Supprimer la mise en page « ${cur.name} » ? Une source d'OBS qui l'affiche deviendra vide.`)) return;
+    clearTimeout(saveTimer); saveTimer = 0;
+    try {
+      const r = await api("/delete", { id: cur.id });
+      data.layouts = r.layouts;
+      open(data.layouts[0] || null);
+    } catch (err) { status(err.message, "err"); }
+  });
+
+  $("hs-copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(cur.url); status("✓ Adresse copiée", "ok"); }
+    catch { $("hs-url").select(); status("Copie avec Ctrl+C"); }
+  });
+
+  $("hs-obs-add").addEventListener("click", async () => {
+    await flush();
+    try {
+      const r = await api("/obs", { id: cur.id, scene: $("hs-obs-scene").value });
+      status(r.already ? `Déjà dans « ${r.scene} »` : `✓ Ajoutée dans « ${r.scene} »`, "ok");
+      toast("🎬", "Scène Hark!", r.already ? `« ${cur.name} » est déjà dans la scène « ${r.scene} ».` : `« ${r.source} » ajoutée dans la scène « ${r.scene} ».`);
+    } catch (err) { status(err.message, "err"); }
+  });
+
+  $("hs-live").addEventListener("change", () => { $("hs-preview").style.visibility = $("hs-live").checked ? "" : "hidden"; });
+  // L'aperçu (page de la scène) est prêt : il reçoit la mise en page en cours, même pas encore enregistrée.
+  $("hs-preview").addEventListener("load", () => { if (cur) preview(); });
+  new ResizeObserver(() => { if (cur && !pane.hidden) render(); }).observe($("hs-stage"));
+
+  // Ouvert à l'onglet ; les outils activés / désactivés relisent la liste.
+  window.addEventListener("hark-tab", () => { if (!pane.hidden) load(); });
+  if (!pane.hidden) load();
+  addEventListener("beforeunload", () => { if (saveTimer) save(); });
+})();
