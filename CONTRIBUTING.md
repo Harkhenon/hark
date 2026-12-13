@@ -48,7 +48,7 @@ HARK_DATA=/tmp/hark-dev PORT=3100 deno run --no-prompt --no-remote -A server/ser
 $env:HARK_DATA = "$env:TEMP\hark-dev"; $env:PORT = "3100"; deno run --no-prompt --no-remote -A server/server.js
 ```
 
-Puis ouvre http://localhost:3100. Les plugins se rechargent avec « Rechercher dans le dossier plugins » sur la page Plugins de l'accueil ;
+Puis ouvre http://localhost:3100. Les plugins se rechargent avec « Rechercher dans le dossier des outils » (page Mes outils de l'accueil, Options avancées) ;
 une modification du cœur demande de relancer le serveur.
 
 Sans compte Twitch connecté, le bouton **🧪 Tester** en haut des réglages d'un plugin (panel) lui envoie de faux événements

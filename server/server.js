@@ -81,6 +81,7 @@ const SCOPES = [
 const OPTIONAL_SCOPES = [
   "chat:edit",                  // messages « /me » (chat IRC), option du bot du chat
   "moderator:manage:shoutouts", // shoutout officiel de Twitch (plugin Raids)
+  "channel:manage:broadcast",   // titre, catégorie, tags… de la chaîne (plugin Infos de stream)
 ];
 const ALL_SCOPES = [...SCOPES, ...OPTIONAL_SCOPES];
 const hasScope = (scope) => !!(tokens && Array.isArray(tokens.scope) && tokens.scope.includes(scope));
@@ -366,7 +367,7 @@ async function start() {
     const users = await helix("GET", "/users");
     broadcaster = { id: users.data[0].id, login: users.data[0].login };
     log(`Connecté en tant que ${broadcaster.login} (${broadcaster.id}).`);
-    pluginManager.setBroadcaster(broadcaster);
+    pluginManager.setBroadcaster({ ...broadcaster, scopes: Array.isArray(tokens.scope) ? tokens.scope : [] });
     if (missingScopes().length) {
       log(`Autorisations manquantes (${missingScopes().join(", ")}) : reconnecte ton compte sur http://localhost:${PORT}`);
     }
@@ -751,12 +752,16 @@ function homePage(nonce) {
     greeting: `<p class="hello">${connected ? `GG <b>${escapeHtml(broadcaster.login)}</b>, tout est prêt.` : "Bienvenue sur <b>Hark!</b>"}</p>`,
     tagline: `<p class="tagline">Les outils de stream${connected ? ` de <b>${escapeHtml(broadcaster.login)}</b>` : ""}, à la carte grâce aux plugins.</p>`,
     chips: `<div class="chips">${chip(connected, connected ? "Twitch : " + escapeHtml(broadcaster.login) : "Twitch non connecté")}${chip(eventSubStatus === "connecté", "Temps réel : " + escapeHtml(eventSubStatus))}</div>`,
-    // Version installée et mise à jour (rempli en direct par assets/home/backup.js).
-    actions: `<div class="actions"><div class="hero-update" id="hero-update"><span class="chip" id="hero-version"><i></i>Hark! v${escapeHtml(APP_VERSION)}</span>`
-      + `<button type="button" class="btn primary" id="hero-update-btn" hidden>⬇️ Mettre à jour</button>`
-      + `<a class="btn" id="hero-update-more" href="#backup" hidden>Détails</a></div>`
-      + `<a class="btn" href="/auth">🔑 ${connected ? "Reconnecter" : "Connecter"} Twitch</a></div>`,
+    // La version et le bouton Twitch sont maintenant dans la barre du haut (topActions) : {{actions}} reste vide.
+    actions: "",
   };
+  // Barre du haut, à gauche du relevé : la version installée, lien vers « À propos » (où se font les mises à jour et où
+  // l'on lit les nouveautés) ; une nouvelle version s'annonce dans la même bulle (texte rempli par assets/home/backup.js).
+  // « Connecter / Reconnecter Twitch » seulement s'il le faut (pas connecté, ou autorisations manquantes).
+  const needAuth = !connected || missing.length > 0;
+  const topActions = `<div class="actions top-actions"><a class="chip" id="hero-version" href="#about" title="À propos de Hark! et mises à jour"><i></i>Hark! v${escapeHtml(APP_VERSION)}</a>`
+    + (needAuth ? `<a class="btn small${connected ? "" : " primary"}" id="top-auth" href="/auth">🔑 ${connected ? "Reconnecter" : "Connecter"} Twitch</a>` : "")
+    + "</div>";
   const footerParts = {
     credits: 'Hark! par Harkhenon · <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr" target="_blank" rel="noopener">CC BY-NC-SA 4.0</a> · gratuit, même pour vos lives monétisés',
     theme: themeCredit(),
@@ -779,8 +784,10 @@ function homePage(nonce) {
   <nav class="side-nav" aria-label="Menu principal">
     <div class="side-label">Pilotage</div>
     ${pilotageNav(true)}
-    <div class="side-label">Réglages</div>
+    <div class="side-label">Raccourcis</div>
     <div id="side-plugin-tabs"></div>
+    <div class="side-label">Réglages</div>
+    ${reglagesNav(true)}
     <a class="nav-item" href="/panel#server"><span class="nav-ico">${ICONS.server}</span><span class="nav-text">Serveur</span></a>
   </nav>
   <div class="side-foot">
@@ -793,29 +800,33 @@ function homePage(nonce) {
 <div class="topbar">
   <div>
     <div class="crumb" id="crumb">Hark! / Pilotage</div>
-    <h1 id="page-title">Tableau de bord</h1>
+    <h1 id="page-title">Accueil</h1>
     <div class="topbar-sub" id="page-sub"></div>
   </div>
   <div class="topbar-right">
+    ${topActions}
     <span class="refresh" id="refresh" title="Prochain relevé"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="8" pathLength="100"/><circle class="fg" cx="10" cy="10" r="8" pathLength="100"/></svg>5 s</span>
     ${tipeeeButton}
     <span class="clock" id="clock"></span>
   </div>
 </div>
 
-${!connected ? `<div class="warn">⚠️ Connecte ton compte Twitch pour que les plugins reçoivent les follows, subs, messages du chat… <a href="/auth">Connecter mon compte</a></div>` : ""}
+${!connected ? `<div class="warn" id="twitch-warn">⚠️ Connecte ton compte Twitch pour que les plugins reçoivent les follows, subs, messages du chat… <a href="/auth">Connecter mon compte</a></div>` : ""}
 ${missing.length ? `<div class="warn">⚠️ Des autorisations manquent (${escapeHtml(missing.join(", "))}). <a href="/auth">Reconnecte ton compte Twitch</a> une fois pour les accorder.</div>` : ""}
 
 <section class="home-pane" data-pane="dashboard">
 ${themeManager.slot("home.hero", heroParts, HOME_HERO)}
 ${themeManager.slot("home.before-tabs", {}, "")}
+<details class="home-box setup panel-card" id="setup" data-box="setup" open hidden></details>
+<details class="home-box quick" id="quick" data-box="quick" open><summary><h2>Actions rapides</h2></summary><div class="quick-row" id="quick-row"></div></details>
+<div id="plugin-boxes"></div>
 <div id="dashboard-cards"></div>
-<div class="section" id="home-cards-section"${pluginList.some((p) => p.home.length) ? "" : " hidden"}>
-  <h2>Infos des plugins <small>mises à jour en direct</small></h2>
+<details class="home-box" data-box="plugins-info" id="home-cards-section" open${pluginList.some((p) => p.home.length) ? "" : " hidden"}>
+  <summary><h2>Infos des outils <small>mises à jour en direct</small></h2></summary>
   <div class="grid" id="home-cards">
     ${pluginList.flatMap((p) => p.home).sort((x, y) => y.highlight - x.highlight).map(homeCard).join("")}
   </div>
-</div>
+</details>
 </section>
 
 <section class="home-pane" data-pane="sources" hidden>
@@ -825,15 +836,25 @@ ${themeManager.slot("home.before-tabs", {}, "")}
 </section>
 
 <section class="home-pane" data-pane="plugins" hidden>
-<p class="pane-help">Chaque plugin tourne à part et peut être désactivé pour économiser des ressources.</p>
-<div class="plugins-bar">
-  <button class="btn primary" id="install-btn">📦 Installer un plugin (.zip)</button>
-  <button class="btn" id="scan-btn">🔍 Rechercher dans le dossier plugins</button>
-  <span class="sub">Ou dépose le dossier d'un plugin dans <code>${escapeHtml(pluginManager.PLUGINS_DIR)}</code>.</span>
+<div class="tools-bar">
+  <input type="search" id="tools-search" placeholder="Chercher un outil" aria-label="Chercher un outil" autocomplete="off">
+  <div class="tools-filters" id="tools-filters" role="group" aria-label="Filtrer par rayon"></div>
+  <button class="btn primary" id="install-btn">📦 Ajouter un outil (.zip)</button>
   <input type="file" id="zip-input" accept=".zip,application/zip" hidden>
 </div>
-<div class="plugins" id="plugin-list"></div>
+<div class="tools" id="plugin-list"></div>
 <div id="bundled"></div>
+<details class="tools-advanced">
+  <summary>Options avancées</summary>
+  <p class="sub">Un outil copié à la main ? Dépose son dossier dans <code>${escapeHtml(pluginManager.PLUGINS_DIR)}</code>, puis :</p>
+  <div class="row"><button class="btn small" id="scan-btn">🔍 Rechercher dans le dossier des outils</button></div>
+  <p class="sub">Chaque outil tourne à part, avec ses propres autorisations : en désactiver un libère sa mémoire.</p>
+</details>
+</section>
+
+<section class="home-pane" data-pane="connexions" hidden>
+<p class="pane-help">Ce qui relie Hark! à ton live. Twitch est indispensable, OBS très conseillé, le bot facultatif.</p>
+<div class="conn-list" id="connexions-list"><div class="empty">Chargement…</div></div>
 </section>
 
 <section class="home-pane" data-pane="obs" id="obs-pane" hidden>
@@ -846,7 +867,7 @@ ${themeManager.slot("home.before-tabs", {}, "")}
   <input type="text" name="username" autocomplete="username" value="OBS WebSocket" hidden>
   <label class="check"><input type="checkbox" id="obs-enabled"> Se connecter à OBS (lecture de l'état : live, débit, scène…)</label>
   <label class="check"><input type="checkbox" id="obs-control"> Autoriser les plugins à piloter OBS (changer de scène, afficher / cacher une source, couper un son)</label>
-  <p class="sub obs-control-help">Désactivé par défaut. Seuls les plugins qui le demandent (permission « 🎬 Pilote OBS », acceptée sur la page Plugins) peuvent s'en servir, et jamais pour lancer ou couper le live.</p>
+  <p class="sub obs-control-help">Désactivé par défaut. Seuls les plugins qui le demandent (permission « 🎬 Pilote OBS », acceptée sur la page Mes outils) peuvent s'en servir, et jamais pour lancer ou couper le live.</p>
   <div class="row">
     <label class="field">Port du serveur WebSocket<input type="number" id="obs-port" min="1" max="65535" value="4455" style="width:120px"></label>
     <label class="field" style="flex:1;min-width:240px">Mot de passe<input type="password" id="obs-password" maxlength="200" autocomplete="new-password"></label>
@@ -960,22 +981,6 @@ ${themeManager.slot("home.before-tabs", {}, "")}
 </section>
 
 <section class="home-pane" data-pane="backup" id="backup-pane" hidden>
-<div class="obs-state" id="update-notice" hidden>
-  <span class="ico">↩️</span>
-  <div><b id="update-notice-title"></b><p id="update-notice-help"></p></div>
-  <button type="button" class="btn small" id="update-notice-ok">OK</button>
-</div>
-<div class="obs-state" id="update-state" hidden>
-  <span class="ico">🆕</span>
-  <div class="update-body"><b id="update-title"></b><p id="update-help"></p>
-    <div class="update-progress" id="update-progress" hidden><div id="update-bar"></div></div>
-    <details class="update-notes" id="update-notes" hidden><summary>Nouveautés</summary><div id="update-notes-text"></div></details>
-  </div>
-  <div class="update-actions">
-    <button type="button" class="btn primary small" id="update-install" hidden>⬇️ Mettre à jour</button>
-    <a class="btn small" id="update-link" target="_blank" rel="noopener" hidden>Voir la version</a>
-  </div>
-</div>
 <div class="bot-grid">
 <div class="panel-card obs-form">
   <h3 class="bot-h">💾 Sauvegarder mes réglages</h3>
@@ -994,19 +999,38 @@ ${themeManager.slot("home.before-tabs", {}, "")}
   <p class="sub" id="restore-note"></p>
 </div>
 </div>
-<div class="panel-card obs-form" style="max-width:none">
+</section>
+
+<section class="home-pane" data-pane="about" id="about-pane" hidden>
+<div class="obs-state" id="update-notice" hidden>
+  <span class="ico">↩️</span>
+  <div><b id="update-notice-title"></b><p id="update-notice-help"></p></div>
+  <button type="button" class="btn small" id="update-notice-ok">OK</button>
+</div>
+<div class="obs-state" id="update-state" hidden>
+  <span class="ico">🆕</span>
+  <div class="update-body"><b id="update-title"></b><p id="update-help"></p>
+    <div class="update-progress" id="update-progress" hidden><div id="update-bar"></div></div>
+    <details class="update-notes" id="update-notes" hidden><summary>Nouveautés</summary><div id="update-notes-text"></div></details>
+  </div>
+  <div class="update-actions">
+    <button type="button" class="btn primary small" id="update-install" hidden>⬇️ Mettre à jour</button>
+    <a class="btn small" id="update-link" target="_blank" rel="noopener" hidden>Voir la version</a>
+  </div>
+</div>
+<div class="panel-card obs-form" style="max-width:none;margin-bottom:22px">
   <h3 class="bot-h">🆕 Mises à jour</h3>
   <label class="check"><input type="checkbox" id="update-enabled"> Me prévenir quand une nouvelle version de Hark! est publiée</label>
   <p class="sub" id="update-status"></p>
   <details class="obs-steps" style="margin:0">
     <summary>📋 Mettre Hark! à jour à la main (si le bouton « Mettre à jour » n'est pas proposé)</summary>
     <ol>
-      <li>Télécharge une <b>sauvegarde</b> ci-dessus (par précaution).</li>
+      <li>Télécharge une <b>sauvegarde</b> sur la page <a href="#backup">Sauvegarde</a> (par précaution).</li>
       <li>Télécharge l'archive de la nouvelle version pour ton système, et décompresse-la.</li>
       <li><b>Ferme OBS</b> (il arrête Hark!).</li>
       <li>Copie le contenu du nouveau dossier <b>par-dessus</b> ton dossier Hark! actuel, en acceptant de remplacer les fichiers.
         Tes réglages et tes connexions ne sont pas dans l'archive : ils sont gardés.</li>
-      <li>Rouvre OBS. Si un plugin demande une nouvelle autorisation, accepte-la sur la page <b>Plugins</b>.</li>
+      <li>Rouvre OBS. Si un outil demande une nouvelle autorisation, accepte-la sur la page <b>Mes outils</b>.</li>
     </ol>
   </details>
   <div class="row" id="update-revert-row" hidden>
@@ -1014,9 +1038,6 @@ ${themeManager.slot("home.before-tabs", {}, "")}
     <span class="sub" id="update-revert-note"></span>
   </div>
 </div>
-</section>
-
-<section class="home-pane" data-pane="about" hidden>
 ${aboutPane()}
 </section>
 
@@ -1029,6 +1050,10 @@ ${aboutPane()}
     <button type="button" role="radio" data-mode="dark">🌙 Sombre</button>
   </div>
   <p class="mode-note" id="mode-note"></p>
+</div>
+<div class="settings-block">
+  <h2>🏠 Accueil</h2>
+  <label class="check"><input type="checkbox" id="show-hero"> Afficher le message de bienvenue en haut de l'accueil</label>
 </div>
 <div class="settings-block">
   <h2>🎨 Thèmes</h2>
@@ -1083,21 +1108,27 @@ document.querySelectorAll(".copy").forEach(b => b.addEventListener("click", asyn
 
 // --- Sections du menu latéral : retenues dans l'adresse (#plugins), donc après un rechargement aussi ---
 const TABS = {
-  dashboard: ["Tableau de bord", "Consommation et activité en direct · relevé toutes les 5 secondes"],
-  sources: ["Sources OBS", "Ce que tes plugins affichent dans OBS, et où"],
-  plugins: ["Plugins", "Installer, activer ou mettre en pause tes outils"],
-  obs: ["Connexion OBS", "Live, débit et images perdues sur le tableau de bord, et pilotage par les plugins si tu l'autorises"],
-  bot: ["Bot du chat", "Les réponses de Hark! dans le chat, avec un autre pseudo que le tien"],
-  backup: ["Sauvegarde et mises à jour", "Tes réglages dans un fichier, et les nouvelles versions de Hark!"],
+  dashboard: ["Accueil", "Ton live en un coup d'œil, et ce qu'il reste à préparer"],
+  sources: ["Dans OBS", "Ce que tes outils affichent dans OBS, et dans quelles scènes"],
+  plugins: ["Mes outils", "Active, règle et ajoute dans OBS tes outils de stream"],
+  obs: ["Connexions · OBS", "Live, débit et images perdues sur le tableau de bord, et pilotage par les plugins si tu l'autorises"],
+  bot: ["Connexions · Bot du chat", "Les réponses de Hark! dans le chat, avec un autre pseudo que le tien"],
+  backup: ["Sauvegarde", "Tes réglages dans un fichier : avant une mise à jour, pour changer de PC ou revenir en arrière"],
   settings: ["Apparence", "Mode clair ou sombre, et thèmes"],
-  about: ["À propos", "Hark!, son auteur et celles et ceux qui le soutiennent"],
+  connexions: ["Connexions", "Twitch, OBS et le bot du chat : leur état et leurs réglages"],
+  about: ["À propos", "Ta version de Hark! et ses mises à jour, son auteur et celles et ceux qui le soutiennent"],
 };
 function showTab(name) {
   if (!TABS[name]) name = "dashboard";
   document.querySelectorAll(".nav-item[data-tab]").forEach((t) => {
-    t.classList.toggle("active", t.dataset.tab === name);
-    if (t.dataset.tab === name) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
+    // « Connexions » reste en surbrillance sur ses sous-pages (OBS, bot).
+    const on = t.dataset.tab === name || (t.dataset.also || "").split(" ").includes(name);
+    t.classList.toggle("active", on);
+    if (on) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
   });
+  // Le rappel « Connecte Twitch » ne double pas la mise en route (accueil) ni la page Connexions.
+  const warn = document.getElementById("twitch-warn");
+  if (warn) warn.hidden = name === "dashboard" || name === "connexions";
   document.querySelectorAll(".home-pane").forEach((p) => { p.hidden = p.dataset.pane !== name; });
   document.getElementById("page-title").textContent = TABS[name][0];
   document.getElementById("page-sub").textContent = TABS[name][1];
@@ -1121,49 +1152,124 @@ const licenseHtml = (x) => !x.license ? "" : " · " + (x.licenseUrl ? '<a href="
 const STATES = { active: "Actif", starting: "Démarrage…", disabled: "Désactivé", pending: "En attente de ton accord", error: "Arrêté (erreur)", invalid: "Invalide" };
 const box = document.getElementById("plugin-list");
 
-// Menu latéral : un lien par onglet de réglages des plugins actifs (ouvert dans le panel).
+// Menu latéral : raccourcis vers les réglages des outils épinglés (ouverts dans le panel).
 function renderSide() {
-  document.getElementById("side-plugin-tabs").innerHTML = plugins.filter((p) => p.status === "active" || p.status === "starting")
+  const side = document.getElementById("side-plugin-tabs");
+  if (!window.HarkShell) return; // shell.js pas encore chargé : refait à l'événement « load »
+  const pinned = HarkShell.pins.get(plugins);
+  const html = plugins.filter((p) => pinned.has(p.id))
     .flatMap((p) => p.panel.map((t) => '<a class="nav-item" href="/panel#' + esc(encodeURIComponent("plugin:" + p.id + ":" + t.id)) + '"><span class="nav-ico">' + esc(p.icon) +
       '</span><span class="nav-text">' + esc(t.label) + '</span></a>')).join("");
+  side.innerHTML = html || '<a class="nav-item side-hint" href="#plugins"><span class="nav-ico">📌</span><span class="nav-text">Épingler un outil</span></a>';
+}
+window.addEventListener("load", renderSide);
+window.addEventListener("hark-pins", () => render());
+
+// --- Mes outils : une carte par outil (interrupteur, place dans OBS, action principale), filtres et recherche ---
+const CATS = { ecran: "À l'écran", chat: "Chat et bot", interaction: "Interaction", musique: "Musique", dons: "Dons", autre: "Autres" };
+const filters = document.getElementById("tools-filters");
+const search = document.getElementById("tools-search");
+let toolFilter = "all";
+let obsInfo = null; // HarkSources.state() : où sont les sources de chaque outil dans OBS
+async function loadObsInfo() {
+  if (!window.HarkSources) return;
+  try { obsInfo = await HarkSources.state(); render(); } catch {}
+}
+window.addEventListener("load", loadObsInfo);
+window.addEventListener("hark-tab", () => { if (!document.querySelector('[data-pane="plugins"]').hidden) loadObsInfo(); });
+const needsLook = (p) => ["pending", "error", "invalid"].includes(p.status);
+
+function renderFilters() {
+  const cats = new Set(plugins.map((p) => p.category || "autre"));
+  const chips = [["all", "Tous"]];
+  if (plugins.some(needsLook)) chips.push(["attention", "À vérifier"]);
+  for (const c of Object.keys(CATS)) if (cats.has(c)) chips.push([c, CATS[c]]);
+  if (!chips.some((c) => c[0] === toolFilter)) toolFilter = "all";
+  filters.innerHTML = chips.map(([k, l]) => '<button type="button" class="chip-filter' + (k === toolFilter ? " on" : "") + '" data-filter="' + k +
+    '" aria-pressed="' + (k === toolFilter) + '">' + esc(l) + "</button>").join("");
+}
+filters.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-filter]");
+  if (!b) return;
+  toolFilter = b.dataset.filter;
+  render();
+});
+search.addEventListener("input", () => render());
+
+function obsLine(p, on) {
+  if (!p.sources.length) return '<span class="tool-obs none">Rien à afficher dans OBS</span>';
+  if (!on) return '<span class="tool-obs none">En pause</span>';
+  if (!obsInfo) return '<span class="tool-obs none">…</span>';
+  const s = obsInfo.plugins.find((x) => x.id === p.id);
+  if (s && s.used.length) {
+    const scenes = [...new Set(s.used.flatMap((u) => u.scenes))];
+    return '<span class="tool-obs ok">✓ ' + (scenes.length ? "Dans " + esc(scenes.slice(0, 2).join(", ")) + (scenes.length > 2 ? "…" : "") : "Dans OBS") + "</span>";
+  }
+  return obsInfo.obs.connected ? '<span class="tool-obs todo">Pas encore dans OBS</span>' : '<span class="tool-obs none">Lien prêt pour OBS</span>';
+}
+
+function toolCard(p, pinned) {
+  const on = p.status === "active" || p.status === "starting";
+  const s = obsInfo && obsInfo.plugins.find((x) => x.id === p.id);
+  const panelLink = p.panel.length ? "/panel#" + encodeURIComponent("plugin:" + p.id + ":" + p.panel[0].id) : "";
+  const settingsBtn = (cls) => panelLink ? '<a class="btn small' + cls + '" href="' + esc(panelLink) + '">⚙️ Régler</a>' : "";
+  let main = "";
+  if (p.status === "pending") main = '<button class="btn small primary" data-act="review">Examiner et activer</button>';
+  else if (p.status === "error") main = '<button class="btn small primary" data-act="enable">↻ Relancer</button>';
+  else if (p.status === "disabled") main = '<button class="btn small" data-act="enable">▶ Activer</button>';
+  else if (on) {
+    const toAdd = p.sources.length && obsInfo && obsInfo.obs.connected && !(s && s.used.length);
+    main = toAdd ? '<button class="btn small primary" data-act="obs">＋ Ajouter dans OBS</button>' + settingsBtn("") : settingsBtn("");
+  }
+  const sw = p.status === "active" || p.status === "starting" || p.status === "disabled"
+    ? '<button type="button" class="switch" role="switch" aria-checked="' + on + '" data-act="' + (on ? "disable" : "enable") + '" title="' + (on ? "Mettre en pause" : "Activer") + '" aria-label="' + esc(p.name) + " : " + (on ? "actif" : "en pause") + '"></button>'
+    : '<span class="state ' + esc(p.status) + '">' + esc(STATES[p.status] || p.status) + "</span>";
+  const pin = on && p.panel.length ? '<button type="button" class="tool-pin' + (pinned ? " on" : "") + '" data-act="pin" aria-pressed="' + pinned + '" title="' +
+    (pinned ? "Retirer du menu" : "Épingler dans le menu") + '" aria-label="' + (pinned ? "Retirer " : "Épingler ") + esc(p.name) + (pinned ? " du menu" : " dans le menu") + '">📌</button>' : "";
+  const msg = p.status === "pending" ? "Nouvel outil, ou ses autorisations ont changé : vérifie-les avant de l'activer." : p.error ? p.error : "";
+  const mem = p.status === "active" && p.hasCode && p.memory ? Math.round(p.memory / 1048576) + " Mo de mémoire" : "";
+  return '<div class="tool ' + (on ? "" : "off ") + esc(p.status) + '" data-id="' + esc(p.id) + '">' +
+    '<div class="tool-head"><span class="tool-icon">' + esc(p.icon) + '</span><b class="tool-name">' + esc(p.name) + "</b>" + pin + sw + "</div>" +
+    '<p class="tool-desc">' + esc(p.description || "") + "</p>" +
+    (msg ? '<p class="plugin-msg">' + esc(msg) + "</p>" : "") +
+    '<div class="tool-foot">' + obsLine(p, on) + '<span class="tool-actions">' + main + "</span></div>" +
+    '<details class="tool-more" data-more="' + esc(p.id) + '"><summary>Détails</summary>' +
+    '<p class="meta">v' + esc(p.version) + (p.author ? " · par " + esc(p.author) : "") + licenseHtml(p) + (mem ? " · " + esc(mem) : "") + "</p>" +
+    "<b>Autorisations</b>" +
+    '<ul class="perms">' + p.permissions.map((x) => '<li class="' + (x.warn ? "warn" : "") + '">' + esc(x.icon) + " " + esc(x.text) + "</li>").join("") + "</ul>" +
+    '<div class="row"><button class="btn small danger" data-act="uninstall">🗑 Désinstaller</button></div></details>' +
+    "</div>";
 }
 
 function render() {
-  // Onglet Plugins : nombre de plugins, et un point orange si l'un attend ton accord ou est en erreur.
+  // Onglet Mes outils : nombre d'outils, et un point orange si l'un attend ton accord ou est en erreur.
   document.getElementById("plugins-count").textContent = plugins.length;
-  document.getElementById("plugins-alert").hidden = !plugins.some((p) => ["pending", "error", "invalid"].includes(p.status));
+  document.getElementById("plugins-alert").hidden = !plugins.some(needsLook);
   renderSide();
+  renderFilters();
   if (!plugins.length) {
-    box.innerHTML = '<div class="empty">Aucun plugin installé. Installe un .zip ou dépose un dossier dans <code>plugins</code>.</div>';
+    box.innerHTML = '<div class="empty">Aucun outil installé. Ajoute un .zip, ou réinstalle un outil fourni avec Hark! ci-dessous.</div>';
     return;
   }
-  box.innerHTML = plugins.map((p) => {
-    const mem = p.status === "active" && p.hasCode && p.memory ? " · " + Math.round(p.memory / 1048576) + " Mo" : "";
-    const on = p.status === "active" || p.status === "starting";
-    let actions = "";
-    if (p.status === "pending") actions = '<button class="btn small primary" data-act="review">Examiner et activer</button>';
-    else if (p.status !== "invalid") actions = on ? '<button class="btn small" data-act="disable">⏸ Désactiver</button>' : '<button class="btn small primary" data-act="enable">▶ Activer</button>';
-    actions += '<button class="btn small danger" data-act="uninstall">🗑 Désinstaller</button>';
-    const msg = p.status === "pending" ? "Nouveau plugin, ou ses autorisations ont changé : vérifie-les avant de l'activer."
-      : p.error ? p.error : "";
-    return '<div class="plugin ' + (on ? "" : "off ") + esc(p.status) + '" data-id="' + esc(p.id) + '">' +
-      '<div class="plugin-head"><div class="plugin-icon">' + esc(p.icon) + '</div>' +
-      '<div class="plugin-title"><b>' + esc(p.name) + '</b><span class="meta">v' + esc(p.version) + (p.author ? " · par " + esc(p.author) : "") + licenseHtml(p) + '</span>' +
-      (p.description ? '<p>' + esc(p.description) + '</p>' : "") + '</div>' +
-      '<span class="state ' + esc(p.status) + '">' + esc(STATES[p.status] || p.status) + esc(mem) + '</span>' +
-      '<div class="plugin-actions">' + actions + '</div></div>' +
-      (msg ? '<p class="plugin-msg">' + esc(msg) + '</p>' : "") +
-      '<details><summary>Autorisations' + (p.panel.length ? " · onglet du panel : " + esc(p.panel.map((t) => t.label).join(", ")) : "") + '</summary>' +
-      '<ul class="perms">' + p.permissions.map((x) => '<li class="' + (x.warn ? "warn" : "") + '">' + esc(x.icon) + " " + esc(x.text) + "</li>").join("") + '</ul></details>' +
-      '</div>';
-  }).join("");
+  // Détails ouverts et focus : gardés d'un rafraîchissement à l'autre (toutes les 10 secondes).
+  const open = new Set([...box.querySelectorAll("details.tool-more[open]")].map((d) => d.dataset.more));
+  const focused = document.activeElement && box.contains(document.activeElement)
+    ? [document.activeElement.closest(".tool")?.dataset.id, document.activeElement.dataset.act] : null;
+  const pinned = window.HarkShell ? HarkShell.pins.get(plugins) : new Set();
+  const q = search.value.trim().toLowerCase();
+  const shown = plugins.filter((p) => (toolFilter === "all" || (toolFilter === "attention" ? needsLook(p) : (p.category || "autre") === toolFilter))
+    && (!q || (p.name + " " + (p.description || "")).toLowerCase().includes(q)));
+  box.innerHTML = shown.length ? shown.map((p) => toolCard(p, pinned.has(p.id))).join("") : '<div class="empty">Aucun outil ne correspond.</div>';
+  for (const id of open) box.querySelector('details[data-more="' + CSS.escape(id) + '"]')?.setAttribute("open", "");
+  if (focused && focused[0]) box.querySelector('.tool[data-id="' + CSS.escape(focused[0]) + '"] [data-act="' + CSS.escape(focused[1] || "") + '"]')?.focus();
 }
 render();
 
 // Plugins officiels désinstallés : réinstallables en un clic (avec la même vérification qu'un .zip).
 if (bundled.length) {
-  document.getElementById("bundled").innerHTML = '<div class="bundled">Fournis avec Hark!, pas installés : ' +
-    bundled.map((b) => '<button class="btn small" data-bundled="' + esc(b.id) + '" title="' + esc(b.description) + '">' + esc(b.icon) + " " + esc(b.name) + "</button>").join("") + "</div>";
+  document.getElementById("bundled").innerHTML = '<h2>Fournis avec Hark!, pas installés</h2><div class="tools">' +
+    bundled.map((b) => '<div class="tool off"><div class="tool-head"><span class="tool-icon">' + esc(b.icon) + '</span><b class="tool-name">' + esc(b.name) + "</b></div>" +
+      '<p class="tool-desc">' + esc(b.description || "") + '</p><div class="tool-foot"><span></span><span class="tool-actions"><button class="btn small" data-bundled="' + esc(b.id) + '">📦 Installer</button></span></div></div>').join("") + "</div>";
   document.getElementById("bundled").addEventListener("click", async (e) => {
     const btn = e.target.closest("[data-bundled]");
     if (!btn) return;
@@ -1249,8 +1355,10 @@ document.getElementById("un-ok").onclick = () => action("uninstall", { id: unId,
 box.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-act]");
   if (!btn) return;
-  const id = btn.closest(".plugin").dataset.id;
+  const id = btn.closest(".tool").dataset.id;
   const p = plugins.find((x) => x.id === id);
+  if (btn.dataset.act === "pin") { HarkShell.pins.toggle(id, plugins); return; }
+  if (btn.dataset.act === "obs") { HarkSources.add({ plugin: id, onDone: loadObsInfo }); return; }
   if (btn.dataset.act === "enable") action("enable", { id }).then(enabled(id), fail);
   if (btn.dataset.act === "disable") action("disable", { id }).then(done, fail);
   if (btn.dataset.act === "review") { pendingToken = null; pendingReviewId = id; showInstall(p, "Accepter et activer"); }
@@ -1270,12 +1378,14 @@ setInterval(async () => {
 </script>
 <script src="/assets/shell/shell.js"></script>
 <script src="/assets/shell/sources.js"></script>
+<script src="/assets/shell/test.js"></script>
 <script src="/assets/home/obs.js"></script>
 <script src="/assets/home/sources.js"></script>
 <script src="/assets/home/bot.js"></script>
 <script src="/assets/home/backup.js"></script>
 <script src="/assets/home/dashboard.js"></script>
 <script src="/assets/home/settings.js"></script>
+<script src="/assets/home/start.js"></script>
 <script src="/assets/theme/host.js"></script>
 </body></html>`;
 }
@@ -1752,14 +1862,22 @@ function pilotageNav(home) {
     + `<span class="nav-ico">${ICONS[icon]}</span><span class="nav-text">${label}</span>${extra}</a>`;
   const dot = (id) => (home ? `<span class="alert-dot" id="${id}" hidden></span>` : "");
   return [
-    item("dashboard", "dashboard", "Tableau de bord"),
-    item("sources", "sources", "Sources OBS", `<span class="count">${sources}</span>`),
-    item("plugins", "plugins", "Plugins", dot("plugins-alert") + `<span class="count"${home ? ' id="plugins-count"' : ""}>${list.length}</span>`),
-    item("obs", "obs", "Connexion OBS", dot("obs-alert")),
-    item("bot", "bot", "Bot du chat", dot("bot-alert")),
-    item("backup", "backup", "Sauvegarde", dot("update-alert")),
+    item("dashboard", "dashboard", "Accueil"),
+    item("plugins", "plugins", "Mes outils", dot("plugins-alert") + `<span class="count"${home ? ' id="plugins-count"' : ""}>${list.length}</span>`),
+    item("sources", "sources", "Dans OBS", `<span class="count">${sources}</span>`),
+  ].join("\n    ");
+}
+
+// Liens « Réglages » de Hark! lui-même (connexions, sauvegarde, apparence…), sous les raccourcis des outils.
+function reglagesNav(home) {
+  const item = (tab, icon, label, extra = "", also = "") => `<a class="nav-item" href="${home ? "" : "/"}#${tab}"${home ? ` data-tab="${tab}"` : ""}${home && also ? ` data-also="${also}"` : ""}>`
+    + `<span class="nav-ico">${ICONS[icon]}</span><span class="nav-text">${label}</span>${extra}</a>`;
+  const dot = (id) => (home ? `<span class="alert-dot" id="${id}" hidden></span>` : "");
+  return [
+    item("connexions", "obs", "Connexions", dot("obs-alert") + dot("bot-alert"), "obs bot"),
+    item("backup", "backup", "Sauvegarde"),
     item("settings", "appearance", "Apparence"),
-    item("about", "about", "À propos"),
+    item("about", "about", "À propos", dot("update-alert")),
   ].join("\n    ");
 }
 
@@ -1777,9 +1895,10 @@ function panelPage() {
     ...Object.fromEntries(Object.entries(ICONS).map(([k, v]) => ["icon:" + k, v])),
     "slot:panel.footer": themeManager.slot("panel.footer", { credits, theme: themeCredit() }, '<p class="credits">{{credits}}{{theme}}</p>'),
     "nav:pilotage": pilotageNav(false),
+    "nav:reglages": reglagesNav(false),
     tipeee: tipeeeButton,
   };
-  return fs.readFileSync(PANEL_FILE, "utf8").replace(/\{\{(appearance|stamp|version|port|tipeee|nav:pilotage|icon:\w+|slot:[\w.-]+)\}\}/g, (m, key) => fills[key] ?? "");
+  return fs.readFileSync(PANEL_FILE, "utf8").replace(/\{\{(appearance|stamp|version|port|tipeee|nav:pilotage|nav:reglages|icon:\w+|slot:[\w.-]+)\}\}/g, (m, key) => fills[key] ?? "");
 }
 
 // Actions sur les plugins depuis l'accueil (POST JSON, page du cœur uniquement).

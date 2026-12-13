@@ -6,6 +6,7 @@
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🏷️",
+  "category": "ecran",
   "description": "Des cartes stylisées pour OBS : dernier follow et sub, spectateurs, followers, abonnés, temps de live, infos du stream, horloge, compte à rebours, texte libre et réseaux sociaux.",
   "main": "main.js",
   "permissions": {

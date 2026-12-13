@@ -91,5 +91,35 @@
     });
   }
 
-  window.HarkShell = Object.freeze({ toast });
+  // --- Outils épinglés dans le menu (accueil et panel, même origine : même choix) ---
+  // Tant que l'utilisateur n'a rien choisi, les premiers outils actifs de cette liste sont épinglés.
+  const PIN_KEY = "hark-pins";
+  const PIN_DEFAULT = ["alertes", "chat", "objectifs", "compteurs", "commandes", "badges-twitch"];
+  const PIN_MAX_DEFAULT = 5;
+  const isOn = (p) => p.status === "active" || p.status === "starting";
+  function readPins() {
+    try { const v = JSON.parse(localStorage.getItem(PIN_KEY)); return Array.isArray(v) ? v.filter((x) => typeof x === "string") : null; } catch { return null; }
+  }
+  const pins = Object.freeze({
+    // Identifiants des plugins épinglés, parmi list (résumés de /api/plugins).
+    get(list) {
+      const saved = readPins();
+      const on = list.filter((p) => isOn(p) && p.panel && p.panel.length);
+      if (saved) return new Set(saved.filter((id) => on.some((p) => p.id === id)));
+      const ids = PIN_DEFAULT.filter((id) => on.some((p) => p.id === id));
+      for (const p of on) if (!ids.includes(p.id)) ids.push(p.id);
+      return new Set(ids.slice(0, PIN_MAX_DEFAULT));
+    },
+    toggle(id, list) {
+      const cur = pins.get(list);
+      if (cur.has(id)) cur.delete(id); else cur.add(id);
+      try { localStorage.setItem(PIN_KEY, JSON.stringify([...cur])); } catch {}
+      window.dispatchEvent(new Event("hark-pins"));
+      return cur.has(id);
+    },
+  });
+  // Choix fait dans un autre onglet (accueil ↔ panel) : menu à jour ici aussi.
+  window.addEventListener("storage", (e) => { if (e.key === PIN_KEY) window.dispatchEvent(new Event("hark-pins")); });
+
+  window.HarkShell = Object.freeze({ toast, pins });
 })();

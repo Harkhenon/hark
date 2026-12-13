@@ -217,4 +217,17 @@
     color: var(--muted); font: inherit; font-size: 12px;
   }
   .hark-group-tools button:hover { color: var(--accent-2); }
+  /* Mode Simple / Avancé et recherche */
+  .hark-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 0 0 12px; }
+  .hark-mode { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--panel); }
+  .hark-mode button { background: none; border: 0; padding: 6px 14px; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+  .hark-mode button + button { border-left: 1px solid var(--line); }
+  .hark-mode button[aria-checked=true] { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--text); font-weight: 600; }
+  .hark-mode button:focus-visible, .hark-more:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .hark-search { flex: 1; min-width: 160px; max-width: 280px; margin-left: auto; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font: inherit; font-size: 13px; }
+  .hark-simple:not(.hark-searching) .adv { display: none !important; }
+  .hark-more { display: none; background: none; border: 1px dashed var(--line); border-radius: 8px; padding: 6px 10px; margin-top: 8px; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+  .hark-more:hover { color: var(--accent-2); border-color: var(--accent); }
+  .hark-simple:not(.hark-searching) .hark-more { display: inline-block; }
+  .search-miss { display: none !important; }
 }

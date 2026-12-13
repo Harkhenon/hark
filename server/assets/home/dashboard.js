@@ -167,7 +167,24 @@
   const health = chartCard("Santé du stream");
   const obsRow = h("div", "charts obs-row");
   obsRow.append(obsLive, rate, health.card);
-  root.append(kpis, obsRow, row1, row2);
+  // Boîtes dépliables de l'accueil (ouvertes ou fermées au choix, retenu par assets/home/start.js).
+  const box = (id, title, small, open, ...children) => {
+    const d = h("details", "home-box");
+    d.dataset.box = id;
+    d.open = open;
+    const sum = h("summary");
+    const t = h("h2", null, title);
+    if (small) t.append(" ", h("small", null, small));
+    sum.append(t);
+    d.append(sum, ...children);
+    return d;
+  };
+  root.append(
+    box("obs", "OBS", "live, débit et santé du stream", true, obsRow),
+    box("activite", "Activité du live", "événements et hype", true, row2),
+    // Consommation de Hark! : fermée par défaut.
+    box("tech", "Détails techniques", "processeur, mémoire, Hark! en détail", false, kpis, row1),
+  );
 
   const clock = (ms) => {
     const t = Math.floor(ms / 1000);

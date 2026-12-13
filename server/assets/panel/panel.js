@@ -23,6 +23,7 @@ nav.addEventListener("click", (e) => {
   const btn = e.target.closest(".tab");
   if (!btn) return;
   nav.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
+  showPinned();
   try { localStorage.setItem("panel-tab", btn.dataset.tab); } catch {}
   // Adresse partageable (/panel#plugin:chat:reglages), utilisée par le menu de l'accueil.
   history.replaceState(null, "", "#" + encodeURIComponent(btn.dataset.tab));
@@ -40,15 +41,28 @@ nav.addEventListener("click", (e) => {
 });
 
 // Onglets des plugins actifs : mis à jour en direct quand un plugin est activé ou désactivé.
+// Dans le menu, seuls les outils épinglés sont visibles (et l'onglet ouvert, même s'il ne l'est pas).
+let lastList = [];
+function showPinned() {
+  const pinned = window.HarkShell ? HarkShell.pins.get(lastList) : null;
+  let visible = 0;
+  nav.querySelectorAll(".tab.plugin").forEach((b) => {
+    b.hidden = !!pinned && !pinned.has(b.dataset.plugin) && !b.classList.contains("active");
+    if (!b.hidden) visible++;
+  });
+  document.getElementById("pin-hint").hidden = visible > 0;
+}
+window.addEventListener("hark-pins", showPinned);
 function renderPluginTabs(list) {
+  lastList = list;
   const sep = document.getElementById("plugin-tabs-sep");
   const active = nav.querySelector(".tab.active")?.dataset.tab;
   nav.querySelectorAll(".tab.plugin").forEach((b) => b.remove());
   const tabs = list.filter((p) => p.status === "active" || p.status === "starting")
-    .flatMap((p) => p.panel.map((t) => ({ key: "plugin:" + p.id + ":" + t.id, icon: p.icon, label: t.label, name: p.name, url: t.url })));
+    .flatMap((p) => p.panel.map((t) => ({ key: "plugin:" + p.id + ":" + t.id, id: p.id, icon: p.icon, label: t.label, name: p.name, url: t.url })));
   sep.hidden = !tabs.length;
   for (const t of tabs) {
-    const b = el("button", { class: "tab plugin", "data-tab": t.key, "data-url": t.url, "data-title": t.label, "data-name": t.name, "data-icon": t.icon, "data-sub": "Réglages du plugin " + t.name },
+    const b = el("button", { class: "tab plugin", "data-tab": t.key, "data-url": t.url, "data-title": t.label, "data-name": t.name, "data-icon": t.icon, "data-plugin": t.id, "data-sub": "Réglages de l'outil " + t.name },
       [el("span", { class: "nav-ico", text: t.icon }), el("span", { class: "nav-text", text: t.label })]);
     nav.insertBefore(b, sep);
   }
@@ -56,7 +70,20 @@ function renderPluginTabs(list) {
   const still = active && nav.querySelector('.tab[data-tab="' + CSS.escape(active) + '"]');
   if (still) still.classList.add("active");
   else if (active) nav.querySelector(".tab").click();
+  showPinned();
 }
+
+// Mode Simple / Avancé des réglages : le même pour tous les outils, retenu ici (origine du cœur).
+// Le formulaire de l'outil (cadre, autre origine) demande le mode, et prévient quand on le change.
+window.addEventListener("message", (e) => {
+  if (e.source !== pluginFrame.contentWindow || !e.data) return;
+  if (e.data.type === "hark:mode-set") {
+    try { localStorage.setItem("hark-advanced", e.data.advanced ? "1" : "0"); } catch {}
+  } else if (e.data.type !== "hark:mode-hello") return;
+  let on = false;
+  try { on = localStorage.getItem("hark-advanced") === "1"; } catch {}
+  e.source.postMessage({ type: "hark:mode", advanced: on }, e.origin);
+});
 
 async function loadPluginTabs() {
   try { renderPluginTabs(await fetch("/api/plugins", { cache: "no-store" }).then((r) => r.json())); } catch {}

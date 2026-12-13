@@ -81,6 +81,7 @@ const APP_FILES = [
   "server/core/targz.js",
   "server/core/test-events.js",
   "server/assets/home/settings.js",
+  "server/assets/home/start.js",
   "server/assets/theme/host.js",
   "server/assets/theme/runtime.js",
   "server/assets/panel/panel.html",
@@ -103,7 +104,7 @@ const APP_FILES = [
 const OFFICIAL_PLUGINS = ["alertes", "chat", "commandes", "badges-twitch", "chillhop"];
 // Plugins officiels fournis sans être installés : seulement dans server/plugins-officiels, installables en un clic
 // depuis la page Plugins de l'accueil (pour ne pas tout activer d'office).
-const OPTIONAL_PLUGINS = ["objectifs", "points-de-chaine", "raids", "compteurs", "fin-de-live", "sondages", "file-attente", "tipeee"];
+const OPTIONAL_PLUGINS = ["objectifs", "points-de-chaine", "raids", "compteurs", "fin-de-live", "sondages", "file-attente", "tipeee", "infos-stream"];
 
 // Thèmes fournis avec Hark! (dossiers de themes/). Même principe : liste fermée, le thème de test
 // de tools/test-themes n'est jamais embarqué.

@@ -1,5 +1,39 @@
 # Journal des versions
 
+## 0.6.0 — en préparation
+
+- **Corrigé** : désinstaller ou désactiver un outil pouvait arrêter Hark! d'un coup (« Erreur fatale : IPC channel is
+  already disconnected », puis « localhost n'autorise pas la connexion »).
+- **Nouveau plugin « Infos de stream »** (fourni, à installer depuis Mes outils) : règle le titre, la catégorie, les tags,
+  la langue, la classification du contenu et le contenu promotionnel de ton live, **directement sur l'accueil**.
+  Recherche de catégorie comme sur Twitch (suggestions pendant la frappe, jaquette, spectateurs estimés), tags
+  suggérés propres au jeu choisi (ceux de ses lives, sans les tags génériques, de langue ou d'autres jeux) et proposés
+  pendant la frappe, mise à jour en direct si tu changes tes infos ailleurs. Les réglages que Twitch n'ouvre pas
+  aux autres applis (notification de live, rediffusion, live réservé aux abonnés) s'ouvrent sur Twitch en un clic.
+  Il faut **reconnecter Twitch** une fois (nouvelle autorisation « gérer les infos de la chaîne »).
+- Plugins : un plugin peut afficher une page sur l'accueil (`homePanel`), suivre les changements d'infos de la chaîne
+  (événement `channel.update`) et connaître les autorisations Twitch accordées (`hark.twitch.broadcaster.scopes`).
+
+- **Menu plus court** : Pilotage (Accueil, Mes outils, Dans OBS), puis **Raccourcis** vers les réglages des outils
+  épinglés (5 par défaut, 📌 sur la carte de l'outil pour en ajouter ou en retirer), puis les réglages de Hark!.
+- **Mes outils** remplace la page Plugins : une carte par outil avec un interrupteur, sa place dans OBS (« Dans Jeu »,
+  « Pas encore dans OBS »…) et le bon bouton (Ajouter dans OBS, Régler, Examiner et activer). Recherche, filtres par
+  rayon (À l'écran, Chat et bot, Interaction, Musique, Dons) et « À vérifier ». Version, mémoire, autorisations et
+  désinstallation sont dans « Détails » ; l'installation depuis le dossier dans « Options avancées ».
+- **Réglages en mode Simple ou Avancé** : l'essentiel d'abord (textes, images, sons, couleurs principales), la police,
+  les réglages fins et le CSS en mode Avancé. Le choix vaut pour tous les outils. Recherche dans les réglages.
+- **Accueil guidé** : une **mise en route** en 4 étapes (Twitch, OBS, choix des outils, premier outil dans une scène),
+  avec le bouton de l'étape suivante ; elle disparaît une fois finie (ou avec « Masquer »). **Actions rapides** :
+  tester une alerte, régler les alertes, ajouter dans OBS… Chaque bloc de l'accueil (Mise en route, Actions
+  rapides, OBS, Activité du live, Détails techniques, Infos des outils) se replie d'un clic sur son titre, et Hark!
+  retient ce qui est ouvert ; « Détails techniques » (processeur, mémoire, Hark! en détail) est replié au départ.
+- Le message de bienvenue de l'accueil se ferme d'une croix ; il revient avec la case « Afficher le message de bienvenue » dans **Apparence**. La version de Hark! et le bouton « Connecter / Reconnecter Twitch » passent dans la barre du haut, et ce bouton n'apparaît que si c'est nécessaire. La version est un lien vers **À propos** ; une nouvelle version s'annonce dans la même bulle, et la mise à jour se lance depuis À propos, avec les nouveautés sous les yeux.
+- Les **mises à jour** (avis, bouton « Mettre à jour », retour à la version précédente) passent de la page Sauvegarde à
+  la page **À propos**, avec le point qui signale une nouvelle version.
+- **Page Connexions** : Twitch, OBS et le bot du chat sur une seule page, avec leur état et le bon bouton ; une seule
+  entrée « Connexions » dans le menu au lieu de deux. Le rappel « Connecte Twitch » ne fait plus doublon avec l'accueil.
+- « Sources OBS » s'appelle maintenant « Dans OBS », et le « Tableau de bord » « Accueil ».
+
 ## 0.5.0 — alertes Tipeee (11 décembre 2026)
 
 - **Nouveau plugin « Tipeee »** (à installer depuis l'accueil) : alertes animées pour les tips Tipeee, avec image,

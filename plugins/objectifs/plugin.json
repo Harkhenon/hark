@@ -6,6 +6,7 @@
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🎯",
+  "category": "ecran",
   "description": "Barres d'objectifs pour les followers, les abonnés, les bits ou un objectif libre, sur le live en cours ou au total.",
   "main": "main.js",
   "permissions": {

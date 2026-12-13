@@ -23,7 +23,7 @@ Hark! ne demande aucune installation : le moteur [Deno](https://deno.com) est fo
 4. Le panel s'ouvre dans ton navigateur : clique sur **Connecter Twitch** et valide le code affiché.
 5. Ajoute les sources **Navigateur** indiquées sur la page d'accueil (`http://localhost:3000`).
 6. Facultatif : pour voir ton live, ton débit et les images perdues sur le tableau de bord, active le serveur WebSocket
-   d'OBS (**Outils → Paramètres du serveur WebSocket**) et colle son mot de passe dans la section **Connexion OBS** de
+   d'OBS (**Outils → Paramètres du serveur WebSocket**) et colle son mot de passe dans la page **Connexions → OBS** de
    l'accueil. Les étapes y sont détaillées.
 
 Hark! démarre et s'arrête désormais avec OBS.
@@ -90,7 +90,8 @@ Hark/
 │   ├── commandes/
 │   ├── badges-twitch/
 │   ├── chillhop/
-│   └── …                    objectifs, points-de-chaine, raids, compteurs, fin-de-live, sondages, file-attente, tipeee
+│   └── …                    objectifs, points-de-chaine, raids, compteurs, fin-de-live, sondages, file-attente, tipeee,
+│                            infos-stream
 │                            (dans les archives : seulement dans server/plugins-officiels, à installer depuis l'accueil)
 ├── themes/                  les thèmes installés, un dossier chacun (neon/…)
 ├── output/                  fichiers texte des plugins pour les sources « Texte » d'OBS (follower.txt…)

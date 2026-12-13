@@ -16,7 +16,7 @@ Pour chaque récompense, au choix :
 - **Message dans le chat** : `{user}`, `{reward}`, `{input}` (texte saisi par le viewer), `{cost}`.
 - **Action OBS** : passer sur une scène, afficher / cacher une source, couper / rétablir un son, avec **retour en arrière**
   après une durée (ex. : « Cache la cam » 30 secondes). Il faut cocher « Autoriser les plugins à piloter OBS »
-  (accueil → Connexion OBS).
+  (accueil → Connexions → OBS).
 - **Son, image / GIF / vidéo et texte à l'écran**, joués par la source OBS du plugin :
   `http://points-de-chaine.localhost:3000/plugins/points-de-chaine/overlay.html` (800 × 600, cocher « Contrôler l'audio via OBS »).
 

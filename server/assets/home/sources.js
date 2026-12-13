@@ -1,7 +1,7 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Onglet « Sources OBS » de l'accueil : une carte par plugin, avec ses versions et les scènes d'OBS où elles sont.
+// Onglet « Dans OBS » de l'accueil : une carte par plugin, avec ses versions et les scènes d'OBS où elles sont.
 // L'ajout passe par HarkSources.add (assets/shell/sources.js).
 (() => {
   const list = document.getElementById("sources-list");
@@ -32,7 +32,7 @@
       : o.error ? "🟠 OBS : " + o.error
       : "⚪ OBS n'est pas connecté : les liens restent disponibles, mais Hark! ne voit pas où sont tes sources.";
     if (!data.plugins.length) {
-      return list.replaceChildren(el("div", { class: "empty", text: "Aucune source : active un plugin dans 🧩 Plugins." }));
+      return list.replaceChildren(el("div", { class: "empty", text: "Aucune source : active un outil dans « Mes outils »." }));
     }
     list.replaceChildren(...data.plugins.map((p) => card(p, o.connected)));
   }

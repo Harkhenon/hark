@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Infos de stream</title>
+<!-- Onglet du panel, et boîte « Infos du stream » de l'accueil (?home=1 : fond transparent, hauteur envoyée à l'accueil). -->
+<link rel="stylesheet" href="/core/forms.css">
+<link rel="stylesheet" href="infos.css">
+</head>
+<body>
+<main class="si" id="app" aria-busy="true">
+  <p class="si-note" id="notice" role="status">Chargement…</p>
+
+  <form id="form" hidden novalidate>
+    <div class="si-grid">
+      <div class="si-col">
+        <label class="si-field">
+          <span class="si-label">Titre <small class="si-count" id="title-count">0 / 140</small></span>
+          <input type="text" id="title" maxlength="140" autocomplete="off" spellcheck="true" required>
+        </label>
+
+        <div class="si-field">
+          <span class="si-label" id="game-label">Catégorie</span>
+          <div class="si-game">
+            <img class="si-art" id="game-art" alt="" width="52" height="72" hidden>
+            <div class="si-combo">
+              <input type="search" id="game-input" role="combobox" aria-autocomplete="list" aria-expanded="false"
+                aria-controls="game-list" aria-labelledby="game-label" autocomplete="off" placeholder="Cherche une catégorie…">
+              <small class="si-sub" id="game-sub"></small>
+            </div>
+          </div>
+          <ul class="si-results" id="game-list" role="listbox" aria-labelledby="game-label" hidden></ul>
+        </div>
+
+        <div class="si-field">
+          <span class="si-label" id="tags-label">Tags <small class="si-count" id="tags-count">0 / 10</small></span>
+          <div class="si-tags" id="tags" role="group" aria-labelledby="tags-label">
+            <input type="text" id="tag-input" maxlength="25" autocomplete="off" placeholder="Ajoute un tag, puis Entrée" aria-describedby="tag-help"
+              role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="tag-list">
+          </div>
+          <ul class="si-results si-tag-results" id="tag-list" role="listbox" aria-label="Tags proposés" hidden></ul>
+          <small class="si-sub" id="tag-help">25 caractères au plus, lettres et chiffres seulement.</small>
+          <div class="si-suggest" id="tag-suggest" hidden><small class="si-sub" id="tag-suggest-title"></small><div id="tag-suggest-list"></div></div>
+        </div>
+      </div>
+
+      <div class="si-col">
+        <label class="si-field">
+          <span class="si-label">Langue du live</span>
+          <select id="language"></select>
+        </label>
+
+        <details class="si-ccl" id="ccl-box">
+          <summary><span class="si-label">Classification du contenu</span> <small class="si-sub" id="ccl-sum"></small></summary>
+          <p class="si-sub">Indique si ton live contient ces thèmes : les spectateurs sont prévenus avant de l'ouvrir.</p>
+          <div id="ccl"></div>
+        </details>
+
+        <label class="si-check"><input type="checkbox" id="branded">
+          <span>Contenu promotionnel<small class="si-sub">Placement de produit, sponsor, partenariat rémunéré…</small></span></label>
+
+        <div class="si-twitch">
+          <button type="button" class="btn" id="open-twitch">↗ Autres réglages sur Twitch</button>
+          <small class="si-sub">Notification de live, rediffusion, live réservé aux abonnés : Twitch ne les ouvre pas aux autres applis.</small>
+        </div>
+      </div>
+    </div>
+
+    <div class="si-actions">
+      <button type="submit" class="btn primary" id="save" disabled>Enregistrer sur Twitch</button>
+      <button type="button" class="btn" id="reset" disabled>Annuler les changements</button>
+      <span class="hark-status" id="status" role="status" aria-live="polite"></span>
+    </div>
+  </form>
+</main>
+<script src="/core/client.js"></script>
+<script src="infos.js"></script>
+</body>
+</html>

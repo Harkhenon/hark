@@ -16,8 +16,8 @@
 .neon-hero .actions { margin-left: auto; }
 
 .btn.primary { background: linear-gradient(135deg, var(--neon-a), var(--neon-b)); box-shadow: 0 0 22px color-mix(in srgb, var(--neon-a) 45%, transparent); }
-.card, .url, .plugin, .theme, .panel-card { transition: box-shadow .2s, border-color .2s; }
-.card:hover, .url:hover, .plugin:hover, .theme:hover, .panel-card:hover { border-color: color-mix(in srgb, var(--neon-a) 50%, var(--line)); box-shadow: 0 0 18px color-mix(in srgb, var(--neon-a) 18%, transparent); }
+.card, .url, .plugin, .tool, .theme, .panel-card { transition: box-shadow .2s, border-color .2s; }
+.card:hover, .url:hover, .plugin:hover, .tool:hover, .theme:hover, .panel-card:hover { border-color: color-mix(in srgb, var(--neon-a) 50%, var(--line)); box-shadow: 0 0 18px color-mix(in srgb, var(--neon-a) 18%, transparent); }
 
 /* Fond : grille en perspective (templates/background.html) */
 .neon-grid {

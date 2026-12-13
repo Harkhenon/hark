@@ -6,6 +6,7 @@
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "📊",
+  "category": "interaction",
   "description": "Sondages dans le chat (!vote 1, !vote 2…), lancés depuis le panel ou par les modos (!sondage), avec les résultats en direct à l'écran.",
   "main": "main.js",
   "permissions": {

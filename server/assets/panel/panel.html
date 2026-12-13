@@ -21,11 +21,14 @@
   <div class="side-brand">{{slot:panel.brand}}</div>
   <nav class="side-nav tabs" aria-label="Menu du panel">
     <div class="side-label">Pilotage</div>
-    <!-- Même liste que sur l'accueil (server.js, pilotageNav). -->
+    <!-- Même liste que sur l'accueil (server.js, pilotageNav et reglagesNav). -->
     {{nav:pilotage}}
-    <div class="side-label">Réglages</div>
-    <!-- Un onglet par plugin actif, ajouté ici en direct. -->
+    <div class="side-label">Raccourcis</div>
+    <!-- Un onglet par outil actif, ajouté ici en direct : seuls les épinglés (et celui ouvert) sont visibles. -->
     <span class="tab-sep" id="plugin-tabs-sep" hidden></span>
+    <a class="nav-item side-hint" id="pin-hint" href="/#plugins" hidden><span class="nav-ico">📌</span><span class="nav-text">Épingler un outil</span></a>
+    <div class="side-label">Réglages</div>
+    {{nav:reglages}}
     <button class="tab core" data-tab="server" data-title="Serveur" data-sub="Le cœur de Hark! : aucun plugin ne peut le modifier"><span class="nav-ico">{{icon:server}}</span><span class="nav-text">Serveur</span></button>
   </nav>
   <div class="side-foot">

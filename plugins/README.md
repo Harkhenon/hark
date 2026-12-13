@@ -13,13 +13,14 @@ Le cœur (accueil, panel, onglet « 🛡️ Serveur », connexion Twitch) ne fai
 | 🏷️ Badges Twitch | cartes stylisées : dernier follow / sub, spectateurs, followers, abonnés, temps de live, infos du stream, horloge, compte à rebours, texte, réseaux sociaux | `badges-twitch/README.md` |
 | 🎧 Chillhop | fond musical Chillhop Music : radios jouées dans OBS, titre et artiste en overlay, fichier texte, `!musique` | `chillhop/README.md` |
 
-Fournis avec Hark! mais **pas installés d'office** (page Plugins de l'accueil → « Plugins officiels », un clic pour installer) :
+Fournis avec Hark! mais **pas installés d'office** (page Mes outils de l'accueil → « Fournis avec Hark!, pas installés », un clic pour installer) :
 
 | Plugin | Rôle | Documentation |
 |---|---|---|
 | 🎯 Objectifs | barres d'objectifs : followers, abonnés, bits, objectif libre (live en cours ou total) | `objectifs/README.md` |
 | 🏆 Points de chaîne | actions des récompenses : message, action OBS, son, image, texte | `points-de-chaine/README.md` |
 | 💸 Tipeee | alertes des tips Tipeee (adresse du widget) ou TipeeeStream, avec image, son et texte | `tipeee/README.md` |
+| 📝 Infos de stream | titre, catégorie (recherche avec jaquette et spectateurs), tags, langue, classification, depuis l'accueil | `infos-stream/README.md` |
 | 🚀 Raids | bienvenue, shoutout officiel, carte du raideur | `raids/README.md` |
 | 🔢 Compteurs | `!mort`, `!win`… à l'écran, gardés d'un live à l'autre | `compteurs/README.md` |
 | 🎬 Fin de live | générique de fin du live et remerciement dans le chat | `fin-de-live/README.md` |
