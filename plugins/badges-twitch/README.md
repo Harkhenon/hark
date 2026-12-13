@@ -24,7 +24,7 @@ l'accepter à nouveau sur l'accueil.
 ## Dans OBS
 
 Source **Navigateur**, une par badge. Le plus simple : « 🎬 Ajouter dans OBS » dans l'onglet du panel, ou
-« + Ajouter un widget » sur l'accueil (« 🎬 Sources OBS »). Les adresses complètes sont aussi dans l'onglet du panel
+« + Ajouter un widget » sur l'accueil (page « Dans OBS »). Les adresses complètes sont aussi dans l'onglet du panel
 (bouton « Copier »), par exemple `http://badges-twitch.localhost:3000/plugins/badges-twitch/viewers.html`.
 
 Les anciennes adresses fonctionnent toujours : `http://localhost:3000/overlay/follower`, `/overlay/subscriber`, et

@@ -160,7 +160,7 @@ Tout le reste se style normalement. Quelques repères (inspecte les pages avec F
   `#dashboard-cards` (avant la 0.4.1 : `#dashboard`), `.kpis` / `.kpi` (chiffres clés), `.charts`, `.panel-card` (cartes à coins de viseur), `.chart-card`,
   `.donut` (graphique rond : `.track`, `.seg`, `.donut-value`), `.legend`, `.spark` (courbe), `.hype` (Hype-mètre,
   `.hype.legendary` au niveau maximum), cartes OBS : `.obs-live` (`.on-air` pendant le live, `.on-air-time`,
-  `.obs-facts`, `.obs-help` si OBS n'est pas connecté), `.obs-rate` (`.rate-now`, `.congestion`) ; `.grid` et `.card` (cartes des plugins), `.url` (sources OBS), `.plugin`
+  `.obs-facts`, `.obs-help` si OBS n'est pas connecté), `.obs-rate` (`.rate-now`, `.congestion`) ; `.grid` et `.card` (cartes des plugins), `.url` (sources OBS), `.tool` (cartes de « Mes outils » : `.tool-head`, `.tool-desc`, `.tool-foot`, `.switch`, `.tool-pin`), `.plugin`
   (section Plugins), `.settings-block`, `footer`.
 - **Panel** : `.brand`, `.tab.plugin` (onglets des plugins), `.tab.core` (Serveur), `#plugin-view` (cadre des onglets des
   plugins), `#server-view`, `#form-server`.

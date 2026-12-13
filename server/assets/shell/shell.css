@@ -101,6 +101,7 @@
   .nav-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .count { font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); color: var(--muted); }
   .nav-item.active .count { border-color: var(--highlight-line); color: var(--accent2); }
+  .side-hint { opacity: .7; font-style: italic; }
   .alert-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff9800; box-shadow: 0 0 8px #ff9800; flex: none; }
 
   /* Bouton « réduire le menu » et menu réduit aux icônes (classe side-mini sur <html>, grands écrans seulement) */
@@ -218,6 +219,7 @@
     .side-brand { border: 0; padding: 0 10px 0 0; margin: 0; }
     .side-nav { flex-direction: row; flex-wrap: wrap; flex: 1 1 100%; }
     .side-nav .nav-item, .side-nav .tab { width: auto; }
+    #side-plugin-tabs { display: contents; } /* raccourcis des outils : sur la même ligne que le reste du menu */
     .side-label { display: none; }
     .nav-item.active::before, .tab.active::before { display: none; }
     .side-foot { display: none; }

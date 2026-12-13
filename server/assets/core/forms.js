@@ -24,7 +24,43 @@
 // garde seulement les réglages qui diffèrent de la Principale ; les réglages « sharedSettings » du manifeste
 // sont grisés (communs à toutes les versions). versions: false les retire (formulaire sans overlay).
 // Pour une page construite à la main : HarkForms.group(titre, enfants, { open }) crée le même menu déroulant.
+// Mode Simple / Avancé : un réglage « advanced: true » (ou un groupe « advanced: true ») n'apparaît qu'en mode Avancé.
+// Sans précision, sont avancés : les champs « font », « googleFont », le CSS personnalisé (clé finissant par Css) et les
+// réglages fins courants de la liste FINE ci-dessous (opacités, arrondis, décalages, tailles secondaires…).
+// Le mode est le même pour tous les outils (choisi dans le panel) ; une recherche filtre les réglages par nom.
 (() => {
+  // --- Mode Simple / Avancé, partagé avec le panel (qui le retient pour tous les outils) ---
+  const MODE_KEY = "hark-advanced";
+  const CORE = "http://localhost:" + location.port;
+  const inFrame = window.parent !== window;
+  let advanced = false;
+  try { advanced = localStorage.getItem(MODE_KEY) === "1"; } catch {}
+  const modeListeners = new Set();
+  function setAdvanced(on, fromCore = false) {
+    if (advanced === on) return;
+    advanced = on;
+    try { localStorage.setItem(MODE_KEY, on ? "1" : "0"); } catch {}
+    if (!fromCore && inFrame) window.parent.postMessage({ type: "hark:mode-set", advanced: on }, CORE);
+    modeListeners.forEach((fn) => fn());
+  }
+  if (inFrame) {
+    window.addEventListener("message", (e) => {
+      if (e.origin === CORE && e.data?.type === "hark:mode") setAdvanced(!!e.data.advanced, true);
+    });
+    window.parent.postMessage({ type: "hark:mode-hello" }, CORE);
+  }
+  const FINE = new Set([
+    "bgColor", "bgOpacity", "cardOpacity", "trackOpacity", "radius", "textOffset", "nameOffsetX", "nameOffsetY",
+    "messageSize", "messageColor", "labelSize", "labelUppercase", "subSize", "subColor", "artistSize", "artistColor",
+    "imageSize", "cardWidth", "bubbleWidth", "gap", "glow", "monoNumbers", "textShadow", "nameBold", "entryAnimation",
+    "fadeSeconds", "chatCooldown", "giantScale", "minBits", "minAmount",
+  ]);
+  const isAdvanced = (f) => (typeof f.advanced === "boolean" ? f.advanced
+    : f.type === "font" || f.key === "googleFont" || /Css$/.test(f.key || "") || FINE.has(f.key) || /^nameBg./.test(f.key || ""));
+  const groupAdvanced = (g) => (typeof g.advanced === "boolean" ? g.advanced
+    : g.fields.some((f) => f.type !== "info") && g.fields.every((f) => f.type === "info" || isAdvanced(f)));
+  const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
   const FONTS = [
     "Segoe UI", "Arial", "Verdana", "Tahoma", "Trebuchet MS", "Georgia", "Impact", "Consolas", "Comic Sans MS",
     "Poppins", "Montserrat", "Roboto", "Inter", "Bebas Neue", "Oswald", "Press Start 2P", "Bangers",
@@ -164,6 +200,7 @@
       settings[key] = value;
       if (opts.onChange && opts.onChange(settings, key) === true) build(); // le plugin a modifié d'autres réglages
       updateVisibility();
+      if (searchInput && searchInput.value) applySearch();
       pushPreviews();
       setStatus("Modifications en cours…");
       clearTimeout(saveTimer);
@@ -408,13 +445,29 @@
       form.replaceChildren();
       let collapsibles = 0;
       for (const g of opts.schema) {
-        const children = [...g.fields.map(buildField), g.footer ? g.footer(api) : null];
+        const gAdv = groupAdvanced(g);
+        const rows = g.fields.map((f) => {
+          const row = buildField(f);
+          if (!gAdv && isAdvanced(f)) row.classList.add("adv");
+          return row;
+        });
+        // Mode Simple : « + 3 réglages en mode Avancé » en bas du groupe.
+        const extra = gAdv ? 0 : g.fields.filter((f) => f.type !== "info" && isAdvanced(f)).length;
+        let more = null;
+        if (extra) {
+          more = el("button", { type: "button", class: "hark-more", text: `+ ${extra} réglage${extra > 1 ? "s" : ""} en mode Avancé` });
+          more.addEventListener("click", () => setAdvanced(true));
+        }
+        const children = [...rows, more, g.footer ? g.footer(api) : null];
+        let box;
         if (g.collapsible ?? opts.collapsible) {
-          form.append(group(g.legend, children, { open: g.open }));
+          box = group(g.legend, children, { open: g.open });
           collapsibles++;
         } else {
-          form.append(el("fieldset", {}, [el("legend", { text: g.legend }), ...children]));
+          box = el("fieldset", {}, [el("legend", { text: g.legend }), ...children]);
         }
+        if (gAdv) box.classList.add("adv");
+        form.append(box);
       }
       if (collapsibles > 1) form.prepend(groupTools(form));
       if (defaults && opts.reset !== false) {
@@ -439,6 +492,58 @@
       }
       updateVisibility();
       markOverrides();
+      applySearch();
+    }
+
+    // --- Barre « Simple / Avancé » et recherche, au-dessus du formulaire (créée une fois) ---
+    const anyAdvanced = opts.schema.some((g) => groupAdvanced(g) || g.fields.some((f) => f.type !== "info" && isAdvanced(f)));
+    const fieldCount = opts.schema.reduce((n, g) => n + g.fields.filter((f) => f.type !== "info").length, 0);
+    let modeBtns = null;
+    let searchInput = null;
+    const toolbar = anyAdvanced || fieldCount > 8 ? el("div", { class: "hark-toolbar" }) : null;
+    if (toolbar) {
+      if (anyAdvanced) {
+        const b = (on, text, help) => {
+          const x = el("button", { type: "button", role: "radio", text, title: help });
+          x.addEventListener("click", () => setAdvanced(on));
+          return x;
+        };
+        modeBtns = [b(false, "Simple", "L'essentiel"), b(true, "Avancé", "Tous les réglages : police, CSS, réglages fins…")];
+        toolbar.append(el("div", { class: "hark-mode", role: "radiogroup", "aria-label": "Réglages affichés" }, modeBtns));
+      }
+      if (fieldCount > 8) {
+        searchInput = el("input", { type: "search", class: "hark-search", placeholder: "Chercher un réglage", "aria-label": "Chercher un réglage", autocomplete: "off" });
+        searchInput.addEventListener("input", applySearch);
+        searchInput.addEventListener("keydown", (e) => { if (e.key === "Escape" && searchInput.value) { searchInput.value = ""; applySearch(); } });
+        toolbar.append(searchInput);
+      }
+    }
+    function applyMode() {
+      form.classList.toggle("hark-simple", !advanced);
+      if (modeBtns) modeBtns.forEach((x, i) => x.setAttribute("aria-checked", String(i === 1 ? advanced : !advanced)));
+    }
+    modeListeners.add(applyMode);
+    applyMode();
+
+    // Recherche : seuls les réglages dont le nom (ou l'aide) correspond, groupes ouverts ; tous modes confondus.
+    function applySearch() {
+      const q = norm(searchInput ? searchInput.value.trim() : "");
+      form.classList.toggle("hark-searching", !!q);
+      for (const box of form.querySelectorAll(":scope > details.hark-group, :scope > fieldset")) {
+        const legend = norm(box.querySelector(":scope > summary, :scope > legend")?.textContent);
+        let hits = 0;
+        for (const row of box.querySelectorAll(".row")) {
+          const text = norm([row.querySelector(":scope > label")?.textContent, ...[...row.querySelectorAll(":scope > .help")].map((h) => h.textContent)].join(" "));
+          const hit = !q || legend.includes(q) || text.includes(q);
+          row.classList.toggle("search-miss", !hit);
+          if (hit && !row.hidden) hits++; // (un réglage masqué par sa condition ne compte pas)
+        }
+        box.classList.toggle("search-miss", !!q && !hits && !legend.includes(q));
+        if (box.tagName === "DETAILS") {
+          if (q) { if (!("wasOpen" in box.dataset)) box.dataset.wasOpen = box.open ? "1" : "0"; box.open = true; }
+          else if ("wasOpen" in box.dataset) { box.open = box.dataset.wasOpen === "1"; delete box.dataset.wasOpen; }
+        }
+      }
     }
 
     function markOverrides() {
@@ -609,6 +714,7 @@
       }
       renderBar();
     }
+    if (toolbar) form.before(toolbar);
     build();
     loadMediaList();
     // Les aperçus reçoivent les réglages dès qu'ils sont chargés.

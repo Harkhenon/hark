@@ -6,6 +6,7 @@
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "💬",
+  "category": "chat",
   "description": "Le chat Twitch en overlay : thèmes, badges, emotes 7TV / BTTV / FFZ, cheers, messages mis en avant, événements.",
   "main": "main.js",
   "permissions": {

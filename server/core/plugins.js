@@ -53,6 +53,8 @@ const STATIC_TYPES = {
 
 const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
 
+const CATEGORIES = ["ecran", "chat", "interaction", "musique", "dons", "autre"];
+
 // Vérifie plugin.json. Renvoie le manifeste nettoyé, ou lance une erreur lisible.
 function validateManifest(raw, dir) {
   if (!raw || typeof raw !== "object") throw new Error("plugin.json illisible");
@@ -69,6 +71,8 @@ function validateManifest(raw, dir) {
     licenseUrl: /^https?:\/\/[^\s"'<>]+$/i.test(str(raw.licenseUrl, 200)) ? str(raw.licenseUrl, 200) : "",
     description: str(raw.description, 300),
     icon: str(raw.icon, 8) || "🧩",
+    // Rayon de la page « Mes outils » (filtres) : une valeur connue, sinon « autre ».
+    category: CATEGORIES.includes(raw.category) ? raw.category : "autre",
     main: null,
     permissions: { events: [], helix: [], chat: [], output: [], media: false },
     panel: [],
@@ -1055,6 +1059,7 @@ function createPluginManager(deps) {
       licenseUrl: m.licenseUrl,
       description: m.description,
       icon: m.icon,
+      category: m.category,
       status: p.status,
       error: p.error || null,
       enabled: !!state.plugins[m.id]?.enabled,

@@ -145,10 +145,11 @@ l'utilisateur le souhaite, lors d'une désinstallation. Selon l'installation, le
 | `licenseUrl` | chaîne | non | lien vers la licence, `http(s)://` uniquement (sinon ignoré). Rend le nom de la licence cliquable. |
 | `description` | chaîne | non | 300 caractères max. |
 | `icon` | chaîne | non | un emoji (8 caractères max, défaut 🧩). |
+| `category` | chaîne | non | rayon de la page « Mes outils » : `ecran` (à l'écran), `chat` (chat et bot), `interaction`, `musique`, `dons` ou `autre` (défaut). |
 | `main` | chaîne | non | chemin d'un fichier `.js` **à l'intérieur** du plugin. Sans `main`, le plugin n'a que des pages (pas de processus). |
 | `permissions` | objet | non | voir § 4. Tout ce qui n'est pas déclaré est refusé. |
 | `panel` | tableau | non | **6 onglets max** : `{ id (30 car.), label (30 car.), page }`. `page` est relatif à `public/`. |
-| `sources` | tableau | non | **12 max** : `{ label (40), description (160), icon, page, width, height }`. L'onglet « 🎬 Sources OBS » de l'accueil et le bouton « Ajouter dans OBS » des pages de réglages les créent dans OBS à cette taille (ou donnent le lien). Défauts : 800 × 600. |
+| `sources` | tableau | non | **12 max** : `{ label (40), description (160), icon, page, width, height }`. La page « Dans OBS » de l'accueil et le bouton « Ajouter dans OBS » des pages de réglages les créent dans OBS à cette taille (ou donnent le lien). Défauts : 800 × 600. |
 | `settings` | objet | non | réglages et **valeurs par défaut** (voir § 5). |
 | `sharedSettings` | tableau de clés de `settings` | non | réglages **communs à toutes les versions** d'affichage (voir « Versions d'affichage ») : ce que lit le code du plugin (commandes, objectifs, minuteurs…). Les autres réglages peuvent changer d'une version à l'autre. |
 
@@ -408,7 +409,7 @@ un simple F5 recharge tes modifications.
 
 ### Overlays (sources OBS)
 
-- Déclarés dans `sources` : l'utilisateur les ajoute dans OBS depuis l'accueil (onglet « 🎬 Sources OBS ») ou
+- Déclarés dans `sources` : l'utilisateur les ajoute dans OBS depuis l'accueil (page « Dans OBS », ou « Ajouter dans OBS » sur la carte de l'outil dans « Mes outils ») ou
   avec le bouton « Ajouter dans OBS » de la page de réglages. Hark! crée la source « Navigateur » à la taille
   indiquée, ou réutilise celle qui affiche déjà la même page. Sans connexion OBS, il donne le lien à copier.
 - Fond transparent : ne mets pas de couleur de fond sur `html`/`body`.
@@ -431,7 +432,7 @@ qui diffèrent de la Principale et hérite du reste. Une source OBS l'affiche av
   avec `?v=`, il reçoit les réglages de la version (Principale + différences), en direct.
 - Le code du plugin (`hark.settings`) ne voit que la Principale : déclare dans `sharedSettings` les réglages qu'il
   utilise, pour qu'ils restent communs (grisés dans une version).
-- **Selon la scène** : si l'utilisateur active « Changer de version selon la scène d'OBS » (onglet Sources OBS ou menu
+- **Selon la scène** : si l'utilisateur active « Changer de version selon la scène d'OBS » (page Dans OBS ou menu
   « ⋯ » des réglages), une page **sans** `?v=` ouverte seule (source OBS) reçoit la version liée à la scène en cours,
   et la Principale dans les autres scènes. Toujours par `Hark.settings()` / `Hark.on("settings", …)` : rien à faire.
   Les pages de réglages et leurs aperçus (dans un cadre) gardent la Principale. Une page `?v=` ne change jamais.
@@ -578,6 +579,14 @@ Champs (`fields[]`) :
 | `info` | — | `help` : texte d'aide seul |
 
 Options communes : `key` (clé du réglage), `label`, `help`, `wide` (pleine largeur), `showIf: (réglages) => booléen`.
+
+**Mode Simple / Avancé** : au-dessus du formulaire, l'utilisateur choisit « Simple » (l'essentiel) ou « Avancé » (tout) ;
+le choix vaut pour tous les outils. `advanced: true` sur un champ (ou sur un groupe) le réserve au mode Avancé, `advanced: false`
+le garde toujours visible. Sans précision, sont avancés : les champs `font`, `googleFont`, le CSS personnalisé (clé finissant
+par `Css`) et les réglages fins courants (`bgColor`, `bgOpacity`, `cardOpacity`, `radius`, `textOffset`, `messageSize`,
+`imageSize`, `cardWidth`, `glow`, `minBits`… : liste `FINE` de `core/forms.js`). En mode Simple, chaque groupe annonce
+« + N réglages en mode Avancé ». Un groupe dont tous les champs sont avancés n'apparaît qu'en mode Avancé.
+Au-delà de 8 réglages, une recherche filtre les champs par nom et par aide, dans les deux modes.
 
 **Texte en dégradé.** Un champ `color` avec `gradient: true` propose « Uni » ou « Dégradé » sur une ligne ; en dégradé,
 un aperçu cliquable ouvre une petite fenêtre pour la deuxième couleur et la direction. Il enregistre `<clé>Mode` (`"solid"` ou `"gradient"`), `<clé>2` et `<clé>Angle` : inutile de les

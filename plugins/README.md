@@ -13,7 +13,7 @@ Le cœur (accueil, panel, onglet « 🛡️ Serveur », connexion Twitch) ne fai
 | 🏷️ Badges Twitch | cartes stylisées : dernier follow / sub, spectateurs, followers, abonnés, temps de live, infos du stream, horloge, compte à rebours, texte, réseaux sociaux | `badges-twitch/README.md` |
 | 🎧 Chillhop | fond musical Chillhop Music : radios jouées dans OBS, titre et artiste en overlay, fichier texte, `!musique` | `chillhop/README.md` |
 
-Fournis avec Hark! mais **pas installés d'office** (page Plugins de l'accueil → « Plugins officiels », un clic pour installer) :
+Fournis avec Hark! mais **pas installés d'office** (page Mes outils de l'accueil → « Fournis avec Hark!, pas installés », un clic pour installer) :
 
 | Plugin | Rôle | Documentation |
 |---|---|---|

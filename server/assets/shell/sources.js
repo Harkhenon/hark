@@ -38,9 +38,9 @@
   // Fenêtre : widget (si le plugin en a plusieurs), version, scène ; « Ajouter dans OBS » ou « Copier le lien ».
   async function add({ plugin, page = null, version = null, title = null, onDone = null } = {}) {
     let data;
-    try { data = await state(); } catch (err) { return toast("⚠️", "Sources OBS", err.message); }
+    try { data = await state(); } catch (err) { return toast("⚠️", "Dans OBS", err.message); }
     const p = data.plugins.find((x) => x.id === plugin);
-    if (!p) return toast("⚠️", "Sources OBS", "Plugin introuvable ou désactivé.");
+    if (!p) return toast("⚠️", "Dans OBS", "Outil introuvable ou désactivé.");
 
     dialog?.remove();
     dialog = el("dialog", { class: "hark-add" });
@@ -123,9 +123,9 @@
   // Fenêtre « Changer de version selon la scène » : interrupteur du plugin, et scènes de chaque version.
   async function scenes({ plugin, version = null, onDone = null } = {}) {
     let data;
-    try { data = await state(); } catch (err) { return toast("⚠️", "Sources OBS", err.message); }
+    try { data = await state(); } catch (err) { return toast("⚠️", "Dans OBS", err.message); }
     const p = data.plugins.find((x) => x.id === plugin);
-    if (!p) return toast("⚠️", "Sources OBS", "Plugin introuvable ou désactivé.");
+    if (!p) return toast("⚠️", "Dans OBS", "Outil introuvable ou désactivé.");
 
     dialog?.remove();
     dialog = el("dialog", { class: "hark-add" });

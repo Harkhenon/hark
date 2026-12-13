@@ -6,6 +6,7 @@
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🎬",
+  "category": "ecran",
   "description": "Le récap du live : générique de fin à l'écran (nouveaux followers, abonnés, bits, raids…) et message de remerciement dans le chat.",
   "main": "main.js",
   "permissions": {

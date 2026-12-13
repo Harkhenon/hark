@@ -6,6 +6,7 @@
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🤖",
+  "category": "chat",
   "description": "Commandes du chat (!discord, !uptime, !followage, !so…), avec une action OBS facultative (!cam…), et messages automatiques.",
   "main": "main.js",
   "permissions": {

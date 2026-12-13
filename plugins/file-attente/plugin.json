@@ -6,6 +6,7 @@
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🙋",
+  "category": "interaction",
   "description": "File d'attente pour jouer avec les viewers : !join, !leave, !file, et !next pour les modos. Affichée à l'écran.",
   "main": "main.js",
   "permissions": {

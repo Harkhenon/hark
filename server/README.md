@@ -95,7 +95,7 @@ seconde, processeur et mémoire d'OBS, scène affichée. Tout apparaît sur le t
 ## Pilotage d'OBS par les plugins (facultatif)
 
 Section **Connexion OBS** de l'accueil, case « Autoriser les plugins à piloter OBS » (décochée par défaut). Seuls les plugins
-qui ont la permission `obs` (affichée « 🎬 Pilote OBS » et acceptée sur la page Plugins) peuvent alors :
+qui ont la permission `obs` (affichée « 🎬 Pilote OBS » et acceptée sur la page Mes outils) peuvent alors :
 changer de scène, afficher / cacher une source, couper / rétablir un son. Rien d'autre : ni lancer ou couper le live
 ou l'enregistrement, ni modifier les réglages d'OBS. Chaque action est notée dans `server.log`
 (« Plugin X → OBS : … »). Plugins officiels qui s'en servent : Commandes (action OBS d'une commande, `!cam`…) et
@@ -141,7 +141,7 @@ Section **Sauvegarde** de l'accueil :
 Ne sont remplacés ou effacés **que** les fichiers listés dans `hark-build.json` (ancienne ou nouvelle version) :
 réglages, connexions, médias, sauvegardes, plugins et thèmes installés à la main ne sont jamais touchés, y compris en mode
 portable (données dans `server/`). Un plugin ou un thème officiel **modifié à la main** (ou désinstallé) est laissé tel
-quel ; si les autorisations d'un plugin officiel changent, il redemande ton accord sur la page Plugins.
+quel ; si les autorisations d'un plugin officiel changent, il redemande ton accord sur la page Mes outils.
 
 Pas de bouton (téléchargement manuel) : copie de développement (pas de `hark-build.json`), dossier de Hark! non
 modifiable, pas d'archive pour ton système, ou version de Hark! sans clé de signature. La toute première mise à jour vers
@@ -189,7 +189,7 @@ ce que cela implique (compte public, double authentification conseillée, respon
 | 🤖 Commandes | aucune (répond dans le chat) | `plugins/commandes/README.md` |
 | 🏷️ Badges Twitch | `http://localhost:3000/overlay/follower`, `/overlay/subscriber` (les autres badges : « 🎬 Sources OBS » sur l'accueil) | `plugins/badges-twitch/README.md` |
 | 🎧 Chillhop | aucune ancienne adresse (lecteur et titre en cours : « 🎬 Sources OBS » sur l'accueil) | `plugins/chillhop/README.md` |
-| 🎯 Objectifs, 🏆 Points de chaîne, 🚀 Raids, 🔢 Compteurs, 🎬 Fin de live, 📊 Sondages, 🙋 File d'attente | fournis sans être installés : page Plugins → « Plugins officiels » | `plugins/<plugin>/README.md` |
+| 🎯 Objectifs, 🏆 Points de chaîne, 🚀 Raids, 🔢 Compteurs, 🎬 Fin de live, 📊 Sondages, 🙋 File d'attente | fournis sans être installés : page Mes outils → « Fournis avec Hark!, pas installés » | `plugins/<plugin>/README.md` |
 
 Les adresses complètes (ex. `http://chat.localhost:3000/plugins/chat/chat.html`) sont affichées sur l'accueil : chaque plugin a sa
 propre adresse, ce qui l'isole des autres dans le navigateur.

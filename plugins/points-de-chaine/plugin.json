@@ -6,6 +6,7 @@
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🏆",
+  "category": "interaction",
   "description": "Des actions pour tes récompenses de points de chaîne : message dans le chat, changement de scène, source affichée quelques secondes, son coupé, son ou image à l'écran.",
   "main": "main.js",
   "permissions": {

@@ -6,6 +6,7 @@
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🎧",
+  "category": "musique",
   "description": "Le fond musical Chillhop Music dans ton live : les radios Chillhop jouées dans OBS, le titre et l'artiste en overlay, dans un fichier texte et avec !musique dans le chat.",
   "main": "main.js",
   "permissions": {

@@ -22,7 +22,7 @@ Tipeee. « Effacer la clé » la supprime. Ne montre pas l'adresse du widget en 
 ## Source OBS
 
 Une source **Navigateur** 800 × 600 : `http://tipeee.localhost:3000/plugins/tipeee/alerts.html` (bouton « Ajouter dans
-OBS » sur l'accueil, page Sources OBS).
+OBS » sur l'accueil, page Dans OBS).
 
 ## Réglages
 

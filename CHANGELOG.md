@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 0.6.0 — en préparation
+
+- **Menu plus court** : Pilotage (Accueil, Mes outils, Dans OBS), puis **Raccourcis** vers les réglages des outils
+  épinglés (5 par défaut, 📌 sur la carte de l'outil pour en ajouter ou en retirer), puis les réglages de Hark!.
+- **Mes outils** remplace la page Plugins : une carte par outil avec un interrupteur, sa place dans OBS (« Dans Jeu »,
+  « Pas encore dans OBS »…) et le bon bouton (Ajouter dans OBS, Régler, Examiner et activer). Recherche, filtres par
+  rayon (À l'écran, Chat et bot, Interaction, Musique, Dons) et « À vérifier ». Version, mémoire, autorisations et
+  désinstallation sont dans « Détails » ; l'installation depuis le dossier dans « Options avancées ».
+- **Réglages en mode Simple ou Avancé** : l'essentiel d'abord (textes, images, sons, couleurs principales), la police,
+  les réglages fins et le CSS en mode Avancé. Le choix vaut pour tous les outils. Recherche dans les réglages.
+- « Sources OBS » s'appelle maintenant « Dans OBS », et le « Tableau de bord » « Accueil ».
+
 ## 0.5.0 — alertes Tipeee (11 décembre 2026)
 
 - **Nouveau plugin « Tipeee »** (à installer depuis l'accueil) : alertes animées pour les tips Tipeee, avec image,

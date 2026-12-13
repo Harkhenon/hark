@@ -6,6 +6,7 @@
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🎉",
+  "category": "ecran",
   "description": "Alertes animées pour les follows, subs, resubs, subs offerts, bits, raids et points de chaîne, avec image, son et texte.",
   "main": "main.js",
   "permissions": {
