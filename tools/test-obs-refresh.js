@@ -45,6 +45,7 @@ class FakeWebSocket {
     else if (d.requestType === "GetInputList") data = { inputs: Object.keys(INPUTS).map((inputName) => ({ inputName })) };
     else if (d.requestType === "GetInputSettings") data = { inputSettings: INPUTS[d.requestData.inputName] };
     else if (d.requestType === "PressInputPropertiesButton") pressed.push(d.requestData);
+    else if (d.requestType === "GetSourceScreenshot") data = { imageData: "data:image/jpg;base64,AAAA", asked: d.requestData };
     this.emit({ op: 7, d: { requestType: d.requestType, requestId: d.requestId, requestStatus: { result: true, code: 100 }, responseData: data } });
   }
   close() { this.readyState = 3; }
@@ -89,6 +90,13 @@ function connectOnce(version) {
   check("pas une deuxième fois pour la même version", n2 === 0 && pressed.length === 0);
   const n3 = await connectOnce("0.4.3");
   check("de nouveau à la version suivante", n3 === 2);
+
+  // Fond de l'aperçu de la scène Hark! : image de la scène d'OBS (JPEG, 960 px).
+  const shot = await new Promise((resolve) => {
+    const o = createObsClient({ file: path.join(tmp, "obs.json"), log: () => {}, onConnected: async () => { const img = await o.screenshot("Jeu").catch((e) => e.message); o.stop(); resolve(img); } });
+    o.connect();
+  });
+  check("capture d'une scène (fond de l'éditeur)", shot === "data:image/jpg;base64,AAAA", shot);
 
   fs.rmSync(tmp, { recursive: true, force: true });
   console.log(`\n${passed} réussi(s), ${failed} échec(s)`);

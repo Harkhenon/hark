@@ -428,20 +428,31 @@
 /* color-scheme comme la page de la scène : sinon le navigateur peint un fond opaque sous le cadre (accueil en mode sombre). */
 .hs-stage iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; pointer-events: none; background: transparent; color-scheme: normal; }
 .hs-boxes { position: absolute; inset: 0; }
-.hs-box { position: absolute; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .55); border-radius: 3px; background: rgba(145, 71, 255, .08); cursor: move; touch-action: none; outline: none; }
+/* Fond de l'aperçu (capture de la scène d'OBS ou image du PC), sous les overlays : jamais dans le stream. */
+.hs-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; pointer-events: none; }
+.hs-bgbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.hs-bgbar select { max-width: 220px; }
+.hs-box { position: absolute; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .55); border-radius: 3px; background: none; cursor: move; touch-action: none; outline: none; }
 .hs-box:hover { border-color: #fff; }
 /* L'overlay choisi passe devant dans l'éditeur (pour attraper sa poignée), sans changer l'ordre de la scène. */
 .hs-box.on { z-index: 1000 !important; }
-.hs-box.on, .hs-box:focus-visible { border-color: var(--accent); background: rgba(145, 71, 255, .16); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); }
+/* Seulement la bordure : l'overlay reste visible tel quel dessous (son nom est dans la liste à droite). */
+.hs-box.on, .hs-box:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); }
 .hs-box.off { border-style: dashed; opacity: .45; background: none; }
 .hs-box.missing { border-color: #ff7b7b; border-style: dashed; }
-.hs-box-label { position: absolute; left: 0; top: 0; max-width: 100%; padding: 2px 6px; font-size: 11px; font-weight: 600; color: #fff; background: rgba(0, 0, 0, .65);
-  border-bottom-right-radius: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
 .hs-handle { position: absolute; right: -6px; bottom: -6px; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); border: 2px solid #fff; cursor: nwse-resize; }
 .hs-box:not(.on) .hs-handle { opacity: 0; }
 .hs-box:hover .hs-handle { opacity: 1; }
-.hs-tools { display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
-.hs-tools .sub { flex-basis: 100%; }
+.hs-tools { display: flex; gap: 8px 18px; flex-wrap: wrap; align-items: center; margin-bottom: 10px; }
+/* Leviers de l'éditeur (cases à cocher restylées, même aspect que .switch de l'accueil). */
+.hs-switch { appearance: none; -webkit-appearance: none; position: relative; width: 38px; height: 22px; margin: 0; border-radius: 999px;
+  border: 1px solid var(--line-strong); background: var(--card2); cursor: pointer; flex: none; transition: background .15s; }
+.hs-switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--faint2); transition: transform .15s, background .15s; }
+.hs-switch:checked { background: var(--ok); border-color: transparent; }
+.hs-switch:checked::after { transform: translateX(16px); background: #fff; }
+.hs-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .hs-switch, .hs-switch::after { transition: none; } }
+.hs-help { margin: 10px 0 0; }
 .hs-check { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
 .hs-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .hs-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; }

@@ -61,7 +61,25 @@ check("nettoyage : identifiant de mise en page en double refait, entrées invali
 const many = cleanLayouts([{ name: "B", items: Array.from({ length: MAX_ITEMS + 5 }, () => ({ plugin: "chat", page: "chat.html" })) }]);
 check(`au plus ${MAX_ITEMS} overlays par mise en page`, many[0].items.length === MAX_ITEMS);
 
+// « Adapter le contenu » et fond de l'aperçu.
+const fit = cleanLayouts([{ name: "F", bg: { mode: "obs", scene: "Jeu", opacity: 500 }, items: [
+  { plugin: "compteurs", page: "counter.html", w: 1000, h: 320, fit: 1, bw: 500, bh: 160 },
+  { plugin: "chat", page: "chat.html", w: 400, h: 300, bw: 1 },
+] }, { name: "G", bg: { mode: "pirate" } }]);
+check("adapter : fit et taille prévue gardés", fit[0].items[0].fit === true && fit[0].items[0].bw === 500 && fit[0].items[0].bh === 160);
+check("adapter : taille prévue absente = taille du cadre, mini 100 px", fit[0].items[1].fit === false && fit[0].items[1].bw === 100 && fit[0].items[1].bh === 300, JSON.stringify(fit[0].items[1]));
+check("fond : mode, scène, opacité bornée", fit[0].bg.mode === "obs" && fit[0].bg.scene === "Jeu" && fit[0].bg.opacity === 100);
+check("fond : mode inconnu = aucun", fit[1].bg.mode === "none" && fit[1].bg.opacity === 60);
+const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
+hs.setImage("ecran-d-accueil", jpeg);
+check("image de fond enregistrée", hs.hasImage("ecran-d-accueil") && fs.readFileSync(hs.imagePath("ecran-d-accueil")).equals(jpeg));
+check("image de fond : autre chose qu'un JPEG refusé", /JPEG/.test(throws(() => hs.setImage("ecran-d-accueil", Buffer.from("<svg>"))) || ""));
+check("image de fond : mise en page inconnue refusée", /introuvable/.test(throws(() => hs.setImage("../config", jpeg)) || ""));
+check("image de fond : trop lourde refusée", /lourde/.test(throws(() => hs.setImage("ecran-d-accueil", Buffer.concat([jpeg, Buffer.alloc(2 * 1024 * 1024)]))) || ""));
+check("image de fond : nom douteux jamais lu", !hs.hasImage("../scenes-hark"));
+
 r = hs.remove("ecran-d-accueil");
+check("suppression : image de fond effacée aussi", !hs.hasImage("ecran-d-accueil") && !fs.existsSync(path.join(dir, "scenes-hark", "ecran-d-accueil.jpg")));
 check("suppression", r.layouts.length === 2 && !hs.get("ecran-d-accueil") && !!hs.get("fin-de-live"));
 for (let i = hs.list().length; i < 20; i++) hs.save({ name: "Scène " + i });
 check("au plus 20 mises en page", /20/.test(throws(() => hs.save({ name: "Une de trop" })) || ""));

@@ -40,7 +40,13 @@
         frames.set(it.id, el);
       }
       if (!it.url) el.textContent = "Outil désactivé ou introuvable : " + it.label;
-      Object.assign(el.style, { left: it.x + "px", top: it.y + "px", width: it.w + "px", height: it.h + "px", zIndex: String(z + 1) });
+      // « Adapter le contenu » : la page garde sa taille prévue (bw×bh) et elle est mise à l'échelle pour remplir le
+      // cadre sans être déformée (le côté en trop reçoit un peu plus de place).
+      const k = url && it.fit && it.bw && it.bh ? Math.min(it.w / it.bw, it.h / it.bh) : 1;
+      Object.assign(el.style, {
+        left: it.x + "px", top: it.y + "px", width: it.w / k + "px", height: it.h / k + "px", zIndex: String(z + 1),
+        transform: k === 1 ? "" : `scale(${k})`, transformOrigin: "0 0",
+      });
       el.hidden = !!it.hidden;
       if (el.parentNode !== stage) stage.append(el);
     });
