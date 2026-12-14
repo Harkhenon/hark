@@ -1,17 +1,19 @@
 {
   "id": "infos-stream",
   "name": "Infos de stream",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "Harkhenon",
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "📝",
   "category": "autre",
-  "description": "Titre, catégorie, tags, langue et classification de ton live, réglés depuis l'accueil de Hark! comme sur Twitch, avec des profils appliqués en un clic ou au changement de scène.",
+  "description": "Titre, catégorie, tags, langue et classification de ton live, réglés depuis l'accueil de Hark! comme sur Twitch, avec des profils appliqués en un clic, au changement de scène, ou au début et à la fin du live.",
   "main": "main.js",
   "permissions": {
     "events": [
-      "channel.update"
+      "channel.update",
+      "stream.online",
+      "stream.offline"
     ],
     "helix": [
       "GET /channels",

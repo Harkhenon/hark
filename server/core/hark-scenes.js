@@ -1,9 +1,10 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Scène Hark! : plusieurs overlays des outils dans une seule source navigateur plein écran (1920×1080).
+// Scène Hark! : plusieurs overlays des outils dans une seule source navigateur plein écran (1920×1080 par défaut,
+// ou 1440p, 720p, vertical : champ format).
 // Chaque mise en page (« Jeu », « Discussion »…) a sa propre adresse : /scene/<id>. Stockées dans scenes-hark.json :
-//   [{ id, name, bg, items: [{ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh }] }]
+//   [{ id, name, format, bg, items: [{ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh }] }]
 // x, y, w, h en pixels de la scène 1920×1080 ; l'ordre des items est l'ordre d'empilement (le dernier dessus).
 // fit : « Adapter le contenu » : la page est affichée à sa taille prévue (bw×bh) puis agrandie ou réduite pour
 // remplir le cadre, sans déformer (comme une source mise à l'échelle dans OBS).
@@ -15,6 +16,14 @@ const path = require("path");
 
 const WIDTH = 1920;
 const HEIGHT = 1080;
+// Formats de la scène (taille de la source navigateur d'OBS). x, y, w, h sont en pixels du format choisi.
+const FORMATS = {
+  "1080p": { width: 1920, height: 1080, label: "1920×1080 (1080p)" },
+  "1440p": { width: 2560, height: 1440, label: "2560×1440 (1440p)" },
+  "720p": { width: 1280, height: 720, label: "1280×720 (720p)" },
+  vertical: { width: 1080, height: 1920, label: "1080×1920 (vertical)" },
+};
+const formatOf = (l) => FORMATS[l && l.format] || FORMATS["1080p"];
 const MAX_LAYOUTS = 20;
 const MAX_ITEMS = 30;
 const MAX_IMAGE = 2 * 1024 * 1024;
@@ -35,7 +44,7 @@ function slug(name, taken) {
   return id;
 }
 
-function cleanItem(it, ids) {
+function cleanItem(it, ids, { width: WIDTH, height: HEIGHT } = FORMATS["1080p"]) {
   if (!it || typeof it !== "object") return null;
   const plugin = String(it.plugin || "");
   const page = String(it.page || "");
@@ -66,10 +75,11 @@ function cleanLayout(l, taken) {
   if (!ID_RE.test(id) || taken.has(id)) id = slug(name, taken);
   taken.add(id);
   const ids = new Set();
-  const items = (Array.isArray(l.items) ? l.items : []).map((it) => cleanItem(it, ids)).filter(Boolean).slice(0, MAX_ITEMS);
+  const format = FORMATS[l.format] ? l.format : "1080p";
+  const items = (Array.isArray(l.items) ? l.items : []).map((it) => cleanItem(it, ids, FORMATS[format])).filter(Boolean).slice(0, MAX_ITEMS);
   const bg = l.bg && typeof l.bg === "object" ? l.bg : {};
   return {
-    id, name, items,
+    id, name, format, items,
     bg: { mode: ["obs", "image"].includes(bg.mode) ? bg.mode : "none", scene: String(bg.scene || "").slice(0, 200), opacity: int(bg.opacity, 10, 100, 60) },
   };
 }
@@ -124,4 +134,4 @@ function createHarkScenes({ dataDir, readJson, writeJson }) {
   return { list, get, save, remove, file, imagePath, hasImage, setImage };
 }
 
-module.exports = { createHarkScenes, cleanLayouts, WIDTH, HEIGHT, MAX_ITEMS };
+module.exports = { createHarkScenes, cleanLayouts, WIDTH, HEIGHT, MAX_ITEMS, FORMATS, formatOf };

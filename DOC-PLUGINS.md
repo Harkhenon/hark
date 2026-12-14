@@ -264,6 +264,7 @@ module.exports = {
 | `hark.http.get(route, fn)` | | `undefined` | déclare `GET /plugins/<id>/api<route>`. |
 | `hark.http.post(route, fn)` | | `undefined` | déclare `POST /plugins/<id>/api<route>` (corps JSON). |
 | `hark.home.set(cartes)` | tableau | `undefined` | cartes de l'accueil (4 max), remplacent les précédentes. |
+| `hark.home.actions(boutons)` | tableau | `undefined` | boutons du bloc « Actions rapides » de l'accueil (6 max), remplacent les précédents. Un clic envoie l'événement `home:action` (id du bouton). |
 | `hark.obs.status()` | | `Promise<{ connected, control, scene, streaming, recording }>` | état d'OBS. `control` = le streamer autorise le pilotage. Permission `obs` (n'importe laquelle). |
 | `hark.obs.scenes()` | | `Promise<{ current, scenes }>` | noms des scènes. Permission `obs: ["scene"]` ou `["watch"]`. |
 | `hark.obs.setScene(nom)` | chaîne | `Promise<{ scene }>` | passe sur la scène. Permission `scene` + pilotage autorisé. |
@@ -342,6 +343,26 @@ hark.home.set([
 | `sub` | 80 | ligne secondaire |
 | `tag` | 20 | petite étiquette orange après la valeur |
 | `highlight` | booléen | carte mise en avant (affichée en premier) |
+
+### Actions rapides de l'accueil (`hark.home.actions`)
+
+Des boutons dans le bloc « Actions rapides » de l'accueil, à côté de ceux de Hark!. Aucune permission : seul le
+streamer peut cliquer (l'accueil de Hark!, jamais une page de plugin). Reste léger : ne propose que ce qui sert pendant
+un live (Infos de stream n'y met que les profils épinglés).
+
+```js
+hark.home.actions([{ id: "pause", icon: "⏸", label: "Pause", title: "Envoyer le profil Pause sur Twitch" }]);
+hark.on("home:action", (id) => { if (id === "pause") { /* … */ } });
+```
+
+| Champ | Max | Rôle |
+|---|---|---|
+| `id` | 40, lettres, chiffres, `_ . -` | reçu par `home:action` ; un bouton sans `id` valide ou sans `label` est ignoré |
+| `icon` | 8 | emoji avant le texte (icône du plugin par défaut) |
+| `label` | 40 | texte du bouton |
+| `title` | 120 | bulle d'aide |
+
+Le plugin n'a pas de réponse à donner : pour un retour, prévenir ses pages avec `hark.broadcast`.
 
 Texte seulement (le HTML est échappé). Les cartes disparaissent quand le plugin est désactivé ou s'arrête :
 appelle `home.set` dans `start`, puis à chaque changement.

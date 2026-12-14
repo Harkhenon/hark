@@ -11,15 +11,22 @@
   if (EDIT) document.body.classList.add("edit");
   const frames = new Map(); // id de l'overlay → élément
 
-  // Taille de la source différente de 1920×1080 : la scène entière est mise à l'échelle.
+  // Taille de la source différente du format de la scène (1920×1080 par défaut) : la scène entière est mise à l'échelle.
+  let size = { width: 1920, height: 1080 };
   function fit() {
-    const k = Math.min(innerWidth / 1920, innerHeight / 1080) || 1;
+    stage.style.width = size.width + "px";
+    stage.style.height = size.height + "px";
+    const k = Math.min(innerWidth / size.width, innerHeight / size.height) || 1;
     stage.style.transform = k === 1 ? "" : `scale(${k})`;
   }
   addEventListener("resize", fit);
   fit();
 
   function render(scene) {
+    if (scene.width && scene.height && (scene.width !== size.width || scene.height !== size.height)) {
+      size = { width: scene.width, height: scene.height };
+      fit();
+    }
     const seen = new Set();
     scene.items.forEach((it, z) => {
       seen.add(it.id);

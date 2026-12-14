@@ -29,6 +29,14 @@ const dir = path.join(rootDir, "plugins", "essai");
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, "plugin.json"), JSON.stringify({ id: "essai", name: "Essai", main: "main.js" }));
 fs.writeFileSync(path.join(dir, "main.js"), "exports.start = () => {};\n");
+// Plugin qui propose des boutons « Actions rapides » et note les clics.
+const quickDir = path.join(rootDir, "plugins", "rapide");
+fs.mkdirSync(quickDir, { recursive: true });
+fs.writeFileSync(path.join(quickDir, "plugin.json"), JSON.stringify({ id: "rapide", name: "Rapide", main: "main.js" }));
+fs.writeFileSync(path.join(quickDir, "main.js"), `exports.start = (hark) => {
+  hark.home.actions([{ id: "go", icon: "⚡", label: "Go" }, { id: "mauvais id!", label: "x" }, { id: "sans-nom" }]);
+  hark.on("home:action", (id) => hark.log("clic : " + id));
+};\n`);
 // Plugin qui demande un plantage d'essai du cœur (tools/test-plugins/plantage-hark), sur commande.
 const crashDir = path.join(rootDir, "plugins", "crash");
 fs.mkdirSync(crashDir, { recursive: true });
@@ -93,6 +101,19 @@ process.on("uncaughtException", (err) => { uncaught = err; });
   await wait(1500);
   check("désinstallation d'un plugin qui tourne : Hark! continue", !threw && !uncaught, (threw || uncaught)?.message);
   check("plugin retiré", !pm.get("essai") && !fs.existsSync(dir));
+
+  // Actions rapides : boutons publiés (nettoyés), clic transmis, action inconnue refusée.
+  if (!pm.get("rapide").child) pm.enable("rapide");
+  await wait(1500);
+  const q = pm.list().find((x) => x.id === "rapide").quick;
+  check("actions rapides : boutons valides seulement", q.length === 1 && q[0].id === "go" && q[0].label === "Go", JSON.stringify(q));
+  pm.quickAction("rapide", "go");
+  await wait(500);
+  check("actions rapides : clic reçu par le plugin", logs.some((l) => l.includes("clic : go")), logs.slice(-3).join(" | "));
+  let refusedQuick = null;
+  try { pm.quickAction("rapide", "autre"); } catch (e) { refusedQuick = e.message; }
+  check("actions rapides : action inconnue refusée", /inconnue/.test(refusedQuick || ""));
+  pm.disable("rapide");
 
   // Plantage d'essai du cœur : refusé sans le fichier « autoriser-test-plantage », accepté avec.
   uncaught = null;

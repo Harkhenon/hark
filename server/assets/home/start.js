@@ -114,6 +114,19 @@
     syncPluginBoxes(list);
     const on = (id) => list.find((p) => p.id === id && p.status === "active");
     const acts = [];
+    // Boutons proposés par les outils actifs (hark.home.actions), par exemple les profils d'Infos de stream.
+    for (const p of list) for (const a of p.status === "active" ? p.quick || [] : []) {
+      const b = el("button", { type: "button", class: "btn", title: a.title || `${p.name} : ${a.label}`, text: `${a.icon || p.icon} ${a.label}` });
+      b.addEventListener("click", async () => {
+        b.disabled = true;
+        try {
+          const r = await fetch("/api/plugins/quick", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plugin: p.id, action: a.id }) });
+          if (!r.ok) throw new Error(await r.text());
+        } catch (err) { window.HarkShell?.toast?.("⚠️", p.name, err.message); }
+        finally { setTimeout(() => { b.disabled = false; }, 800); }
+      });
+      acts.push(b);
+    }
     const alerts = on("alertes");
     if (alerts && window.HarkTest) {
       const b = el("button", { type: "button", class: "btn", text: "🧪 Tester une alerte" });
@@ -126,6 +139,9 @@
     acts.push(el("a", { class: "btn", href: "#backup", text: "💾 Sauvegarder mes réglages" }));
     box.replaceChildren(...acts);
   }
+
+  // Un outil change ses boutons (profil ajouté, renommé…) : le bloc se redessine.
+  try { window.HarkShell?.events?.().addEventListener("quick", () => { if (shown("quick")) renderQuick(); }); } catch {}
 
   // --- Connexions -------------------------------------------------------------------------
   async function refreshConnexions() {

@@ -61,6 +61,12 @@ check("nettoyage : identifiant de mise en page en double refait, entrées invali
 const many = cleanLayouts([{ name: "B", items: Array.from({ length: MAX_ITEMS + 5 }, () => ({ plugin: "chat", page: "chat.html" })) }]);
 check(`au plus ${MAX_ITEMS} overlays par mise en page`, many[0].items.length === MAX_ITEMS);
 
+// Formats : vertical (1080×1920) borne les overlays à sa taille ; format inconnu = 1080p.
+const fmt = cleanLayouts([{ name: "V", format: "vertical", items: [{ plugin: "chat", page: "chat.html", x: 1900, y: 1800, w: 3000, h: 4000 }] },
+  { name: "X", format: "8k" }]);
+check("format vertical gardé, overlay borné à 1080×1920", fmt[0].format === "vertical" && fmt[0].items[0].x === 1060 && fmt[0].items[0].y === 1800 && fmt[0].items[0].w === 2160 && fmt[0].items[0].h === 3840, JSON.stringify(fmt[0].items[0]));
+check("format inconnu = 1080p", fmt[1].format === "1080p");
+
 // « Adapter le contenu » et fond de l'aperçu.
 const fit = cleanLayouts([{ name: "F", bg: { mode: "obs", scene: "Jeu", opacity: 500 }, items: [
   { plugin: "compteurs", page: "counter.html", w: 1000, h: 320, fit: 1, bw: 500, bh: 160 },
