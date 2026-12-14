@@ -100,7 +100,10 @@ function testKeys() {
 function startFakeGitHub() {
   let release = null;
   const server = http.createServer((req, res) => {
-    const port = server.address().port;
+    // Requête qui arrive pendant la fermeture (Hark! revérifie les versions) : ignorée au lieu de faire planter le test.
+    const addr = server.address();
+    if (!addr) return res.destroy();
+    const port = addr.port;
     if (req.url.startsWith("/releases")) {
       const body = release ? [{
         tag_name: "v" + release.version, name: "Hark! v" + release.version, draft: false, prerelease: true,

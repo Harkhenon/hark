@@ -403,7 +403,13 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
     if (ws) { try { ws.onclose = null; ws.close(); } catch {} ws = null; }
   }
 
-  return { connect, snapshot, update, reconnect, stop, status, control, browserSources, addBrowserSource, refreshBrowserSources };
+  // Image d'une scène (fond de l'aperçu de l'éditeur de la scène Hark!) : data URL JPEG, largeur 960 px.
+  async function screenshot(sourceName) {
+    const r = await request("GetSourceScreenshot", { sourceName: String(sourceName), imageFormat: "jpg", imageWidth: 960, imageCompressionQuality: 70 });
+    return r.imageData;
+  }
+
+  return { connect, snapshot, update, reconnect, stop, status, control, browserSources, addBrowserSource, refreshBrowserSources, screenshot };
 }
 
 module.exports = { createObsClient, DEFAULT_PORT };

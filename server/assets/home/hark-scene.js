@@ -62,6 +62,7 @@
     $("hs-url").value = cur.url;
     renderObs();
     renderAddList();
+    renderBg();
     render();
   }
 
@@ -113,7 +114,8 @@
       const b = el("div", { class: "hs-box" + (it.id === selected ? " on" : "") + (it.hidden ? " off" : "") + (it.missing ? " missing" : ""), tabindex: "0",
         role: "button", "aria-label": labelOf(it) + ` (${it.x}, ${it.y}, ${it.w}×${it.h})`, "data-id": it.id });
       Object.assign(b.style, { left: it.x * k + "px", top: it.y * k + "px", width: it.w * k + "px", height: it.h * k + "px", zIndex: String(z + 1) });
-      b.append(el("span", { class: "hs-box-label", text: labelOf(it) }), el("span", { class: "hs-handle", "aria-hidden": "true" }));
+      b.title = labelOf(it); // nom au survol (plus d'étiquette sur l'aperçu)
+      b.append(el("span", { class: "hs-handle", "aria-hidden": "true" }));
       b.addEventListener("pointerdown", (e) => startDrag(e, it, e.target.classList.contains("hs-handle")));
       b.addEventListener("keydown", (e) => keyMove(e, it));
       b.addEventListener("focus", () => { if (selected !== it.id) { selected = it.id; renderList(); markSelected(); } });
@@ -131,7 +133,7 @@
       const li = el("li", { class: it.id === selected ? "on" : "" });
       const name = el("button", { type: "button", class: "hs-item-name", text: labelOf(it) + (it.missing ? " — outil désactivé" : "") });
       name.addEventListener("click", () => { selected = it.id; markSelected(); renderList(); $("hs-boxes").querySelector(`[data-id="${it.id}"]`)?.focus(); });
-      const vis = el("input", { type: "checkbox", title: "Visible", "aria-label": "Visible : " + labelOf(it) });
+      const vis = el("input", { type: "checkbox", role: "switch", class: "hs-switch", title: "Visible", "aria-label": "Visible : " + labelOf(it) });
       vis.checked = !it.hidden;
       vis.addEventListener("change", () => { it.hidden = !vis.checked; changed(); });
       const btn = (text, title, fn, cls = "") => { const b = el("button", { type: "button", class: "btn icon small " + cls, title, "aria-label": title + " : " + labelOf(it), text }); b.addEventListener("click", fn); return b; };
@@ -156,9 +158,23 @@
           return el("label", { class: "hs-num" }, [label, n]);
         };
         const fit = btn("⤢", "Plein écran", () => { Object.assign(it, { x: 0, y: 0, w: W, h: H }); changed(); });
+        // « Adapter le contenu » : la page garde la taille prévue ci-dessous et elle est agrandie ou réduite pour
+        // remplir le cadre. Au premier choix, la taille prévue est celle du cadre (ce qui s'affiche ne change pas).
+        const adapt = el("input", { type: "checkbox", role: "switch", class: "hs-switch" });
+        adapt.checked = !!it.fit;
+        adapt.addEventListener("change", () => {
+          it.fit = adapt.checked;
+          if (it.fit) { it.bw = it.w; it.bh = it.h; }
+          changed();
+        });
+        const base = it.fit ? el("div", { class: "hs-nums" }, [el("span", { class: "sub", text: "Taille prévue de la page" }),
+          num("bw", "Largeur", 100, 3840), num("bh", "Hauteur", 100, 2160)]) : null;
         li.append(el("div", { class: "hs-item-body" }, [
           el("label", { class: "hs-field" }, [el("span", { text: "Version" }), vsel]),
           el("div", { class: "hs-nums" }, [num("x", "X", -W, W), num("y", "Y", -H, H), num("w", "Largeur", 20, W * 2), num("h", "Hauteur", 20, H * 2), fit]),
+          el("label", { class: "hs-check", title: "Agrandit ou réduit tout le contenu de l'overlay pour remplir le cadre, sans le déformer (comme une source redimensionnée dans OBS)." },
+            [adapt, " Adapter le contenu à la taille du cadre"]),
+          base,
         ]));
       }
       return li;
@@ -188,7 +204,8 @@
     const move = (ev) => {
       const dx = (ev.clientX - start.x) / k;
       const dy = (ev.clientY - start.y) / k;
-      const on = $("hs-snap").checked && !ev.altKey;
+      // Sans aimant par défaut ; Ctrl pendant le geste l'inverse (Alt aussi, comme avant).
+      const on = $("hs-snap").checked !== (ev.ctrlKey || ev.altKey);
       if (resize) {
         let w = Math.max(20, start.it.w + dx);
         let h = Math.max(20, start.it.h + dy);
@@ -260,7 +277,8 @@
   function save() {
     clearTimeout(saveTimer);
     saveTimer = 0;
-    const layout = { id: cur.id, name: cur.name, items: cur.items.map(({ id, plugin, page, version, x, y, w, h, hidden }) => ({ id, plugin, page, version, x, y, w, h, hidden })) };
+    const layout = { id: cur.id, name: cur.name, bg: cur.bg,
+      items: cur.items.map(({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh }) => ({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh })) };
     saving = saving.then(async () => {
       try {
         const r = await api("/save", { layout });
@@ -338,6 +356,85 @@
       toast("🎬", "Scène Hark!", r.already ? `« ${cur.name} » est déjà dans la scène « ${r.scene} ».` : `« ${r.source} » ajoutée dans la scène « ${r.scene} ».`);
     } catch (err) { status(err.message, "err"); }
   });
+
+  // --- Fond de l'aperçu ---------------------------------------------------------------------------
+  // Capture de la scène d'OBS (reprise toutes les 3 s tant que l'onglet est affiché) ou image du PC. Seulement dans
+  // l'éditeur : la page de la scène (et donc le stream) ne l'affiche jamais.
+  let bgTimer = 0;
+  let bgBusy = false;
+  function renderBg() {
+    const bg = cur.bg || (cur.bg = { mode: "none", scene: "", opacity: 60 });
+    const o = data.obs;
+    $("hs-bg-mode").value = bg.mode;
+    const sc = $("hs-bg-scene");
+    sc.replaceChildren(...o.scenes.map((s) => el("option", { value: s, text: s })));
+    if (!o.scenes.includes(bg.scene)) bg.scene = o.current || o.scenes[0] || "";
+    sc.value = bg.scene;
+    sc.hidden = $("hs-bg-refresh").hidden = bg.mode !== "obs";
+    sc.disabled = $("hs-bg-refresh").disabled = !o.connected;
+    $("hs-bg-pick").hidden = bg.mode !== "image";
+    $("hs-bg-clear").hidden = bg.mode !== "image" || !bg.image;
+    $("hs-bg-op-label").hidden = bg.mode === "none";
+    $("hs-bg-op").value = bg.opacity;
+    $("hs-bg").style.opacity = bg.opacity / 100;
+    clearInterval(bgTimer);
+    bgTimer = 0;
+    if (bg.mode === "image" && bg.image) showBg(`/api/hark-scenes/${encodeURIComponent(cur.id)}/fond?t=${Date.now()}`);
+    else if (bg.mode === "obs" && o.connected && bg.scene) { capture(); bgTimer = setInterval(() => { if (!pane.hidden && !document.hidden) capture(); }, 3000); }
+    else showBg(null);
+    if (bg.mode === "obs" && !o.connected) status("OBS n'est pas connecté : pas de fond.");
+  }
+  function showBg(src) {
+    $("hs-bg").hidden = !src;
+    if (src) $("hs-bg").src = src; else $("hs-bg").removeAttribute("src");
+  }
+  async function capture() {
+    if (bgBusy || !cur || cur.bg.mode !== "obs") return;
+    bgBusy = true;
+    const want = cur.id;
+    try {
+      const r = await api("/capture", { scene: cur.bg.scene });
+      if (cur && cur.id === want && cur.bg.mode === "obs") showBg(r.image);
+    } catch (err) { status(err.message, "err"); clearInterval(bgTimer); bgTimer = 0; }
+    finally { bgBusy = false; }
+  }
+  const bgChanged = () => { renderBg(); changed(false); };
+  $("hs-bg-mode").addEventListener("change", () => { cur.bg.mode = $("hs-bg-mode").value; bgChanged(); });
+  $("hs-bg-scene").addEventListener("change", () => { cur.bg.scene = $("hs-bg-scene").value; bgChanged(); });
+  $("hs-bg-refresh").addEventListener("click", capture);
+  $("hs-bg-op").addEventListener("input", () => { cur.bg.opacity = Number($("hs-bg-op").value); $("hs-bg").style.opacity = cur.bg.opacity / 100; });
+  $("hs-bg-op").addEventListener("change", () => changed(false));
+  $("hs-bg-pick").addEventListener("click", () => $("hs-bg-file").click());
+  // Image du PC : réduite à 1920×1080 au plus (JPEG), puis envoyée à Hark! (gardée pour cette mise en page).
+  $("hs-bg-file").addEventListener("change", async () => {
+    const file = $("hs-bg-file").files[0];
+    $("hs-bg-file").value = "";
+    if (!file) return;
+    try {
+      const img = await createImageBitmap(file);
+      const k = Math.min(1, W / img.width, H / img.height);
+      const c = document.createElement("canvas");
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      let q = 0.85;
+      let url = c.toDataURL("image/jpeg", q);
+      while (url.length > 2_600_000 && q > 0.4) { q -= 0.15; url = c.toDataURL("image/jpeg", q); }
+      await api("/background", { id: cur.id, image: url });
+      cur.bg.image = true;
+      renderBg();
+      status("✓ Image de fond enregistrée", "ok");
+    } catch (err) { status("Image impossible à utiliser : " + err.message, "err"); }
+  });
+  $("hs-bg-clear").addEventListener("click", async () => {
+    try { await api("/background", { id: cur.id, image: null }); cur.bg.image = false; renderBg(); } catch (err) { status(err.message, "err"); }
+  });
+
+  // Leviers retenus d'une visite à l'autre (aimant coupé par défaut).
+  for (const id of ["hs-snap", "hs-live"]) {
+    const saved = localStorage.getItem("hark-" + id);
+    if (saved !== null) $(id).checked = saved === "1";
+    $(id).addEventListener("change", () => localStorage.setItem("hark-" + id, $(id).checked ? "1" : "0"));
+  }
 
   $("hs-live").addEventListener("change", () => { $("hs-preview").style.visibility = $("hs-live").checked ? "" : "hidden"; });
   // L'aperçu (page de la scène) est prêt : il reçoit la mise en page en cours, même pas encore enregistrée.

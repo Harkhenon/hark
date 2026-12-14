@@ -865,15 +865,26 @@ ${themeManager.slot("home.before-tabs", {}, "")}
 <div class="empty" id="hs-empty" hidden></div>
 <div class="hs-main" id="hs-main" hidden>
   <div class="hs-left">
+    <div class="hs-tools">
+      <label class="hs-check"><input type="checkbox" role="switch" class="hs-switch" id="hs-snap"> Aimanter (grille de 20 px, bords et centre)</label>
+      <label class="hs-check"><input type="checkbox" role="switch" class="hs-switch" id="hs-live" checked> Aperçu des overlays</label>
+      <div class="hs-bgbar">
+        <label class="hs-check">Fond <select id="hs-bg-mode" aria-label="Fond de l'aperçu">
+          <option value="none">Aucun</option><option value="obs">Scène d'OBS</option><option value="image">Image du PC</option></select></label>
+        <select id="hs-bg-scene" aria-label="Scène d'OBS affichée en fond" hidden></select>
+        <button type="button" class="btn small" id="hs-bg-refresh" hidden title="Reprendre l'image de la scène d'OBS">↻ Actualiser</button>
+        <button type="button" class="btn small" id="hs-bg-pick" hidden>Choisir une image…</button>
+        <input type="file" id="hs-bg-file" accept="image/*" hidden>
+        <button type="button" class="btn small" id="hs-bg-clear" hidden>Retirer l'image</button>
+        <label class="hs-check" id="hs-bg-op-label" hidden>Opacité <input type="range" id="hs-bg-op" min="10" max="100" step="5"></label>
+      </div>
+    </div>
     <div class="hs-stage" id="hs-stage">
+      <img class="hs-bg" id="hs-bg" alt="" hidden>
       <iframe id="hs-preview" title="Aperçu de la scène Hark!" tabindex="-1"></iframe>
       <div class="hs-boxes" id="hs-boxes"></div>
     </div>
-    <div class="hs-tools">
-      <label class="hs-check"><input type="checkbox" id="hs-snap" checked> Aimanter (grille de 20 px, bords et centre)</label>
-      <label class="hs-check"><input type="checkbox" id="hs-live" checked> Aperçu des overlays</label>
-      <span class="sub">Glisse pour déplacer, coin en bas à droite pour redimensionner (Maj : garder les proportions). Flèches : 1 px, Maj+flèches : 10 px. Alt : sans aimant.</span>
-    </div>
+    <p class="sub hs-help">Glisse pour déplacer, coin en bas à droite pour redimensionner (Maj : garder les proportions). Flèches : 1 px, Maj+flèches : 10 px. Ctrl pendant le geste : aimanter (ou l'inverse si l'aimant est mis). Le fond ne sert qu'à placer les overlays : il n'apparaît jamais dans le stream.</p>
   </div>
   <aside class="hs-side">
     <div class="panel-card hs-card">
@@ -1907,7 +1918,7 @@ function resolveScene(layout, catalog = pluginManager.catalog()) {
     const label = `${s.icon || p.icon || ""} ${p.sources.length > 1 ? p.name + " · " + s.label : p.name}${v ? " · " + v.name : ""}`.trim();
     items.push({ ...it, version: v ? v.id : null, url, label, missing: false });
   }
-  return { id: layout.id, name: layout.name, width: SCENE_W, height: SCENE_H, url: sceneUrl(layout.id), items };
+  return { id: layout.id, name: layout.name, width: SCENE_W, height: SCENE_H, url: sceneUrl(layout.id), items, bg: { ...layout.bg, image: harkScenes.hasImage(layout.id) } };
 }
 
 // GET /api/hark-scenes : mises en page et overlays possibles (accueil). GET /api/hark-scenes/<id> : une mise en page
@@ -1922,6 +1933,14 @@ async function harkSceneAction(req, res, rest) {
       if (st.connected) try { scenes = (await obs.control("scene", "list")).scenes || []; } catch {}
       return sendJson(res, { layouts: harkScenes.list().map((l) => resolveScene(l, catalog)), catalog, obs: { connected: !!st.connected, scenes, current: st.scene || null } });
     }
+    // Image de fond de l'aperçu : /api/hark-scenes/<id>/fond
+    const m = /^(.+)\/fond$/.exec(rest);
+    if (m) {
+      const id = decodeURIComponent(m[1]);
+      if (!harkScenes.hasImage(id)) return send(res, 404, "text/plain", "Pas d'image");
+      res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
+      return res.end(fs.readFileSync(harkScenes.imagePath(id)));
+    }
     const l = harkScenes.get(decodeURIComponent(rest));
     return l ? sendJson(res, resolveScene(l)) : send(res, 404, "text/plain", "Mise en page introuvable");
   }
@@ -1929,7 +1948,20 @@ async function harkSceneAction(req, res, rest) {
   if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
   if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, "text/plain", "JSON attendu");
   try {
-    const body = JSON.parse((await readBody(req, 100000)) || "{}");
+    const body = JSON.parse((await readBody(req, rest === "background" ? 3000000 : 100000)) || "{}");
+    // Fond de l'aperçu : image du PC (data URL JPEG, réduite par l'éditeur), ou null pour l'enlever.
+    if (rest === "background") {
+      const id = String(body.id || "");
+      const m = body.image == null ? null : /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(body.image));
+      if (body.image != null && !m) throw new Error("Image JPEG attendue.");
+      harkScenes.setImage(id, m ? Buffer.from(m[1], "base64") : null);
+      return sendJson(res, { ok: true, image: harkScenes.hasImage(id) });
+    }
+    // Fond de l'aperçu : image de la scène d'OBS choisie (jamais enregistrée).
+    if (rest === "capture") {
+      if (!obs.status().connected) throw new Error("OBS n'est pas connecté.");
+      return sendJson(res, { image: await obs.screenshot(String(body.scene || "")) });
+    }
     if (rest === "save") {
       const r = harkScenes.save(body.layout);
       broadcast("hark-scene", { id: r.layout.id });

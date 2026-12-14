@@ -3,8 +3,12 @@
 
 // Scène Hark! : plusieurs overlays des outils dans une seule source navigateur plein écran (1920×1080).
 // Chaque mise en page (« Jeu », « Discussion »…) a sa propre adresse : /scene/<id>. Stockées dans scenes-hark.json :
-//   [{ id, name, items: [{ id, plugin, page, version, x, y, w, h, hidden }] }]
+//   [{ id, name, bg, items: [{ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh }] }]
 // x, y, w, h en pixels de la scène 1920×1080 ; l'ordre des items est l'ordre d'empilement (le dernier dessus).
+// fit : « Adapter le contenu » : la page est affichée à sa taille prévue (bw×bh) puis agrandie ou réduite pour
+// remplir le cadre, sans déformer (comme une source mise à l'échelle dans OBS).
+// bg : fond de l'aperçu dans l'éditeur seulement (jamais dans le stream) : { mode: none|obs|image, scene, opacity }.
+// L'image de fond est dans scenes-hark/<id>.jpg.
 
 const fs = require("fs");
 const path = require("path");
@@ -13,6 +17,7 @@ const WIDTH = 1920;
 const HEIGHT = 1080;
 const MAX_LAYOUTS = 20;
 const MAX_ITEMS = 30;
+const MAX_IMAGE = 2 * 1024 * 1024;
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const PAGE_RE = /^[\w./-]{1,200}(\?[\w=&.%-]{0,200})?$/;
 
@@ -47,6 +52,9 @@ function cleanItem(it, ids) {
     y: int(it.y, -h + 20, HEIGHT - 20, 0),
     w, h,
     hidden: !!it.hidden,
+    fit: !!it.fit,
+    bw: int(it.bw, 100, 3840, w),
+    bh: int(it.bh, 100, 2160, h),
   };
 }
 
@@ -59,7 +67,11 @@ function cleanLayout(l, taken) {
   taken.add(id);
   const ids = new Set();
   const items = (Array.isArray(l.items) ? l.items : []).map((it) => cleanItem(it, ids)).filter(Boolean).slice(0, MAX_ITEMS);
-  return { id, name, items };
+  const bg = l.bg && typeof l.bg === "object" ? l.bg : {};
+  return {
+    id, name, items,
+    bg: { mode: ["obs", "image"].includes(bg.mode) ? bg.mode : "none", scene: String(bg.scene || "").slice(0, 200), opacity: int(bg.opacity, 10, 100, 60) },
+  };
 }
 
 function cleanLayouts(list) {
@@ -92,10 +104,24 @@ function createHarkScenes({ dataDir, readJson, writeJson }) {
   function remove(id) {
     const all = list().filter((l) => l.id !== id);
     writeJson(file, all);
+    if (ID_RE.test(id)) fs.rmSync(imagePath(id), { force: true });
     return { layouts: all };
   }
 
-  return { list, get, save, remove, file };
+  // Image de fond de l'aperçu (JPEG, déjà réduite par l'éditeur) ; null l'efface.
+  const imageDir = path.join(dataDir, "scenes-hark");
+  const imagePath = (id) => path.join(imageDir, id + ".jpg");
+  const hasImage = (id) => ID_RE.test(id) && fs.existsSync(imagePath(id));
+  function setImage(id, buf) {
+    if (!get(id)) throw new Error("Mise en page introuvable");
+    if (!buf) return fs.rmSync(imagePath(id), { force: true });
+    if (buf.length > MAX_IMAGE) throw new Error("Image trop lourde (2 Mo au maximum).");
+    if (buf[0] !== 0xff || buf[1] !== 0xd8) throw new Error("Image JPEG attendue.");
+    fs.mkdirSync(imageDir, { recursive: true });
+    fs.writeFileSync(imagePath(id), buf);
+  }
+
+  return { list, get, save, remove, file, imagePath, hasImage, setImage };
 }
 
 module.exports = { createHarkScenes, cleanLayouts, WIDTH, HEIGHT, MAX_ITEMS };

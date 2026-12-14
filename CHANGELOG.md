@@ -1,5 +1,17 @@
 # Journal des versions
 
+## 0.7.2 — en préparation
+
+- **Scène Hark! : « Adapter le contenu à la taille du cadre »** (pour chaque overlay) : la page garde sa taille prévue
+  et elle est agrandie ou réduite pour remplir le cadre, sans être déformée, comme une source redimensionnée dans OBS.
+  Marche avec tous les outils.
+- **Scène Hark! : fond de l'aperçu** pour placer les overlays par rapport au reste de la scène : l'image de la scène
+  d'OBS choisie (reprise toutes les 3 secondes), ou une image du PC (gardée pour la mise en page, réduite à
+  1920×1080). Opacité réglable. Le fond n'apparaît que dans l'éditeur, jamais dans le stream.
+- **Éditeur de la scène Hark!** : leviers au lieu de cases à cocher ; options (aimant, aperçu, fond) au-dessus de
+  l'aperçu ; sans aimant par défaut, Ctrl pendant le geste pour aimanter (le choix du levier est retenu) ; cadres des
+  overlays réduits à leur bordure (plus d'étiquette ni de fond coloré, nom au survol).
+
 ## 0.7.1 — correctifs et bouton Redémarrer (14 décembre 2026)
 
 - **Scène Hark!** : l'aperçu de l'éditeur est muet (une alerte ou la musique ne jouait plus pendant qu'on place les
