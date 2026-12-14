@@ -403,13 +403,14 @@
   // --- Profils ------------------------------------------------------------------------------------
   let profiles = [];
   let obsInfo = { connected: false, scenes: [], current: null };
+  const LIVE = { online: "▶ Au début du live", offline: "⏹ À la fin du live" };
   // Profil qui correspond exactement aux infos de Twitch (pastille en surbrillance).
   const matches = (p) => !!base && p.title === base.title && (p.game?.id || null) === (base.game?.id || null)
     && same(p.tags, base.tags) && (!p.language || p.language === base.language) && same(p.labels.filter((l) => l !== "MatureGame"), base.labels.filter((l) => l !== "MatureGame"))
     && p.branded === base.branded;
   const fromEdit = (name, id, scene) => ({ id, name, title: edit.title.trim(), game: edit.game, tags: edit.tags, language: edit.language,
-    labels: edit.labels.filter((l) => l !== "MatureGame"), branded: edit.branded, scene: scene || "" });
-  const summary = (p) => [p.game ? p.game.name : "Sans catégorie", p.tags.length ? p.tags.length + " tag" + (p.tags.length > 1 ? "s" : "") : "", p.scene ? "🎬 " + p.scene : ""].filter(Boolean).join(" · ");
+    labels: edit.labels.filter((l) => l !== "MatureGame"), branded: edit.branded, scene: scene || "", live: "", quick: false });
+  const summary = (p) => [p.game ? p.game.name : "Sans catégorie", p.tags.length ? p.tags.length + " tag" + (p.tags.length > 1 ? "s" : "") : "", p.scene ? "🎬 " + p.scene : "", LIVE[p.live] || ""].filter(Boolean).join(" · ");
 
   function renderProfiles() {
     const box = $("profile-list");
@@ -426,6 +427,7 @@
       b.title = p.title + "\n" + summary(p) + "\n\nClic : envoyer ce profil sur Twitch";
       b.append(p.name);
       if (p.scene) { const s = document.createElement("small"); s.textContent = "🎬"; s.setAttribute("aria-label", "lié à la scène " + p.scene); b.append(s); }
+      if (p.live) { const s = document.createElement("small"); s.textContent = p.live === "online" ? "▶" : "⏹"; s.setAttribute("aria-label", LIVE[p.live].slice(2).toLowerCase()); b.append(s); }
       b.addEventListener("click", () => applyProfile(p));
       return b;
     }));
@@ -442,21 +444,36 @@
       const b = document.createElement("b"); b.textContent = p.name;
       const s = document.createElement("small"); s.className = "si-sub"; s.textContent = p.title + " — " + summary(p);
       info.append(b, s);
-      // Scène d'OBS liée : la liste d'OBS, plus la scène déjà choisie si OBS est fermé ou l'a renommée.
+      // Envoi automatique : au début ou à la fin du live, ou au passage sur une scène d'OBS (la liste d'OBS, plus la
+      // scène déjà choisie si OBS est fermé ou l'a renommée).
       const sel = document.createElement("select");
-      sel.setAttribute("aria-label", "Scène d'OBS qui applique le profil " + p.name);
+      sel.setAttribute("aria-label", "Envoi automatique du profil " + p.name);
       const names = [...new Set([...(obsInfo.scenes || []), ...(p.scene ? [p.scene] : [])])];
-      sel.append(new Option("Aucune scène", ""), ...names.map((n) => new Option("🎬 " + n + (obsInfo.connected && !obsInfo.scenes.includes(n) ? " (introuvable)" : ""), n)));
-      sel.value = p.scene;
-      sel.addEventListener("change", () => saveProfile({ ...p, scene: sel.value }, sel.value ? `« ${p.name} » s'appliquera en passant sur la scène « ${sel.value} ».` : `« ${p.name} » n'est plus lié à une scène.`));
+      sel.append(new Option("Pas d'envoi automatique", ""), new Option(LIVE.online, "live:online"), new Option(LIVE.offline, "live:offline"),
+        ...names.map((n) => new Option("🎬 " + n + (obsInfo.connected && !obsInfo.scenes.includes(n) ? " (introuvable)" : ""), "scene:" + n)));
+      sel.value = p.live ? "live:" + p.live : p.scene ? "scene:" + p.scene : "";
+      sel.addEventListener("change", () => {
+        const [kind, ...rest] = sel.value.split(":");
+        const v = rest.join(":");
+        const next = { ...p, scene: kind === "scene" ? v : "", live: kind === "live" ? v : "" };
+        saveProfile(next, kind === "scene" ? `« ${p.name} » s'appliquera en passant sur la scène « ${v} ».`
+          : kind === "live" ? `« ${p.name} » s'appliquera ${v === "online" ? "au début" : "à la fin"} du live.`
+            : `« ${p.name} » ne s'appliquera plus tout seul.`);
+      });
       const act = document.createElement("div");
       act.className = "si-row-actions";
       const btn = (label, title, fn, cls) => { const x = document.createElement("button"); x.type = "button"; x.className = "btn small" + (cls ? " " + cls : ""); x.textContent = label; x.title = title; x.addEventListener("click", fn); return x; };
+      const pin = btn("⚡", p.quick ? "Retirer des actions rapides de l'accueil" : "Ajouter aux actions rapides de l'accueil (un bouton qui envoie ce profil)",
+        () => saveProfile({ ...p, quick: !p.quick }, p.quick ? `« ${p.name} » retiré des actions rapides.` : `« ${p.name} » ajouté aux actions rapides de l'accueil.`),
+        p.quick ? "primary" : "");
+      pin.setAttribute("aria-pressed", String(!!p.quick));
+      pin.setAttribute("aria-label", (p.quick ? "Retirer des" : "Ajouter aux") + " actions rapides : " + p.name);
       act.append(
+        pin,
         btn("Charger", "Mettre ce profil dans le formulaire, sans l'envoyer", () => loadProfile(p)),
         btn("Remplacer", "Remplacer ce profil par le contenu du formulaire", () => {
           if (!edit.title.trim()) { setStatus("Le titre ne peut pas être vide.", "err"); return; }
-          saveProfile(fromEdit(p.name, p.id, p.scene), `Profil « ${p.name} » remplacé par le formulaire.`);
+          saveProfile({ ...fromEdit(p.name, p.id, p.scene), live: p.live, quick: p.quick }, `Profil « ${p.name} » remplacé par le formulaire.`);
         }),
         btn("Supprimer", "Supprimer ce profil", async () => {
           if (!confirm(`Supprimer le profil « ${p.name} » ?`)) return;
@@ -534,8 +551,9 @@
   Hark.on("profiles", (list) => { profiles = list || []; renderProfiles(); });
   Hark.on("profile-applied", (e) => {
     if (!e) return;
-    if (!e.ok) setStatus(`Scène « ${e.scene} » : le profil « ${e.name} » n'a pas pu être envoyé. ${e.error}`, "err");
-    else if (e.changed) setStatus(`🎬 Scène « ${e.scene} » : profil « ${e.name} » envoyé sur Twitch.`, "ok");
+    const where = e.when ? e.when[0].toUpperCase() + e.when.slice(1) : `Scène « ${e.scene} »`;
+    if (!e.ok) setStatus(`${where} : le profil « ${e.name} » n'a pas pu être envoyé. ${e.error}`, "err");
+    else if (e.changed) setStatus(`${e.when ? "" : "🎬 "}${where} : profil « ${e.name} » envoyé sur Twitch.`, "ok");
   });
 
   load().then(loadProfiles);

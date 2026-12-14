@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 0.7.3 — en préparation
+
+- **Scène Hark! : formats** 1920×1080, 2560×1440, 1280×720 et **vertical 1080×1920**, au choix pour chaque mise en
+  page (les overlays suivent ; « Ajouter à OBS » crée la source à la bonne taille).
+- **Scène Hark! : alignement et raccourcis** : boutons pour aligner un overlay sur les bords ou le centre, Ctrl+Z /
+  Ctrl+Y pour annuler / refaire, Ctrl+D pour dupliquer, Suppr pour retirer, Échap pour désélectionner.
+- **Infos de stream 1.2.0** : un profil peut partir tout seul **au début ou à la fin du live** (par exemple un titre
+  « hors live ») ; les profils épinglés (⚡, 6 au plus) ont leur bouton dans **Actions rapides** de l'accueil. Nouvelle
+  permission (début et fin du live) : l'outil demande ton accord une fois.
+- Plugins : `hark.home.actions` pour proposer des boutons dans « Actions rapides » (voir DOC-PLUGINS.md).
+
 ## 0.7.2 — scène Hark! : adapter le contenu et fond de l'aperçu (14 décembre 2026)
 
 - **Scène Hark! : « Adapter le contenu à la taille du cadre »** (pour chaque overlay) : la page garde sa taille prévue

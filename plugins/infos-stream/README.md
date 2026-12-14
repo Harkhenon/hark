@@ -25,6 +25,10 @@ renvoyer sur Twitch d'un coup : un profil « Minecraft », un « Discussion », 
   formulaire, **Supprimer** l'efface. 20 profils au plus.
 - **Scène d'OBS** : un profil lié à une scène est envoyé quand tu passes sur cette scène dans OBS (une scène ne sert qu'à
   un profil). Rien n'est envoyé au démarrage de Hark! ni quand OBS se connecte : seulement un vrai changement de scène.
+- **Début ou fin du live** : dans le même menu, un profil peut être envoyé automatiquement quand le live commence ou
+  quand il s'arrête (par exemple un titre « Hors ligne, à demain 20 h »). Un seul profil pour chacun ; les tests
+  d'événements de l'accueil ne l'envoient pas. Demande la permission de recevoir le début et la fin du live.
+- **⚡ Actions rapides** : un profil épinglé a son bouton dans « Actions rapides » de l'accueil (6 au plus).
   OBS doit être connecté à Hark! (accueil → Connexions → OBS) ; le pilotage d'OBS n'a pas besoin d'être autorisé.
 
 Les profils sont dans `profils.json`, dans le dossier de données du plugin (et donc dans les sauvegardes).

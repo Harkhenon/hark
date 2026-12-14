@@ -169,7 +169,9 @@ function cleanProfile(p) {
   const tags = [...new Set((Array.isArray(p.tags) ? p.tags : []).map((t) => String(t).trim()).filter((t) => TAG_RE.test(t)))].slice(0, 10);
   const language = LANG_RE.test(p.language || "") ? p.language : "";
   const labels = [...new Set((Array.isArray(p.labels) ? p.labels : []).map(String).filter((l) => /^[A-Za-z]{1,40}$/.test(l)))].sort();
-  return { id, name, title, game: g, tags, language, labels, branded: !!p.branded, scene: String(p.scene || "").slice(0, 200) };
+  // live : profil envoyé au début (online) ou à la fin (offline) du live ; exclusif avec la scène.
+  const live = ["online", "offline"].includes(p.live) ? p.live : "";
+  return { id, name, title, game: g, tags, language, labels, branded: !!p.branded, scene: live ? "" : String(p.scene || "").slice(0, 200), live, quick: !!p.quick };
 }
 const cleanProfiles = (list) => (Array.isArray(list) ? list.map(cleanProfile).filter(Boolean).slice(0, MAX_PROFILES) : []);
 // Profil → corps de applyInfo. known = identifiants des classifications telles que Twitch les donne
@@ -420,7 +422,20 @@ module.exports = {
     // --- Profils : jeux d'infos enregistrés, appliqués en un clic ou au passage sur une scène d'OBS -----------------
     const PROFILES = "profils.json";
     const readProfiles = () => cleanProfiles(hark.storage?.read(PROFILES, []));
-    const writeProfiles = (list) => { hark.storage.write(PROFILES, list); hark.broadcast("profiles", list); return list; };
+    const writeProfiles = (list) => { hark.storage.write(PROFILES, list); hark.broadcast("profiles", list); publishQuick(list); return list; };
+    // Profils épinglés (6 au plus) : un bouton chacun dans « Actions rapides » de l'accueil.
+    const MAX_QUICK = 6;
+    function publishQuick(list = readProfiles()) {
+      hark.home?.actions?.(list.filter((p) => p.quick).slice(0, MAX_QUICK)
+        .map((p) => ({ id: p.id, icon: "📝", label: p.name, title: `Envoyer le profil « ${p.name} » sur Twitch` })));
+    }
+    publishQuick();
+    hark.on("home:action", async (id) => {
+      const p = readProfiles().find((x) => x.id === id);
+      if (!p || !me()) return;
+      const r = await applyInfo(profileToInfo(p, await knownLabels()), ` (profil « ${p.name} », actions rapides)`);
+      hark.broadcast("profile-applied", { id: p.id, name: p.name, when: "actions rapides", ok: !r.status, changed: !!r.changed, error: r.status ? r.text : "" });
+    });
     let obsScene = null;
     let obsScenes = [];
 
@@ -444,6 +459,10 @@ module.exports = {
       const clash = list.find((x) => x.id !== p.id && x.name.toLowerCase() === p.name.toLowerCase());
       if (clash) return { status: 409, text: `Un profil s'appelle déjà « ${p.name} ».` };
       if (p.scene) for (const x of list) if (x.id !== p.id && x.scene === p.scene) x.scene = ""; // une scène = un profil
+      if (p.live) for (const x of list) if (x.id !== p.id && x.live === p.live) x.live = ""; // début / fin du live : un profil
+      if (p.quick && list.filter((x) => x.quick && x.id !== p.id).length >= MAX_QUICK) {
+        return { status: 400, text: `${MAX_QUICK} profils au plus dans les actions rapides : retires-en un d'abord.` };
+      }
       const i = list.findIndex((x) => x.id === p.id);
       if (i < 0 && list.length >= MAX_PROFILES) return { status: 400, text: MAX_PROFILES + " profils au maximum." };
       if (i < 0) list.push(p); else list[i] = p;
@@ -473,6 +492,17 @@ module.exports = {
       hark.broadcast("profile-applied", { id: p.id, name: p.name, scene, ok: !r.status, changed: !!r.changed, error: r.status ? r.text : "" });
     });
     Promise.resolve().then(() => hark.obs.status()).then((st) => { if (obsScene === null) obsScene = st.scene || null; }).catch(() => {});
+
+    // Début ou fin du live : le profil choisi pour ce moment part sur Twitch (par exemple un titre « hors live »).
+    for (const [event, live, label] of [["twitch:stream.online", "online", "début du live"], ["twitch:stream.offline", "offline", "fin du live"]]) {
+      hark.on(event, async (e) => {
+        if (e && e._test) return; // « Tester » de l'accueil : ne change pas la vraie chaîne
+        const p = readProfiles().find((x) => x.live === live);
+        if (!p || !me()) return;
+        const r = await applyInfo(profileToInfo(p, await knownLabels()), ` (${label})`);
+        hark.broadcast("profile-applied", { id: p.id, name: p.name, when: label, ok: !r.status, changed: !!r.changed, error: r.status ? r.text : "" });
+      });
+    }
 
     // Changement fait ailleurs (Twitch, OBS, autre outil) : toutes les pages ouvertes se mettent à jour.
     hark.on("twitch:channel.update", async (e) => {

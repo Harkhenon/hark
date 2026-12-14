@@ -264,6 +264,6 @@
   refresh().catch(() => {});
   // Une version publiée pendant que Hark! tourne : le serveur la trouve (toutes les heures, ou quand l'accueil revient
   // au premier plan) et l'annonce en direct, sans recharger ni redémarrer.
-  try { new EventSource("/api/events").addEventListener("update", (e) => { try { renderUpdate(JSON.parse(e.data)); } catch {} }); } catch {}
+  try { (window.HarkShell ? HarkShell.events() : new EventSource("/api/events")).addEventListener("update", (e) => { try { renderUpdate(JSON.parse(e.data)); } catch {} }); } catch {}
   document.addEventListener("visibilitychange", () => { if (!document.hidden && !restarting) refresh().catch(() => {}); });
 })();

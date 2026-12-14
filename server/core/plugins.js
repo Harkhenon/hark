@@ -410,6 +410,14 @@ function createPluginManager(deps) {
 
   // Scène d'OBS changée : les plugins qui suivent la scène préviennent leurs pages.
   let lastScene = null;
+  // Clic sur un bouton « Actions rapides » d'un plugin (accueil).
+  function quickAction(id, actionId) {
+    const p = plugins.get(String(id));
+    if (!p || !p.child || p.status !== "active") throw new Error("Outil inactif.");
+    if (!(p.quick || []).some((a) => a.id === actionId)) throw new Error("Action inconnue.");
+    p.child.send({ type: "home-action", id: actionId });
+  }
+
   function sceneChanged(scene) {
     if (scene === lastScene) return;
     lastScene = scene;
@@ -705,6 +713,14 @@ function createPluginManager(deps) {
           icon: t(c && c.icon, 8), label: t(c && c.label, 40), value: t(c && c.value, 60),
           sub: t(c && c.sub, 80), tag: t(c && c.tag, 20), highlight: !!(c && c.highlight),
         }));
+        break;
+      }
+      case "home-actions": {
+        const t = (v, n) => (v == null ? "" : String(v).replace(/\s+/g, " ").trim().slice(0, n));
+        p.quick = (Array.isArray(msg.actions) ? msg.actions : []).slice(0, 6)
+          .map((a) => ({ id: t(a && a.id, 40), icon: t(a && a.icon, 8), label: t(a && a.label, 40), title: t(a && a.title, 120) }))
+          .filter((a) => /^[\w.-]{1,40}$/.test(a.id) && a.label);
+        deps.onQuickChanged?.();
         break;
       }
       case "broadcast":
@@ -1105,6 +1121,7 @@ function createPluginManager(deps) {
       memory: p.rss || 0,
       hasCode: !!m.main,
       home: p.status === "active" ? p.home || [] : [],
+      quick: p.status === "active" ? p.quick || [] : [],
       homePanel: p.status === "active" && m.homePanel ? { ...m.homePanel, url: `${originOf(m.id)}/plugins/${m.id}/${m.homePanel.page}` } : null,
       permissions: describePermissions(m),
       origin: originOf(m.id),
@@ -1146,6 +1163,7 @@ function createPluginManager(deps) {
     list,
     catalog,
     sceneChanged,
+    quickAction,
     setVersionScenes,
     enable,
     disable,

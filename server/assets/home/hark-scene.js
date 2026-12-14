@@ -8,8 +8,9 @@
   const $ = (id) => document.getElementById(id);
   const pane = document.querySelector('[data-pane="scene"]');
   if (!pane) return;
-  const W = 1920;
-  const H = 1080;
+  // Taille de la mise en page ouverte (format : 1920×1080 par défaut, 1440p, 720p ou vertical).
+  let W = 1920;
+  let H = 1080;
   const GRID = 20;
   const el = (tag, attrs = {}, children = []) => {
     const e = document.createElement(tag);
@@ -26,6 +27,12 @@
   let cur = null; // mise en page en cours (copie modifiable)
   let selected = null; // id de l'overlay choisi
   let saveTimer = 0;
+  // Annuler / refaire (Ctrl+Z, Ctrl+Y) : états successifs de la mise en page ouverte (format et overlays).
+  let undoStack = [];
+  let redoStack = [];
+  let lastState = "";
+  let lastPush = 0;
+  const snapshot = () => (cur ? JSON.stringify({ format: cur.format, width: cur.width, height: cur.height, items: cur.items }) : "");
   let saving = Promise.resolve();
 
   async function api(path, body) {
@@ -56,6 +63,12 @@
         : "Aucune mise en page. Active d'abord un outil qui s'affiche dans OBS (Mes outils), puis crée une mise en page.";
       return;
     }
+    W = cur.width || 1920;
+    H = cur.height || 1080;
+    undoStack = []; redoStack = []; lastState = snapshot();
+    const fsel = $("hs-format");
+    fsel.replaceChildren(...Object.entries(data.formats || {}).map(([id, f]) => el("option", { value: id, text: f.label })));
+    fsel.value = cur.format || "1080p";
     const src = `/scene/${encodeURIComponent(cur.id)}?edit=1`;
     if ($("hs-preview").dataset.src !== src) { $("hs-preview").dataset.src = src; $("hs-preview").src = src; }
     $("hs-name").value = cur.name;
@@ -81,8 +94,8 @@
     if (o.current) sel.value = o.current;
     sel.disabled = $("hs-obs-add").disabled = !o.connected || !o.scenes.length;
     $("hs-obs-help").textContent = o.connected
-      ? "Crée une source navigateur 1920×1080 avec cette adresse dans la scène d'OBS choisie (une seule par scène)."
-      : "OBS n'est pas connecté : copie l'adresse dans une source navigateur de 1920×1080, ou connecte OBS (Connexions).";
+      ? `Crée une source navigateur ${W}×${H} avec cette adresse dans la scène d'OBS choisie (une seule par scène).`
+      : `OBS n'est pas connecté : copie l'adresse dans une source navigateur de ${W}×${H}, ou connecte OBS (Connexions).`;
   }
 
   function renderAddList() {
@@ -104,10 +117,17 @@
     return `${s.icon || p.icon || ""} ${p.sources.length > 1 ? p.name + " · " + s.label : p.name}${v ? " · " + v.name : ""}`.trim();
   };
 
+  // Taille de l'aperçu : toute la largeur, sans dépasser 70 % de la hauteur de la fenêtre (format vertical).
+  function sizeStage() {
+    const avail = $("hs-stage").parentElement.clientWidth || 600;
+    const k = Math.min(avail / W, (innerHeight * 0.7) / H);
+    Object.assign($("hs-stage").style, { width: Math.round(W * k) + "px", height: Math.round(H * k) + "px" });
+    Object.assign($("hs-preview").style, { width: W + "px", height: H + "px" });
+  }
   function render() {
+    sizeStage();
     const k = scale();
     $("hs-preview").style.transform = `scale(${k})`;
-    $("hs-stage").style.height = Math.round(H * k) + "px";
     $("hs-preview").style.visibility = $("hs-live").checked ? "" : "hidden";
     const boxes = $("hs-boxes");
     boxes.replaceChildren(...cur.items.map((it, z) => {
@@ -169,7 +189,19 @@
         });
         const base = it.fit ? el("div", { class: "hs-nums" }, [el("span", { class: "sub", text: "Taille prévue de la page" }),
           num("bw", "Largeur", 100, 3840), num("bh", "Hauteur", 100, 2160)]) : null;
+        // Alignement sur les bords et le centre de la scène.
+        const align = (text, title, fn) => btn(text, title, () => { fn(); changed(); });
+        const aligns = el("div", { class: "hs-align", role: "group", "aria-label": "Aligner dans la scène" }, [
+          align("⇤", "Aligner à gauche", () => { it.x = 0; }),
+          align("↔", "Centrer horizontalement", () => { it.x = Math.round((W - it.w) / 2); }),
+          align("⇥", "Aligner à droite", () => { it.x = W - it.w; }),
+          align("⤒", "Aligner en haut", () => { it.y = 0; }),
+          align("↕", "Centrer verticalement", () => { it.y = Math.round((H - it.h) / 2); }),
+          align("⤓", "Aligner en bas", () => { it.y = H - it.h; }),
+          btn("⧉", "Dupliquer (Ctrl+D)", () => duplicate(it)),
+        ]);
         li.append(el("div", { class: "hs-item-body" }, [
+          aligns,
           el("label", { class: "hs-field" }, [el("span", { text: "Version" }), vsel]),
           el("div", { class: "hs-nums" }, [num("x", "X", -W, W), num("y", "Y", -H, H), num("w", "Largeur", 20, W * 2), num("h", "Hauteur", 20, H * 2), fit]),
           el("label", { class: "hs-check", title: "Agrandit ou réduit tout le contenu de l'overlay pour remplir le cadre, sans le déformer (comme une source redimensionnée dans OBS)." },
@@ -268,6 +300,14 @@
     frame.postMessage({ type: "hark:scene-preview", scene: { ...cur, items } }, location.origin);
   }
   function changed(full = true, light = false) {
+    const now = snapshot();
+    if (now !== lastState) {
+      // Les petits pas aux flèches qui se suivent ne font qu'un seul retour en arrière.
+      if (!(light && Date.now() - lastPush < 800)) { undoStack.push(lastState); if (undoStack.length > 100) undoStack.shift(); }
+      lastPush = Date.now();
+      redoStack = [];
+      lastState = now;
+    }
     preview();
     if (full && !light) render();
     clearTimeout(saveTimer);
@@ -277,7 +317,7 @@
   function save() {
     clearTimeout(saveTimer);
     saveTimer = 0;
-    const layout = { id: cur.id, name: cur.name, bg: cur.bg,
+    const layout = { id: cur.id, name: cur.name, format: cur.format, bg: cur.bg,
       items: cur.items.map(({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh }) => ({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh })) };
     saving = saving.then(async () => {
       try {
@@ -405,7 +445,7 @@
   $("hs-bg-op").addEventListener("input", () => { cur.bg.opacity = Number($("hs-bg-op").value); $("hs-bg").style.opacity = cur.bg.opacity / 100; });
   $("hs-bg-op").addEventListener("change", () => changed(false));
   $("hs-bg-pick").addEventListener("click", () => $("hs-bg-file").click());
-  // Image du PC : réduite à 1920×1080 au plus (JPEG), puis envoyée à Hark! (gardée pour cette mise en page).
+  // Image du PC : réduite à la taille du format au plus (JPEG), puis envoyée à Hark! (gardée pour cette mise en page).
   $("hs-bg-file").addEventListener("change", async () => {
     const file = $("hs-bg-file").files[0];
     $("hs-bg-file").value = "";
@@ -439,7 +479,63 @@
   $("hs-live").addEventListener("change", () => { $("hs-preview").style.visibility = $("hs-live").checked ? "" : "hidden"; });
   // L'aperçu (page de la scène) est prêt : il reçoit la mise en page en cours, même pas encore enregistrée.
   $("hs-preview").addEventListener("load", () => { if (cur) preview(); });
-  new ResizeObserver(() => { if (cur && !pane.hidden) render(); }).observe($("hs-stage"));
+  new ResizeObserver(() => { if (cur && !pane.hidden) render(); }).observe($("hs-stage").parentElement);
+  addEventListener("resize", () => { if (cur && !pane.hidden) render(); });
+
+  function restore(state) {
+    const s = JSON.parse(state);
+    Object.assign(cur, { format: s.format, width: s.width, height: s.height, items: s.items });
+    W = cur.width || 1920; H = cur.height || 1080;
+    $("hs-format").value = cur.format || "1080p";
+    if (!cur.items.some((it) => it.id === selected)) selected = null;
+    lastState = state;
+    renderObs();
+    preview();
+    render();
+    clearTimeout(saveTimer);
+    status("…");
+    saveTimer = setTimeout(save, 300);
+  }
+  function undo() { if (!undoStack.length) return status("Rien à annuler"); redoStack.push(lastState); restore(undoStack.pop()); }
+  function redo() { if (!redoStack.length) return status("Rien à refaire"); undoStack.push(lastState); restore(redoStack.pop()); }
+  function duplicate(it) {
+    if (cur.items.length >= 30) return toast("⚠️", "Scène Hark!", "30 overlays au maximum par mise en page.");
+    const copy = { ...it, id: "i" + Math.random().toString(36).slice(2, 8), x: Math.min(W - 40, it.x + 40), y: Math.min(H - 40, it.y + 40) };
+    cur.items.splice(cur.items.indexOf(it) + 1, 0, copy);
+    selected = copy.id;
+    changed();
+  }
+  // Raccourcis de l'onglet (hors champs de saisie) : Ctrl+Z / Ctrl+Y (ou Ctrl+Maj+Z), Ctrl+D, Suppr, Échap.
+  document.addEventListener("keydown", (e) => {
+    if (pane.hidden || !cur || e.altKey) return;
+    if (e.target.closest && e.target.closest("input, select, textarea, [contenteditable]")) return;
+    const k = e.key.toLowerCase();
+    const it = cur.items.find((x) => x.id === selected);
+    if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
+    if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); return redo(); }
+    if ((e.ctrlKey || e.metaKey) && k === "d" && it) { e.preventDefault(); return duplicate(it); }
+    if ((e.key === "Delete" || e.key === "Backspace") && it && !e.target.closest(".hs-box")) {
+      e.preventDefault(); cur.items = cur.items.filter((x) => x !== it); selected = null; return changed();
+    }
+    if (e.key === "Escape" && it) { selected = null; markSelected(); renderList(); }
+  });
+
+  // Format de la mise en page : les overlays suivent (positions à la même proportion, tailles mises à l'échelle).
+  $("hs-format").addEventListener("change", () => {
+    const f = data.formats[$("hs-format").value];
+    if (!f || !cur) return;
+    const kx = f.width / W, ky = f.height / H, k = Math.min(kx, ky);
+    for (const it of cur.items) {
+      it.w = Math.max(20, Math.round(it.w * k)); it.h = Math.max(20, Math.round(it.h * k));
+      it.x = Math.round(it.x * kx); it.y = Math.round(it.y * ky);
+      it.x = Math.min(f.width - 40, Math.max(40 - it.w, it.x)); it.y = Math.min(f.height - 40, Math.max(40 - it.h, it.y));
+    }
+    cur.format = $("hs-format").value;
+    cur.width = W = f.width; cur.height = H = f.height;
+    renderObs();
+    changed();
+    toast("📐", "Scène Hark!", `Format ${f.label}. Pense à donner cette taille à la source navigateur dans OBS (« Ajouter à OBS » la règle pour une nouvelle source).`);
+  });
 
   // Ouvert à l'onglet ; les outils activés / désactivés relisent la liste.
   window.addEventListener("hark-tab", () => { if (!pane.hidden) load(); });

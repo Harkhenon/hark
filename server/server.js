@@ -28,7 +28,7 @@ const { createBackup, restoreBackup, checkBackup } = require("./core/backup");
 const { createUpdateChecker } = require("./core/updates");
 const { createUpdater } = require("./core/updater");
 const { createCrashGuard } = require("./core/crash");
-const { createHarkScenes, WIDTH: SCENE_W, HEIGHT: SCENE_H } = require("./core/hark-scenes");
+const { createHarkScenes, FORMATS: SCENE_FORMATS, formatOf } = require("./core/hark-scenes");
 const { buildReport } = require("./core/report");
 
 const DIR = __dirname; // fichiers de l'application (pages, scripts)
@@ -859,7 +859,7 @@ ${themeManager.slot("home.before-tabs", {}, "")}
 </section>
 
 <section class="home-pane" data-pane="scene" hidden>
-<p class="pane-help">Plusieurs overlays de tes outils dans <b>une seule source</b> d'OBS, en plein écran (1920×1080). Place-les à la souris ; chaque mise en page a sa propre adresse.</p>
+<p class="pane-help">Plusieurs overlays de tes outils dans <b>une seule source</b> d'OBS, en plein écran (1920×1080, 1440p, 720p ou vertical). Place-les à la souris ; chaque mise en page a sa propre adresse.</p>
 <div class="hs-bar"><div class="hs-layouts" id="hs-layouts" role="tablist" aria-label="Mises en page"></div>
   <button type="button" class="btn small" id="hs-new">＋ Nouvelle mise en page</button></div>
 <div class="empty" id="hs-empty" hidden></div>
@@ -884,11 +884,12 @@ ${themeManager.slot("home.before-tabs", {}, "")}
       <iframe id="hs-preview" title="Aperçu de la scène Hark!" tabindex="-1"></iframe>
       <div class="hs-boxes" id="hs-boxes"></div>
     </div>
-    <p class="sub hs-help">Glisse pour déplacer, coin en bas à droite pour redimensionner (Maj : garder les proportions). Flèches : 1 px, Maj+flèches : 10 px. Ctrl pendant le geste : aimanter (ou l'inverse si l'aimant est mis). Le fond ne sert qu'à placer les overlays : il n'apparaît jamais dans le stream.</p>
+    <p class="sub hs-help">Glisse pour déplacer, coin en bas à droite pour redimensionner (Maj : garder les proportions). Flèches : 1 px, Maj+flèches : 10 px. Ctrl pendant le geste : aimanter (ou l'inverse si l'aimant est mis). Ctrl+Z / Ctrl+Y : annuler / refaire, Ctrl+D : dupliquer, Suppr : retirer, Échap : désélectionner. Le fond ne sert qu'à placer les overlays : il n'apparaît jamais dans le stream.</p>
   </div>
   <aside class="hs-side">
     <div class="panel-card hs-card">
       <label class="hs-field"><span>Nom</span><input type="text" id="hs-name" maxlength="40" autocomplete="off"></label>
+      <label class="hs-field"><span>Format</span><select id="hs-format"></select></label>
       <div class="hs-row"><input type="text" id="hs-url" readonly aria-label="Adresse de la scène"><button type="button" class="btn small" id="hs-copy">Copier</button></div>
       <div class="hs-row"><select id="hs-obs-scene" aria-label="Scène d'OBS"></select><button type="button" class="btn small primary" id="hs-obs-add">Ajouter à OBS</button></div>
       <small class="sub" id="hs-obs-help"></small>
@@ -1889,6 +1890,7 @@ const pluginManager = createPluginManager({
   helix,
   sendChat,
   obs,
+  onQuickChanged: () => broadcast("quick", null),
   onPluginsChanged: () => {
     clearTimeout(pluginsChangedTimer);
     pluginsChangedTimer = setTimeout(() => {
@@ -1918,7 +1920,8 @@ function resolveScene(layout, catalog = pluginManager.catalog()) {
     const label = `${s.icon || p.icon || ""} ${p.sources.length > 1 ? p.name + " · " + s.label : p.name}${v ? " · " + v.name : ""}`.trim();
     items.push({ ...it, version: v ? v.id : null, url, label, missing: false });
   }
-  return { id: layout.id, name: layout.name, width: SCENE_W, height: SCENE_H, url: sceneUrl(layout.id), items, bg: { ...layout.bg, image: harkScenes.hasImage(layout.id) } };
+  const f = formatOf(layout);
+  return { id: layout.id, name: layout.name, format: layout.format, width: f.width, height: f.height, url: sceneUrl(layout.id), items, bg: { ...layout.bg, image: harkScenes.hasImage(layout.id) } };
 }
 
 // GET /api/hark-scenes : mises en page et overlays possibles (accueil). GET /api/hark-scenes/<id> : une mise en page
@@ -1931,7 +1934,7 @@ async function harkSceneAction(req, res, rest) {
       const st = obs.status();
       let scenes = [];
       if (st.connected) try { scenes = (await obs.control("scene", "list")).scenes || []; } catch {}
-      return sendJson(res, { layouts: harkScenes.list().map((l) => resolveScene(l, catalog)), catalog, obs: { connected: !!st.connected, scenes, current: st.scene || null } });
+      return sendJson(res, { layouts: harkScenes.list().map((l) => resolveScene(l, catalog)), formats: SCENE_FORMATS, catalog, obs: { connected: !!st.connected, scenes, current: st.scene || null } });
     }
     // Image de fond de l'aperçu : /api/hark-scenes/<id>/fond
     const m = /^(.+)\/fond$/.exec(rest);
@@ -1976,7 +1979,7 @@ async function harkSceneAction(req, res, rest) {
       const l = harkScenes.get(String(body.id || ""));
       if (!l) throw new Error("Mise en page introuvable");
       const url = sceneUrl(l.id);
-      const r = await obs.addBrowserSource({ scene: body.scene, name: "Hark! · Scène " + l.name, url, width: SCENE_W, height: SCENE_H, sameAs: (u) => u === url });
+      const r = await obs.addBrowserSource({ scene: body.scene, name: "Hark! · Scène " + l.name, url, width: formatOf(l).width, height: formatOf(l).height, sameAs: (u) => u === url });
       log(`OBS : scène Hark! « ${l.name} » ${r.already ? "déjà dans" : r.created ? "créée dans" : "ajoutée à"} la scène « ${r.scene} ».`);
       return sendJson(res, { ...r, url });
     }
@@ -2144,6 +2147,7 @@ async function pluginAction(req, res, action) {
     if (action === "bundled") return sendJson(res, pluginManager.prepareBundled(body.id));
     switch (action) {
       case "scan": pluginManager.scan(); break;
+      case "quick": pluginManager.quickAction(body.plugin, String(body.action || "")); break;
       case "confirm": pluginManager.confirmInstall(body.token); break;
       case "cancel": pluginManager.cancelInstall(body.token); break;
       case "enable": pluginManager.enable(body.id); break;
