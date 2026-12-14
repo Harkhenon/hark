@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.7.4 — en préparation
+
+- Développement : **test de l'interface dans un vrai navigateur** (`tools/test-ui.js`, Chrome ou Edge sans fenêtre,
+  sans dépendance) : l'accueil et ses onglets, le panel, chaque page des outils et l'éditeur de la scène Hark! ; il
+  échoue sur toute erreur JavaScript. Lancé par la CI sur Linux.
+
 ## 0.7.3 — formats de scène, raccourcis et profils automatiques (14 décembre 2026)
 
 - **Scène Hark! : formats** 1920×1080, 2560×1440, 1280×720 et **vertical 1080×1920**, au choix pour chaque mise en

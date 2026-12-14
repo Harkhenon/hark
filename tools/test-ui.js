@@ -1,0 +1,205 @@
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Test de l'interface dans un vrai navigateur (Chrome ou Edge sans fenêtre, piloté par le protocole DevTools, sans
+// dépendance) : l'accueil et chacun de ses onglets, le panel, les pages des outils, l'éditeur de la scène Hark! et la
+// page de la scène. Échoue sur toute erreur JavaScript, et vérifie quelques gestes (cartes qui se replient, ajout d'un
+// overlay, alignement, annuler).
+//   node tools/test-ui.js [http://localhost:3000]
+// Hark! doit déjà tourner à cette adresse (données de test : la mise en page créée est supprimée à la fin).
+// CHROME=<chemin> pour choisir le navigateur.
+
+const { spawn } = require("child_process");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+
+const BASE = (process.argv[2] || "http://localhost:3000").replace(/\/$/, "");
+const PORT = new URL(BASE).port || "80";
+let passed = 0;
+let failed = 0;
+function check(name, ok, detail = "") {
+  if (ok) passed++;
+  else failed++;
+  console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? " — " + detail : ""}`);
+}
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function findBrowser() {
+  const list = [
+    process.env.CHROME,
+    "C:/Program Files/Google/Chrome/Application/chrome.exe",
+    "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe",
+    "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",
+    "C:/Program Files/Microsoft/Edge/Application/msedge.exe",
+    "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser",
+  ].filter(Boolean);
+  return list.find((p) => fs.existsSync(p));
+}
+
+// --- Client DevTools minimal ---------------------------------------------------------------------
+class Cdp {
+  constructor(ws) {
+    this.ws = ws;
+    this.id = 0;
+    this.pending = new Map();
+    this.handlers = [];
+    ws.onmessage = (m) => {
+      const msg = JSON.parse(m.data);
+      if (msg.id && this.pending.has(msg.id)) {
+        const { resolve, reject } = this.pending.get(msg.id);
+        this.pending.delete(msg.id);
+        msg.error ? reject(new Error(msg.error.message)) : resolve(msg.result);
+      } else if (msg.method) for (const h of this.handlers) h(msg);
+    };
+  }
+  send(method, params = {}, sessionId) {
+    const id = ++this.id;
+    this.ws.send(JSON.stringify({ id, method, params, ...(sessionId ? { sessionId } : {}) }));
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      setTimeout(() => { if (this.pending.delete(id)) reject(new Error("DevTools ne répond pas : " + method)); }, 20000);
+    });
+  }
+}
+
+(async () => {
+  const exe = findBrowser();
+  if (!exe) { console.log("Navigateur introuvable (Chrome ou Edge) : indique-le avec CHROME=<chemin>."); process.exit(1); }
+  try { await fetch(BASE + "/api/status"); } catch { console.log(`Hark! ne répond pas sur ${BASE}.`); process.exit(1); }
+
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), "hark-ui-"));
+  const debugPort = 9300 + Math.floor(Math.random() * 500);
+  const browser = spawn(exe, ["--headless=new", `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, "--no-first-run",
+    "--no-default-browser-check", "--disable-gpu", "--no-sandbox", "--window-size=1400,1000", "--autoplay-policy=no-user-gesture-required", "about:blank"],
+  { stdio: "ignore" });
+  const quit = () => { try { browser.kill(); } catch {} };
+  process.on("exit", () => { quit(); try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} });
+
+  let info = null;
+  for (let i = 0; i < 40 && !info; i++) {
+    try { info = await (await fetch(`http://127.0.0.1:${debugPort}/json/version`)).json(); } catch { await wait(250); }
+  }
+  if (!info) { console.log("Le navigateur n'a pas démarré."); process.exit(1); }
+  const ws = new WebSocket(info.webSocketDebuggerUrl);
+  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+  const cdp = new Cdp(ws);
+  const { targetId } = await cdp.send("Target.createTarget", { url: "about:blank" });
+  const { sessionId } = await cdp.send("Target.attachToTarget", { targetId, flatten: true });
+  const S = (m, p) => cdp.send(m, p, sessionId);
+
+  // Erreurs de la page : exceptions non rattrapées et console.error (hors ressources réseau absentes).
+  let errors = [];
+  let loaded = null;
+  cdp.handlers.push((msg) => {
+    if (msg.sessionId !== sessionId) return;
+    if (msg.method === "Runtime.exceptionThrown") {
+      const d = msg.params.exceptionDetails;
+      errors.push((d.exception && d.exception.description || d.text || "").split("\n")[0] + (d.url ? ` (${d.url}:${d.lineNumber + 1})` : ""));
+    }
+    if (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "error") {
+      errors.push("console.error : " + msg.params.args.map((a) => a.value ?? a.description ?? "").join(" ").slice(0, 200));
+    }
+    if (msg.method === "Page.loadEventFired" && loaded) loaded();
+  });
+  await S("Page.enable");
+  await S("Runtime.enable");
+
+  const evaluate = async (expr) => {
+    const r = await S("Runtime.evaluate", { expression: `(async () => { ${expr} })()`, awaitPromise: true, returnByValue: true });
+    if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description || r.exceptionDetails.text);
+    return r.result.value;
+  };
+  async function open(url, settle = 1500) {
+    errors = [];
+    const done = new Promise((r) => { loaded = r; });
+    await S("Page.navigate", { url });
+    await Promise.race([done, wait(15000)]);
+    loaded = null;
+    await wait(settle);
+  }
+  const noErrors = (name) => check(name + " : aucune erreur JavaScript", errors.length === 0, errors.slice(0, 3).join(" | "));
+  const coreFetch = (p, body) => fetch(BASE + p, body === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json", Origin: BASE }, body: JSON.stringify(body),
+  });
+
+  // --- Accueil et ses onglets ------------------------------------------------------------------
+  await open(BASE + "/");
+  noErrors("accueil");
+  const tabs = await evaluate(`return [...document.querySelectorAll(".home-pane[data-pane]")].map((p) => p.dataset.pane);`);
+  check("accueil : onglets trouvés", tabs.length >= 6, JSON.stringify(tabs));
+  for (const t of tabs) {
+    errors = [];
+    const shown = await evaluate(`location.hash = "#${t}"; await new Promise((r) => setTimeout(r, 500));
+      const p = document.querySelector('.home-pane[data-pane="${t}"]'); return !!p && !p.hidden && p.getBoundingClientRect().height > 0;`);
+    check(`accueil, onglet « ${t} » : affiché sans erreur`, shown && errors.length === 0, shown ? errors.slice(0, 2).join(" | ") : "onglet caché");
+  }
+
+  // Cartes qui se replient : la hauteur passe par une valeur intermédiaire (animation), puis l'état est gardé.
+  const fold = await evaluate(`location.hash = "#dashboard"; await new Promise((r) => setTimeout(r, 400));
+    const d = [...document.querySelectorAll("details.home-box")].find((x) => x.open && x.offsetParent);
+    if (!d) return null;
+    const s = d.querySelector(":scope > summary"), h0 = d.getBoundingClientRect().height;
+    s.click(); await new Promise((r) => setTimeout(r, 90)); const mid = d.getBoundingClientRect().height;
+    await new Promise((r) => setTimeout(r, 400)); const end = d.getBoundingClientRect().height, closed = !d.open;
+    s.click(); await new Promise((r) => setTimeout(r, 400));
+    return { h0, mid, end, closed, back: d.open };`);
+  check("accueil : une carte se replie en douceur puis se rouvre", fold && fold.closed && fold.back && fold.mid < fold.h0 && fold.mid > fold.end, JSON.stringify(fold));
+
+  // --- Panel -----------------------------------------------------------------------------------
+  await open(BASE + "/panel", 2500);
+  noErrors("panel");
+  const frame = await evaluate(`return document.querySelector("main iframe")?.src || "";`);
+  check("panel : page d'un outil affichée", /\.localhost:\d+\/plugins\//.test(frame), frame);
+
+  // --- Pages des outils (onglets du panel et sources OBS), chacune dans sa propre origine -----------
+  const plugins = await (await coreFetch("/api/plugins")).json();
+  const pages = [];
+  for (const p of plugins.filter((x) => x.status === "active" && x.id !== "malveillant")) {
+    for (const t of p.panel) pages.push([`${p.name} · ${t.label}`, t.url]);
+    for (const s of p.sources) pages.push([`${p.name} · ${s.label} (OBS)`, s.url]);
+  }
+  check("pages des outils trouvées", pages.length >= 5, String(pages.length));
+  for (const [name, url] of pages) {
+    await open(url, 1200);
+    noErrors(name);
+  }
+
+  // --- Scène Hark! : éditeur et page de la scène ------------------------------------------------
+  await open(BASE + "/#scene", 2000);
+  noErrors("éditeur de la scène Hark!");
+  const before = (await (await coreFetch("/api/hark-scenes")).json()).layouts.map((l) => l.id);
+  const edit = await evaluate(`const $ = (id) => document.getElementById(id), w = (ms) => new Promise((r) => setTimeout(r, ms));
+    $("hs-new").click(); await w(800);
+    if ($("hs-add").disabled) return { skipped: true };
+    $("hs-add").click(); await w(500);
+    const li = () => document.querySelector("#hs-items li.on");
+    const x = () => +[...li().querySelectorAll(".hs-num input")].find((n) => n.getAttribute("aria-label") === "X").value;
+    const x0 = x();
+    li().querySelector('[title="Aligner à gauche"]').click(); await w(300);
+    const x1 = x();
+    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true })); await w(300);
+    const x2 = x();
+    await w(800);
+    const frame = $("hs-preview").contentDocument;
+    return { x0, x1, x2, boxes: document.querySelectorAll(".hs-box").length, frames: frame.querySelectorAll("#stage iframe").length, url: $("hs-url").value };`);
+  if (edit && edit.skipped) check("éditeur : aucun outil à placer (rien à vérifier)", true);
+  else {
+    check("éditeur : nouvelle mise en page, overlay ajouté et affiché dans l'aperçu", edit.boxes === 1 && edit.frames === 1, JSON.stringify(edit));
+    check("éditeur : aligner à gauche puis Ctrl+Z", edit.x1 === 0 && edit.x2 === edit.x0 && edit.x0 !== 0, JSON.stringify(edit));
+    noErrors("éditeur, gestes");
+    await open(edit.url.replace(/^https?:\/\/[^/]+/, BASE), 1500);
+    noErrors("page de la scène");
+    const stage = await evaluate(`return document.querySelectorAll("#stage iframe").length;`);
+    check("page de la scène : l'overlay est là", stage === 1, String(stage));
+  }
+  // Ménage : la mise en page d'essai.
+  const after = (await (await coreFetch("/api/hark-scenes")).json()).layouts.map((l) => l.id);
+  for (const id of after.filter((x) => !before.includes(x))) await coreFetch("/api/hark-scenes/delete", { id });
+
+  ws.close();
+  quit();
+  console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
+  process.exit(failed ? 1 : 0);
+})().catch((err) => { console.error(err); process.exit(1); });
