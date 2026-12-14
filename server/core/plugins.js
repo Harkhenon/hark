@@ -740,6 +740,16 @@ function createPluginManager(deps) {
         if (!perms.helix.includes(route)) throw new Error("Route non autorisée pour ce plugin : " + route);
         return deps.helix(method, endpoint, args.body);
       }
+      // Essai de la relance automatique (tools/test-plugins/plantage-hark) : fait planter le cœur de Hark!. Fermé
+      // par défaut : il faut créer à la main un fichier « autoriser-test-plantage » dans le dossier de données.
+      case "test.crash": {
+        if (!fs.existsSync(path.join(dataDir, "autoriser-test-plantage"))) {
+          throw new Error("Essai refusé : crée un fichier vide « autoriser-test-plantage » dans le dossier de données de Hark!.");
+        }
+        log(`Plugin ${p.manifest.name} : plantage d'essai de Hark! demandé.`);
+        setTimeout(() => { throw new Error("Plantage d'essai demandé par le plugin " + p.manifest.id); }, 300);
+        return { ok: true };
+      }
       case "chat.send":
         if (!perms.chat.includes("send")) throw new Error("Ce plugin n'a pas le droit d'écrire dans le chat");
         return deps.sendChat(String(args.message || "").slice(0, 500), args.replyTo ? String(args.replyTo) : null);

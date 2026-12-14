@@ -172,11 +172,11 @@ function cleanProfile(p) {
   return { id, name, title, game: g, tags, language, labels, branded: !!p.branded, scene: String(p.scene || "").slice(0, 200) };
 }
 const cleanProfiles = (list) => (Array.isArray(list) ? list.map(cleanProfile).filter(Boolean).slice(0, MAX_PROFILES) : []);
-// Profil → corps de applyInfo. Les classifications absentes du profil sont décochées (sauf celle de Twitch, MatureGame).
-const profileToInfo = (p) => ({
+// Profil → corps de applyInfo. known = identifiants des classifications telles que Twitch les donne
+// (GET /content_classification_labels) : celles absentes du profil sont décochées (sauf MatureGame, réglée par Twitch).
+const profileToInfo = (p, known) => ({
   title: p.title, gameId: p.game ? p.game.id : null, tags: p.tags, ...(p.language ? { language: p.language } : {}), branded: p.branded,
-  labels: Object.fromEntries(["DebatedSocialIssuesAndPolitics", "DrugsIntoxication", "Gambling", "ProfanityVulgarity", "SexualThemes", "ViolentGraphic"]
-    .map((id) => [id, p.labels.includes(id)])),
+  labels: Object.fromEntries([...new Set([...known, ...p.labels])].map((id) => [id, p.labels.includes(id)])),
 });
 
 module.exports = {
@@ -413,6 +413,7 @@ module.exports = {
       return { changed: true, ...s };
     }
     const reply = (r) => (r.status ? r : { json: r });
+    const knownLabels = async () => (await loadLabels().catch(() => [])).map((l) => l.id);
 
     hark.http.post("/save", async ({ json }) => reply(await applyInfo(json)));
 
@@ -457,7 +458,7 @@ module.exports = {
     hark.http.post("/profiles/apply", async ({ json }) => {
       const p = readProfiles().find((x) => x.id === String(json?.id || ""));
       if (!p) return { status: 404, text: "Profil introuvable." };
-      return reply(await applyInfo(profileToInfo(p), ` (profil « ${p.name} »)`));
+      return reply(await applyInfo(profileToInfo(p, await knownLabels()), ` (profil « ${p.name} »)`));
     });
 
     // Passage sur une scène d'OBS liée à un profil : ses infos partent sur Twitch. La première scène connue (démarrage
@@ -468,7 +469,7 @@ module.exports = {
       if (!scene || prev === null || prev === scene) return;
       const p = readProfiles().find((x) => x.scene === scene);
       if (!p || !me()) return;
-      const r = await applyInfo(profileToInfo(p), ` (scène « ${scene} »)`);
+      const r = await applyInfo(profileToInfo(p, await knownLabels()), ` (scène « ${scene} »)`);
       hark.broadcast("profile-applied", { id: p.id, name: p.name, scene, ok: !r.status, changed: !!r.changed, error: r.status ? r.text : "" });
     });
     Promise.resolve().then(() => hark.obs.status()).then((st) => { if (obsScene === null) obsScene = st.scene || null; }).catch(() => {});

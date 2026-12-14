@@ -308,7 +308,7 @@ function createUpdater({ rootDir, checker, keys, log, onChange = () => {}, befor
     return state();
   }
 
-  return { state, install, revert, start, dismissNotice };
+  return { state, install, revert, start, dismissNotice, isBusy: () => busy };
 }
 
 module.exports = { createUpdater };

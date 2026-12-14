@@ -819,6 +819,7 @@ function homePage(nonce) {
   </div>
   <div class="topbar-right">
     ${topActions}
+    ${restartButton()}
     <span class="refresh" id="refresh" title="Prochain relevé"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="8" pathLength="100"/><circle class="fg" cx="10" cy="10" r="8" pathLength="100"/></svg>5 s</span>
     ${tipeeeButton}
     <span class="clock" id="clock"></span>
@@ -1451,6 +1452,7 @@ setInterval(async () => {
   try { plugins = await fetch("/api/plugins", { cache: "no-store" }).then((r) => r.json()); render(); renderCards(); } catch {}
 }, 10000);
 </script>
+<script src="/core/details.js"></script>
 <script src="/assets/shell/shell.js"></script>
 <script src="/assets/shell/sources.js"></script>
 <script src="/assets/shell/test.js"></script>
@@ -1511,6 +1513,12 @@ const ICONS = Object.fromEntries(Object.entries({
 // Connexion à OBS (obs-websocket) : lecture, et pilotage par les plugins si le streamer l'autorise. Voir core/obs.js.
 // Tipeurs (« À propos ») : liste publique de Tipeee relue au lancement, dernière liste connue sinon.
 const supporters = createSupporters({ file: path.join(DATA_DIR, "supporters.json"), log });
+
+// Bouton « Redémarrer » de la barre du haut (accueil et panel) : seulement quand un lanceur (script OBS,
+// Lancer Hark.bat, lancer-hark.sh) relance Hark! ; sans lanceur, Hark! resterait arrêté. Voir /api/restart.
+const restartButton = () => (process.env.HARK_LAUNCHER
+  ? `<button type="button" class="btn small icon" id="hark-restart" title="Redémarrer Hark! (les overlays se coupent quelques secondes)" aria-label="Redémarrer Hark!">↻</button>`
+  : "");
 
 // Bouton discret de la barre du haut (accueil et panel).
 const tipeeeButton = `<a class="tipeee-btn" href="${TIPEEE_PAGE}" target="_blank" rel="noopener" title="Soutenir Harkhenon sur Tipeee">`
@@ -1818,7 +1826,7 @@ const PLUGIN_HOST_RE = new RegExp(`^([a-z0-9][a-z0-9-]{1,39})\\.localhost:${PORT
 const HARK_ORIGIN_RE = new RegExp(`^http://([a-z0-9][a-z0-9-]{1,39}\\.)?localhost:${PORT}$`);
 const pluginIdOfPath = (p) => (/^\/plugins\/([a-z0-9][a-z0-9-]{1,39})(\/|$)/.exec(p) || [])[1] || null;
 // Outils communs du cœur pour les pages des plugins : /core/client.js (et son relais /core/events-worker.js), /core/forms.js, /core/forms.css, /core/appearance.js.
-const CORE_ASSETS = { "client.js": "application/javascript", "events-worker.js": "application/javascript", "forms.js": "application/javascript", "forms.css": "text/css", "appearance.js": "application/javascript" };
+const CORE_ASSETS = { "client.js": "application/javascript", "events-worker.js": "application/javascript", "forms.js": "application/javascript", "forms.css": "text/css", "appearance.js": "application/javascript", "details.js": "application/javascript" };
 const MAX_PLUGIN_ZIP = 100 * 1024 * 1024;
 
 // Anciennes adresses (sources OBS déjà configurées) -> pages et API des plugins officiels.
@@ -1895,7 +1903,9 @@ function resolveScene(layout, catalog = pluginManager.catalog()) {
     const v = it.version && p.versions.find((x) => x.id === it.version);
     // hark-scene=1 : la page suit la scène d'OBS comme une source seule (versions « selon la scène »), même dans un cadre.
     const url = s.url + (s.url.includes("?") ? "&" : "?") + (v ? "v=" + v.id : "hark-scene=1");
-    items.push({ ...it, version: v ? v.id : null, url, label: `${p.icon || ""} ${p.sources.length > 1 ? s.label : p.name}`.trim(), missing: false });
+    // Même nom que dans l'éditeur (assets/home/hark-scene.js, labelOf) : icône, outil · overlay, version.
+    const label = `${s.icon || p.icon || ""} ${p.sources.length > 1 ? p.name + " · " + s.label : p.name}${v ? " · " + v.name : ""}`.trim();
+    items.push({ ...it, version: v ? v.id : null, url, label, missing: false });
   }
   return { id: layout.id, name: layout.name, width: SCENE_W, height: SCENE_H, url: sceneUrl(layout.id), items };
 }
@@ -1942,6 +1952,19 @@ async function harkSceneAction(req, res, rest) {
   } catch (err) {
     return send(res, 400, "text/plain", err.message);
   }
+}
+
+// POST /api/restart : redémarrage demandé depuis la barre du haut (accueil, panel). Même chemin que la relance
+// après une mise à jour : fichier « redemarrer », puis arrêt ; le lanceur relance Hark!.
+async function restartAction(req, res) {
+  if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
+  if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
+  if (!LAUNCHER) return send(res, 409, "text/plain", "Hark! a été lancé sans lanceur : il ne pourrait pas redémarrer tout seul. Ferme-le puis relance-le.");
+  if (updater.isBusy()) return send(res, 409, "text/plain", "Une mise à jour est en cours : attends qu'elle se termine.");
+  fs.writeFileSync(path.join(DIR, "redemarrer"), "");
+  log("Redémarrage demandé depuis l'accueil.");
+  sendJson(res, { ok: true });
+  setTimeout(() => process.exit(0), 600);
 }
 
 // Page plein écran d'une mise en page (source navigateur d'OBS, 1920×1080, fond transparent).
@@ -2070,8 +2093,9 @@ function panelPage() {
     "nav:pilotage": pilotageNav(false),
     "nav:reglages": reglagesNav(false),
     tipeee: tipeeeButton,
+    restart: restartButton(),
   };
-  return fs.readFileSync(PANEL_FILE, "utf8").replace(/\{\{(appearance|stamp|version|port|tipeee|nav:pilotage|nav:reglages|icon:\w+|slot:[\w.-]+)\}\}/g, (m, key) => fills[key] ?? "");
+  return fs.readFileSync(PANEL_FILE, "utf8").replace(/\{\{(appearance|stamp|version|port|tipeee|restart|nav:pilotage|nav:reglages|icon:\w+|slot:[\w.-]+)\}\}/g, (m, key) => fills[key] ?? "");
 }
 
 // Actions sur les plugins depuis l'accueil (POST JSON, page du cœur uniquement).
@@ -2192,8 +2216,9 @@ const handler = async (req, res) => {
       if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) return send(res, 404, "text/plain", "Introuvable");
       return sendPage(res, scenePage(id));
     }
-    if (url.pathname === "/api/update") return sendJson(res, updateState());
+    if (url.pathname === "/api/update") { updates.refreshIfStale(); return sendJson(res, updateState()); }
     if (url.pathname.startsWith("/api/update/")) return await updateAction(req, res, url.pathname.slice(12));
+    if (url.pathname === "/api/restart") return await restartAction(req, res);
     if (url.pathname === "/api/crash/dismiss" || url.pathname === "/api/report") return await reportAction(req, res, url.pathname);
     if (url.pathname === "/api/test/event") return await testEvent(req, res);
 

@@ -1,0 +1,9 @@
+{
+  "id": "plantage-hark",
+  "name": "Plantage de Hark! (essai)",
+  "version": "1.0.0",
+  "icon": "💥",
+  "description": "Essai de la relance automatique : fait planter Hark! d'un clic. Seulement si un fichier « autoriser-test-plantage » existe dans le dossier de données.",
+  "main": "main.js",
+  "panel": [{ "id": "essai", "label": "Plantage", "page": "essai.html" }]
+}

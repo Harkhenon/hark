@@ -14,6 +14,18 @@
 //   Hark.api("chemin", data?)  -> appelle hark.http.get / hark.http.post du plugin
 //   Hark.media.list(), Hark.media.upload(fichier)   (plugins avec l'autorisation « media »)
 (() => {
+  // Cartes qui se replient en douceur (voir /core/details.js), comme sur l'accueil et le panel.
+  if (!window.__harkDetails && document.head) {
+    const sc = document.createElement("script");
+    sc.src = "/core/details.js";
+    document.head.append(sc);
+  }
+  // Page muette (?muet=1, aperçu de l'éditeur de la scène Hark!) : aucun son ni vidéo sonore, quel que soit l'outil.
+  if (new URLSearchParams(location.search).get("muet") === "1" && typeof HTMLMediaElement === "function") {
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { this.muted = true; return play.apply(this, arguments); };
+  }
+
   // Pages de réglages (celles qui chargent /core/forms.css) : mode clair / sombre et thème de Hark!.
   // Les overlays affichés dans OBS n'en chargent jamais.
   if (document.querySelector('link[href*="/core/forms.css"]') && !document.querySelector('script[src*="/core/appearance.js"]')) {

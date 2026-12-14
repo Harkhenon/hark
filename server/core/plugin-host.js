@@ -68,6 +68,9 @@ function makeApi() {
       get: () => ctx.settings,
       set: (partial) => rpc("settings.set", { partial }).then((s) => (ctx.settings = s)),
     }),
+    // Essai de la relance automatique seulement (tools/test-plugins/plantage-hark) ; refusé sans le fichier
+    // « autoriser-test-plantage » dans le dossier de données.
+    _testCrashHark: () => rpc("test.crash", {}),
     twitch: Object.freeze({
       get broadcaster() { return ctx.broadcaster; },
       helix: (method, endpoint, body) => rpc("helix", { method, endpoint, body }),

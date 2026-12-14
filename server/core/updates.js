@@ -1,14 +1,16 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Avis de mise à jour : au démarrage puis toutes les 12 heures, Hark! demande la dernière version publiée
+// Avis de mise à jour : au démarrage, toutes les heures, et à l'ouverture de l'accueil si la dernière vérification a
+// plus de 15 minutes (une version publiée pendant que Hark! tourne s'annonce sans le redémarrer), Hark! demande la dernière version publiée
 // (adresse « harkUpdateUrl » de package.json, au format de l'API des Releases de GitHub). Rien n'est installé ici :
 // l'accueil propose ensuite le bouton « Mettre à jour » (core/updater.js) ou le téléchargement manuel.
 // Requête anonyme : aucun identifiant, aucune donnée de l'utilisateur. Désactivable depuis l'accueil.
 
 const fs = require("fs");
 
-const EVERY = 12 * 60 * 60 * 1000;
+const EVERY = 60 * 60 * 1000;
+const STALE = 15 * 60 * 1000;
 
 // "v1.2.3" -> [1, 2, 3] ; comparaison numérique (les suffixes « -beta » comptent comme plus anciens).
 function parse(v) {
@@ -57,6 +59,15 @@ function createUpdateChecker({ file, url, current, log, onChange = () => {} }) {
     return state();
   }
 
+  // Vérification si la dernière date de plus de 15 min (sans attendre la réponse) : l'accueil ouvert la déclenche,
+  // et reçoit le résultat par l'événement « update ».
+  let running = null;
+  function refreshIfStale() {
+    if (!url || !settings.enabled || running) return;
+    if (checkedAt && Date.now() - Date.parse(checkedAt) < STALE) return;
+    running = check().finally(() => { running = null; });
+  }
+
   function state() {
     return {
       configured: !!url, enabled: settings.enabled, current, latest, checkedAt, error,
@@ -79,7 +90,7 @@ function createUpdateChecker({ file, url, current, log, onChange = () => {} }) {
     timer.unref?.();
   }
 
-  return { check, state, setEnabled, start };
+  return { check, state, setEnabled, start, refreshIfStale };
 }
 
 module.exports = { createUpdateChecker, newer };

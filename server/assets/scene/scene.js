@@ -24,13 +24,15 @@
     scene.items.forEach((it, z) => {
       seen.add(it.id);
       let el = frames.get(it.id);
-      const kind = it.url ? "iframe" : "div";
-      if (el && (el.tagName.toLowerCase() !== kind || (it.url && el.dataset.src !== it.url))) { el.remove(); el = null; }
+      // Dans l'éditeur, les overlays sont muets (une alerte ou la musique ne doit pas jouer pendant qu'on les place).
+      const url = it.url && EDIT ? it.url + (it.url.includes("?") ? "&" : "?") + "muet=1" : it.url;
+      const kind = url ? "iframe" : "div";
+      if (el && (el.tagName.toLowerCase() !== kind || (url && el.dataset.src !== url))) { el.remove(); el = null; }
       if (!el) {
         el = document.createElement(kind);
-        if (it.url) {
-          el.dataset.src = it.url;
-          el.src = it.url;
+        if (url) {
+          el.dataset.src = url;
+          el.src = url;
           el.setAttribute("allow", "autoplay");
           el.setAttribute("scrolling", "no");
           el.title = it.label;

@@ -1,5 +1,21 @@
 # Journal des versions
 
+## 0.7.1 — en préparation
+
+- **Scène Hark!** : l'aperçu de l'éditeur est muet (une alerte ou la musique ne jouait plus pendant qu'on place les
+  overlays) ; les overlays portent le même nom dans l'éditeur et dans la page de la scène.
+- **Mises à jour** : une version publiée pendant que Hark! tourne s'annonce sans le redémarrer (vérification toutes les
+  heures, et à l'ouverture de l'accueil si la dernière a plus de 15 minutes ; l'accueil ouvert est prévenu en direct).
+- **Bouton « Redémarrer »** (↻) dans la barre du haut de l'accueil et du panel : Hark! s'arrête puis son lanceur le
+  relance (script OBS, `Lancer Hark.bat`, `lancer-hark.sh`), et la page se recharge toute seule. Absent si Hark! a été
+  lancé sans lanceur (il ne pourrait pas repartir seul) ; refusé pendant une mise à jour.
+- Les cartes qui se replient s'ouvrent et se ferment en douceur, sur l'accueil, le panel et les pages des outils, y
+  compris dans le dock d'OBS (pas avec « réduire les animations »).
+- **Profils d'Infos de stream** : la liste des classifications du contenu vient de Twitch (une nouvelle classification
+  ajoutée par Twitch est bien décochée par un profil qui ne la contient pas).
+- Développement : plugin d'essai `tools/test-plugins/plantage-hark` pour essayer la relance automatique (refusé tant
+  qu'un fichier `autoriser-test-plantage` n'existe pas dans le dossier de données).
+
 ## 0.7.0 — profils d'Infos de stream et scène Hark! (13 décembre 2026)
 
 - **Profils d'Infos de stream** : enregistre tes infos (titre, catégorie, tags, langue, classification, contenu

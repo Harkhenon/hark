@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head><meta charset="UTF-8"><title>Plantage de Hark!</title><link rel="stylesheet" href="/core/forms.css"></head>
+<body style="padding:16px 18px">
+<h2>💥 Faire planter Hark!</h2>
+<p>Pour essayer la relance automatique : Hark! doit s'arrêter avec une « Erreur fatale », puis redémarrer tout seul
+en quelques secondes (script OBS, <code>Lancer Hark.bat</code> ou <code>lancer-hark.sh</code>). Au 3<sup>e</sup>
+plantage en 5 minutes, il reste arrêté.</p>
+<p>Il faut d'abord créer un fichier vide <b>autoriser-test-plantage</b> (sans extension) dans le dossier de données
+de Hark! (<code>%APPDATA%\Hark</code>, ou <code>server</code> en mode portable). Supprime-le après l'essai.</p>
+<p><button class="btn primary" id="go" type="button">Faire planter Hark! maintenant</button></p>
+<p class="hark-status" id="status" role="status"></p>
+<script src="/core/client.js"></script>
+<script src="essai.js"></script>
+</body>
+</html>
