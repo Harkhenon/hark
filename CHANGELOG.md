@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.4 — en préparation
+## 0.7.4 — test de l'interface dans la CI (14 décembre 2026)
 
 - Développement : **test de l'interface dans un vrai navigateur** (`tools/test-ui.js`, Chrome ou Edge sans fenêtre,
   sans dépendance) : l'accueil et ses onglets, le panel, chaque page des outils et l'éditeur de la scène Hark! ; il
