@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.1 — en préparation
+## 0.7.1 — correctifs et bouton Redémarrer (14 décembre 2026)
 
 - **Scène Hark!** : l'aperçu de l'éditeur est muet (une alerte ou la musique ne jouait plus pendant qu'on place les
   overlays) ; les overlays portent le même nom dans l'éditeur et dans la page de la scène.
