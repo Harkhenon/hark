@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.2 — en préparation
+## 0.7.2 — scène Hark! : adapter le contenu et fond de l'aperçu (14 décembre 2026)
 
 - **Scène Hark! : « Adapter le contenu à la taille du cadre »** (pour chaque overlay) : la page garde sa taille prévue
   et elle est agrandie ou réduite pour remplir le cadre, sans être déformée, comme une source redimensionnée dans OBS.
