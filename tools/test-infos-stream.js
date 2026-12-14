@@ -191,8 +191,8 @@ const hark = {
     tags: ["ok", "pas bien", "ok", "x".repeat(30)], language: "zz-zzz", labels: ["Gambling", "<b>"], scene: "Jeu" });
   check("profil : nettoyé (espaces, tags invalides et doublons, jaquette non https, langue inconnue)", cp && cp.name === "Mon jeu"
     && JSON.stringify(cp.tags) === '["ok"]' && cp.game.boxArt === "" && cp.language === "" && JSON.stringify(cp.labels) === '["Gambling"]', JSON.stringify(cp));
-  const pi = profileToInfo(cp);
-  check("profil → infos : classifications absentes décochées, langue vide non envoyée", pi.labels.Gambling === true && pi.labels.ProfanityVulgarity === false
+  const pi = profileToInfo(cp, ["ProfanityVulgarity", "NouvelleDeTwitch"]);
+  check("profil → infos : classifications de Twitch absentes du profil décochées, langue vide non envoyée", pi.labels.Gambling === true && pi.labels.ProfanityVulgarity === false && pi.labels.NouvelleDeTwitch === false
     && !("language" in pi) && pi.gameId === "27471", JSON.stringify(pi));
 
   r = await get("/profiles");

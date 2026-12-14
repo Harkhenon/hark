@@ -29,6 +29,13 @@ const dir = path.join(rootDir, "plugins", "essai");
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, "plugin.json"), JSON.stringify({ id: "essai", name: "Essai", main: "main.js" }));
 fs.writeFileSync(path.join(dir, "main.js"), "exports.start = () => {};\n");
+// Plugin qui demande un plantage d'essai du cœur (tools/test-plugins/plantage-hark), sur commande.
+const crashDir = path.join(rootDir, "plugins", "crash");
+fs.mkdirSync(crashDir, { recursive: true });
+fs.writeFileSync(path.join(crashDir, "plugin.json"), JSON.stringify({ id: "crash", name: "Crash", main: "main.js" }));
+fs.writeFileSync(path.join(crashDir, "main.js"), `exports.start = async (hark) => {
+  await hark._testCrashHark().then(() => hark.log("essai : accepté"), (e) => hark.log("essai : refusé : " + e.message));
+};\n`);
 // Plugin qui suit la scène d'OBS (permission « watch ») : note les scènes reçues et ce qu'il a le droit de faire.
 const sceneDir = path.join(rootDir, "plugins", "scene");
 fs.mkdirSync(sceneDir, { recursive: true });
@@ -87,7 +94,22 @@ process.on("uncaughtException", (err) => { uncaught = err; });
   check("désinstallation d'un plugin qui tourne : Hark! continue", !threw && !uncaught, (threw || uncaught)?.message);
   check("plugin retiré", !pm.get("essai") && !fs.existsSync(dir));
 
-  fs.rmSync(tmp, { recursive: true, force: true });
+  // Plantage d'essai du cœur : refusé sans le fichier « autoriser-test-plantage », accepté avec.
+  uncaught = null;
+  if (!pm.get("crash").child) pm.enable("crash");
+  await wait(1500);
+  const said = () => logs.filter((l) => l.includes("essai :")).join(" | ");
+  check("plantage d'essai : refusé sans le fichier d'autorisation", /refusé.*autoriser-test-plantage/.test(said()) && !uncaught, said());
+  pm.disable("crash");
+  fs.writeFileSync(path.join(dataDir, "autoriser-test-plantage"), "");
+  await wait(300);
+  pm.enable("crash");
+  await wait(1800);
+  check("plantage d'essai : accepté avec le fichier, erreur fatale levée", said().includes("accepté") && !!uncaught && /Plantage d'essai/.test(uncaught.message), said() + " / " + uncaught?.message);
+  pm.disable("crash");
+
+  await wait(500);
+  try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} // Windows : dossier parfois encore ouvert
   console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
   process.exit(failed ? 1 : 0);
 })();

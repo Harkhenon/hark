@@ -121,5 +121,35 @@
   // Choix fait dans un autre onglet (accueil ↔ panel) : menu à jour ici aussi.
   window.addEventListener("storage", (e) => { if (e.key === PIN_KEY) window.dispatchEvent(new Event("hark-pins")); });
 
+  // --- Bouton « Redémarrer » de la barre du haut (présent seulement si un lanceur relance Hark!) ---
+  // Hark! s'arrête puis le lanceur le relance : on attend qu'il réponde de nouveau, puis on recharge la page.
+  const restartBtn = document.getElementById("hark-restart");
+  if (restartBtn) restartBtn.addEventListener("click", async () => {
+    if (!confirm("Redémarrer Hark! ?\n\nLes overlays et les outils se coupent quelques secondes (pendant un live aussi), puis reprennent tout seuls.")) return;
+    restartBtn.disabled = true;
+    try {
+      const r = await fetch("/api/restart", { method: "POST" });
+      if (!r.ok) throw new Error(await r.text());
+    } catch (err) {
+      restartBtn.disabled = false;
+      return toast("⚠️", "Redémarrage impossible", err.message);
+    }
+    toast("↻", "Redémarrage de Hark!", "La page se recharge dès que Hark! répond de nouveau.");
+    const started = Date.now();
+    let down = false;
+    const tick = async () => {
+      try {
+        const r = await fetch("/api/update", { cache: "no-store" });
+        if (r.ok && down) return location.reload();
+      } catch { down = true; }
+      if (Date.now() - started > 60000) {
+        restartBtn.disabled = false;
+        return toast("⚠️", "Hark! ne répond pas", "Si rien ne bouge, relance-le à la main (ou redémarre OBS).");
+      }
+      setTimeout(tick, 700);
+    };
+    setTimeout(tick, 700);
+  });
+
   window.HarkShell = Object.freeze({ toast, pins });
 })();

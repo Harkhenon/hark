@@ -62,6 +62,7 @@ const APP_FILES = [
   "server/assets/core/forms.js",
   "server/assets/core/forms.css",
   "server/assets/core/appearance.js",
+  "server/assets/core/details.js",
   "server/assets/shell/shell.css",
   "server/assets/shell/shell.js",
   "server/assets/shell/sources.js",
