@@ -128,6 +128,11 @@ jobs:
           if echo "$report" | grep -q "RÉUSSI"; then echo "Une attaque a réussi !"; exit 1; fi
           echo "Plugin malveillant : tout est bloqué"
           ls "$HARK_DATA"
+      # Interface dans un vrai navigateur (Chrome sans fenêtre, déjà installé sur les machines Linux de GitHub) :
+      # accueil, onglets, panel, pages des outils, éditeur de la scène Hark! ; échoue sur toute erreur JavaScript.
+      - name: Test de l'interface (Chrome)
+        if: matrix.os == 'ubuntu-latest'
+        run: node src/tools/test-ui.js http://localhost:3000
       - name: Mise à jour en un clic de bout en bout (vrai lanceur, redémarrage, retour arrière)
         run: node src/tools/test-update-e2e.js "$(ls Hark-*-${{ matrix.target }}.${{ matrix.ext }})"
 
