@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.3 — en préparation
+## 0.7.3 — formats de scène, raccourcis et profils automatiques (14 décembre 2026)
 
 - **Scène Hark! : formats** 1920×1080, 2560×1440, 1280×720 et **vertical 1080×1920**, au choix pour chaque mise en
   page (les overlays suivent ; « Ajouter à OBS » crée la source à la bonne taille).
