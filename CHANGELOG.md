@@ -5,6 +5,8 @@
 - Développement : la page d'accueil sort de `server.js` (`assets/home/home.html`, `assets/home/home.js`), assemblée
   avec le panel par `core/pages.js`. Rien ne change à l'écran. La fabrication refuse maintenant tout fichier de
   `server/assets` oublié dans sa liste.
+- Développement : la connexion Twitch et les événements en temps réel sont dans `core/twitch.js`, les messages du chat
+  dans `core/chat.js`. Nouveau test `tools/test-twitch.js` (faux Twitch, rien ne sort de l'ordinateur), dans la CI.
 
 ## 0.7.4 — test de l'interface dans la CI (14 décembre 2026)
 

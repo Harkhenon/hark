@@ -21,8 +21,8 @@ const { createPluginManager, RENAMED_PLUGINS, EVENT_TYPES } = require("./core/pl
 const { createThemeManager } = require("./core/themes");
 const { migrate } = require("./core/migrate");
 const { createObsClient } = require("./core/obs");
-const { createChatBot } = require("./core/chat-bot");
-const { createIrcSender } = require("./core/chat-irc");
+const { createTwitch } = require("./core/twitch");
+const { createChat } = require("./core/chat");
 const { TEST_TYPES, makeTestEvent } = require("./core/test-events");
 const { createBackup, restoreBackup, checkBackup } = require("./core/backup");
 const { createUpdateChecker } = require("./core/updates");
@@ -58,41 +58,15 @@ const ASSETS_DIR = path.join(DIR, "assets"); // pages : un dossier par page (htm
 
 const config = readJson(CONFIG_FILE, {}); // facultatif : port, et clientId/clientSecret pour une application Twitch personnelle
 const PORT = Number(process.env.PORT) || config.port || 3000;
-const REDIRECT_URI = `http://localhost:${PORT}/callback`;
 
 // Application Twitch « Hark! » (type Public) : son identifiant peut être publié, il n'y a pas de clé secrète.
 // Un config.json avec clientId + clientSecret (application personnelle) reste prioritaire.
 const PUBLIC_CLIENT_ID = "yamilzvol0dkmev929xjogm27nxg1t"; // application Twitch « Hark » (type Public)
 const CLIENT_ID = config.clientId || process.env.HARK_CLIENT_ID || PUBLIC_CLIENT_ID;
 const CLIENT_SECRET = config.clientSecret || "";
-// Avec une clé secrète : connexion classique (redirection vers /callback).
-// Sans : connexion par code à saisir sur twitch.tv/activate (« Device Code Flow »).
-const USE_DEVICE_FLOW = !CLIENT_SECRET;
 // Dossiers dont les fichiers CSS et JS sont servis en /assets/<page>/<fichier>.
 const ASSET_PAGES = new Set(["shell", "panel", "home", "theme", "scene"]);
 const ASSET_TYPES = { ".css": "text/css", ".js": "application/javascript", ".svg": "image/svg+xml" };
-// Autorisations demandées à Twitch. En ajouter une impose de reconnecter le compte (lien sur l'accueil).
-const SCOPES = [
-  "moderator:read:followers",   // follows
-  "channel:read:subscriptions", // subs, resubs, subs offerts
-  "bits:read",                  // cheers (bits)
-  "channel:read:redemptions",   // points de chaîne
-  "user:read:chat",             // commandes : lecture du chat
-  "user:write:chat",            // commandes : réponses dans le chat
-];
-// Demandées à la connexion, mais jamais signalées comme manquantes : seules des options s'en servent.
-const OPTIONAL_SCOPES = [
-  "chat:edit",                  // messages « /me » (chat IRC), option du bot du chat
-  "moderator:manage:shoutouts", // shoutout officiel de Twitch (plugin Raids)
-  "channel:manage:broadcast",   // titre, catégorie, tags… de la chaîne (plugin Infos de stream)
-];
-const ALL_SCOPES = [...SCOPES, ...OPTIONAL_SCOPES];
-const hasScope = (scope) => !!(tokens && Array.isArray(tokens.scope) && tokens.scope.includes(scope));
-
-let tokens = readJson(TOKENS_FILE, null);
-let broadcaster = null; // { id, login }
-let eventSubStatus = "déconnecté";
-
 // ---------------------------------------------------------------------------
 // Utilitaires
 // ---------------------------------------------------------------------------
@@ -165,13 +139,6 @@ function broadcast(event, value) {
   for (const client of eventClients) client.write(payload);
 }
 
-// Autorisations qui manquent au token actuel (compte connecté avant l'ajout d'une fonctionnalité).
-function missingScopes() {
-  if (!tokens) return SCOPES;
-  const granted = Array.isArray(tokens.scope) ? tokens.scope : [];
-  return SCOPES.filter((s) => !granted.includes(s));
-}
-
 function readBody(req, limit = 200000) {
   return new Promise((resolve, reject) => {
     let body = "";
@@ -187,119 +154,21 @@ function readBody(req, limit = 200000) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// OAuth Twitch
-// ---------------------------------------------------------------------------
-
-async function exchangeCode(code) {
-  const res = await fetch("https://id.twitch.tv/oauth2/token", {
-    method: "POST",
-    body: new URLSearchParams({
-      client_id: CLIENT_ID,
-      client_secret: CLIENT_SECRET,
-      code,
-      grant_type: "authorization_code",
-      redirect_uri: REDIRECT_URI,
-    }),
-  });
-  if (!res.ok) throw new Error(`Échange du code refusé (${res.status}) : ${await res.text()}`);
-  tokens = await res.json();
-  writeJson(TOKENS_FILE, tokens);
-}
-
-let refreshing = null;
-function refreshTokens() {
-  if (!refreshing) refreshing = doRefreshTokens().finally(() => { refreshing = null; });
-  return refreshing;
-}
-async function doRefreshTokens() {
-  if (!tokens?.refresh_token) throw new Error("Non connecté à Twitch");
-  const res = await fetch("https://id.twitch.tv/oauth2/token", {
-    method: "POST",
-    body: new URLSearchParams({
-      client_id: CLIENT_ID,
-      // Application publique (connexion par code) : pas de clé secrète au rafraîchissement.
-      ...(CLIENT_SECRET ? { client_secret: CLIENT_SECRET } : {}),
-      refresh_token: tokens.refresh_token,
-      grant_type: "refresh_token",
-    }),
-  });
-  if (!res.ok) {
-    if (res.status !== 400 && res.status !== 401) throw new Error(`Twitch ne répond pas au rafraîchissement du token (${res.status}), nouvel essai plus tard.`);
-    tokens = null;
-    fs.rmSync(TOKENS_FILE, { force: true });
-    throw new Error("Rafraîchissement du token impossible, reconnecte-toi sur http://localhost:" + PORT);
-  }
-  tokens = await res.json();
-  writeJson(TOKENS_FILE, tokens);
-  log("Token rafraîchi.");
-}
-
-// Connexion par code (Device Code Flow) : le serveur demande un code à Twitch, l'utilisateur
-// le valide sur twitch.tv/activate, et le serveur interroge Twitch jusqu'à recevoir le token.
-let deviceAuth = null; // { userCode, verificationUri, expiresAt, status: "pending" | "done" | "error", error }
-const oauthStates = new Map(); // connexion classique : valeur « state » -> expiration
-
-async function startDeviceAuth() {
-  if (deviceAuth?.status === "pending" && Date.now() < deviceAuth.expiresAt - 30000) return deviceAuth;
-  const res = await fetch("https://id.twitch.tv/oauth2/device", {
-    method: "POST",
-    body: new URLSearchParams({ client_id: CLIENT_ID, scopes: ALL_SCOPES.join(" ") }),
-  });
-  if (!res.ok) throw new Error(`Twitch a refusé la demande de code (${res.status}) : ${await res.text()}`);
-  const d = await res.json();
-  const auth = {
-    userCode: d.user_code,
-    verificationUri: d.verification_uri,
-    expiresAt: Date.now() + d.expires_in * 1000,
-    status: "pending",
-    error: null,
-  };
-  deviceAuth = auth;
-  pollDeviceToken(auth, d.device_code, Math.max(1, d.interval || 5));
-  return auth;
-}
-
-async function pollDeviceToken(auth, deviceCode, intervalSec) {
-  while (deviceAuth === auth && auth.status === "pending") {
-    await new Promise((r) => setTimeout(r, intervalSec * 1000));
-    if (Date.now() > auth.expiresAt) {
-      Object.assign(auth, { status: "error", error: "Le code a expiré. Recommence la connexion." });
-      return;
-    }
-    try {
-      const res = await fetch("https://id.twitch.tv/oauth2/token", {
-        method: "POST",
-        body: new URLSearchParams({
-          client_id: CLIENT_ID,
-          scopes: ALL_SCOPES.join(" "),
-          device_code: deviceCode,
-          grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-        }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (res.ok) {
-        tokens = body;
-        writeJson(TOKENS_FILE, tokens);
-        auth.status = "done";
-        log("Compte Twitch connecté (connexion par code).");
-        if (ws) { ws.onclose = null; ws.close(); ws = null; }
-        await start();
-        return;
-      }
-      const reason = String(body.message || "");
-      if (reason === "authorization_pending") continue;
-      if (reason === "slow_down") { intervalSec += 5; continue; }
-      Object.assign(auth, {
-        status: "error",
-        error: reason === "authorization_denied" ? "Connexion refusée sur Twitch." : "Erreur Twitch : " + (reason || res.status),
-      });
-      return;
-    } catch (err) {
-      log("Connexion par code :", err.message); // coupure réseau : on réessaie
-    }
-  }
-}
+// Compte Twitch du streamer (core/twitch.js) et messages de Hark! dans le chat (core/chat.js).
+const twitch = createTwitch({
+  tokensFile: TOKENS_FILE, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, port: PORT, eventTypes: EVENT_TYPES, log, readJson, writeJson,
+  wantedEvents: () => pluginManager.wantedEvents(),
+  onConnected: (user) => pluginManager.setBroadcaster(user),
+  onEvent: (type, e) => {
+    if (type === "channel.chat.message" && chat.isOwn(e)) return;
+    countEvent(type);
+    pluginManager.dispatchEvent(type, e);
+  },
+});
+const chat = createChat({
+  dataDir: DATA_DIR, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, twitch, log,
+  onChange: (state) => broadcast("bot", state),
+});
 
 // opts (compte bot) : { title, intro, statusUrl, retryUrl, back }
 function devicePage(auth, nonce, opts = {}) {
@@ -345,164 +214,6 @@ const timer = setInterval(async () => {
   } catch {}
 }, 2000);
 </script></body></html>`;
-}
-
-// Appel à l'API Helix, avec rafraîchissement automatique du token si expiré.
-async function helix(method, endpoint, body, retried = false) {
-  if (!tokens) throw new Error("Non connecté à Twitch");
-  const res = await fetch("https://api.twitch.tv/helix" + endpoint, {
-    method,
-    headers: {
-      "Client-Id": CLIENT_ID,
-      Authorization: "Bearer " + tokens.access_token,
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  if (res.status === 401 && !retried) {
-    await refreshTokens();
-    return helix(method, endpoint, body, true);
-  }
-  const text = await res.text();
-  if (!res.ok) throw new Error(`Helix ${method} ${endpoint} -> ${res.status} : ${text}`);
-  return text ? JSON.parse(text) : null;
-}
-
-// ---------------------------------------------------------------------------
-// Récupération initiale + EventSub (temps réel)
-// ---------------------------------------------------------------------------
-
-async function start() {
-  if (!tokens) {
-    log(`Pas encore connecté. Ouvre http://localhost:${PORT} pour lier ton compte Twitch.`);
-    return;
-  }
-  try {
-    const users = await helix("GET", "/users");
-    broadcaster = { id: users.data[0].id, login: users.data[0].login };
-    log(`Connecté en tant que ${broadcaster.login} (${broadcaster.id}).`);
-    pluginManager.setBroadcaster({ ...broadcaster, scopes: Array.isArray(tokens.scope) ? tokens.scope : [] });
-    if (missingScopes().length) {
-      log(`Autorisations manquantes (${missingScopes().join(", ")}) : reconnecte ton compte sur http://localhost:${PORT}`);
-    }
-    connectEventSub();
-  } catch (err) {
-    log("Erreur au démarrage :", err.message);
-  }
-}
-
-let ws = null;
-let keepaliveTimer = null;
-let eventSubSession = null; // identifiant de la session WebSocket en cours
-const subscribedTypes = new Map(); // type d'événement -> identifiant de l'abonnement Twitch
-
-// Abonne la session EventSub aux événements voulus par les plugins actifs et
-// retire ceux dont plus personne n'a besoin (plugin désactivé). Appels mis en file.
-let syncChain = Promise.resolve();
-function syncSubscriptions() {
-  syncChain = syncChain.then(async () => {
-    if (!eventSubSession || !broadcaster) return;
-    const session = eventSubSession;
-    const wanted = pluginManager.wantedEvents();
-    for (const type of wanted) {
-      if (subscribedTypes.has(type) || eventSubSession !== session) continue;
-      const def = EVENT_TYPES[type];
-      try {
-        const r = await helix("POST", "/eventsub/subscriptions", {
-          type,
-          version: def.version,
-          condition: def.condition ? def.condition(broadcaster.id) : { broadcaster_user_id: broadcaster.id },
-          transport: { method: "websocket", session_id: session },
-        });
-        subscribedTypes.set(type, r?.data?.[0]?.id);
-        log("EventSub abonné à", type);
-      } catch (err) {
-        log("EventSub échec pour", type, ":", err.message);
-      }
-    }
-    for (const [type, id] of subscribedTypes) {
-      if (wanted.has(type) || eventSubSession !== session) continue;
-      subscribedTypes.delete(type);
-      try {
-        if (id) await helix("DELETE", `/eventsub/subscriptions?id=${encodeURIComponent(id)}`);
-        log("EventSub désabonné de", type);
-      } catch (err) {
-        log("EventSub : désabonnement de", type, "en échec :", err.message);
-      }
-    }
-  }).catch((err) => log("EventSub :", err.message));
-  return syncChain;
-}
-
-function connectEventSub(url = "wss://eventsub.wss.twitch.tv/ws", isReconnect = false) {
-  const socket = new WebSocket(url);
-  let keepaliveMs = 30000;
-
-  const armKeepalive = () => {
-    clearTimeout(keepaliveTimer);
-    keepaliveTimer = setTimeout(() => {
-      log("EventSub : plus de keepalive, reconnexion…");
-      socket.close();
-    }, keepaliveMs + 5000);
-  };
-
-  socket.onmessage = async (event) => {
-    const msg = JSON.parse(event.data);
-    const type = msg.metadata.message_type;
-    armKeepalive();
-
-    if (type === "session_welcome") {
-      const old = ws;
-      ws = socket;
-      keepaliveMs = (msg.payload.session.keepalive_timeout_seconds || 30) * 1000;
-      armKeepalive();
-      eventSubSession = msg.payload.session.id;
-      if (isReconnect && old) {
-        // Les abonnements suivent la nouvelle session : rien à refaire.
-        old.onclose = null;
-        old.close();
-      } else {
-        subscribedTypes.clear();
-        await syncSubscriptions();
-      }
-      eventSubStatus = "connecté";
-    } else if (type === "session_reconnect") {
-      connectEventSub(msg.payload.session.reconnect_url, true);
-    } else if (type === "notification") {
-      handleEvent(msg.payload.subscription.type, msg.payload.event);
-    } else if (type === "revocation") {
-      log("EventSub : abonnement révoqué", msg.payload.subscription.type, msg.payload.subscription.status);
-    }
-  };
-
-  socket.onclose = () => {
-    if (ws !== socket && ws !== null) return; // socket remplacé lors d'un reconnect
-    eventSubStatus = "déconnecté";
-    clearTimeout(keepaliveTimer);
-    ws = null;
-    eventSubSession = null;
-    subscribedTypes.clear(); // Twitch supprime les abonnements d'une session fermée
-    log("EventSub déconnecté, nouvelle tentative dans 5 s.");
-    setTimeout(() => connectEventSub(), 5000);
-  };
-  socket.onerror = () => {};
-}
-
-// Les plugins reçoivent les événements qu'ils ont demandés, sauf les messages du chat envoyés
-// par Hark! lui-même (réponses des commandes) : un plugin ne se répond jamais à lui-même.
-const sentMessages = new Map(); // id des messages envoyés par Hark! -> horodatage
-
-function handleEvent(type, e) {
-  for (const [id, t] of sentMessages) if (Date.now() - t > 60000) sentMessages.delete(id);
-  if (type === "channel.chat.message" && sentMessages.has(e.message_id)) return;
-  if (type === "channel.chat.message") {
-    while (sentActions.length && Date.now() - sentActions[0].at > 60000) sentActions.shift();
-    const text = String(e.message?.text || "").replace(/^\u0001ACTION |\u0001$/g, "").trim();
-    const i = sentActions.findIndex((a) => a.userId === e.chatter_user_id && a.text === text);
-    if (i >= 0) { sentActions.splice(i, 1); return; }
-  }
-  countEvent(type);
-  pluginManager.dispatchEvent(type, e);
 }
 
 // --- Tableau de bord : consommation et activité, relevées toutes les 5 s -----------------------
@@ -554,90 +265,6 @@ const round1 = (n) => Math.round(n * 10) / 10;
 const CPU_COUNT = Math.max(1, os.cpus().length);
 setTimeout(takeSample, 1000).unref();
 setInterval(takeSample, STATS_EVERY).unref();
-
-// Compte bot du chat (facultatif) et style des messages : voir core/chat-bot.js et core/chat-irc.js.
-const chatBot = createChatBot({
-  file: path.join(DATA_DIR, "bot.json"),
-  styleFile: path.join(DATA_DIR, "chat-style.json"),
-  clientId: CLIENT_ID,
-  clientSecret: CLIENT_SECRET,
-  log,
-  onChange: () => broadcast("bot", botState()),
-});
-const ircSender = createIrcSender({ log });
-// Messages /me envoyés par IRC : Twitch ne renvoie pas leur identifiant, on les reconnaît à leur auteur et leur texte.
-const sentActions = []; // { userId, text, at }
-
-function botState() {
-  return { ...chatBot.state(), streamerCanAction: hasScope("chat:edit"), streamer: broadcaster?.login || null };
-}
-
-// Envoi d'un message dans le chat (plugins avec l'autorisation « chat »). Avec le compte bot s'il est
-// connecté et activé, sinon (ou s'il ne peut pas écrire) avec le compte du streamer.
-async function sendChat(message, replyTo) {
-  if (!broadcaster) throw new Error("Compte Twitch non connecté");
-  if (!String(message || "").trim()) throw new Error("Message vide");
-  if (chatBot.active(broadcaster.id)) {
-    const bot = chatBot.user();
-    try {
-      const r = await sendAs({ bot: true, id: bot.id, login: bot.login }, message, replyTo);
-      if (r.sent) return { ...r, sender: bot.login };
-      // Refusé par la chaîne (mode followers, slow mode… quand le bot n'est pas modérateur) : on passe par le streamer.
-      const why = r.reason || "raison inconnue";
-      log(`Bot du chat : message refusé (${why}), envoyé avec ton compte.`);
-      chatBot.setError(`Twitch a refusé un message du bot (« ${why} ») : il a été envoyé avec ton compte. Nomme le bot modérateur (/mod ${bot.login}) pour éviter ça.`);
-    } catch (err) {
-      log("Bot du chat : envoi impossible, message envoyé avec ton compte :", err.message);
-      chatBot.setError("Le dernier message n'a pas pu partir avec le bot (" + err.message.slice(0, 160) + ") : il a été envoyé avec ton compte.");
-    }
-  }
-  const r = await sendAs({ bot: false, id: broadcaster.id, login: broadcaster.login }, message, replyTo);
-  if (!r.sent) log(`Message de ${broadcaster.login} refusé par Twitch :`, r.reason || "raison inconnue");
-  return { ...r, sender: broadcaster.login };
-}
-
-// Envoie avec un compte donné, en appliquant le style choisi (préfixe, /me). Le /me passe par IRC ; s'il
-// échoue (connexion, autorisation chat:edit absente), le message part normalement, préfixe compris.
-async function sendAs(account, message, replyTo) {
-  const st = chatBot.style();
-  const apply = !account.bot || st.withBot;
-  const text = ((apply && st.prefixEnabled ? st.prefix : "") + message).slice(0, 500);
-  if (apply && st.action && (account.bot ? chatBot.canAction() : hasScope("chat:edit"))) {
-    try {
-      const r = await ircAction(account, text, replyTo);
-      if (r.sent) {
-        sentActions.push({ userId: account.id, text: text.trim(), at: Date.now() });
-        if (sentActions.length > 50) sentActions.shift();
-      }
-      return { sent: r.sent, id: null, reason: r.reason };
-    } catch (err) {
-      log(`Message /me impossible (${err.message}) : envoyé en message normal.`);
-    }
-  }
-  const res = account.bot
-    ? await chatBot.sendMessage(broadcaster.id, text, replyTo)
-    : await helix("POST", "/chat/messages", {
-      broadcaster_id: broadcaster.id,
-      sender_id: broadcaster.id,
-      message: text,
-      ...(replyTo ? { reply_parent_message_id: replyTo } : {}),
-    });
-  const result = res?.data?.[0];
-  if (result?.message_id) sentMessages.set(result.message_id, Date.now());
-  return { sent: !!result?.is_sent, id: result?.message_id || null, reason: result?.drop_reason?.message || null };
-}
-
-async function ircAction(account, text, replyTo, retried = false) {
-  const token = account.bot ? chatBot.token() : tokens?.access_token;
-  try {
-    return await ircSender.sendAction({ login: account.login, token, channel: broadcaster.login, text, replyTo });
-  } catch (err) {
-    if (!err.auth || retried) throw err;
-    ircSender.forget(account.login); // jeton expiré : on le rafraîchit et on réessaie une fois
-    if (account.bot) await chatBot.refresh(); else await refreshTokens();
-    return ircAction(account, text, replyTo, true);
-  }
-}
 
 // ---------------------------------------------------------------------------
 // Serveur HTTP
@@ -911,8 +538,9 @@ const updater = createUpdater({
   beforeInstall: async () => pluginManager.stopAll(),
   // En live ? (la mise à jour coupe les overlays quelques secondes : l'accueil demande confirmation)
   isLive: async () => {
-    if (!broadcaster) return false;
-    const r = await helix("GET", "/streams?user_id=" + encodeURIComponent(broadcaster.id));
+    const user = twitch.user();
+    if (!user) return false;
+    const r = await twitch.helix("GET", "/streams?user_id=" + encodeURIComponent(user.id));
     return Array.isArray(r && r.data) && r.data.length > 0;
   },
 });
@@ -930,7 +558,7 @@ async function reportAction(req, res, pathname) {
     problem: typeof body.problem === "string" ? body.problem : "",
     version: APP_VERSION, launcher: LAUNCHER, port: PORT,
     obs: obs.snapshot(),
-    twitch: { connected: !!(tokens && broadcaster), eventSub: eventSubStatus },
+    twitch: twitch.state(),
     plugins: pluginManager.list(),
     crashes: crashGuard.details(),
     log: read(LOG_FILE),
@@ -972,7 +600,7 @@ async function testEvent(req, res) {
   if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, "text/plain", "JSON attendu");
   try {
     const body = JSON.parse((await readBody(req, 4000)) || "{}");
-    const e = makeTestEvent(String(body.type || ""), body, broadcaster);
+    const e = makeTestEvent(String(body.type || ""), body, twitch.user());
     const only = typeof body.plugin === "string" && body.plugin ? body.plugin : null;
     const got = pluginManager.dispatchEvent(body.type, e, only);
     log(`Test : ${TEST_TYPES[body.type]} (${got.length ? got.join(", ") : "aucun plugin"}).`);
@@ -984,31 +612,29 @@ async function testEvent(req, res) {
 
 // Compte bot du chat : activer / désactiver, déconnecter, message de test (depuis l'accueil seulement).
 async function botAction(req, res, action) {
-  if (action === "auth-status") return sendJson(res, chatBot.authStatus());
+  if (action === "auth-status") return sendJson(res, chat.bot.authStatus());
   if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
   if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
   try {
     if (action === "disconnect") {
-      const login = chatBot.user()?.login;
-      if (login) ircSender.forget(login);
-      chatBot.disconnect();
-      return sendJson(res, botState());
+      chat.disconnectBot();
+      return sendJson(res, chat.state());
     }
     if (action === "enabled") {
       if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, "text/plain", "JSON attendu");
       const body = JSON.parse((await readBody(req, 500)) || "{}");
-      chatBot.setEnabled(body.enabled === true);
-      return sendJson(res, botState());
+      chat.bot.setEnabled(body.enabled === true);
+      return sendJson(res, chat.state());
     }
     if (action === "style") {
       if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, "text/plain", "JSON attendu");
-      chatBot.setStyle(JSON.parse((await readBody(req, 2000)) || "{}"));
-      return sendJson(res, botState());
+      chat.bot.setStyle(JSON.parse((await readBody(req, 2000)) || "{}"));
+      return sendJson(res, chat.state());
     }
     if (action === "test") {
-      if (!broadcaster) return send(res, 409, "text/plain", "Connecte d'abord ton compte Twitch");
-      const r = await sendChat("Test de Hark! : voici à quoi ressemblent mes messages dans ton chat.");
-      return sendJson(res, { ...r, bot: botState() });
+      if (!twitch.user()) return send(res, 409, "text/plain", "Connecte d'abord ton compte Twitch");
+      const r = await chat.send("Test de Hark! : voici à quoi ressemblent mes messages dans ton chat.");
+      return sendJson(res, { ...r, bot: chat.state() });
     }
     return send(res, 404, "text/plain", "Action inconnue");
   } catch (err) {
@@ -1077,14 +703,14 @@ const pluginManager = createPluginManager({
   readJson,
   writeJson,
   sanitizeSettings,
-  helix,
-  sendChat,
+  helix: twitch.helix,
+  sendChat: chat.send,
   obs,
   onQuickChanged: () => broadcast("quick", null),
   onPluginsChanged: () => {
     clearTimeout(pluginsChangedTimer);
     pluginsChangedTimer = setTimeout(() => {
-      syncSubscriptions();
+      twitch.syncSubscriptions();
       broadcast("plugins", pluginManager.list());
       broadcast("hark-scene", { id: null }); // un outil activé / désactivé : les scènes Hark! se recalculent
     }, 300);
@@ -1278,8 +904,8 @@ function serveTheme(req, res, url) {
 const pages = createPages({
   assetsDir: ASSETS_DIR, rootDir: ROOT_DIR, port: PORT, version: APP_VERSION, pluginManager, themeManager, supporters,
   session: () => {
-    const connected = !!(tokens && broadcaster);
-    return { login: connected ? broadcaster.login : null, missing: connected ? missingScopes() : [], eventSub: eventSubStatus };
+    const { connected, login, missing, eventSub } = twitch.state();
+    return { login: connected ? login : null, missing: connected ? missing : [], eventSub };
   },
 });
 
@@ -1422,7 +1048,7 @@ const handler = async (req, res) => {
         return sendPage(res, pages.home);
 
       case "/api/auth/status":
-        return sendJson(res, { status: deviceAuth?.status || "none", error: deviceAuth?.error || null });
+        return sendJson(res, twitch.authStatus());
 
       case "/auth": {
         const dest = req.headers["sec-fetch-dest"];
@@ -1431,28 +1057,16 @@ const handler = async (req, res) => {
           return send(res, 500, "text/html", "<p style='font-family:sans-serif'>Aucune application Twitch configurée " +
             "(identifiant manquant dans server.js ou config.json).</p>");
         }
-        if (USE_DEVICE_FLOW) {
+        if (twitch.usesCode) {
           try {
-            const auth = await startDeviceAuth();
+            const auth = await twitch.startDeviceAuth();
             return sendPage(res, (nonce) => devicePage(auth, nonce));
           } catch (err) {
             log(err.message);
             return send(res, 502, "text/plain", err.message);
           }
         }
-        const authUrl = new URL("https://id.twitch.tv/oauth2/authorize");
-        const oauthState = crypto.randomBytes(16).toString("hex");
-        for (const [k, t] of oauthStates) if (t < Date.now()) oauthStates.delete(k);
-        oauthStates.set(oauthState, Date.now() + 10 * 60 * 1000);
-        authUrl.search = new URLSearchParams({
-          state: oauthState,
-          client_id: CLIENT_ID,
-          redirect_uri: REDIRECT_URI,
-          response_type: "code",
-          scope: ALL_SCOPES.join(" "),
-          force_verify: "true",
-        });
-        res.writeHead(302, { Location: authUrl.toString() });
+        res.writeHead(302, { Location: twitch.authorizeUrl() });
         return res.end();
       }
 
@@ -1460,12 +1074,13 @@ const handler = async (req, res) => {
       case "/auth/bot": {
         const dest = req.headers["sec-fetch-dest"];
         if (dest && dest !== "document") return send(res, 403, "text/plain", "À ouvrir comme une page");
-        if (!broadcaster) { res.writeHead(302, { Location: "/" }); return res.end(); }
+        const user = twitch.user();
+        if (!user) { res.writeHead(302, { Location: "/" }); return res.end(); }
         try {
-          const auth = await chatBot.startAuth(broadcaster.id);
+          const auth = await chat.bot.startAuth(user.id);
           return sendPage(res, (nonce) => devicePage(auth, nonce, {
             title: "Compte bot du chat",
-            intro: `<p>Connecte ici le <b>second compte Twitch</b> qui écrira dans ton chat à la place de <b>${escapeHtml(broadcaster.login)}</b>.</p>
+            intro: `<p>Connecte ici le <b>second compte Twitch</b> qui écrira dans ton chat à la place de <b>${escapeHtml(user.login)}</b>.</p>
 <p class="tip">⚠️ Ton navigateur est sûrement connecté à Twitch avec ton compte principal. <b>Copie le lien</b>, ouvre-le dans une
 <b>fenêtre de navigation privée</b> (Ctrl + Maj + N), connecte-toi avec le compte du bot, puis valide ce code :</p>`,
             copyLink: true,
@@ -1480,17 +1095,14 @@ const handler = async (req, res) => {
       }
 
       case "/api/bot":
-        return sendJson(res, botState());
+        return sendJson(res, chat.state());
 
       case "/callback": {
         const code = url.searchParams.get("code");
         if (!code) return send(res, 400, "text/plain", "Autorisation refusée : " + (url.searchParams.get("error_description") || "pas de code"));
-        const st = url.searchParams.get("state") || "";
-        if (!oauthStates.has(st) || oauthStates.get(st) < Date.now()) return send(res, 400, "text/plain", "Connexion expirée ou non demandée par Hark! : recommence depuis l'accueil.");
-        oauthStates.delete(st);
-        await exchangeCode(code);
-        if (ws) { ws.onclose = null; ws.close(); ws = null; }
-        await start();
+        if (!(await twitch.finishLogin(url.searchParams.get("state") || "", code))) {
+          return send(res, 400, "text/plain", "Connexion expirée ou non demandée par Hark! : recommence depuis l'accueil.");
+        }
         res.writeHead(302, { Location: "/" });
         return res.end();
       }
@@ -1506,28 +1118,32 @@ const handler = async (req, res) => {
           pluginsDir: pluginManager.PLUGINS_DIR,
         });
 
-      case "/api/stats":
+      case "/api/stats": {
         if (!sampler.last) takeSample();
+        const session = twitch.state();
         return sendJson(res, {
           ...sampler.last,
           every: STATS_EVERY,
           history: sampler.history,
-          twitch: { connected: !!(tokens && broadcaster), login: broadcaster?.login || null, eventSub: eventSubStatus },
+          twitch: { connected: session.connected, login: session.login, eventSub: session.eventSub },
           obs: obs.snapshot(),
         });
+      }
 
       case "/api/obs":
         return sendJson(res, obs.snapshot());
 
-      case "/api/status":
+      case "/api/status": {
+        const session = twitch.state();
         return sendJson(res, {
-          connected: !!(tokens && broadcaster),
-          login: broadcaster?.login || null,
-          eventSub: eventSubStatus,
-          missingScopes: tokens ? missingScopes() : [],
-          bot: botState(),
+          connected: session.connected,
+          login: session.login,
+          eventSub: session.eventSub,
+          missingScopes: session.missing,
+          bot: chat.state(),
           crash: crashGuard.notice(),
         });
+      }
 
       case "/api/events": {
         res.writeHead(200, {
@@ -1579,7 +1195,7 @@ server.listen(PORT, "127.0.0.1", () => {
   log(`API démarrée sur http://localhost:${PORT}`);
   migrate(DATA_DIR, log); // données d'avant les plugins -> dossiers des plugins (une seule fois)
   pluginManager.scan();
-  start();
+  twitch.start();
   obs.connect();
   updater.start();
   supporters.refresh();
