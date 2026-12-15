@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.7.5 — cœur allégé (à venir)
+
+- Développement : la page d'accueil sort de `server.js` (`assets/home/home.html`, `assets/home/home.js`), assemblée
+  avec le panel par `core/pages.js`. Rien ne change à l'écran. La fabrication refuse maintenant tout fichier de
+  `server/assets` oublié dans sa liste.
+
 ## 0.7.4 — test de l'interface dans la CI (14 décembre 2026)
 
 - Développement : **test de l'interface dans un vrai navigateur** (`tools/test-ui.js`, Chrome ou Edge sans fenêtre,
