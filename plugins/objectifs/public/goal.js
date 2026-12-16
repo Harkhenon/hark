@@ -17,9 +17,6 @@
     S = s || {};
     const root = document.documentElement.style;
     Hark.paint({ ...S, trackColor: S.trackColor || "#0f0f14" }, "trackColor", "track", Number(S.trackOpacity) || 0); // fond uni ou en dégradé
-    const hex = String(S.trackColor || "#0f0f14").replace("#", "");
-    const rgb = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") : "15,15,20";
-    root.setProperty("--track", `rgba(${rgb},${(Number(S.trackOpacity) || 0) / 100})`);
     root.setProperty("--bar", S.barColor || "#9147ff");
     root.setProperty("--bar2", S.barColor2 || S.barColor || "#bf94ff");
     // Barre : dégradé (réglage par défaut) ou couleur unie.
@@ -31,12 +28,7 @@
     root.setProperty("--height", (Number(S.height) || 44) + "px");
     Hark.radius(S); // --radius et --radius-box (coin par coin)
     document.body.className = ["style-" + (S.style || "barre"), S.celebrate ? "celebrate" : ""].join(" ");
-    document.getElementById("custom-css").textContent = S.customCss || "";
-    let link = document.getElementById("google-font");
-    if (S.googleFont && S.fontFamily) {
-      if (!link) { link = document.createElement("link"); link.id = "google-font"; link.rel = "stylesheet"; document.head.append(link); }
-      link.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(S.fontFamily).replace(/%20/g, "+") + ":wght@600;700;800&display=swap";
-    } else if (link) link.remove();
+    Hark.look(S, "600;700;800");
     render();
   }
 
@@ -80,13 +72,7 @@
     }
   }
 
-  Hark.on("settings", applySettings);
+  Hark.overlay(applySettings);
   Hark.on("goals", (s) => { snap = s; render(); });
-  Hark.settings().then((r) => applySettings(r.settings)).catch(() => {});
   Hark.api("goals").then((s) => { snap = s; render(); }).catch(() => {});
-  // Aperçu du panel : réglages pas encore enregistrés.
-  addEventListener("message", (e) => {
-    if (e.origin !== location.origin || !e.data) return;
-    if (e.data.type === "settings") applySettings(e.data.settings);
-  });
 })();

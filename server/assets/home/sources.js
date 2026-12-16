@@ -7,15 +7,7 @@
   const list = document.getElementById("sources-list");
   if (!list || !window.HarkSources) return;
   const obsLine = document.getElementById("sources-obs");
-  const el = (tag, attrs = {}, children = []) => {
-    const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      if (k === "text") e.textContent = v;
-      else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? "" : v);
-    }
-    for (const c of children) if (c != null) e.append(c);
-    return e;
-  };
+  const { el } = HarkDom;
 
   let loading = false;
   async function load() {

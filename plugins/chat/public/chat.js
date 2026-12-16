@@ -3,14 +3,7 @@
 
 (() => {
   const params = new URLSearchParams(location.search);
-  // Adresse du plugin sur le serveur Hark! (chat.html ouvert en « Fichier local » : port 3000 par défaut, ou ?port=).
-  const BASE = location.protocol === "file:"
-    ? "http://chat.localhost:" + (parseInt(params.get("port"), 10) || 3000) + "/plugins/chat"
-    : "/plugins/chat";
   const DEMO = params.get("demo") === "1";
-  // Version d'affichage (?v=gaming) : ses réglages remplacent ceux de la Principale.
-  const VERSION = (/^[a-z0-9][a-z0-9-]{0,39}$/.exec(params.get("v") || "") || [""])[0];
-
   // Réglages par défaut (identiques à ceux du serveur), remplacés par ceux du panel dès réception.
   let S = {
     channel: "", max: 20, fade: 0, hide: "", hideCmd: false,
@@ -96,8 +89,7 @@
   async function loadAssets() {
     let retryIn = 30 * 60 * 1000;
     try {
-      const res = await fetch(BASE + "/api/assets", { cache: "no-store" });
-      const data = await res.json();
+      const data = await Hark.api("assets");
       const cheermotes = {};
       for (const c of data.cheermotes || []) cheermotes[c.prefix] = c.tiers;
       assets = { badges: data.badges || {}, cheermotes };
@@ -145,7 +137,6 @@
   else if (urlAnim) Object.assign(overrides, { animation: true, entryAnimation: urlAnim });
 
   const chatEl = document.getElementById("chat");
-  const customCssEl = document.getElementById("custom-css");
   const DEFAULT_COLORS = ["#FF0000", "#0000FF", "#00FF00", "#B22222", "#FF7F50", "#9ACD32", "#FF4500",
     "#2E8B57", "#DAA520", "#D2691E", "#5F9EA0", "#1E90FF", "#FF69B4", "#8A2BE2", "#00FF7F"];
 
@@ -174,20 +165,6 @@
     return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${a})`;
   }
 
-  function loadGoogleFont(family, enabled) {
-    let link = document.getElementById("google-font");
-    if (!enabled || !family) { if (link) link.remove(); return; }
-    const href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(family).replace(/%20/g, "+") +
-      ":wght@400;700&display=swap";
-    if (!link) {
-      link = document.createElement("link");
-      link.id = "google-font";
-      link.rel = "stylesheet";
-      document.head.appendChild(link);
-    }
-    if (link.href !== href) link.href = href;
-  }
-
   // Applique les réglages reçus du panel (appelé au chargement puis à chaque modification).
   function applySettings(next) {
     const previousChannel = channel();
@@ -206,8 +183,7 @@
     root.setProperty("--bg", S.bgMode === "gradient"
       ? `linear-gradient(${(Math.round(Number(S.bgAngle)) || 0) % 360}deg, ${hexToRgba(safeHex(S.bgColor, "#0f0f14"), S.bgOpacity)}, ${hexToRgba(safeHex(S.bgColor2, "#9147ff"), S.bgOpacity)})`
       : hexToRgba(S.bgColor, S.bgOpacity));
-    if (window.Hark?.radius) Hark.radius(S); // --radius et --radius-box (coin par coin)
-    else root.setProperty("--radius", S.radius + "px");
+    Hark.radius(S); // --radius et --radius-box (coin par coin)
     root.setProperty("--gap", S.gap + "px");
     root.setProperty("--shadow", S.textShadow ? "0 1px 2px rgba(0, 0, 0, 0.8)" : "none");
     // Couleurs unies ou en dégradé : badges (fond), mise en avant (fond teinté + étiquette), premier message (étiquette).
@@ -233,8 +209,7 @@
     root.setProperty("--name-x", S.nameOffsetX + "px");
     root.setProperty("--name-y", S.nameOffsetY + "px");
     root.setProperty("--name-radius", S.nameBgRadius + "px");
-    loadGoogleFont(S.fontFamily, S.googleFont);
-    customCssEl.textContent = S.customCss || "";
+    Hark.look(S, "400;700");
     rebuildThirdParty();
     chatEl.querySelectorAll(".msg").forEach(paintName);
     trimMessages();
@@ -669,36 +644,12 @@
   }
 
   if (DEMO) {
-    // Aperçu du panel : les réglages arrivent directement de la page du panel
-    // (évite d'ouvrir une connexion de plus vers le serveur).
-    window.addEventListener("message", (e) => {
-      if (e.source === window.parent && e.data && e.data.type === "settings") applySettings(e.data.settings || {});
-    });
+    // Aperçu du panel : les réglages arrivent directement de la page de réglages.
+    Hark.fromPanel("settings", (m) => applySettings(m.settings || {}));
   } else {
-    // Réglages en direct depuis le serveur (EventSource se reconnecte tout seul).
-    try {
-      const events = new EventSource(BASE + "/events");
-      // Le serveur envoie les versions avant les réglages. Sans ?v= (source OBS, pas l'aperçu) : version de la
-      // scène en cours si le chat « change de version selon la scène ».
-      const FOLLOW = !VERSION && window.top === window;
-      let base = null, versions = {};
-      const apply = () => {
-        const vid = VERSION || (FOLLOW && versions.auto) || "";
-        if (base) applySettings({ ...base, ...(vid && versions.versions && versions.versions[vid]) });
-      };
-      let firstBuild = null; // mise à jour de Hark! ou du plugin pendant que la source est ouverte : rechargement
-      events.addEventListener("versions", (e) => {
-        versions = JSON.parse(e.data) || {};
-        if (typeof versions.build === "string") {
-          if (firstBuild === null) firstBuild = versions.build;
-          else if (versions.build !== firstBuild) return location.reload();
-        }
-        apply();
-      });
-      events.addEventListener("settings", (e) => { base = JSON.parse(e.data) || {}; apply(); });
-      events.addEventListener("channel", (e) => setAccountChannel(JSON.parse(e.data)));
-    } catch { /* pas de serveur : valeurs par défaut */ }
-    fetch(BASE + "/api/channel", { cache: "no-store" }).then((r) => r.json()).then(setAccountChannel).catch(() => {});
+    Hark.on("settings", (s) => applySettings(s || {}));
+    Hark.on("channel", setAccountChannel);
+    Hark.api("channel").then(setAccountChannel).catch(() => {});
   }
 
   applySettings({});

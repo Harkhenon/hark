@@ -46,8 +46,27 @@ const APP_FILES = [
   "server/server.js",
   "server/hark.lua",
   "server/core/plugins.js",
+  "server/core/plugin-manifest.js",
+  "server/core/plugin-process.js",
+  "server/core/plugin-rpc.js",
+  "server/core/plugin-pages.js",
+  "server/core/plugin-versions.js",
+  "server/core/plugin-official.js",
   "server/core/settings.js",
+  "server/core/files.js",
+  "server/core/packages.js",
+  "server/core/twitch-auth.js",
   "server/core/supporters.js",
+  "server/core/pages.js",
+  "server/core/http.js",
+  "server/core/addresses.js",
+  "server/core/stats.js",
+  "server/routes/obs.js",
+  "server/routes/plugins.js",
+  "server/routes/scenes.js",
+  "server/routes/system.js",
+  "server/routes/themes.js",
+  "server/routes/twitch.js",
   "server/assets/shell/tipeee.svg",
   "server/core/plugin-host.js",
   "server/core/zip.js",
@@ -55,19 +74,27 @@ const APP_FILES = [
   "server/core/themes.js",
   "server/core/sanitize-html.js",
   "server/core/obs.js",
+  "server/core/twitch.js",
+  "server/core/chat.js",
   "server/core/chat-bot.js",
   "server/core/chat-irc.js",
   "server/assets/core/client.js",
   "server/assets/core/events-worker.js",
   "server/assets/core/forms.js",
   "server/assets/core/forms.css",
+  "server/assets/core/alerts.js",
+  "server/assets/core/alerts.css",
+  "server/assets/core/alerts-panel.js",
   "server/assets/core/appearance.js",
   "server/assets/core/details.js",
   "server/assets/shell/shell.css",
+  "server/assets/shell/dom.js",
   "server/assets/shell/shell.js",
   "server/assets/shell/sources.js",
   "server/assets/shell/test.js",
   "server/assets/home/home.css",
+  "server/assets/home/home.html",
+  "server/assets/home/home.js",
   "server/assets/home/dashboard.js",
   "server/assets/home/obs.js",
   "server/assets/home/sources.js",
@@ -119,7 +146,7 @@ const OPTIONAL_PLUGINS = ["objectifs", "points-de-chaine", "raids", "compteurs",
 const OFFICIAL_THEMES = ["neon"];
 
 // Lanceurs sans OBS (utiles aussi pour OBS en Flatpak sous Linux). Le cœur tourne avec tous les droits ;
-// il lance chaque plugin avec des droits restreints (voir server/core/plugins.js).
+// il lance chaque plugin avec des droits restreints (voir server/core/plugin-process.js).
 const DENO_RUN = "run --no-prompt --no-remote -A";
 // Après une mise à jour, le serveur demande à être relancé (fichier server/redemarrer) ; si la nouvelle version
 // s'arrête avant d'être validée (server/maj-a-verifier), l'ancienne est remise (voir server/core/rollback.js).
@@ -240,7 +267,7 @@ async function fetchDeno(target) {
 }
 
 // Fichiers du serveur oubliés dans APP_FILES : un module chargé par require (« ./core/x ») ou un fichier
-// /assets/<dossier>/<fichier> cité par server.js. Sans cette vérification, l'archive se fabriquait sans eux et
+// de server/assets (pages, scripts et styles, tous servis par Hark!). Sans cette vérification, l'archive se fabriquait sans eux et
 // Hark! ne démarrait plus.
 function checkAppFiles() {
   const listed = new Set(APP_FILES.map((f) => f.replace(/\?$/, "")));
@@ -255,10 +282,9 @@ function checkAppFiles() {
       if (!listed.has(dep)) missing.add(dep + " (chargé par " + rel + ")");
     }
   }
-  const server = fs.readFileSync(path.join(ROOT, "server/server.js"), "utf8");
-  for (const m of server.matchAll(/\/assets\/([a-z]+)\/([\w.-]+\.(?:js|css|svg|html))/g)) {
-    const rel = `server/assets/${m[1]}/${m[2]}`;
-    if (!listed.has(rel) && fs.existsSync(path.join(ROOT, rel))) missing.add(rel + " (cité par server/server.js)");
+  for (const name of fs.readdirSync(path.join(ROOT, "server/assets"), { recursive: true })) {
+    const rel = "server/assets/" + name.split(path.sep).join("/");
+    if (/\.(js|css|svg|html)$/.test(rel) && !listed.has(rel)) missing.add(rel);
   }
   if (missing.size) throw new Error("Fichiers absents de APP_FILES (tools/build.js) :\n  " + [...missing].join("\n  "));
 }

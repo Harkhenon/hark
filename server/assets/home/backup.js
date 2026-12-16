@@ -45,7 +45,7 @@
 
   const pane = document.getElementById("backup-pane");
   if (!pane) return;
-  const $ = (id) => document.getElementById(id);
+  const { $ } = HarkDom;
 
   // --- Sauvegarde ---
   $("backup-save").addEventListener("click", async (e) => {
@@ -91,6 +91,7 @@
   // --- Mises à jour ---
   let polling = null;
   let restarting = false;
+  // Un refus est aussi une réponse ici : { error, message }, affiché par l'appelant.
   const post = async (url, body) => {
     const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
     const data = await res.json().catch(() => null);
@@ -179,7 +180,7 @@
     }
   }
 
-  const refresh = () => fetch("/api/update", { cache: "no-store" }).then((r) => r.json()).then(renderUpdate);
+  const refresh = () => HarkDom.get("/api/update").then(renderUpdate);
   const startPolling = () => { stopPolling(); polling = setInterval(() => refresh().catch(() => {}), 700); };
   const stopPolling = () => { clearInterval(polling); polling = null; };
 
@@ -257,9 +258,8 @@
     } finally { $("update-revert").disabled = false; }
   });
   $("update-notice-ok").addEventListener("click", () => post("/api/update/dismiss").then(renderUpdate).catch(() => {}));
-  $("update-enabled").addEventListener("change", async (e) => {
-    const res = await fetch("/api/update/enabled", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: e.target.checked }) });
-    if (res.ok) renderUpdate(await res.json());
+  $("update-enabled").addEventListener("change", (e) => {
+    HarkDom.post("/api/update/enabled", { enabled: e.target.checked }).then(renderUpdate).catch(() => {});
   });
   refresh().catch(() => {});
   // Une version publiée pendant que Hark! tourne : le serveur la trouve (toutes les heures, ou quand l'accueil revient

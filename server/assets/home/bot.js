@@ -8,14 +8,10 @@
 (() => {
   const pane = document.getElementById("bot-pane");
   if (!pane) return;
-  const $ = (id) => document.getElementById(id);
+  const { $, get } = HarkDom;
   const SAMPLE = "Pas de musique en ce moment.";
 
-  async function post(action, body) {
-    const res = await fetch("/api/bot/" + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
-  }
+  const post = (action, body) => HarkDom.post("/api/bot/" + action, body);
 
   let state = null;
   let note = "";
@@ -98,7 +94,7 @@
   }
 
   async function load() {
-    try { render(await fetch("/api/bot", { cache: "no-store" }).then((r) => r.json())); } catch {}
+    try { render(await get("/api/bot")); } catch {}
   }
 
   const act = (fn) => async () => {

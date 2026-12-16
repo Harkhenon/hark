@@ -3,20 +3,11 @@
 
 // Onglet « Réglages » de l'accueil : mode clair / sombre et thèmes (installer, activer, désinstaller).
 (() => {
-  const $ = (id) => document.getElementById(id);
-  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const { $, esc, get, post } = HarkDom;
   const MODE_LABELS = { light: "clair", dark: "sombre" };
   let data = null;
 
-  async function api(name, body, isFile) {
-    const res = await fetch("/api/themes/" + name, {
-      method: "POST",
-      headers: { "Content-Type": isFile ? "application/octet-stream" : "application/json" },
-      body: isFile ? body : JSON.stringify(body || {}),
-    });
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
-  }
+  const api = (name, body) => post("/api/themes/" + name, body);
   const fail = (err) => alert("Hark! : " + err.message);
   // Un autre thème change les styles et les gabarits de la page : on la recharge (l'onglet est gardé).
   const reload = () => location.reload();
@@ -136,7 +127,7 @@
     const file = zipInput.files[0];
     zipInput.value = "";
     if (!file) return;
-    try { showInstall(await api("upload", file, true)); } catch (err) { fail(err); }
+    try { showInstall(await api("upload", file)); } catch (err) { fail(err); }
   };
   $("theme-scan-btn").onclick = () => api("scan").then((d) => {
     if (d.active !== data.active) return reload(); // le thème actif a disparu ou est devenu invalide
@@ -149,5 +140,5 @@
     try { showInstall(await api("bundled", { id: b.dataset.bundled })); } catch (err) { fail(err); }
   });
 
-  fetch("/api/themes", { cache: "no-store" }).then((r) => r.json()).then((d) => { data = d; render(); }).catch(fail);
+  get("/api/themes").then((d) => { data = d; render(); }).catch(fail);
 })();

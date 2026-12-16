@@ -2,7 +2,7 @@
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
 // Hôte d'un plugin : ce script tourne dans un processus séparé, lancé par le serveur avec les
-// permissions de Deno (voir launchHost dans plugins.js ; sans réseau sauf les sites déclarés), ou
+// permissions de Deno (voir launchHost dans plugin-process.js ; sans réseau sauf les sites déclarés), ou
 // celles de Node en ancien mode. Il ne peut lire que le dossier du plugin et écrire que
 // dans son dossier de données ; il ne peut lancer aucun programme. Tout le reste (API Twitch,
 // chat, fichiers output/, pages) passe par des messages au serveur, qui vérifie les autorisations
@@ -198,8 +198,8 @@ process.on("message", async (msg) => {
 
 // Mémoire et temps processeur utilisés, affichés sur le tableau de bord de l'accueil (toutes les 5 s).
 const sendStats = () => {
-  const c = process.cpuUsage();
-  send({ type: "stats", rss: process.memoryUsage().rss, cpu: c.user + c.system });
+  const c = process.cpuUsage(), m = process.memoryUsage();
+  send({ type: "stats", rss: m.rss, heap: m.heapTotal, cpu: c.user + c.system });
 };
 setInterval(sendStats, 5000).unref();
 setTimeout(sendStats, 1500).unref();

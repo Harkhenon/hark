@@ -9,11 +9,10 @@
 
 const fs = require("fs");
 const path = require("path");
-const crypto = require("crypto");
-const { readZip } = require("./zip");
+const { readJson, writeJson } = require("./files");
+const { str, readIdentity, createPackages } = require("./packages");
 const { sanitizeHtml } = require("./sanitize-html");
 
-const ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const MODES = ["dark", "light"];
 const SETTING_MODES = ["auto", "dark", "light"];
 const STYLE_TARGETS = ["all", "home", "panel", "plugins"];
@@ -41,11 +40,15 @@ const IMAGE_EXT = new Set([".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg"]);
 const LICENSE_FILES = ["LICENSE", "LICENSE.txt", "LICENSE.md", "LICENCE", "LICENCE.txt", "LICENCE.md"];
 const FILE_RE = /^[\w.-]+(\/[\w.-]+)*$/; // chemins de fichiers d'un thème : lettres, chiffres, _ . - et /
 
-const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-
 function isAllowedFile(rel) {
   const base = path.posix.basename(rel);
   return LICENSE_FILES.includes(base) || ALLOWED_EXT.has(path.posix.extname(rel).toLowerCase());
+}
+
+// Fichier d'un .zip refusé : chemin douteux ou type qui n'a rien à faire dans un thème.
+function checkFile(rel, name) {
+  if (!FILE_RE.test(rel) || rel.split("/").includes("..")) throw new Error("Chemin refusé : " + name);
+  if (!isAllowedFile(rel)) throw new Error("Type de fichier refusé dans un thème : " + rel);
 }
 
 // Chemin relatif d'un fichier du thème, vérifié (pas de « .. », extension attendue, fichier présent).
@@ -58,21 +61,8 @@ function themeFile(dir, value, exts, what) {
 }
 
 function validateManifest(raw, dir) {
-  if (!raw || typeof raw !== "object") throw new Error("theme.json illisible");
-  const id = str(raw.id, 40);
-  if (!ID_RE.test(id)) throw new Error("Identifiant invalide (minuscules, chiffres et tirets, 2 à 40 caractères)");
-  const name = str(raw.name, 40);
-  if (!name) throw new Error("Nom manquant");
-  const licenseUrl = str(raw.licenseUrl, 200);
   const m = {
-    id,
-    name,
-    version: str(raw.version, 20) || "0.0.0",
-    author: str(raw.author, 60),
-    license: str(raw.license, 60),
-    licenseUrl: /^https?:\/\/[^\s"'<>]+$/i.test(licenseUrl) ? licenseUrl : "",
-    description: str(raw.description, 300),
-    icon: str(raw.icon, 8) || "🎨",
+    ...readIdentity(raw, "theme.json", "🎨"),
     preview: null,
     modes: [],
     styles: { all: [], home: [], panel: [], plugins: [] },
@@ -113,7 +103,7 @@ function describeContents(m) {
 }
 
 function createThemeManager(deps) {
-  const { rootDir, dataDir, log, readJson, writeJson, onChanged } = deps;
+  const { rootDir, dataDir, log, onChanged } = deps;
   const THEMES_DIR = path.join(rootDir, "themes");
   // Copies des thèmes officiels livrées avec Hark! : réinstallables après une désinstallation.
   const BUNDLED_DIR = path.join(rootDir, "server", "themes-officiels");
@@ -126,13 +116,16 @@ function createThemeManager(deps) {
   const saveState = () => writeJson(STATE_FILE, state);
 
   const themes = new Map(); // id -> { id, dir, manifest, error }
-  const pendingInstalls = new Map(); // jeton -> { manifest, tmpDir, update }
+  const packages = createPackages({
+    label: "Thème", file: "theme.json", dir: THEMES_DIR, bundledDir: BUNDLED_DIR, validate: validateManifest, checkFile, install,
+    isInstalled: (id) => themes.has(id),
+    // L'aperçu n'est servi qu'une fois le thème installé.
+    describe: (manifest, dir) => ({ theme: { ...summary({ id: manifest.id, dir, manifest }), preview: null } }),
+  });
   let stamp = Date.now(); // change à chaque modification : les pages savent qu'il faut se recharger
 
   function scan() {
-    for (const f of fs.readdirSync(THEMES_DIR)) {
-      if (f.startsWith(".install-")) fs.rmSync(path.join(THEMES_DIR, f), { recursive: true, force: true });
-    }
+    packages.clean();
     themes.clear();
     for (const entry of fs.readdirSync(THEMES_DIR, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
@@ -140,7 +133,7 @@ function createThemeManager(deps) {
       let manifest = null;
       let error = null;
       try {
-        manifest = validateManifest(readJson(path.join(dir, "theme.json"), null), dir);
+        manifest = packages.readManifest(dir);
         if (manifest.id !== entry.name) throw new Error(`Le dossier doit s'appeler « ${manifest.id} » (identifiant du thème)`);
       } catch (err) {
         error = err.message;
@@ -179,7 +172,7 @@ function createThemeManager(deps) {
       active: state.theme,
       themesDir: THEMES_DIR,
       themes: [...themes.values()].map(summary).sort((a, b) => a.name.localeCompare(b.name, "fr")),
-      bundled: bundled(),
+      bundled: packages.bundled().map((m) => ({ id: m.id, name: m.name, icon: m.icon, description: m.description })),
     };
   }
 
@@ -231,94 +224,13 @@ function createThemeManager(deps) {
     changed();
   }
 
-  // --- Installation : .zip envoyé depuis l'accueil, ou thème officiel livré avec Hark! ---------
-
-  function prepareInstall(buf) {
-    return prepareEntries(readZip(buf));
-  }
-
-  function prepareBundled(id) {
-    if (!ID_RE.test(String(id))) throw new Error("Thème introuvable : " + id);
-    const dir = path.join(BUNDLED_DIR, id);
-    if (!fs.existsSync(path.join(dir, "theme.json"))) throw new Error("Thème introuvable : " + id);
-    const entries = [];
-    const walk = (sub) => {
-      for (const e of fs.readdirSync(path.join(dir, sub), { withFileTypes: true })) {
-        const rel = sub ? sub + "/" + e.name : e.name;
-        if (e.isDirectory()) walk(rel);
-        else if (e.isFile()) entries.push({ name: rel, data: fs.readFileSync(path.join(dir, rel)) });
-      }
-    };
-    walk("");
-    return prepareEntries(entries);
-  }
-
-  function bundled() {
-    if (!fs.existsSync(BUNDLED_DIR)) return [];
-    const out = [];
-    for (const e of fs.readdirSync(BUNDLED_DIR, { withFileTypes: true })) {
-      if (!e.isDirectory() || themes.has(e.name)) continue;
-      try {
-        const m = validateManifest(readJson(path.join(BUNDLED_DIR, e.name, "theme.json"), null), path.join(BUNDLED_DIR, e.name));
-        if (m.id === e.name) out.push({ id: m.id, name: m.name, icon: m.icon, description: m.description });
-      } catch {}
-    }
-    return out;
-  }
-
-  function prepareEntries(entries) {
-    // theme.json à la racine, ou dans un unique dossier principal.
-    let prefix = "";
-    if (!entries.some((e) => e.name === "theme.json")) {
-      const tops = new Set(entries.map((e) => e.name.split("/")[0]));
-      if (tops.size === 1 && entries.some((e) => e.name === [...tops][0] + "/theme.json")) prefix = [...tops][0] + "/";
-      else throw new Error("theme.json introuvable dans l'archive");
-    }
-    const token = crypto.randomBytes(12).toString("hex");
-    const tmpDir = path.join(THEMES_DIR, ".install-" + token);
-    try {
-      for (const e of entries) {
-        if (!e.name.startsWith(prefix)) continue;
-        const rel = e.name.slice(prefix.length);
-        if (!rel || rel.endsWith("/")) continue;
-        if (!FILE_RE.test(rel) || rel.split("/").includes("..")) throw new Error("Chemin refusé : " + e.name);
-        if (!isAllowedFile(rel)) throw new Error("Type de fichier refusé dans un thème : " + rel);
-        const file = path.resolve(tmpDir, rel);
-        if (!file.startsWith(tmpDir + path.sep)) throw new Error("Chemin refusé : " + e.name);
-        fs.mkdirSync(path.dirname(file), { recursive: true });
-        fs.writeFileSync(file, e.data);
-      }
-      const manifest = validateManifest(readJson(path.join(tmpDir, "theme.json"), null), tmpDir);
-      const update = themes.has(manifest.id);
-      pendingInstalls.set(token, { manifest, tmpDir, update });
-      setTimeout(() => cancelInstall(token), 15 * 60 * 1000).unref();
-      const preview = summary({ id: manifest.id, dir: tmpDir, manifest });
-      preview.preview = null; // l'aperçu n'est servi qu'une fois le thème installé
-      return { token, update, theme: preview };
-    } catch (err) {
-      fs.rmSync(tmpDir, { recursive: true, force: true });
-      throw err;
-    }
-  }
-
-  function confirmInstall(token, activateNow) {
-    const inst = pendingInstalls.get(String(token));
-    if (!inst) throw new Error("Installation expirée : renvoie le fichier .zip");
-    pendingInstalls.delete(token);
-    const target = path.join(THEMES_DIR, inst.manifest.id);
-    fs.rmSync(target, { recursive: true, force: true });
-    fs.renameSync(inst.tmpDir, target);
-    log(`Thème ${inst.update ? "mis à jour" : "installé"} : ${inst.manifest.name} ${inst.manifest.version}.`);
+  // Installation confirmée (core/packages.js).
+  function install(manifest, preparedDir, update, activateNow) {
+    packages.replace(manifest.id, preparedDir);
+    log(`Thème ${update ? "mis à jour" : "installé"} : ${manifest.name} ${manifest.version}.`);
     scan();
-    if (activateNow) activate(inst.manifest.id);
+    if (activateNow) activate(manifest.id);
     else changed();
-  }
-
-  function cancelInstall(token) {
-    const inst = pendingInstalls.get(String(token));
-    if (!inst) return;
-    pendingInstalls.delete(token);
-    fs.rmSync(inst.tmpDir, { recursive: true, force: true });
   }
 
   // --- Ce que reçoit le navigateur --------------------------------------------------------
@@ -394,11 +306,11 @@ function createThemeManager(deps) {
   scan();
 
   return {
-    THEMES_DIR, SLOTS, list, scan, appearance, activate, setMode, uninstall,
-    prepareInstall, prepareBundled, confirmInstall, cancelInstall,
+    THEMES_DIR, list, scan, appearance, activate, setMode, uninstall,
+    prepareInstall: packages.prepare, prepareBundled: packages.prepareBundled, confirmInstall: packages.confirm, cancelInstall: packages.cancel,
     stylesheet, file, previewImage, licenseText, slot,
     activeScript: () => active()?.manifest.script || null,
   };
 }
 
-module.exports = { createThemeManager, validateManifest, SLOTS };
+module.exports = { createThemeManager, validateManifest };

@@ -44,7 +44,6 @@
 <script src="/core/forms.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-document.querySelectorAll(".obs-url").forEach((c) => { c.textContent = location.origin + Hark.base + "/" + c.dataset.page; });
 const act = (body) => Hark.api("action", body).then(show).catch((err) => alert(err.message));
 function show(q) {
   $("open").checked = q.open;

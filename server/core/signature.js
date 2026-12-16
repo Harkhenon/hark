@@ -40,4 +40,4 @@ function parseSums(text) {
 
 const sha256 = (buf) => crypto.createHash("sha256").update(buf).digest("hex");
 
-module.exports = { verify, parseSums, sha256, publicKeyFromRaw };
+module.exports = { verify, parseSums, sha256 };

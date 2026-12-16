@@ -64,23 +64,15 @@
   function apply(s) {
     S = s || {};
     const r = document.documentElement.style;
-    const hex = String(S.bgColor || "#000000").replace("#", "");
-    const rgb = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") : "0,0,0";
-    r.setProperty("--bg", PREVIEW && !(Number(S.bgOpacity) > 0) ? "#14141a" : `rgba(${rgb},${(Number(S.bgOpacity) || 0) / 100})`);
     // Fond uni ou en dégradé (l'aperçu garde un fond sombre quand l'opacité est à 0).
-    if (PREVIEW && !(Number(S.bgOpacity) > 0)) r.removeProperty("--bg-bg");
+    if (PREVIEW && !(Number(S.bgOpacity) > 0)) { r.setProperty("--bg", "#14141a"); r.removeProperty("--bg-bg"); }
     else Hark.paint({ ...S, bgColor: S.bgColor || "#000000" }, "bgColor", "bg", Number(S.bgOpacity) || 0);
     Hark.fill({ ...S, headingColor: S.headingColor || "#bf94ff" }, "headingColor", "heading"); // uni ou dégradé
     Hark.fill({ ...S, textColor: S.textColor || "#ffffff" }, "textColor", "text");
     r.setProperty("--title", (Number(S.titleSize) || 72) + "px");
     r.setProperty("--size", (Number(S.textSize) || 34) + "px");
     r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
-    document.getElementById("custom-css").textContent = S.customCss || "";
-    let link = document.getElementById("google-font");
-    if (S.googleFont && S.fontFamily) {
-      if (!link) { link = document.createElement("link"); link.id = "google-font"; link.rel = "stylesheet"; document.head.append(link); }
-      link.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(S.fontFamily).replace(/%20/g, "+") + ":wght@400;700;800&display=swap";
-    } else if (link) link.remove();
+    Hark.look(S, "400;700;800");
     build();
   }
 
@@ -115,12 +107,10 @@
     roll.classList.add("go");
   }
 
-  Hark.on("settings", apply);
+  Hark.overlay(apply);
   Hark.on("recap", (d) => { if (!PREVIEW) { data = d; if (!roll.children.length) build(); } });
   Hark.on("restart", (d) => { if (!PREVIEW) { data = d; build(); } });
-  Hark.settings().then((r) => apply(r.settings)).catch(() => {});
   if (!PREVIEW) Hark.api("recap").then((d) => { data = d; build(); }).catch(() => {});
-  addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.type === "settings") apply(e.data.settings); });
 })();
 </script>
 </body>

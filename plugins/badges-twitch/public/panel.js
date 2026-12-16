@@ -33,28 +33,6 @@ const labelIcon = (key, labelHelp) => [
   { key: key + "Icon", label: "Icône (emoji)", type: "text" },
 ];
 
-async function copy(text, api) {
-  try {
-    await navigator.clipboard.writeText(text);
-    api.setStatus("✓ Adresse copiée : colle-la dans une source « Navigateur » d'OBS", "ok");
-  } catch {
-    api.setStatus("Copie impossible : sélectionne l'adresse à la main", "err");
-  }
-}
-
-function sourcesList(api) {
-  return el("div", { class: "sources" }, SOURCES.map(([page, name, w, h]) => {
-    const url = location.origin + Hark.base + "/" + page;
-    const b = el("button", { type: "button", class: "btn", text: "Copier" });
-    b.addEventListener("click", () => copy(url, api));
-    return el("div", { class: "source" }, [
-      el("b", {}, [name + " ", el("small", { text: `${w} × ${h}` })]),
-      b,
-      el("code", { text: url }),
-    ]);
-  }));
-}
-
 function testButtons(api) {
   const make = (label, type) => {
     const b = el("button", { type: "button", class: "btn", text: label });
@@ -208,7 +186,7 @@ HarkForms.mount({
     ]},
     { legend: "Sources OBS", fields: [
       { key: "sourcesHelp", type: "info", help: "Une source « Navigateur » par badge, avec la taille indiquée. Les réglages ci-dessous s'appliquent à toutes en direct." },
-    ], footer: sourcesList },
+    ], footer: HarkForms.sourcesList(SOURCES) },
 
     { legend: "💜 Dernier follower · ⭐ Dernier abonné", fields: [
       { key: "followerLabel", label: "Titre follow", type: "text", help: "Vide = pas de titre" },

@@ -8,14 +8,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-
-let passed = 0;
-let failed = 0;
-function check(name, ok, detail = "") {
-  if (ok) passed++;
-  else failed++;
-  console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? " — " + detail : ""}`);
-}
+const { check, finish, interrupted } = require("./test-lib");
 
 // --- Faux OBS ----------------------------------------------------------------------------------
 const INPUTS = {
@@ -99,6 +92,5 @@ function connectOnce(version) {
   check("capture d'une scène (fond de l'éditeur)", shot === "data:image/jpg;base64,AAAA", shot);
 
   fs.rmSync(tmp, { recursive: true, force: true });
-  console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
-  process.exit(failed ? 1 : 0);
-})();
+  finish();
+})().catch(interrupted);

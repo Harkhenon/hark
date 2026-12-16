@@ -1,0 +1,420 @@
+<!DOCTYPE html><html lang="fr" data-appearance="{{appearance}}"><head><meta charset="UTF-8">
+<script src="/core/appearance.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>Hark!</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%239147ff'/%3E%3Cg transform='rotate(12 32 32)'%3E%3Cpath d='M32 13v24' stroke='white' stroke-width='9' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='50' r='5.5' fill='white'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="/assets/shell/shell.css">
+<link rel="stylesheet" href="/assets/home/home.css">
+<link rel="stylesheet" href="/theme/@home.css?v={{stamp}}">
+</head><body>{{slot:background}}<div class="app">
+
+<aside class="sidebar">
+  <div class="side-brand">{{logo}}</div>
+  <nav class="side-nav" aria-label="Menu principal">
+    <div class="side-label">Pilotage</div>
+    {{nav:pilotage}}
+    <div class="side-label">Raccourcis</div>
+    <div id="side-plugin-tabs"></div>
+    <div class="side-label">Réglages</div>
+    {{nav:reglages}}
+    <a class="nav-item" href="/panel#server"><span class="nav-ico">{{icon:server}}</span><span class="nav-text">Serveur</span></a>
+  </nav>
+  <div class="side-foot">
+    {{chips}}
+    <div class="side-version">HARK! v{{version}} · PORT {{port}}</div>
+  </div>
+</aside>
+
+<main class="content">
+<div class="topbar">
+  <div>
+    <div class="crumb" id="crumb">Hark! / Pilotage</div>
+    <h1 id="page-title">Accueil</h1>
+    <div class="topbar-sub" id="page-sub"></div>
+  </div>
+  <div class="topbar-right">
+    {{actions}}
+    {{restart}}
+    <span class="refresh" id="refresh" title="Prochain relevé"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="8" pathLength="100"/><circle class="fg" cx="10" cy="10" r="8" pathLength="100"/></svg>5 s</span>
+    {{tipeee}}
+    <span class="clock" id="clock"></span>
+  </div>
+</div>
+
+{{warn:twitch}}
+{{warn:scopes}}
+
+<section class="home-pane" data-pane="dashboard">
+<div class="obs-state tone-warn" id="crash-notice" hidden>
+  <span class="ico">⚠️</span>
+  <div class="update-body"><b id="crash-title"></b><p id="crash-help"></p></div>
+  <div class="update-actions">
+    <a class="btn small primary" href="#about" id="crash-report">🐞 Signaler le problème</a>
+    <button type="button" class="btn small" id="crash-ok">OK</button>
+  </div>
+</div>
+{{slot:home.hero}}
+{{slot:home.before-tabs}}
+<details class="home-box setup panel-card" id="setup" data-box="setup" open hidden></details>
+<details class="home-box quick" id="quick" data-box="quick" open><summary><h2>Actions rapides</h2></summary><div class="quick-row" id="quick-row"></div></details>
+<div id="plugin-boxes"></div>
+<div id="dashboard-cards"></div>
+<details class="home-box" data-box="plugins-info" id="home-cards-section" open{{cards:hidden}}>
+  <summary><h2>Infos des outils <small>mises à jour en direct</small></h2></summary>
+  <div class="grid" id="home-cards">
+    {{cards}}
+  </div>
+</details>
+</section>
+
+<section class="home-pane" data-pane="sources" hidden>
+<p class="pane-help">Ce que tes plugins affichent dans OBS, et où. « Ajouter » crée la source dans la scène choisie, à la bonne taille.</p>
+<div class="srcs-bar"><span id="sources-obs" class="sub"></span><button class="btn small" id="sources-refresh" type="button">↻ Actualiser</button></div>
+<div class="srcs" id="sources-list"><div class="empty">Chargement…</div></div>
+</section>
+
+<section class="home-pane" data-pane="scene" hidden>
+<p class="pane-help">Plusieurs overlays de tes outils dans <b>une seule source</b> d'OBS, en plein écran (1920×1080, 1440p, 720p ou vertical). Place-les à la souris ; chaque mise en page a sa propre adresse.</p>
+<div class="hs-bar"><div class="hs-layouts" id="hs-layouts" role="tablist" aria-label="Mises en page"></div>
+  <button type="button" class="btn small" id="hs-new">＋ Nouvelle mise en page</button></div>
+<div class="empty" id="hs-empty" hidden></div>
+<div class="hs-main" id="hs-main" hidden>
+  <div class="hs-left">
+    <div class="hs-tools">
+      <label class="hs-check"><input type="checkbox" role="switch" class="hs-switch" id="hs-snap"> Aimanter (grille de 20 px, bords et centre)</label>
+      <label class="hs-check"><input type="checkbox" role="switch" class="hs-switch" id="hs-live" checked> Aperçu des overlays</label>
+      <div class="hs-bgbar">
+        <label class="hs-check">Fond <select id="hs-bg-mode" aria-label="Fond de l'aperçu">
+          <option value="none">Aucun</option><option value="obs">Scène d'OBS</option><option value="image">Image du PC</option></select></label>
+        <select id="hs-bg-scene" aria-label="Scène d'OBS affichée en fond" hidden></select>
+        <button type="button" class="btn small" id="hs-bg-refresh" hidden title="Reprendre l'image de la scène d'OBS">↻ Actualiser</button>
+        <button type="button" class="btn small" id="hs-bg-pick" hidden>Choisir une image…</button>
+        <input type="file" id="hs-bg-file" accept="image/*" hidden>
+        <button type="button" class="btn small" id="hs-bg-clear" hidden>Retirer l'image</button>
+        <label class="hs-check" id="hs-bg-op-label" hidden>Opacité <input type="range" id="hs-bg-op" min="10" max="100" step="5"></label>
+      </div>
+    </div>
+    <div class="hs-stage" id="hs-stage">
+      <img class="hs-bg" id="hs-bg" alt="" hidden>
+      <iframe id="hs-preview" title="Aperçu de la scène Hark!" tabindex="-1"></iframe>
+      <div class="hs-boxes" id="hs-boxes"></div>
+    </div>
+    <p class="sub hs-help">Glisse pour déplacer, coin en bas à droite pour redimensionner (Maj : garder les proportions). Flèches : 1 px, Maj+flèches : 10 px. Ctrl pendant le geste : aimanter (ou l'inverse si l'aimant est mis). Ctrl+Z / Ctrl+Y : annuler / refaire, Ctrl+D : dupliquer, Suppr : retirer, Échap : désélectionner. Le fond ne sert qu'à placer les overlays : il n'apparaît jamais dans le stream.</p>
+  </div>
+  <aside class="hs-side">
+    <div class="panel-card hs-card">
+      <label class="hs-field"><span>Nom</span><input type="text" id="hs-name" maxlength="40" autocomplete="off"></label>
+      <label class="hs-field"><span>Format</span><select id="hs-format"></select></label>
+      <div class="hs-row"><input type="text" id="hs-url" readonly aria-label="Adresse de la scène"><button type="button" class="btn small" id="hs-copy">Copier</button></div>
+      <div class="hs-row"><select id="hs-obs-scene" aria-label="Scène d'OBS"></select><button type="button" class="btn small primary" id="hs-obs-add">Ajouter à OBS</button></div>
+      <small class="sub" id="hs-obs-help"></small>
+      <div class="hs-row"><button type="button" class="btn small" id="hs-dup">Dupliquer</button><button type="button" class="btn small danger" id="hs-del">Supprimer</button><span class="hark-status" id="hs-status" role="status"></span></div>
+    </div>
+    <div class="panel-card hs-card">
+      <div class="hs-row"><select id="hs-add-src" aria-label="Overlay à ajouter"></select><button type="button" class="btn small" id="hs-add">＋ Ajouter</button></div>
+      <ul class="hs-items" id="hs-items" aria-label="Overlays de la scène (le premier est dessus)"></ul>
+    </div>
+  </aside>
+</div>
+</section>
+
+<section class="home-pane" data-pane="plugins" hidden>
+<div class="tools-bar">
+  <input type="search" id="tools-search" placeholder="Chercher un outil" aria-label="Chercher un outil" autocomplete="off">
+  <div class="tools-filters" id="tools-filters" role="group" aria-label="Filtrer par rayon"></div>
+  <button class="btn primary" id="install-btn">📦 Ajouter un outil (.zip)</button>
+  <input type="file" id="zip-input" accept=".zip,application/zip" hidden>
+</div>
+<div class="tools" id="plugin-list"></div>
+<div id="bundled"></div>
+<details class="tools-advanced">
+  <summary>Options avancées</summary>
+  <p class="sub">Un outil copié à la main ? Dépose son dossier dans <code>{{dir:plugins}}</code>, puis :</p>
+  <div class="row"><button class="btn small" id="scan-btn">🔍 Rechercher dans le dossier des outils</button></div>
+  <p class="sub">Chaque outil tourne à part, avec ses propres autorisations : en désactiver un libère sa mémoire.</p>
+</details>
+</section>
+
+<section class="home-pane" data-pane="connexions" hidden>
+<p class="pane-help">Ce qui relie Hark! à ton live. Twitch est indispensable, OBS très conseillé, le bot facultatif.</p>
+<div class="conn-list" id="connexions-list"><div class="empty">Chargement…</div></div>
+</section>
+
+<section class="home-pane" data-pane="obs" id="obs-pane" hidden>
+<div class="obs-state" id="obs-state">
+  <span class="ico" id="obs-state-icon">🔌</span>
+  <div><b id="obs-state-title">Connexion à OBS…</b><p id="obs-state-help"></p></div>
+  <button type="button" class="btn small" id="obs-retry" hidden>↻ Réessayer</button>
+</div>
+<form class="panel-card obs-form" id="obs-form" autocomplete="off">
+  <input type="text" name="username" autocomplete="username" value="OBS WebSocket" hidden>
+  <label class="check"><input type="checkbox" id="obs-enabled"> Se connecter à OBS (lecture de l'état : live, débit, scène…)</label>
+  <label class="check"><input type="checkbox" id="obs-control"> Autoriser les plugins à piloter OBS (changer de scène, afficher / cacher une source, couper un son)</label>
+  <p class="sub obs-control-help">Désactivé par défaut. Seuls les plugins qui le demandent (permission « 🎬 Pilote OBS », acceptée sur la page Mes outils) peuvent s'en servir, et jamais pour lancer ou couper le live.</p>
+  <div class="row">
+    <label class="field">Port du serveur WebSocket<input type="number" id="obs-port" min="1" max="65535" value="4455" style="width:120px"></label>
+    <label class="field" style="flex:1;min-width:240px">Mot de passe<input type="password" id="obs-password" maxlength="200" autocomplete="new-password"></label>
+  </div>
+  <div class="row">
+    <label class="check"><input type="checkbox" id="obs-show"> Afficher le mot de passe</label>
+    <label class="check"><input type="checkbox" id="obs-clear"> Effacer le mot de passe enregistré</label>
+  </div>
+  <div class="row"><button class="btn primary" id="obs-save">Enregistrer</button></div>
+</form>
+<details class="obs-steps" id="obs-steps">
+  <summary>📋 Activer le serveur WebSocket dans OBS (2 minutes, une seule fois)</summary>
+  <ol>
+    <li>Ouvre <b>OBS Studio</b> (version 28 ou plus récente : menu <kbd>Aide → À propos</kbd>).</li>
+    <li>Menu <kbd>Outils → Paramètres du serveur WebSocket</kbd>.</li>
+    <li>Coche <b>« Activer le serveur WebSocket »</b>. Laisse le port <b>4455</b>, sauf si tu l'as changé.</li>
+    <li>Laisse <b>« Activer l'authentification »</b> cochée, clique <b>« Afficher les informations de connexion »</b> et copie le
+      <b>mot de passe</b> du serveur.</li>
+    <li>Clique <b>Appliquer</b> puis <b>OK</b> dans OBS, colle le mot de passe ci-dessus et clique <b>Enregistrer</b>.</li>
+  </ol>
+  <h4>Ça ne se connecte toujours pas ?</h4>
+  <ul>
+    <li><b>OBS injoignable</b> : OBS doit être ouvert sur cet ordinateur, et la case « Activer le serveur WebSocket » cochée.
+      Vérifie que le port est le même ici et dans OBS.</li>
+    <li><b>Pas de menu « Paramètres du serveur WebSocket »</b> : ton OBS est trop ancien, mets-le à jour depuis obsproject.com.</li>
+    <li><b>Mot de passe refusé</b> : un clic sur « Générer un mot de passe » dans OBS remplace l'ancien. Recopie le nouveau.</li>
+    <li><b>Pare-feu ou antivirus</b> : la connexion reste sur ton ordinateur (127.0.0.1), mais certains antivirus bloquent les
+      programmes qui l'utilisent. Autorise Hark! (deno.exe) si on te le demande.</li>
+  </ul>
+</details>
+</section>
+
+<section class="home-pane" data-pane="bot" id="bot-pane" hidden>
+<div class="obs-state" id="bot-state">
+  <span class="ico" id="bot-state-icon">🤖</span>
+  <div><b id="bot-state-title">Bot du chat…</b><p id="bot-state-help"></p></div>
+</div>
+
+<div class="bot-grid">
+<div class="panel-card obs-form" id="bot-style">
+  <h3 class="bot-h">✍️ Style des messages de Hark!</h3>
+  <p class="sub">Pour que tes spectateurs voient tout de suite que c'est Hark! qui répond, et pas toi. Aucun compte à créer.</p>
+  <label class="check"><input type="checkbox" id="style-prefix-on"> Préfixe devant chaque message</label>
+  <label class="field">Texte du préfixe<input type="text" id="style-prefix" maxlength="40" placeholder="🤖 "></label>
+  <label class="check"><input type="checkbox" id="style-action"> Messages en <code>/me</code> (en italique, de la couleur de ton pseudo)</label>
+  <label class="field">S'applique
+    <select id="style-with-bot">
+      <option value="false">seulement quand Hark! écrit avec ton compte</option>
+      <option value="true">aussi quand c'est le compte bot qui écrit</option>
+    </select>
+  </label>
+  <div class="chat-preview" aria-label="Aperçu dans le chat">
+    <span class="cp-label">Aperçu dans ton chat</span>
+    <div class="cp-line"><b id="cp-name">toi</b><span id="cp-sep">: </span><span id="cp-text"></span></div>
+  </div>
+  <p class="bot-warn" id="style-warn" hidden></p>
+  <div class="row"><button type="button" class="btn" id="bot-test">💬 Envoyer un message de test</button></div>
+  <p class="sub" id="bot-note"></p>
+</div>
+
+<div class="panel-card obs-form" id="bot-card">
+  <h3 class="bot-h">🤖 Compte bot (facultatif)</h3>
+  <p class="sub">Un second compte Twitch qui écrit à ta place, sous son propre pseudo.</p>
+  <label class="check"><input type="checkbox" id="bot-enabled"> Envoyer les messages de Hark! avec le compte bot</label>
+  <div class="row" id="bot-actions">
+    <a class="btn primary" id="bot-connect" href="/auth/bot">🔑 Connecter un compte bot</a>
+    <button type="button" class="btn danger" id="bot-disconnect">Déconnecter le bot</button>
+  </div>
+</div>
+</div>
+
+<details class="obs-steps" id="bot-steps">
+  <summary>📋 Créer le compte du bot, étape par étape (5 minutes, une seule fois)</summary>
+  <ol>
+    <li><b>Ouvre une fenêtre de navigation privée</b> (<kbd>Ctrl + Maj + N</kbd> dans Chrome ou Edge, <kbd>Ctrl + Maj + P</kbd> dans
+      Firefox). Tu restes ainsi connecté à ton compte principal dans tes fenêtres normales.</li>
+    <li>Dans cette fenêtre, va sur <b>twitch.tv</b> → <b>S'inscrire</b>. Choisis le pseudo du bot : c'est lui qui s'affichera dans
+      ton chat (ex. <i>TonPseudoBot</i>). Il est public et ne peut être changé que tous les 60 jours.</li>
+    <li><b>Adresse e-mail</b> : il en faut une à laquelle tu as accès, pour le code de confirmation. Astuce Gmail : <code>ton.adresse+bot@gmail.com</code>
+      arrive dans ta boîte habituelle, mais Twitch la voit comme une adresse différente.</li>
+    <li><b>Confirme l'adresse e-mail</b> avec le code reçu, puis <b>ajoute un numéro de téléphone</b> au bot (Paramètres → Sécurité et
+      confidentialité → Téléphone) : <b>obligatoire</b>, sans lui le bot ne peut pas écrire dans le chat, même modérateur.</li>
+    <li><b>Active la double authentification</b> du bot (Paramètres → Sécurité et confidentialité). Il sera modérateur de ta chaîne :
+      protège-le comme ton propre compte.</li>
+    <li>Ici, clique <b>« Connecter un compte bot »</b>, puis <b>« Copier le lien »</b>. Colle-le dans la fenêtre privée (où le bot est connecté)
+      et valide le code affiché. Si c'est ton compte principal qui valide, Hark! refuse et te le dit.</li>
+    <li>Dans <b>ton</b> chat, avec ton compte principal, tape <kbd>/mod NomDuBot</kbd>. En modérateur, le bot n'est bloqué ni par le mode
+      followers, ni par le slow mode, et il peut écrire plus souvent.</li>
+    <li>Clique <b>« Envoyer un message de test »</b> : il doit apparaître dans ton chat sous le pseudo du bot. Tu peux fermer la fenêtre privée.</li>
+  </ol>
+</details>
+
+<details class="obs-steps" id="bot-implications">
+  <summary>⚖️ Ce qu'implique un compte bot</summary>
+  <ul>
+    <li><b>C'est un vrai compte Twitch, public</b> : on peut voir son profil, le suivre ou lui écrire en privé. Il apparaît dans la liste des
+      personnes présentes dans ton chat.</li>
+    <li><b>Tu en es responsable</b> : les règles de Twitch s'appliquent à lui comme à toi. S'il est banni ou suspendu, Hark! repasse
+      automatiquement par ton compte et te prévient ici.</li>
+    <li><b>Ce que Hark! peut faire avec</b> : seulement écrire dans le chat (autorisations « user:write:chat » et « chat:edit »). Hark! ne peut
+      ni lire ses messages privés, ni changer ses réglages, ni modérer avec lui. Son jeton est gardé sur ton ordinateur (<code>bot.json</code>),
+      hors de portée des plugins.</li>
+    <li><b>Modérateur</b> : le titre de modérateur lui donne, sur Twitch, les mêmes pouvoirs qu'à tes modérateurs (supprimer des messages,
+      bannir…). Hark! ne s'en sert pas, mais quelqu'un qui aurait son mot de passe le pourrait : d'où la double authentification.</li>
+    <li><b>Connexion</b> : comme ton compte, elle se renouvelle seule mais expire après 30 jours sans lancer Hark!. Il suffit alors de le reconnecter ici.</li>
+    <li><b>Pour l'arrêter</b> : décoche la case (Hark! reprend ton compte, le bot reste connecté) ou « Déconnecter le bot » (le jeton est aussi
+      révoqué chez Twitch). Tu peux aussi retirer l'accès depuis le compte du bot : Paramètres → Connexions → Hark.</li>
+    <li>Les messages du bot ne déclenchent jamais les commandes : Hark! ne se répond pas à lui-même.</li>
+  </ul>
+</details>
+</section>
+
+<section class="home-pane" data-pane="backup" id="backup-pane" hidden>
+<div class="bot-grid">
+<div class="panel-card obs-form">
+  <h3 class="bot-h">💾 Sauvegarder mes réglages</h3>
+  <p class="sub">Un fichier avec les réglages de Hark! et de tous les plugins (commandes, compteurs, alertes, images et sons choisis…).
+    Utile avant une mise à jour, pour changer de PC ou revenir en arrière.</p>
+  <p class="sub">Pas dedans : tes connexions Twitch (à refaire sur un autre PC), le mot de passe d'OBS, les plugins et thèmes installés à la main.</p>
+  <div class="row"><button type="button" class="btn primary" id="backup-save">💾 Télécharger une sauvegarde</button></div>
+  <p class="sub" id="backup-note"></p>
+</div>
+<div class="panel-card obs-form">
+  <h3 class="bot-h">📂 Restaurer une sauvegarde</h3>
+  <p class="sub">Remplace tes réglages actuels par ceux du fichier. Hark! garde d'abord une copie de tes réglages actuels
+    (dossier <code>sauvegardes</code> de tes données), pour pouvoir revenir en arrière.</p>
+  <div class="row"><input type="file" id="backup-file" accept=".json,application/json" hidden>
+    <button type="button" class="btn" id="backup-restore">📂 Choisir un fichier de sauvegarde…</button></div>
+  <p class="sub" id="restore-note"></p>
+</div>
+</div>
+</section>
+
+<section class="home-pane" data-pane="about" id="about-pane" hidden>
+<div class="obs-state" id="update-notice" hidden>
+  <span class="ico">↩️</span>
+  <div><b id="update-notice-title"></b><p id="update-notice-help"></p></div>
+  <button type="button" class="btn small" id="update-notice-ok">OK</button>
+</div>
+<div class="obs-state" id="update-state" hidden>
+  <span class="ico">🆕</span>
+  <div class="update-body"><b id="update-title"></b><p id="update-help"></p>
+    <div class="update-progress" id="update-progress" hidden><div id="update-bar"></div></div>
+    <details class="update-notes" id="update-notes" hidden><summary>Nouveautés</summary><div id="update-notes-text"></div></details>
+  </div>
+  <div class="update-actions">
+    <button type="button" class="btn primary small" id="update-install" hidden>⬇️ Mettre à jour</button>
+    <a class="btn small" id="update-link" target="_blank" rel="noopener" hidden>Voir la version</a>
+  </div>
+</div>
+<div class="panel-card obs-form" style="max-width:none;margin-bottom:22px">
+  <h3 class="bot-h">🆕 Mises à jour</h3>
+  <label class="check"><input type="checkbox" id="update-enabled"> Me prévenir quand une nouvelle version de Hark! est publiée</label>
+  <p class="sub" id="update-status"></p>
+  <details class="obs-steps" style="margin:0">
+    <summary>📋 Mettre Hark! à jour à la main (si le bouton « Mettre à jour » n'est pas proposé)</summary>
+    <ol>
+      <li>Télécharge une <b>sauvegarde</b> sur la page <a href="#backup">Sauvegarde</a> (par précaution).</li>
+      <li>Télécharge l'archive de la nouvelle version pour ton système, et décompresse-la.</li>
+      <li><b>Ferme OBS</b> (il arrête Hark!).</li>
+      <li>Copie le contenu du nouveau dossier <b>par-dessus</b> ton dossier Hark! actuel, en acceptant de remplacer les fichiers.
+        Tes réglages et tes connexions ne sont pas dans l'archive : ils sont gardés.</li>
+      <li>Rouvre OBS. Si un outil demande une nouvelle autorisation, accepte-la sur la page <b>Mes outils</b>.</li>
+    </ol>
+  </details>
+  <div class="row" id="update-revert-row" hidden>
+    <button type="button" class="btn small" id="update-revert">↩️ Revenir à la version précédente</button>
+    <span class="sub" id="update-revert-note"></span>
+  </div>
+</div>
+<div class="panel-card obs-form report-card" id="report-card" style="max-width:none;margin-bottom:22px">
+  <h3 class="bot-h">🐞 Signaler un problème</h3>
+  <p class="sub">Hark! prépare un rapport à joindre à ton signalement : versions, système, outils actifs, derniers plantages
+    et fin du journal. Les jetons, clés, mots de passe, adresses e-mail et le nom de ton compte sur l'ordinateur sont masqués.
+    Relis-le quand même avant de l'envoyer.</p>
+  <label class="report-label" for="report-problem">Ce qui s'est passé (facultatif)</label>
+  <textarea id="report-problem" rows="3" maxlength="3000" placeholder="Ex. : en cliquant sur « Désinstaller » pour Objectifs, la page est devenue inaccessible."></textarea>
+  <div class="row"><button type="button" class="btn primary" id="report-make">📋 Préparer le rapport</button></div>
+  <div id="report-out" hidden>
+    <textarea id="report-text" rows="12" readonly spellcheck="false" aria-label="Rapport à joindre au signalement"></textarea>
+    <div class="row">
+      <button type="button" class="btn small primary" id="report-copy">📋 Copier</button>
+      <button type="button" class="btn small" id="report-save">💾 Télécharger (.txt)</button>
+      <a class="btn small" id="report-github" target="_blank" rel="noopener" href="https://github.com/Harkhenon/hark/issues/new?template=bug.yml&version={{version:url}}">↗ Ouvrir un signalement sur GitHub</a>
+    </div>
+    <p class="sub" id="report-note">Sur GitHub, colle le rapport dans « Journal du serveur ». Un compte GitHub est nécessaire ;
+      sinon, envoie le fichier à Harkhenon.</p>
+  </div>
+</div>
+{{about}}
+</section>
+
+<section class="home-pane" data-pane="settings" hidden>
+<div class="settings-block">
+  <h2>🌗 Apparence</h2>
+  <div class="segmented" id="mode-switch" role="radiogroup" aria-label="Mode d'affichage">
+    <button type="button" role="radio" data-mode="auto">🖥️ Automatique</button>
+    <button type="button" role="radio" data-mode="light">☀️ Clair</button>
+    <button type="button" role="radio" data-mode="dark">🌙 Sombre</button>
+  </div>
+  <p class="mode-note" id="mode-note"></p>
+</div>
+<div class="settings-block">
+  <h2>🏠 Accueil</h2>
+  <label class="check"><input type="checkbox" id="show-hero"> Afficher le message de bienvenue en haut de l'accueil</label>
+</div>
+<div class="settings-block">
+  <h2>🎨 Thèmes</h2>
+  <p class="pane-help">Un thème change l'aspect de l'accueil, du panel et des onglets des plugins. Les overlays affichés dans OBS ne changent jamais.</p>
+  <div class="plugins-bar">
+    <button class="btn primary" id="theme-install-btn">📦 Installer un thème (.zip)</button>
+    <button class="btn" id="theme-scan-btn">🔍 Rechercher dans le dossier themes</button>
+    <span class="sub">Ou dépose le dossier d'un thème dans <code>{{dir:themes}}</code>.</span>
+    <input type="file" id="theme-zip-input" accept=".zip,application/zip" hidden>
+  </div>
+  <div class="themes" id="themes"></div>
+  <div id="themes-bundled"></div>
+</div>
+</section>
+
+<dialog id="theme-dialog">
+  <h3><span id="th-icon"></span><span id="th-title"></span></h3>
+  <p id="th-meta"></p>
+  <p id="th-desc"></p>
+  <b>Ce thème contient :</b>
+  <ul class="perms" id="th-contents"></ul>
+  <label><input type="checkbox" id="th-activate" checked> L'activer tout de suite</label>
+  <div class="notice">Un thème ne peut ni exécuter de code sur ton ordinateur, ni lire ta connexion Twitch ou tes réglages : Hark! nettoie son HTML et isole son script.</div>
+  <div class="row"><button class="btn" id="th-cancel">Annuler</button><button class="btn primary" id="th-ok">Installer</button></div>
+</dialog>
+
+<dialog id="install-dialog">
+  <h3><span id="inst-icon"></span><span id="inst-title"></span></h3>
+  <p id="inst-desc"></p>
+  <b>Ce plugin pourra :</b>
+  <ul class="perms" id="inst-perms"></ul>
+  <div class="notice">N'installe que des plugins de confiance. Hark! les isole : ils ne peuvent ni modifier Hark!, ni lire ta connexion Twitch.</div>
+  <div class="row"><button class="btn" id="inst-cancel">Annuler</button><button class="btn primary" id="inst-ok">Installer</button></div>
+</dialog>
+
+<dialog id="uninstall-dialog">
+  <h3><span id="un-icon"></span>Désinstaller <span id="un-name"></span> ?</h3>
+  <p>Le plugin est retiré du dossier <code>plugins</code> et son onglet disparaît du panel.</p>
+  <label><input type="checkbox" id="un-keep" checked> Garder mes réglages et données (retrouvés si je le réinstalle)</label>
+  <div class="row"><button class="btn" id="un-cancel">Annuler</button><button class="btn danger" id="un-ok">Désinstaller</button></div>
+</dialog>
+
+{{slot:home.footer}}
+</main>
+</div>
+<script type="application/json" id="home-data">{{data}}</script>
+<script src="/assets/shell/dom.js"></script>
+<script src="/assets/home/home.js"></script>
+<script src="/core/details.js"></script>
+<script src="/assets/shell/shell.js"></script>
+<script src="/assets/shell/sources.js"></script>
+<script src="/assets/shell/test.js"></script>
+<script src="/assets/home/obs.js"></script>
+<script src="/assets/home/sources.js"></script>
+<script src="/assets/home/hark-scene.js"></script>
+<script src="/assets/home/bot.js"></script>
+<script src="/assets/home/backup.js"></script>
+<script src="/assets/home/dashboard.js"></script>
+<script src="/assets/home/settings.js"></script>
+<script src="/assets/home/start.js"></script>
+<script src="/assets/home/report.js"></script>
+<script src="/assets/theme/host.js"></script>
+</body></html>

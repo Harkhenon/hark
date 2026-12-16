@@ -19,18 +19,14 @@
       help: "Hark! a besoin d'OBS 28 ou plus récent (obs-websocket 5 intégré). Mets OBS à jour depuis obsproject.com." },
   };
 
-  async function post(action, body) {
-    const res = await fetch("/api/obs/" + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
-    if (!res.ok) throw new Error(await res.text());
-    return res.json();
-  }
+  const post = (action, body) => HarkDom.post("/api/obs/" + action, body);
 
   window.HarkObs = Object.freeze({ STATES, reconnect: () => post("reconnect") });
 
   // --- Section « Connexion OBS » ---
   const pane = document.getElementById("obs-pane");
   if (!pane) return;
-  const $ = (id) => document.getElementById(id);
+  const { $, get } = HarkDom;
   const form = $("obs-form");
   let snap = null;
 
@@ -62,7 +58,7 @@
   let lastConnected = null; // dernier état de connexion pour lequel le tuto a été ouvert ou fermé
 
   async function load() {
-    try { render(await fetch("/api/obs", { cache: "no-store" }).then((r) => r.json())); } catch {}
+    try { render(await get("/api/obs")); } catch {}
   }
 
   form.addEventListener("submit", async (e) => {

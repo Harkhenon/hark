@@ -1,0 +1,189 @@
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Pages d'un plugin (/plugins/<id>/…) : fichiers de son dossier public/, réglages, versions d'affichage, médias,
+// événements en direct, et demandes transmises à son code (api/…).
+
+const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
+
+const STATIC_TYPES = {
+  ".html": "text/html", ".css": "text/css", ".js": "application/javascript", ".json": "application/json",
+  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+  ".svg": "image/svg+xml", ".ico": "image/x-icon", ".woff2": "font/woff2", ".woff": "font/woff", ".ttf": "font/ttf",
+  ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".m4a": "audio/mp4", ".webm": "video/webm", ".mp4": "video/mp4",
+};
+const EMPTY_PAGE = "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title></title></head><body></body></html>";
+const API_TIMEOUT = 15000;
+
+// versions : core/plugin-versions.js ; saveSettings(p, réglages) ; pageUrl(id, page) : adresse complète d'une page.
+function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl }) {
+  const clients = new Map(); // id -> Set(res) : pages ouvertes qui reçoivent les événements en direct
+
+  function broadcast(id, event, data) {
+    const payload = `event: ${event}\ndata: ${JSON.stringify(data ?? null)}\n\n`;
+    for (const res of clients.get(id) || []) res.write(payload);
+  }
+
+  // Plugin arrêté : ferme ses événements en direct (les pages se reconnectent toutes seules).
+  function close(id) {
+    for (const res of clients.get(id) || []) res.end();
+    clients.delete(id);
+  }
+
+  async function handle(req, res, url, web) {
+    const { send } = web;
+    const parts = url.pathname.split("/"); // ["", "plugins", id, ...]
+    const rest = parts.slice(3).join("/");
+    const p = plugins.get(parts[2] || "");
+    if (!p || p.status === "invalid") return send(res, 404, "text/plain", "Plugin introuvable");
+
+    // Pages et réglages d'un plugin désactivé : page vide (pas d'erreur dans OBS).
+    if (p.status !== "active" && p.status !== "starting") {
+      if (rest.startsWith("api/") || rest === "settings" || rest === "versions" || rest === "events") return send(res, 503, "text/plain", "Plugin désactivé");
+      return send(res, 200, "text/html", EMPTY_PAGE);
+    }
+    if (rest === "events") return live(p, req, res);
+    if (rest === "settings") return settings(p, req, res, url, web);
+    if (rest === "versions") return versionList(p, req, res, web);
+    if (rest === "media") return mediaList(p, req, res, web);
+    if (rest.startsWith("media/")) return mediaFile(p, res, rest.slice(6), web);
+    if (rest.startsWith("api/")) return api(p, req, res, url, rest.slice(4), web);
+    return file(p, res, rest, web);
+  }
+
+  // Une page web tierce ne peut pas envoyer de JSON sans l'accord du serveur.
+  function isJson(req, res, { send }) {
+    if (req.method === "POST" && String(req.headers["content-type"] || "").startsWith("application/json")) return true;
+    send(res, 415, "text/plain", "POST JSON attendu");
+    return false;
+  }
+
+  function live(p, req, res) {
+    // Lecture seule : ouvert à toutes les pages (chat ouvert en « Fichier local » dans OBS, par exemple).
+    res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", Connection: "keep-alive", "Access-Control-Allow-Origin": "*" });
+    // Versions d'abord : une page ?v=… a tout ce qu'il faut à l'arrivée des réglages.
+    res.write(`retry: 3000\nevent: versions\ndata: ${JSON.stringify(versions.map(p))}\n\n`);
+    res.write(`event: settings\ndata: ${JSON.stringify(p.settings)}\n\n`);
+    if (!clients.has(p.id)) clients.set(p.id, new Set());
+    clients.get(p.id).add(res);
+    const ping = setInterval(() => res.write(": ping\n\n"), 25000);
+    req.on("close", () => { clearInterval(ping); clients.get(p.id)?.delete(res); });
+  }
+
+  async function settings(p, req, res, url, web) {
+    if (req.method === "GET") {
+      // ?v=<id> : cette version ; ?v=auto : celle de la scène en cours (si le plugin suit la scène).
+      let vid = url.searchParams.get("v");
+      if (vid === "auto") vid = versions.auto(p);
+      return web.sendJson(res, { settings: versions.settingsFor(p, vid), defaults: p.manifest.settings, version: p.versions.some((v) => v.id === vid) ? vid : null });
+    }
+    if (!isJson(req, res, web)) return;
+    return web.sendJson(res, saveSettings(p, JSON.parse(await web.readBody(req))));
+  }
+
+  async function versionList(p, req, res, web) {
+    if (req.method === "GET") {
+      return web.sendJson(res, {
+        versions: p.versions,
+        follow: p.follow,
+        auto: versions.auto(p),
+        shared: p.manifest.shared,
+        sources: p.manifest.sources.map((s) => ({ label: s.label, icon: s.icon, page: s.page, width: s.width, height: s.height, url: pageUrl(p.id, s.page) })),
+      });
+    }
+    if (!isJson(req, res, web)) return;
+    try {
+      const version = versions.act(p, JSON.parse(await web.readBody(req)));
+      return web.sendJson(res, { version, versions: p.versions });
+    } catch (err) {
+      return web.send(res, 400, "text/plain", err.message);
+    }
+  }
+
+  // Images et sons choisis par l'utilisateur (dossier media/ des données du plugin).
+  function mediaDir(p, res, { send }) {
+    if (!p.manifest.permissions.media) { send(res, 403, "text/plain", "Ce plugin n'utilise pas de médias"); return null; }
+    const dir = path.join(dataDirOf(p.id), "media");
+    fs.mkdirSync(dir, { recursive: true });
+    return dir;
+  }
+
+  function mediaList(p, req, res, web) {
+    const dir = mediaDir(p, res, web);
+    if (!dir) return;
+    const prefix = `/plugins/${p.id}/media/`;
+    if (req.method === "POST") return web.uploadMedia(req, res, dir, prefix);
+    const files = fs.readdirSync(dir).filter((f) => web.MEDIA_TYPES[path.extname(f).toLowerCase()]);
+    return web.sendJson(res, files.map((f) => prefix + encodeURIComponent(f)));
+  }
+
+  function mediaFile(p, res, encodedName, web) {
+    const dir = mediaDir(p, res, web);
+    if (!dir) return;
+    const name = path.basename(decodeURIComponent(encodedName));
+    const target = path.join(dir, name);
+    if (!name || !fs.existsSync(target)) return web.send(res, 404, "text/plain", "Introuvable");
+    res.writeHead(200, {
+      "Content-Type": web.MEDIA_TYPES[path.extname(name).toLowerCase()] || "application/octet-stream",
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
+    });
+    return fs.createReadStream(target).pipe(res);
+  }
+
+  // Demande transmise au code du plugin, qui répond par un message (voir answer).
+  async function api(p, req, res, url, route, web) {
+    const { send } = web;
+    if (!p.child) return send(res, 503, "text/plain", "Plugin en cours de démarrage");
+    if (req.method !== "GET" && req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
+    if (req.method === "POST" && !isJson(req, res, web)) return;
+    const body = req.method === "POST" ? await web.readBody(req, 1024 * 1024) : "";
+    if (!p.child) return send(res, 503, "text/plain", "Plugin désactivé"); // arrêté pendant l'envoi
+    const id = crypto.randomBytes(6).toString("hex");
+    return new Promise((resolve) => {
+      const reply = (status, type, text) => {
+        if (!p.httpPending.delete(id)) return; // déjà répondu
+        clearTimeout(timer);
+        send(res, status, type, text);
+        resolve();
+      };
+      const timer = setTimeout(() => reply(504, "text/plain", "Le plugin ne répond pas"), API_TIMEOUT);
+      p.httpPending.set(id, reply);
+      p.child.send({ type: "http", id, method: req.method, path: "/" + route, query: Object.fromEntries(url.searchParams), body });
+    });
+  }
+
+  // Réponse du code du plugin : code et type de contenu contrôlés.
+  function answer(p, msg) {
+    const status = Math.trunc(Number(msg.status));
+    p.httpPending.get(String(msg.id))?.(
+      status >= 200 && status <= 599 ? status : 200,
+      String(msg.contentType || "text/plain").replace(/[^\w/+.-]/g, "").slice(0, 100),
+      String(msg.body ?? ""),
+    );
+  }
+
+  // Plugin arrêté : les pages qui attendaient sa réponse sont prévenues tout de suite.
+  function failPending(p, text) {
+    for (const reply of [...p.httpPending.values()]) reply(504, "text/plain", text);
+  }
+
+  // Fichiers du dossier public/ du plugin.
+  function file(p, res, rest, { send }) {
+    const publicDir = path.join(p.dir, "public");
+    const target = path.resolve(publicDir, decodeURIComponent(rest || "index.html"));
+    const type = STATIC_TYPES[path.extname(target).toLowerCase()];
+    if (!target.startsWith(publicDir + path.sep) || !type || !fs.existsSync(target) || !fs.statSync(target).isFile()) {
+      return send(res, 404, "text/plain", "Introuvable");
+    }
+    res.writeHead(200, { "Content-Type": type + (type.startsWith("text/") || type.endsWith("javascript") ? "; charset=utf-8" : ""), "Cache-Control": "no-store" });
+    return fs.createReadStream(target).pipe(res);
+  }
+
+  return { handle, broadcast, close, answer, failPending };
+}
+
+module.exports = { createPages };

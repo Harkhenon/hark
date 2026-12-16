@@ -8,27 +8,21 @@
 // Les pages de réglages des plugins (dans le panel) demandent l'ajout par postMessage
 // { type: "hark:add-source", version } : c'est le cœur qui affiche la fenêtre et crée la source.
 (() => {
-  const el = (tag, attrs = {}, children = []) => {
-    const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      if (k === "text") e.textContent = v;
-      else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? "" : v);
+  const { el, get, post, toast } = HarkDom;
+
+  const state = () => get("/api/sources");
+
+  // État des sources et outil demandé ; null (et un message) si l'un ou l'autre manque.
+  async function load(plugin) {
+    try {
+      const data = await state();
+      const p = data.plugins.find((x) => x.id === plugin);
+      if (!p) throw new Error("Outil introuvable ou désactivé.");
+      return { data, p };
+    } catch (err) {
+      toast("⚠️", "Dans OBS", err.message);
+      return null;
     }
-    for (const c of children) if (c != null) e.append(c);
-    return e;
-  };
-  const toast = (icon, title, text) => (window.HarkShell?.toast ? window.HarkShell.toast(icon, title, text) : null);
-
-  async function state() {
-    const r = await fetch("/api/sources", { cache: "no-store" });
-    if (!r.ok) throw new Error(await r.text());
-    return r.json();
-  }
-
-  async function post(body, action = "add") {
-    const r = await fetch("/api/sources/" + action, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-    if (!r.ok) throw new Error(await r.text());
-    return r.json();
   }
 
   const linkOf = (s, vid) => (vid ? s.url + (s.url.includes("?") ? "&" : "?") + "v=" + vid : s.url);
@@ -37,10 +31,9 @@
 
   // Fenêtre : widget (si le plugin en a plusieurs), version, scène ; « Ajouter dans OBS » ou « Copier le lien ».
   async function add({ plugin, page = null, version = null, title = null, onDone = null } = {}) {
-    let data;
-    try { data = await state(); } catch (err) { return toast("⚠️", "Dans OBS", err.message); }
-    const p = data.plugins.find((x) => x.id === plugin);
-    if (!p) return toast("⚠️", "Dans OBS", "Outil introuvable ou désactivé.");
+    const found = await load(plugin);
+    if (!found) return;
+    const { data, p } = found;
 
     dialog?.remove();
     dialog = el("dialog", { class: "hark-add" });
@@ -93,7 +86,7 @@
       ok.disabled = true;
       status.textContent = "Ajout dans OBS…";
       try {
-        const r = await post({ plugin: p.id, page: s.page, version: v, scene: sceneSel.value });
+        const r = await post("/api/sources/add", { plugin: p.id, page: s.page, version: v, scene: sceneSel.value });
         dialog.close();
         toast("🎬", "Ajouté dans OBS", r.created ? `« ${r.source} » créée dans « ${r.scene} ».` : `« ${r.source} » ajoutée à « ${r.scene} ».`);
         if (onDone) onDone(r);
@@ -122,10 +115,9 @@
 
   // Fenêtre « Changer de version selon la scène » : interrupteur du plugin, et scènes de chaque version.
   async function scenes({ plugin, version = null, onDone = null } = {}) {
-    let data;
-    try { data = await state(); } catch (err) { return toast("⚠️", "Dans OBS", err.message); }
-    const p = data.plugins.find((x) => x.id === plugin);
-    if (!p) return toast("⚠️", "Dans OBS", "Outil introuvable ou désactivé.");
+    const found = await load(plugin);
+    if (!found) return;
+    const { data, p } = found;
 
     dialog?.remove();
     dialog = el("dialog", { class: "hark-add" });
@@ -172,7 +164,7 @@
         body.scenes = [...box.querySelectorAll("input:checked")].map((c) => c.value);
       }
       try {
-        const r = await post(body, "scenes");
+        const r = await post("/api/sources/scenes", body);
         p.follow = r.follow;
         for (const v of p.versions) v.scenes = r.versions.find((x) => x.id === v.id)?.scenes || [];
         status.textContent = "✓ Enregistré";

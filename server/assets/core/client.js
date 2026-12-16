@@ -13,6 +13,12 @@
 //   Hark.on("mon-event", fn)   -> événements envoyés par le code du plugin (hark.broadcast)
 //   Hark.api("chemin", data?)  -> appelle hark.http.get / hark.http.post du plugin
 //   Hark.media.list(), Hark.media.upload(fichier)   (plugins avec l'autorisation « media »)
+// Pour un overlay :
+//   Hark.overlay(fn)           -> fn(réglages) au chargement, à chaque modification, et pendant les essais dans le panel
+//   Hark.look(s, "400;700")    -> police Google Fonts (fontFamily, googleFont ; graisses voulues) et CSS personnalisé
+//                                 (customCss, dans <style id="custom-css">)
+//   Hark.fill, Hark.paint, Hark.radius -> couleurs unies ou en dégradé, arrondis (variables CSS, voir plus bas)
+//   Hark.fromPanel(type, fn)   -> messages de la page de réglages qui affiche cet overlay en aperçu
 (() => {
   // Cartes qui se replient en douceur (voir /core/details.js), comme sur l'accueil et le panel.
   if (!window.__harkDetails && document.head) {
@@ -201,6 +207,7 @@
   // --nom (1re couleur, pour les contours, ombres et halos), --nom-bg (dégradé, ou la couleur) pour les fonds,
   // et la classe grad-<nom> pendant un dégradé. CSS : background: var(--nom-bg, var(--nom));
   function rgba(hex, opacity) {
+    if (!HEX.test(String(hex))) return hex;
     const n = parseInt(hex.slice(1), 16);
     return `rgba(${n >> 16}, ${(n >> 8) & 255}, ${n & 255}, ${Math.min(100, Math.max(0, Number(opacity))) / 100})`;
   }
@@ -209,7 +216,7 @@
     const first = String(s[key] ?? "");
     const st = el.style;
     const op = Number.isFinite(Number(opacity)) ? Number(opacity) : 100;
-    const c1 = HEX.test(first) ? rgba(first, op) : first;
+    const c1 = rgba(first, op);
     st.setProperty("--" + name, c1);
     const gradient = s[key + "Mode"] === "gradient" && HEX.test(first);
     if (gradient) {
@@ -235,14 +242,65 @@
     el.style.setProperty("--" + name + "-box", box);
   }
 
+  // Police chargée depuis Google Fonts si demandé, et CSS personnalisé de l'utilisateur.
+  function look(settings, weights) {
+    const s = settings || {};
+    const css = document.getElementById("custom-css");
+    if (css) css.textContent = s.customCss || "";
+    let link = document.getElementById("google-font");
+    if (!s.googleFont || !s.fontFamily) return link?.remove();
+    if (!link) {
+      link = document.createElement("link");
+      link.id = "google-font";
+      link.rel = "stylesheet";
+      document.head.append(link);
+    }
+    const href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(s.fontFamily).replace(/%20/g, "+") + `:wght@${weights}&display=swap`;
+    if (link.href !== href) link.href = href;
+  }
+
+  // Aperçu : seule la page de réglages du même plugin, celle qui contient ce cadre, est écoutée.
+  function fromPanel(type, fn) {
+    addEventListener("message", (e) => {
+      if (e.source === window.parent && e.origin === location.origin && e.data?.type === type) fn(e.data);
+    });
+  }
+
+  const settings = () => fetch(base + "/settings" + (VERSION ? "?v=" + VERSION : FOLLOW ? "?v=auto" : ""), { cache: "no-store" }).then(check);
+
+  function on(event, fn) {
+    connect();
+    const subscribe = (ev) => {
+      if (handlers[ev]) return;
+      handlers[ev] = [];
+      if (port) port.postMessage({ type: "listen", event: ev });
+      else source.addEventListener(ev, (e) => dispatch(ev, e.data));
+    };
+    if (event === "settings") subscribe("versions"); // avant les réglages : la version est connue à leur arrivée
+    subscribe(event);
+    handlers[event].push(fn);
+  }
+
+  // Promesse : réglages appliqués une première fois (ou serveur injoignable).
+  function overlay(apply) {
+    on("settings", apply);
+    fromPanel("settings", (m) => apply(m.settings));
+    return settings().then((r) => apply(r.settings)).catch(() => {});
+  }
+
   window.Hark = Object.freeze({
     id,
     base,
     fill,
     paint,
     radius,
+    rgba,
+    look,
+    overlay,
+    fromPanel,
+    on,
     version: VERSION || null,
-    settings: () => fetch(base + "/settings" + (VERSION ? "?v=" + VERSION : FOLLOW ? "?v=auto" : ""), { cache: "no-store" }).then(check),
+    settings,
     saveSettings: (partial) =>
       fetch(base + "/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(partial) }).then(check),
     versions: () => fetch(base + "/versions", { cache: "no-store" }).then(check),
@@ -252,18 +310,6 @@
       const url = base + "/api/" + String(route).replace(/^\/+/, "");
       if (data === undefined) return fetch(url, { cache: "no-store" }).then(check);
       return fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) }).then(check);
-    },
-    on(event, fn) {
-      connect();
-      const subscribe = (ev) => {
-        if (handlers[ev]) return;
-        handlers[ev] = [];
-        if (port) port.postMessage({ type: "listen", event: ev });
-        else source.addEventListener(ev, (e) => dispatch(ev, e.data));
-      };
-      if (event === "settings") subscribe("versions"); // avant les réglages : la version est connue à leur arrivée
-      subscribe(event);
-      handlers[event].push(fn);
     },
     media: Object.freeze({
       list: () => fetch(base + "/media", { cache: "no-store" }).then(check),

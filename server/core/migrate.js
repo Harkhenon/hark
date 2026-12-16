@@ -9,10 +9,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const readJson = (file, fallback) => {
-  try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; }
-};
-const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2));
+const { readJson, writeJson } = require("./files");
 
 // Chaque étape : l'id du plugin, les fichiers à sauvegarder, et ce qu'il faut déplacer.
 const STEPS = [

@@ -48,10 +48,18 @@ jobs:
         run: node tools/test-infos-stream.js
       - name: Tests de l'arrêt des plugins
         run: node tools/test-plugin-ipc.js
+      - name: Tests du gestionnaire de plugins
+        run: node tools/test-plugins-core.js
+      - name: Tests des thèmes
+        run: node tools/test-themes.js
       - name: Tests des plantages et du signalement
         run: node tools/test-crash.js
       - name: Tests de la scène Hark!
         run: node tools/test-hark-scenes.js
+      - name: Tests de la partie Twitch
+        run: node tools/test-twitch.js
+      - name: Tests des adresses du serveur
+        run: node tools/test-routes.js
       - name: Fabriquer toutes les archives
         run: node tools/build.js
       - uses: actions/upload-artifact@v7

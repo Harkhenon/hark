@@ -48,7 +48,6 @@
 <script src="/core/forms.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
-document.querySelectorAll(".obs-url").forEach((c) => { c.textContent = location.origin + Hark.base + "/" + c.dataset.page; });
 for (let i = 0; i < 6; i++) {
   const x = document.createElement("input");
   x.type = "text"; x.maxLength = 60; x.placeholder = "Choix " + (i + 1) + (i < 2 ? "" : " (facultatif)");

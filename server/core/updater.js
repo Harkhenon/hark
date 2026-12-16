@@ -18,6 +18,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { readJson } = require("./files");
 const { verify, parseSums, sha256 } = require("./signature");
 const { readZip } = require("./zip");
 const { readTarGz } = require("./targz");
@@ -29,13 +30,12 @@ const CONFIRM_AFTER = 20000; // la nouvelle version est validée après 20 s de 
 function createUpdater({ rootDir, checker, keys, log, onChange = () => {}, beforeInstall = async () => {}, isLive = async () => false }) {
   const serverDir = path.join(rootDir, "server");
   const manifestFile = path.join(rootDir, "hark-build.json");
-  const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return null; } };
-  const installed = readJson(manifestFile); // null : copie de développement (pas une archive)
+  const installed = readJson(manifestFile, null); // null : copie de développement (pas une archive)
   const launcher = process.env.HARK_LAUNCHER || ""; // « obs », « bat », « sh » : sait redémarrer le serveur
 
   let job = { phase: "idle", progress: 0, message: "", error: null };
   let busy = false;
-  let notice = readJson(path.join(serverDir, MARKERS.cancelled)); // { from, to, at, error } : retour arrière fait
+  let notice = readJson(path.join(serverDir, MARKERS.cancelled), null); // { from, to, at, error } : retour arrière fait
 
   const set = (patch) => { job = { ...job, ...patch }; onChange(state()); };
 
@@ -64,7 +64,7 @@ function createUpdater({ rootDir, checker, keys, log, onChange = () => {}, befor
       reason,
       launcher: !!launcher,
       notice,
-      canRollback: !!readJson(path.join(rootDir, BACKUP_DIR, "restauration.json")) && !fs.existsSync(path.join(serverDir, MARKERS.verify)),
+      canRollback: !!readJson(path.join(rootDir, BACKUP_DIR, "restauration.json"), null) && !fs.existsSync(path.join(serverDir, MARKERS.verify)),
     };
   }
 
@@ -236,7 +236,7 @@ function createUpdater({ rootDir, checker, keys, log, onChange = () => {}, befor
       } catch (err) {
         log("Échec de l'installation, retour à la version précédente :", err.message);
         rollback(rootDir, { reason: err.message, log });
-        notice = readJson(path.join(serverDir, MARKERS.cancelled));
+        notice = readJson(path.join(serverDir, MARKERS.cancelled), null);
         throw new Error("Installation impossible (" + err.message + ") : Hark! est resté en " + installed.version + ".");
       }
       fs.writeFileSync(path.join(serverDir, MARKERS.verify), JSON.stringify({ from: installed.version, to: version, at: record.at }));
@@ -272,7 +272,7 @@ function createUpdater({ rootDir, checker, keys, log, onChange = () => {}, befor
     try {
       await beforeInstall();
       const r = rollback(rootDir, { reason: "à ta demande", log });
-      notice = readJson(path.join(serverDir, MARKERS.cancelled));
+      notice = readJson(path.join(serverDir, MARKERS.cancelled), null);
       set({
         phase: launcher ? "restart" : "manual", progress: 1, error: null, version: r.to, kind: "revert",
         message: launcher ? "Redémarrage de Hark!…" : `Hark! ${r.from} remis. Redémarre OBS (ou relance Hark!) pour terminer.`,
@@ -288,7 +288,7 @@ function createUpdater({ rootDir, checker, keys, log, onChange = () => {}, befor
   // Au démarrage : nouvelle version validée après 20 s de bon fonctionnement ; ménage des fichiers « .ancien ».
   function start() {
     try { fs.rmSync(path.join(serverDir, MARKERS.restart), { force: true }); } catch { /* rien */ }
-    const pending = readJson(path.join(serverDir, MARKERS.verify));
+    const pending = readJson(path.join(serverDir, MARKERS.verify), null);
     if (pending) {
       setTimeout(() => {
         fs.rmSync(path.join(serverDir, MARKERS.verify), { force: true });

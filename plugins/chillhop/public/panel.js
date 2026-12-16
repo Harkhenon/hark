@@ -10,28 +10,6 @@ const SOURCES = [
   ["now-playing.html", "Titre en cours", 640, 160, ""],
 ];
 
-async function copy(text, api) {
-  try {
-    await navigator.clipboard.writeText(text);
-    api.setStatus("✓ Adresse copiée : colle-la dans une source « Navigateur » d'OBS", "ok");
-  } catch {
-    api.setStatus("Copie impossible : sélectionne l'adresse à la main", "err");
-  }
-}
-
-function sourcesList(api) {
-  return el("div", { class: "sources" }, SOURCES.map(([page, name, w, h, note]) => {
-    const url = location.origin + Hark.base + "/" + page;
-    const b = el("button", { type: "button", class: "btn", text: "Copier" });
-    b.addEventListener("click", () => copy(url, api));
-    return el("div", { class: "source" }, [
-      el("b", {}, [name + " ", el("small", { text: `${w} × ${h}` + (note ? " · " + note : "") })]),
-      b,
-      el("code", { text: url }),
-    ]);
-  }));
-}
-
 // --- Lecture : morceau en cours, pause, pré-écoute --------------------------------------------
 
 function deck(api) {
@@ -127,7 +105,7 @@ function deck(api) {
       ], footer: deck },
       { legend: "Sources OBS", fields: [
         { key: "sourcesHelp", type: "info", help: "Une source « Navigateur » par adresse. Pour le lecteur, coche « Contrôler l'audio via OBS » : la musique arrive dans le mixeur d'OBS, où tu peux régler son volume, la mettre en sourdine ou l'écouter au casque (Propriétés audio avancées → Monitoring)." },
-      ], footer: sourcesList },
+      ], footer: HarkForms.sourcesList(SOURCES) },
 
       { legend: "🎵 Titre en cours · style", fields: [
         { key: "style", label: "Style", type: "select", options: [["carte", "Carte (barre de couleur)"], ["neon", "Néon"], ["pilule", "Pilule"], ["vinyle", "Vinyle (pochette qui tourne)"], ["minimal", "Minimal (sans fond)"]] },

@@ -4,8 +4,6 @@
 // Onglet « Objectifs » du panel : réglages, aperçu, et ajustements à la main.
 const { el } = HarkForms;
 const frame = document.getElementById("frame");
-document.querySelectorAll(".obs-url").forEach((c) => { c.textContent = location.origin + Hark.base + "/" + c.dataset.page; });
-
 const MODES = [["session", "Depuis le début du live"], ["total", "Total de la chaîne"]];
 const goalFields = (g, withMode, help) => [
   { key: g + "Enabled", label: "Activer", type: "checkbox" },

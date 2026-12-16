@@ -9,20 +9,12 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { createHarkScenes, cleanLayouts, MAX_ITEMS } = require("../server/core/hark-scenes");
+const { check, finish } = require("./test-lib");
 
-let passed = 0;
-let failed = 0;
-function check(name, ok, detail = "") {
-  if (ok) passed++;
-  else failed++;
-  console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? " — " + detail : ""}`);
-}
 const throws = (fn) => { try { fn(); return null; } catch (err) { return err.message; } };
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hark-scenes-"));
-const readJson = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch { return d; } };
-const writeJson = (f, v) => fs.writeFileSync(f, JSON.stringify(v));
-const hs = createHarkScenes({ dataDir: dir, readJson, writeJson });
+const hs = createHarkScenes({ dataDir: dir });
 
 check("aucune mise en page au départ", hs.list().length === 0);
 let r = hs.save({ name: "  Fin de   live ", items: [{ plugin: "chat", page: "chat.html", x: 10.4, y: 20, w: 800, h: 1000 }] });
@@ -91,5 +83,4 @@ for (let i = hs.list().length; i < 20; i++) hs.save({ name: "Scène " + i });
 check("au plus 20 mises en page", /20/.test(throws(() => hs.save({ name: "Une de trop" })) || ""));
 
 fs.rmSync(dir, { recursive: true, force: true });
-console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
-process.exit(failed ? 1 : 0);
+finish();

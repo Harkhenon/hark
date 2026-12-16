@@ -1,0 +1,215 @@
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Tests des adresses du serveur : pages, fichiers, redirections des anciennes adresses, actions de l'accueil et
+// refus (autre site, page d'un plugin, mauvaise méthode…). Le vrai serveur démarre avec un faux OBS, sans réseau,
+// et des données dans un dossier temporaire.
+//   node tools/test-routes.js
+// HARK_TEST_DUMP=<fichier> : écrit aussi toutes les réponses, pour comparer deux versions du serveur.
+
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const net = require("net");
+const http = require("http");
+const { check, finish, until, interrupted } = require("./test-lib");
+
+// --- Ni Internet, ni le vrai OBS -------------------------------------------------------------------------------------
+globalThis.fetch = async () => { throw new Error("réseau coupé (test)"); };
+const obs = {
+  scenes: ["Jeu", "Discussion"],
+  inputs: {},                         // nom -> réglages de la source navigateur
+  items: { Jeu: [], Discussion: [] }, // scène -> noms des sources
+};
+globalThis.WebSocket = class {
+  constructor(url) {
+    if (!String(url).startsWith("ws://127.0.0.1:")) throw new Error("réseau coupé (test)");
+    this.readyState = 0;
+    setTimeout(() => { this.readyState = 1; this.onopen?.(); this.emit({ op: 0, d: { obsStudioVersion: "31.0.0", obsWebSocketVersion: "5.5.0", rpcVersion: 1 } }); }, 5);
+  }
+  emit(msg) { setTimeout(() => this.onmessage?.({ data: JSON.stringify(msg) }), 1); }
+  close() { this.readyState = 3; }
+  send(raw) {
+    const { op, d } = JSON.parse(raw);
+    if (op === 1) return this.emit({ op: 2, d: {} });
+    if (op !== 6) return;
+    const q = d.requestData || {};
+    const answers = {
+      GetCurrentProgramScene: () => ({ currentProgramSceneName: "Jeu" }),
+      GetSceneList: () => ({ currentProgramSceneName: "Jeu", scenes: [...obs.scenes].reverse().map((sceneName) => ({ sceneName })) }),
+      GetInputList: () => ({ inputs: Object.keys(obs.inputs).map((inputName) => ({ inputName })) }),
+      GetInputSettings: () => ({ inputSettings: obs.inputs[q.inputName] }),
+      GetSceneItemList: () => ({ sceneItems: obs.items[q.sceneName].map((sourceName) => ({ sourceName })) }),
+      CreateInput: () => { obs.inputs[q.inputName] = q.inputSettings; obs.items[q.sceneName].push(q.inputName); return {}; },
+      CreateSceneItem: () => { obs.items[q.sceneName].push(q.sourceName); return {}; },
+      GetSourceScreenshot: () => ({ imageData: "data:image/jpg;base64,AAAA" }),
+    };
+    const data = answers[d.requestType] ? answers[d.requestType]() : {};
+    this.emit({ op: 7, d: { requestId: d.requestId, requestStatus: { result: true }, responseData: data } });
+  }
+};
+
+(async () => {
+  const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "hark-routes-"));
+  const port = await new Promise((r) => { const s = net.createServer().listen(0, "127.0.0.1", () => { const p = s.address().port; s.close(() => r(p)); }); });
+  fs.writeFileSync(path.join(dataDir, "updates.json"), JSON.stringify({ enabled: false }));
+  for (const k of ["HARK_LAUNCHER", "HARK_PARENT_PID", "HARK_CLIENT_ID"]) delete process.env[k];
+  process.env.PORT = String(port);
+  process.env.HARK_DATA = dataDir;
+  const home = `http://localhost:${port}`;
+  const JSON_TYPE = { "Content-Type": "application/json" };
+  const dump = [];
+
+  // Requête brute : fetch ne laisse pas choisir Host ni Origin.
+  function ask(method, p, { host = `localhost:${port}`, origin, headers = {}, body, cut = 0 } = {}) {
+    return new Promise((resolve, reject) => {
+      const data = body === undefined ? null : Buffer.isBuffer(body) || typeof body === "string" ? body : JSON.stringify(body);
+      const req = http.request({ host: "127.0.0.1", port, method, path: p, headers: { Host: host, ...(origin ? { Origin: origin } : {}), ...(data !== null ? { "Content-Length": Buffer.byteLength(data) } : {}), ...headers } }, (res) => {
+        const chunks = [];
+        const end = () => {
+          const text = Buffer.concat(chunks).toString("utf8");
+          const r = { status: res.statusCode, headers: res.headers, text, json: null };
+          try { r.json = JSON.parse(text); } catch {}
+          const { date, connection, "keep-alive": _, "transfer-encoding": __, ...h } = res.headers;
+          dump.push({ ask: `${method} ${p}`, host, origin: origin || null, type: headers["Content-Type"] || null, body: data && String(data).slice(0, 200), status: r.status, headers: h, text });
+          resolve(r);
+        };
+        res.on("data", (c) => { chunks.push(c); if (cut && Buffer.concat(chunks).length >= cut) { res.destroy(); end(); } });
+        res.on("end", end);
+        res.on("error", () => {});
+      });
+      req.on("error", reject);
+      req.end(data ?? undefined);
+    });
+  }
+  const get = (p, o) => ask("GET", p, o);
+  const post = (p, body = {}, o = {}) => ask("POST", p, { origin: home, headers: JSON_TYPE, body, ...o });
+
+  require("../server/server.js");
+  await until(async () => (await get("/api/status")).status === 200);
+  const plugins = async () => (await get("/api/plugins")).json;
+  await until(async () => { const l = await plugins(); return l.some((p) => p.status === "active") && !l.some((p) => p.status === "starting"); }, 30000);
+  await until(async () => (await get("/api/obs")).json.state === "connected" || (await get("/api/hark-scenes")).json.obs.connected);
+
+  // --- Pages et fichiers
+  for (const p of ["/", "/panel"]) {
+    const r = await get(p);
+    check(`page ${p} : servie avec sa politique de sécurité`, r.status === 200 && /nonce-/.test(r.headers["content-security-policy"]) && /object-src 'none'/.test(r.headers["content-security-policy"]) && !/\{\{[a-z]/.test(r.text));
+  }
+  const files = { "/core/client.js": "application/javascript", "/core/forms.css": "text/css", "/assets/home/home.js": "application/javascript", "/assets/shell/shell.css": "text/css", "/assets/shell/tipeee.svg": "image/svg+xml", "/theme/@home.css": "text/css", "/theme/@appearance.json": "application/json", "/theme/@runtime.js": "application/javascript" };
+  for (const [p, type] of Object.entries(files)) { const r = await get(p); check(`fichier ${p}`, r.status === 200 && r.headers["content-type"].startsWith(type) && r.headers["cache-control"] === "no-store", r.status + " " + r.headers["content-type"]); }
+  for (const p of ["/core/server.js", "/core/constructor", "/assets/core/client.js", "/assets/home/home.html", "/assets/home/..%2f..%2fserver.js", "/assets/../server.js", "/theme/../../config.json", "/theme/@sandbox.html", "/scene/Invalide!", "/constructor", "/rien", "/plugins/", "/api/themes/preview?id=rien", "/api/themes/license?id=rien", "/api/hark-scenes/rien", "/api/hark-scenes/rien/fond"]) {
+    const r = await get(p); check(`introuvable : ${p}`, r.status === 404, r.status);
+  }
+  check("scène : page servie", (await get("/scene/jeu")).text.includes('data-scene="jeu"'));
+  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/obs", "/api/bot", "/api/themes", "/api/update", "/api/test/types", "/api/test/types?plugin=alertes", "/api/auth/status", "/api/bot/auth-status", "/api/sources", "/api/hark-scenes"]) {
+    const r = await get(p); check(`lecture ${p}`, r.status === 200 && r.json !== null, r.status);
+  }
+  const types = (await get("/api/test/types?plugin=alertes")).json;
+  check("événements de test : seulement ceux que l'outil écoute", types["channel.follow"] && Object.keys(types).length < Object.keys((await get("/api/test/types")).json).length, JSON.stringify(types));
+  check("événements en direct", (await get("/api/events", { cut: 10 })).text.startsWith("retry: 3000"));
+
+  // --- Autres sites et pages des plugins
+  const evil = "https://evil.example", plug = `http://alertes.localhost:${port}`;
+  check("autre nom de domaine refusé", (await get("/api/status", { host: "evil.example" })).status === 403 && (await get("/", { host: `localhost:${port + 1}` })).status === 403);
+  let r = await get("/api/status", { origin: evil });
+  check("autre site : réponse illisible", !r.headers["access-control-allow-origin"]);
+  r = await get("/api/status", { origin: plug });
+  check("page d'un plugin : lecture permise", r.headers["access-control-allow-origin"] === plug);
+  for (const p of ["/api/sources", "/api/hark-scenes"]) check(`${p} : fermé aux pages des plugins`, (await get(p, { origin: plug })).status === 403);
+
+  // Toutes les actions : accueil seulement, en POST, en JSON, et action inconnue refusée.
+  const actions = {
+    "/api/plugins/": "scan", "/api/themes/": "scan", "/api/obs/": "settings", "/api/bot/": "enabled", "/api/backup/": "save", "/api/sources/": "add",
+    "/api/update/": "dismiss", "/api/hark-scenes/": "save",
+  };
+  const single = ["/api/restart", "/api/crash/dismiss", "/api/report", "/api/test/event"];
+  for (const p of [...Object.entries(actions).map(([a, b]) => a + b), ...single]) {
+    const st = [
+      (await get(p)).status,
+      (await post(p, {}, { origin: evil })).status,
+      (await post(p, {}, { origin: plug })).status,
+      (await post(p, {}, { origin: undefined })).status,
+    ];
+    check(`${p} : réservée à l'accueil, en POST`, (st[0] === 405 || (p.startsWith("/api/hark-scenes/") && st[0] === 404)) && st.slice(1).every((s) => s === 403), st.join());
+  }
+  for (const a of Object.keys(actions)) { const s = (await post(a + "inconnue")).status; check(`${a}inconnue : refusée`, s === 404, s); }
+  for (const p of ["/api/plugins/scan", "/api/themes/scan", "/api/obs/settings", "/api/bot/enabled", "/api/bot/style", "/api/sources/add", "/api/hark-scenes/save", "/api/test/event", "/api/plugins/upload", "/api/themes/upload"]) {
+    const s = (await post(p, "x", { headers: { "Content-Type": "text/plain" } })).status; check(`${p} : mauvais format refusé`, s === 415, s);
+  }
+  for (const p of ["/api/plugins/scan", "/api/themes/scan", "/api/obs/settings", "/api/bot/style", "/api/sources/add", "/api/hark-scenes/save", "/api/test/event", "/api/update/enabled", "/api/report"]) {
+    const s = (await post(p, "{pas du json")).status; check(`${p} : JSON abîmé refusé`, s === 400, s);
+  }
+
+  // --- Anciennes adresses et origines des plugins
+  const to = (x) => x.headers.location;
+  check("ancienne adresse /chat", to(await get("/chat?v=jeu")) === `http://chat.localhost:${port}/plugins/chat/chat.html?v=jeu`);
+  check("ancienne adresse /follower.txt", to(await get("/follower.txt")) === `http://badges-twitch.localhost:${port}/plugins/badges-twitch/api/follower.txt`);
+  check("ancien dossier media/", to(await get("/media/son.mp3")) === `http://alertes.localhost:${port}/plugins/alertes/media/son.mp3`);
+  check("page d'un plugin : renvoyée sur son origine", to(await get("/plugins/alertes/alerts.html?x=1")) === plug + "/plugins/alertes/alerts.html?x=1");
+  check("origine d'un plugin : ne montre pas l'accueil", to(await get("/", { host: `alertes.localhost:${port}` })) === home + "/");
+  check("origine d'un plugin : pas les pages d'un autre", to(await get("/plugins/chat/chat.html", { host: `alertes.localhost:${port}` })) === `http://chat.localhost:${port}/plugins/chat/chat.html`);
+  check("origine d'un plugin : ses pages", (await get("/plugins/alertes/alerts.html", { host: `alertes.localhost:${port}` })).status === 200);
+  check("origine d'un plugin : réglages fermés aux autres", (await post("/plugins/alertes/settings", {}, { host: `alertes.localhost:${port}`, origin: home })).status === 403);
+  check("127.0.0.1 : accueil renvoyé sur localhost", to(await get("/", { host: `127.0.0.1:${port}` })) === home + "/");
+
+  // --- Fichiers envoyés (images et sons des alertes)
+  const send = (name, body, type = "application/octet-stream") => ask("POST", "/plugins/alertes/media", { host: `alertes.localhost:${port}`, origin: plug, headers: { "Content-Type": type, "X-Filename": encodeURIComponent(name) }, body });
+  r = await send("../mon son é.mp3", "abc");
+  check("fichier envoyé : nom nettoyé, dans le dossier du plugin", r.json?.name === "mon_son_é.mp3" && fs.readFileSync(path.join(dataDir, "plugins", "alertes", "media", "mon_son_é.mp3"), "utf8") === "abc", r.text);
+  check("fichier envoyé : même nom numéroté", (await send("mon son é.mp3", "d")).json?.name === "mon_son_é-1.mp3");
+  check("fichier envoyé : type refusé", (await send("virus.exe", "x")).status === 400 && (await send("a.mp3", "x", "text/plain")).status === 415);
+
+  // --- Outils, thèmes, sauvegarde, rapport
+  r = await post("/api/plugins/disable", { id: "alertes" });
+  check("outil mis en pause puis relancé", r.json.find((p) => p.id === "alertes").status === "disabled" && (await post("/api/plugins/enable", { id: "alertes" })).json.find((p) => p.id === "alertes").status !== "disabled");
+  await until(async () => (await plugins()).find((p) => p.id === "alertes").status === "active", 20000);
+  for (const p of ["/api/plugins/upload", "/api/themes/upload"]) check(`${p} : fichier qui n'est pas un zip refusé`, (await post(p, "pas un zip", { headers: { "Content-Type": "application/octet-stream" } })).status === 400);
+  check("apparence : mode changé", (await post("/api/themes/mode", { mode: "dark" })).status === 200 && (await get("/theme/@appearance.json")).json.mode === "dark");
+  r = await post("/api/test/event", { type: "channel.follow", plugin: "alertes" });
+  check("événement de test envoyé à l'outil choisi", r.json?.plugins?.join() === "Alertes", r.text);
+  fs.writeFileSync(path.join(dataDir, "bot.json"), JSON.stringify({ secret: "jeton-de-test" }));
+  r = await post("/api/backup/save");
+  check("sauvegarde : téléchargée, sans les connexions, illisible ailleurs", r.status === 200 && r.json && !r.text.includes("bot.json") && !r.text.includes("tokens.json") && !r.headers["access-control-allow-origin"]);
+  check("sauvegarde : mauvais fichier refusé", (await post("/api/backup/restore", "bla")).text === "Ce fichier n'est pas une sauvegarde de Hark!.");
+  r = await post("/api/report", { problem: "essai" });
+  check("rapport : préparé", r.json?.text.includes("essai"));
+  check("avis de plantage fermé", (await post("/api/crash/dismiss")).json?.ok === true);
+  check("mises à jour : réglage gardé", (await post("/api/update/enabled", { enabled: false })).status === 200 && (await post("/api/update/install")).status === 409);
+  check("redémarrage : refusé sans lanceur", (await post("/api/restart")).status === 409);
+
+  // --- Sources et scène Hark! dans OBS
+  const cat = (await get("/api/sources")).json;
+  check("sources : OBS connecté, scènes dans l'ordre", cat.obs.connected && cat.obs.scenes.join() === "Jeu,Discussion", JSON.stringify(cat.obs));
+  const src = cat.plugins.find((p) => p.id === "alertes").sources[0];
+  r = await post("/api/sources/add", { plugin: "alertes", page: src.page, scene: "Jeu" });
+  check("source ajoutée dans OBS, à la bonne taille", r.json?.created && Object.values(obs.inputs)[0].width === src.width && Object.values(obs.inputs)[0].url === src.url, r.text);
+  check("source déjà là : pas de doublon", (await post("/api/sources/add", { plugin: "alertes", page: src.page, scene: "Jeu" })).json?.already === true);
+  obs.inputs["Vieux chat"] = { url: `http://localhost:${port}/chat` };
+  obs.inputs["Ailleurs"] = { url: "http://localhost:1/chat" };
+  obs.inputs["Site"] = { url: "https://example.com/chat" };
+  obs.items.Discussion.push("Vieux chat", "Ailleurs", "Site");
+  const used = (await get("/api/sources")).json.plugins;
+  const chatUsed = used.find((p) => p.id === "chat").used;
+  check("sources : ancienne adresse reconnue, autres sites ignorés", chatUsed.length === 1 && chatUsed[0].source === "Vieux chat" && chatUsed[0].scenes.join() === "Discussion", JSON.stringify(chatUsed));
+  check("source : outil ou scène inconnus refusés", (await post("/api/sources/add", { plugin: "rien", scene: "Jeu" })).status === 400 && (await post("/api/sources/add", { plugin: "alertes", page: src.page, scene: "Rien" })).status === 400);
+
+  r = await post("/api/hark-scenes/save", { layout: { name: "Jeu", format: "vertical", items: [{ plugin: "alertes", page: src.page, x: 0, y: 0, w: 400, h: 300 }, { plugin: "absent", page: "a.html", x: 0, y: 0, w: 40, h: 40 }] } });
+  const l = r.json?.layout;
+  check("scène Hark! : enregistrée, adresses prêtes, outil absent signalé", l && l.id === "jeu" && l.width === 1080 && l.items[0].url.startsWith(src.url) && l.items[1].missing === true, r.text);
+  check("scène Hark! : lue", (await get("/api/hark-scenes/jeu")).json?.name === "Jeu" && (await get("/api/hark-scenes")).json.layouts.length === 1);
+  r = await post("/api/hark-scenes/obs", { id: "jeu", scene: "Jeu" });
+  check("scène Hark! : ajoutée à OBS au bon format", r.json?.created && obs.inputs[r.json.source].height === 1920, r.text);
+  check("scène Hark! : image de la scène d'OBS", (await post("/api/hark-scenes/capture", { scene: "Jeu" })).json?.image === "data:image/jpg;base64,AAAA");
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString("base64");
+  check("scène Hark! : fond enregistré et relu", (await post("/api/hark-scenes/background", { id: "jeu", image: "data:image/jpeg;base64," + jpg })).json?.image === true && (await get("/api/hark-scenes/jeu/fond")).headers["content-type"] === "image/jpeg");
+  check("scène Hark! : fond qui n'est pas une image refusé", (await post("/api/hark-scenes/background", { id: "jeu", image: "data:text/html;base64,AAAA" })).status === 400);
+  check("scène Hark! : supprimée", (await post("/api/hark-scenes/delete", { id: "jeu" })).json?.layouts.length === 0);
+  r = await post("/api/obs/settings", { password: "secret-obs", inconnu: 1 });
+  check("OBS : mot de passe jamais renvoyé", r.json?.hasPassword === true && !r.text.includes("secret-obs"), r.text);
+  check("OBS : nouvel essai", (await post("/api/obs/reconnect")).status === 200);
+
+  if (process.env.HARK_TEST_DUMP) fs.writeFileSync(process.env.HARK_TEST_DUMP, JSON.stringify(dump, null, 1).split(String(port)).join("<port>"));
+  process.on("exit", () => { try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch { /* journal encore ouvert */ } });
+  finish();
+})().catch(interrupted);

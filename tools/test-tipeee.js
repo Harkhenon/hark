@@ -6,13 +6,7 @@
 // jamais dans le journal, les cartes de l'accueil ni ce qui part vers les pages.
 //   node tools/test-tipeee.js
 
-let passed = 0;
-let failed = 0;
-function check(name, ok, detail = "") {
-  if (ok) passed++;
-  else failed++;
-  console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? " — " + detail : ""}`);
-}
+const { check, finish, interrupted } = require("./test-lib");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const KEY = "cleSecrete0123456789abcdef";
@@ -158,6 +152,5 @@ const hark = {
   check("« Effacer la clé »", cleared.json.configured === false && !JSON.parse(files["cle-api.secret.json"]).apiKey);
 
   plugin.stop();
-  console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
-  process.exit(failed ? 1 : 0);
-})();
+  finish();
+})().catch(interrupted);
