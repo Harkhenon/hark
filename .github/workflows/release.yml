@@ -48,6 +48,8 @@ jobs:
         run: node tools/test-infos-stream.js
       - name: Tests de l'arrêt des plugins
         run: node tools/test-plugin-ipc.js
+      - name: Tests du gestionnaire de plugins
+        run: node tools/test-plugins-core.js
       - name: Tests des plantages et du signalement
         run: node tools/test-crash.js
       - name: Tests de la scène Hark!

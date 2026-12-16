@@ -65,4 +65,4 @@ function createSupporters({ file, log, fetchImpl = globalThis.fetch }) {
   return { refresh, list: () => state };
 }
 
-module.exports = { createSupporters, namesOf, TIPEEE_PAGE };
+module.exports = { createSupporters, TIPEEE_PAGE };

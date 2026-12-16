@@ -1,7 +1,7 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Tests des versions d'affichage des plugins (server/core/plugins.js) : création, identifiant fixe au renommage,
+// Tests des versions d'affichage des plugins (server/core/plugin-versions.js) : création, identifiant fixe au renommage,
 // nettoyage des différences (réglages inconnus et communs écartés), fusion ?v=, ordre des événements en direct,
 // version selon la scène d'OBS (?v=auto, interrupteur, une scène pour une version), ancien format de versions.json.
 // Avec un petit plugin sans code dans un dossier temporaire : pas besoin de Deno.

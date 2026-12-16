@@ -412,4 +412,4 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
   return { connect, snapshot, update, reconnect, stop, status, control, browserSources, addBrowserSource, refreshBrowserSources, screenshot };
 }
 
-module.exports = { createObsClient, DEFAULT_PORT };
+module.exports = { createObsClient };

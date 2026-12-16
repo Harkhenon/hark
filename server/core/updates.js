@@ -93,4 +93,4 @@ function createUpdateChecker({ file, url, current, log, onChange = () => {} }) {
   return { check, state, setEnabled, start, refreshIfStale };
 }
 
-module.exports = { createUpdateChecker, newer };
+module.exports = { createUpdateChecker };

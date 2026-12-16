@@ -1,0 +1,190 @@
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Processus d'un plugin : lancement isolé (core/plugin-host.js), relance après un plantage, arrêt, et messages reçus.
+
+const path = require("path");
+const { fork, spawn } = require("child_process");
+
+const HOST_FILE = path.join(__dirname, "plugin-host.js");
+// package.json de Hark! (« type: commonjs ») : Deno le lit pour charger les plugins en CommonJS.
+const PACKAGE_FILE = path.join(__dirname, "..", "..", "package.json");
+const CPU_COUNT = Math.max(1, require("os").cpus().length);
+
+// rpc(p, action, args) : demande d'un plugin ; pages : pages ouvertes des plugins ; getBroadcaster() : compte Twitch ;
+// isWanted(p) : outil toujours installé et activé (relance après un plantage).
+function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted, onPluginsChanged, onQuickChanged }) {
+  // Lance l'hôte d'un plugin dans un processus séparé, avec le strict nécessaire :
+  // lecture de son dossier et de son dossier de données, écriture dans ses données, rien d'autre.
+  // Sous Deno : aucun réseau, aucun programme, aucune variable d'environnement, aucun module
+  // téléchargé (distant ou npm), et jamais de question posée (--no-prompt : ce qui n'est pas autorisé est refusé).
+  // Sous Node (ancien mode) : permissions de Node, qui ne savent pas couper le réseau.
+  function launchHost(p, id) {
+    const dataDir = dataDirOf(id);
+    const env = { SystemRoot: process.env.SystemRoot || "", HARK_PLUGIN: id };
+    const options = { cwd: dataDir, env, stdio: ["ignore", "pipe", "pipe", "ipc"], serialization: "json" };
+    if (typeof Deno !== "undefined") {
+      Object.assign(env, { NO_COLOR: "1", DENO_NO_UPDATE_CHECK: "1" });
+      if (process.env.DENO_DIR) env.DENO_DIR = process.env.DENO_DIR;
+      // Lancé depuis server/core, où le plugin ne peut rien écrire : il ne peut pas y glisser
+      // de fichier de configuration Deno (deno.json) pour changer la façon dont il est chargé.
+      options.cwd = path.dirname(HOST_FILE);
+      return spawn(Deno.execPath(), [
+        "run",
+        "--no-prompt",
+        "--no-remote",
+        // Rien n'est téléchargé (paquets npm compris) : « --no-npm » désactiverait aussi le CommonJS.
+        "--cached-only",
+        "--allow-read=" + [HOST_FILE, PACKAGE_FILE, p.dir, dataDir].join(","),
+        "--allow-write=" + dataDir,
+        // Réseau : seulement les sites déclarés dans plugin.json, et seulement le port HTTPS. Même un
+        // domaine qui pointerait vers cet ordinateur ne peut donc pas joindre le serveur de Hark!.
+        ...(p.manifest.permissions.network ? ["--allow-net=" + p.manifest.permissions.network.map((h) => h + ":443").join(",")] : []),
+        "--v8-flags=--max-old-space-size=256",
+        HOST_FILE,
+      ], options);
+    }
+    return fork(HOST_FILE, [], {
+      ...options,
+      execArgv: [
+        "--permission",
+        "--allow-fs-read=" + HOST_FILE,
+        "--allow-fs-read=" + p.dir,
+        "--allow-fs-read=" + dataDir,
+        "--allow-fs-write=" + dataDir,
+        "--max-old-space-size=256",
+      ],
+    });
+  }
+
+  function start(p) {
+    const { id } = p;
+    if (p.child || p.status === "invalid") return;
+    p.error = null;
+    if (!p.manifest.main) { // plugin sans code : seulement des pages
+      p.status = "active";
+      return;
+    }
+    p.status = "starting";
+    const child = launchHost(p, id);
+    p.child = child;
+    p.stopping = false;
+    const prefix = `[${id}]`;
+    const pipeLog = (stream) => stream.on("data", (d) => String(d).split(/\r?\n/).filter(Boolean).forEach((l) => log(prefix, l)));
+    pipeLog(child.stdout);
+    pipeLog(child.stderr);
+
+    // Le code d'un plugin peut envoyer n'importe quel message : une erreur ici ne doit jamais toucher le cœur.
+    child.on("message", (msg) => onChildMessage(p, child, msg).catch((err) => log(prefix, "message refusé :", err.message)));
+    // Sans écouteur, une erreur du processus d'un plugin arrête tout Hark!. Deno en émet une quand le plugin s'arrête
+    // pendant que le canal de messages se ferme des deux côtés à la fois (ERR_IPC_DISCONNECTED) : sans gravité.
+    child.on("error", (err) => {
+      if (err?.code !== "ERR_IPC_DISCONNECTED") log(prefix, "erreur du processus :", err?.message || String(err));
+    });
+    child.on("exit", (code) => {
+      if (p.child !== child) return;
+      forget(p);
+      if (p.stopping) return;
+      // Plantage : relance, sauf s'il plante en boucle.
+      const now = Date.now();
+      p.crashes = p.crashes.filter((t) => now - t < 60000).concat(now);
+      if (p.crashes.length >= 3) {
+        p.status = "error";
+        p.error = "Le plugin a planté plusieurs fois : il est arrêté. Réactive-le après correction.";
+        log(prefix, "arrêté après plusieurs plantages.");
+        onPluginsChanged();
+        return;
+      }
+      p.status = "starting";
+      log(prefix, `s'est arrêté (code ${code}), relance dans 2 s.`);
+      setTimeout(() => {
+        if (!p.child && p.status === "starting" && isWanted(p)) start(p);
+      }, 2000);
+    });
+    child.send({
+      type: "init",
+      ctx: { id, dir: p.dir, dataDir: dataDirOf(id), manifest: p.manifest, settings: p.settings, broadcaster: getBroadcaster() },
+    });
+  }
+
+  // Plus de processus : mesures et cartes effacées, pages qui attendaient une réponse prévenues.
+  function forget(p) {
+    p.child = null;
+    p.rss = 0; p.cpu = 0; p.cpuAt = 0;
+    p.home = [];
+    pages.failPending(p, "Le plugin s'est arrêté");
+  }
+
+  // Le processus a 3 s pour s'arrêter proprement ; ses pages sont fermées tout de suite.
+  function stop(p) {
+    if (p.child) {
+      p.stopping = true;
+      const child = p.child;
+      try { child.send({ type: "stop" }); } catch {}
+      setTimeout(() => { try { child.kill(); } catch {} }, 3000).unref();
+    }
+    forget(p);
+    pages.close(p.id);
+  }
+
+  async function onChildMessage(p, child, msg) {
+    if (!msg || typeof msg !== "object" || p.child !== child) return;
+    switch (msg.type) {
+      case "ready":
+        p.status = "active"; // les plantages de la dernière minute restent comptés
+        log(`Plugin ${p.manifest.name} démarré.`);
+        onPluginsChanged();
+        break;
+      case "log":
+        log(`[${p.id}]`, String(msg.text).slice(0, 2000));
+        break;
+      case "stats": {
+        // Part du processeur : temps de calcul depuis le dernier relevé, rapporté au temps écoulé et aux cœurs.
+        const now = Date.now(), cpu = Number(msg.cpu) || 0;
+        if (p.cpuAt && cpu >= p.cpuTime && now > p.cpuAt) {
+          p.cpu = Math.min(100, (cpu - p.cpuTime) / ((now - p.cpuAt) * 10) / CPU_COUNT);
+        }
+        p.cpuTime = cpu;
+        p.cpuAt = now;
+        p.rss = Number(msg.rss) || 0;
+        break;
+      }
+      case "home": {
+        const t = (v, n) => (v == null ? "" : String(v).slice(0, n));
+        p.home = (Array.isArray(msg.cards) ? msg.cards : []).slice(0, 4).map((c) => ({
+          icon: t(c && c.icon, 8), label: t(c && c.label, 40), value: t(c && c.value, 60),
+          sub: t(c && c.sub, 80), tag: t(c && c.tag, 20), highlight: !!(c && c.highlight),
+        }));
+        break;
+      }
+      case "home-actions": {
+        const t = (v, n) => (v == null ? "" : String(v).replace(/\s+/g, " ").trim().slice(0, n));
+        p.quick = (Array.isArray(msg.actions) ? msg.actions : []).slice(0, 6)
+          .map((a) => ({ id: t(a && a.id, 40), icon: t(a && a.icon, 8), label: t(a && a.label, 40), title: t(a && a.title, 120) }))
+          .filter((a) => /^[\w.-]{1,40}$/.test(a.id) && a.label);
+        onQuickChanged?.();
+        break;
+      }
+      case "broadcast":
+        pages.broadcast(p.id, String(msg.event).slice(0, 60), msg.data);
+        break;
+      case "http-res":
+        pages.answer(p, msg);
+        break;
+      case "rpc": {
+        let result, error;
+        try {
+          result = await rpc(p, msg.action, msg.args || {});
+        } catch (err) {
+          error = err.message;
+        }
+        if (p.child === child) child.send({ type: "rpc-res", id: msg.id, result, error });
+        break;
+      }
+    }
+  }
+
+  return { start, stop };
+}
+
+module.exports = { createProcesses };

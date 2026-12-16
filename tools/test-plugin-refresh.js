@@ -1,7 +1,7 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Tests de la remise à jour des plugins officiels installés depuis l'accueil (server/core/plugins.js) :
+// Tests de la remise à jour des plugins officiels installés depuis l'accueil (server/core/plugin-official.js) :
 // une copie de plugins/ restée telle qu'installée suit la nouvelle version de server/plugins-officiels, une copie
 // modifiée à la main est gardée, une installation d'avant ce suivi est remplacée une fois avec une sauvegarde.
 //   node tools/test-plugin-refresh.js

@@ -1,7 +1,7 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Tests de l'arrêt d'un plugin (server/core/plugins.js) : une erreur émise par le processus d'un plugin ne doit jamais
+// Tests de l'arrêt d'un plugin (server/core/plugin-process.js) : une erreur émise par le processus d'un plugin ne doit jamais
 // arrêter Hark!. Deno en émet une (ERR_IPC_DISCONNECTED) quand le canal de messages se ferme des deux côtés à la fois,
 // par exemple à la désinstallation d'un plugin qui tourne.
 //   node tools/test-plugin-ipc.js

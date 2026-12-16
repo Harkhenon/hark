@@ -14,8 +14,6 @@
 const fs = require("fs");
 const path = require("path");
 
-const WIDTH = 1920;
-const HEIGHT = 1080;
 // Formats de la scène (taille de la source navigateur d'OBS). x, y, w, h sont en pixels du format choisi.
 const FORMATS = {
   "1080p": { width: 1920, height: 1080, label: "1920×1080 (1080p)" },
@@ -134,4 +132,4 @@ function createHarkScenes({ dataDir, readJson, writeJson }) {
   return { list, get, save, remove, file, imagePath, hasImage, setImage };
 }
 
-module.exports = { createHarkScenes, cleanLayouts, WIDTH, HEIGHT, MAX_ITEMS, FORMATS, formatOf };
+module.exports = { createHarkScenes, cleanLayouts, MAX_ITEMS, FORMATS, formatOf };

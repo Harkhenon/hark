@@ -69,7 +69,7 @@ Sans compte Twitch connecté, le bouton **🧪 Tester** en haut des réglages d'
     avant `innerHTML` ;
   - les actions du cœur (`POST`) vérifient l'origine `http://localhost:<port>` ;
   - un plugin n'obtient un nouveau pouvoir que par une **autorisation déclarée** dans `plugin.json`, affichée à
-    l'utilisateur et validée par le cœur (`server/core/plugins.js`) ;
+    l'utilisateur et validée par le cœur (`server/core/plugin-rpc.js`) ;
   - jamais de jeton, de mot de passe ni de chemin personnel dans le code, les journaux d'exemple ou les sauvegardes.
 - **Événements de test** (`_test: true`) : un plugin ne doit jamais écrire dans le chat ni modifier quoi que ce soit
   sur Twitch pour eux (voir `DOC-PLUGINS.md`, § 7).

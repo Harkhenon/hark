@@ -11,6 +11,12 @@
   thèmes, Twitch, système), avec les réponses et contrôles communs dans `core/http.js`, les adresses dans
   `core/addresses.js` et les mesures dans `core/stats.js`. `server.js` passe de 2 440 à environ 400 lignes. Nouveau test
   `tools/test-routes.js`, dans la CI.
+- Développement : la gestion des plugins est découpée par sujet (`core/plugin-*.js` : contrôle de `plugin.json`,
+  processus, autorisations, pages, versions, installation, plugins officiels). `plugins.js` passe de 1 186 à environ
+  360 lignes. Nouveau test `tools/test-plugins-core.js`, dans la CI.
+- Correction : mettre un outil en pause pendant qu'une de ses pages lui envoyait des données arrêtait tout Hark!
+  quelques secondes plus tard. Les pages qui attendent la réponse d'un outil arrêté sont aussi prévenues tout de suite,
+  au lieu de 15 secondes après.
 
 ## 0.7.4 — test de l'interface dans la CI (14 décembre 2026)
 

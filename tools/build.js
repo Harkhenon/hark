@@ -46,6 +46,13 @@ const APP_FILES = [
   "server/server.js",
   "server/hark.lua",
   "server/core/plugins.js",
+  "server/core/plugin-manifest.js",
+  "server/core/plugin-process.js",
+  "server/core/plugin-rpc.js",
+  "server/core/plugin-pages.js",
+  "server/core/plugin-versions.js",
+  "server/core/plugin-install.js",
+  "server/core/plugin-official.js",
   "server/core/settings.js",
   "server/core/supporters.js",
   "server/core/pages.js",
@@ -133,7 +140,7 @@ const OPTIONAL_PLUGINS = ["objectifs", "points-de-chaine", "raids", "compteurs",
 const OFFICIAL_THEMES = ["neon"];
 
 // Lanceurs sans OBS (utiles aussi pour OBS en Flatpak sous Linux). Le cœur tourne avec tous les droits ;
-// il lance chaque plugin avec des droits restreints (voir server/core/plugins.js).
+// il lance chaque plugin avec des droits restreints (voir server/core/plugin-process.js).
 const DENO_RUN = "run --no-prompt --no-remote -A";
 // Après une mise à jour, le serveur demande à être relancé (fichier server/redemarrer) ; si la nouvelle version
 // s'arrête avant d'être validée (server/maj-a-verifier), l'ancienne est remise (voir server/core/rollback.js).

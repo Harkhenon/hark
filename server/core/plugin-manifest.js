@@ -1,0 +1,172 @@
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Fiche d'un plugin (plugin.json) : contrôle et nettoyage, autorisations qu'il peut demander, et leur description
+// pour l'utilisateur.
+
+const crypto = require("crypto");
+const path = require("path");
+
+const ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
+const HELIX_RE = /^(GET|POST|PATCH|PUT|DELETE) (\/[a-z0-9_/]+)$/;
+const OUTPUT_RE = /^[\w.-]{1,60}\.txt$/;
+const HOST_RE = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/;
+// Pilotage d'OBS qu'un plugin peut demander (permission « obs »), et leur description pour l'utilisateur.
+const OBS_PERMS = {
+  watch: "savoir quelle scène est affichée",
+  scene: "changer de scène",
+  source: "afficher ou cacher des sources",
+  audio: "couper ou rétablir le son des sources audio",
+};
+
+// Événements Twitch (EventSub) qu'un plugin peut demander, et comment s'y abonner.
+const EVENT_TYPES = {
+  "channel.follow": { label: "les nouveaux follows", version: "2", condition: (id) => ({ broadcaster_user_id: id, moderator_user_id: id }) },
+  "channel.subscribe": { label: "les nouveaux abonnements", version: "1" },
+  "channel.subscription.message": { label: "les réabonnements (avec leur message)", version: "1" },
+  "channel.subscription.gift": { label: "les subs offerts", version: "1" },
+  "channel.cheer": { label: "les bits (cheers)", version: "1" },
+  "channel.raid": { label: "les raids reçus", version: "1", condition: (id) => ({ to_broadcaster_user_id: id }) },
+  "channel.channel_points_custom_reward_redemption.add": { label: "les récompenses de points de chaîne", version: "1" },
+  "channel.chat.message": { label: "les messages du chat", version: "1", condition: (id) => ({ broadcaster_user_id: id, user_id: id }) },
+  "stream.online": { label: "le début du live", version: "1" },
+  "stream.offline": { label: "la fin du live", version: "1" },
+  "channel.update": { label: "les changements de titre, de catégorie et de tags de la chaîne", version: "2" },
+};
+
+const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+const CATEGORIES = ["ecran", "chat", "interaction", "musique", "dons", "autre"];
+
+// Vérifie plugin.json. Renvoie le manifeste nettoyé, ou lance une erreur lisible.
+function validateManifest(raw, dir) {
+  if (!raw || typeof raw !== "object") throw new Error("plugin.json illisible");
+  const id = str(raw.id, 40);
+  if (!ID_RE.test(id)) throw new Error("Identifiant invalide (minuscules, chiffres et tirets, 2 à 40 caractères)");
+  const name = str(raw.name, 40);
+  if (!name) throw new Error("Nom manquant");
+  const m = {
+    id,
+    name,
+    version: str(raw.version, 20) || "0.0.0",
+    author: str(raw.author, 60),
+    license: str(raw.license, 60),
+    licenseUrl: /^https?:\/\/[^\s"'<>]+$/i.test(str(raw.licenseUrl, 200)) ? str(raw.licenseUrl, 200) : "",
+    description: str(raw.description, 300),
+    icon: str(raw.icon, 8) || "🧩",
+    // Rayon de la page « Mes outils » (filtres) : une valeur connue, sinon « autre ».
+    category: CATEGORIES.includes(raw.category) ? raw.category : "autre",
+    main: null,
+    permissions: { events: [], helix: [], chat: [], output: [], media: false },
+    panel: [],
+    sources: [],
+    homePanel: null,
+    settings: raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings) ? raw.settings : {},
+    shared: [],
+  };
+  // Réglages communs à toutes les versions d'affichage (comportement du plugin, données) : clés de « settings ».
+  for (const k of Array.isArray(raw.sharedSettings) ? raw.sharedSettings : []) {
+    if (typeof k === "string" && Object.prototype.hasOwnProperty.call(m.settings, k) && !m.shared.includes(k)) m.shared.push(k);
+  }
+  if (raw.main != null) {
+    const main = str(raw.main, 200);
+    const file = path.resolve(dir, main);
+    if (!main.endsWith(".js") || !file.startsWith(path.resolve(dir) + path.sep)) throw new Error("« main » doit être un fichier .js du plugin");
+    m.main = path.relative(dir, file);
+  }
+  const p = raw.permissions || {};
+  for (const e of Array.isArray(p.events) ? p.events : []) {
+    if (!EVENT_TYPES[e]) throw new Error("Événement Twitch inconnu : " + e);
+    if (!m.permissions.events.includes(e)) m.permissions.events.push(e);
+  }
+  for (const h of Array.isArray(p.helix) ? p.helix : []) {
+    const match = HELIX_RE.exec(String(h));
+    if (!match || match[2].startsWith("/eventsub")) throw new Error("Route de l'API Twitch refusée : " + h);
+    m.permissions.helix.push(match[1] + " " + match[2]);
+  }
+  for (const c of Array.isArray(p.chat) ? p.chat : []) {
+    if (c !== "send") throw new Error("Autorisation de chat inconnue : " + c);
+    m.permissions.chat = ["send"];
+  }
+  for (const o of Array.isArray(p.output) ? p.output : []) {
+    if (!OUTPUT_RE.test(o)) throw new Error("Fichier output refusé : " + o);
+    m.permissions.output.push(o);
+  }
+  m.permissions.media = p.media === true;
+  // Sites Internet que le code du plugin peut contacter, en HTTPS (port 443) uniquement.
+  // Ajouté seulement s'il est déclaré : l'accord déjà donné aux plugins sans réseau reste valable.
+  const network = [];
+  for (const h of Array.isArray(p.network) ? p.network.slice(0, 10) : []) {
+    const host = String(h).trim().toLowerCase();
+    if (!HOST_RE.test(host) || /^[\d.]+$/.test(host) || host === "localhost" || host.endsWith(".localhost")) {
+      throw new Error("Site refusé dans « network » (nom de domaine attendu, sans adresse locale ni IP) : " + h);
+    }
+    if (!network.includes(host)) network.push(host);
+  }
+  if (network.length) m.permissions.network = network;
+  // Pilotage d'OBS, ajouté seulement s'il est déclaré (même raison que « network »).
+  const obsPerms = [];
+  for (const o of Array.isArray(p.obs) ? p.obs : []) {
+    if (!OBS_PERMS[o]) throw new Error("Permission OBS inconnue : " + o + " (watch, scene, source ou audio)");
+    if (!obsPerms.includes(o)) obsPerms.push(o);
+  }
+  if (obsPerms.length) m.permissions.obs = obsPerms;
+  const page = (v) => {
+    const s = str(v, 200);
+    const file = path.resolve(dir, "public", s);
+    if (!s || !file.startsWith(path.resolve(dir, "public") + path.sep)) throw new Error("Page invalide : " + v);
+    return path.relative(path.join(dir, "public"), file).split(path.sep).join("/");
+  };
+  for (const t of Array.isArray(raw.panel) ? raw.panel.slice(0, 6) : []) {
+    m.panel.push({ id: str(t.id, 30) || "reglages", label: str(t.label, 30) || name, page: page(t.page) });
+  }
+  // Boîte dépliable sur l'accueil, qui affiche une page du plugin (réglages rapides, à portée de main).
+  if (raw.homePanel && typeof raw.homePanel === "object") {
+    m.homePanel = {
+      title: str(raw.homePanel.title, 40) || name,
+      icon: str(raw.homePanel.icon, 8) || m.icon,
+      page: page(raw.homePanel.page),
+      height: Math.min(1200, Math.max(80, Number(raw.homePanel.height) || 300)),
+    };
+  }
+  for (const s of Array.isArray(raw.sources) ? raw.sources.slice(0, 12) : []) {
+    m.sources.push({
+      label: str(s.label, 40) || name,
+      description: str(s.description, 160),
+      icon: str(s.icon, 8) || m.icon,
+      page: page(s.page),
+      width: Number(s.width) || 800,
+      height: Number(s.height) || 600,
+    });
+  }
+  return m;
+}
+
+// Empreinte de ce qui demande l'accord de l'utilisateur : si elle change (mise à jour du
+// plugin qui réclame plus de droits), le plugin attend une nouvelle approbation.
+const fingerprint = (m) => crypto.createHash("sha1").update(JSON.stringify({ main: !!m.main, permissions: m.permissions })).digest("hex");
+
+// Autorisations en clair, pour l'accueil et la fenêtre d'installation.
+function describePermissions(m) {
+  const out = [];
+  if (m.main) {
+    const offline = typeof Deno !== "undefined" && !m.permissions.network;
+    out.push({ icon: "⚙️", text: "Exécute du code, isolé : il ne peut écrire que dans son propre dossier de données" + (offline ? ", sans accès à Internet" : "") });
+  }
+  if (m.permissions.events.length) out.push({ icon: "📡", text: "Reçoit " + m.permissions.events.map((e) => EVENT_TYPES[e].label).join(", ") });
+  if (m.permissions.chat.includes("send")) out.push({ icon: "💬", text: "Écrit dans le chat avec ton compte Twitch (ou ton compte bot)", warn: true });
+  for (const h of m.permissions.helix) out.push({ icon: "🔌", text: "API Twitch : " + h, warn: !h.startsWith("GET ") });
+  if (m.permissions.output.length) out.push({ icon: "📄", text: "Écrit dans output/ : " + m.permissions.output.join(", ") });
+  if (m.permissions.media) out.push({ icon: "🖼️", text: "Enregistre des images et des sons que tu choisis" });
+  if (m.permissions.obs) {
+    // « watch » ne fait que lire la scène affichée : pas d'avertissement pour lui seul.
+    const drive = m.permissions.obs.filter((o) => o !== "watch");
+    if (drive.length) out.push({ icon: "🎬", text: "Pilote OBS, si tu l'autorises dans « Connexion OBS » : " + drive.map((o) => OBS_PERMS[o]).join(", "), warn: true });
+    else out.push({ icon: "🎬", text: "Sait quelle scène d'OBS est affichée" });
+  }
+  if (m.permissions.network) out.push({ icon: "🌐", text: "Contacte ces sites Internet (HTTPS) : " + m.permissions.network.join(", "), warn: true });
+  if (!out.length) out.push({ icon: "✅", text: "Aucune autorisation particulière (pages seulement)" });
+  return out;
+}
+
+module.exports = { ID_RE, EVENT_TYPES, validateManifest, fingerprint, describePermissions };

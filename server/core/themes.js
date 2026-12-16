@@ -401,4 +401,4 @@ function createThemeManager(deps) {
   };
 }
 
-module.exports = { createThemeManager, validateManifest, SLOTS };
+module.exports = { createThemeManager, validateManifest };
