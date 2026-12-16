@@ -9,7 +9,7 @@
 // jamais OBS eux-mêmes (sous Deno, ils ne peuvent même pas joindre son port) et le mot de passe n'est jamais
 // envoyé au navigateur.
 
-const fs = require("fs");
+const { readJson, writeJson } = require("./files");
 const crypto = require("crypto");
 
 const POLL_EVERY = 2000; // relevé de l'état d'OBS
@@ -40,8 +40,7 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
   let session = { max: 0, sum: 0, count: 0 }; // débit du live en cours
 
   function load() {
-    let s = {};
-    try { s = JSON.parse(fs.readFileSync(file, "utf8")); } catch {}
+    const s = readJson(file, {});
     return {
       enabled: s.enabled !== false,
       port: Number.isInteger(s.port) && s.port > 0 && s.port < 65536 ? s.port : DEFAULT_PORT,
@@ -236,8 +235,7 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
     const reconnectNeeded = next.enabled !== settings.enabled || next.port !== settings.port || next.password !== settings.password;
     if (next.allowControl !== settings.allowControl) log("OBS : pilotage par les plugins " + (next.allowControl ? "autorisé." : "désactivé."));
     settings = next;
-    fs.writeFileSync(file + ".tmp", JSON.stringify(settings, null, 2));
-    fs.renameSync(file + ".tmp", file);
+    writeJson(file, settings);
     if (!reconnectNeeded) return snapshot();
     retryDelay = 5000;
     setState(settings.enabled ? "connecting" : "off");

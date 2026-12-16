@@ -8,12 +8,14 @@
 
 const fs = require("fs");
 const path = require("path");
+const { readJson, writeJson } = require("./files");
+const { sanitizeSettings } = require("./settings");
 
 const VERSION_ID_RE = /^[a-z0-9][a-z0-9-]{0,39}$/;
 const MAX_VERSIONS = 30;
 
 // currentScene() : scène affichée dans OBS ; broadcast(id, événement, données) : aux pages ouvertes du plugin.
-function createVersions({ dataDirOf, readJson, writeJson, sanitizeSettings, currentScene, broadcast }) {
+function createVersions({ dataDirOf, currentScene, broadcast }) {
   const versionsFile = (id) => path.join(dataDirOf(id), "versions.json");
 
   // Garde les réglages connus (types du manifeste) qui ne sont pas communs à toutes les versions.

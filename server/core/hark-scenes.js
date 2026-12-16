@@ -13,6 +13,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { readJson, writeJson } = require("./files");
 
 // Formats de la scène (taille de la source navigateur d'OBS). x, y, w, h sont en pixels du format choisi.
 const FORMATS = {
@@ -87,7 +88,7 @@ function cleanLayouts(list) {
   return (Array.isArray(list) ? list : []).map((l) => cleanLayout(l, taken)).filter(Boolean).slice(0, MAX_LAYOUTS);
 }
 
-function createHarkScenes({ dataDir, readJson, writeJson }) {
+function createHarkScenes({ dataDir }) {
   const file = path.join(dataDir, "scenes-hark.json");
   const list = () => cleanLayouts(readJson(file, []));
   const get = (id) => list().find((l) => l.id === id) || null;

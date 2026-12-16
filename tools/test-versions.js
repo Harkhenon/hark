@@ -12,15 +12,7 @@ const os = require("os");
 const path = require("path");
 const { EventEmitter } = require("events");
 const { createPluginManager } = require("../server/core/plugins");
-const { sanitizeSettings } = require("../server/core/settings");
-
-let passed = 0;
-let failed = 0;
-function check(name, ok, detail = "") {
-  if (ok) passed++;
-  else failed++;
-  console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? " — " + detail : ""}`);
-}
+const { check, finish, readJson, interrupted } = require("./test-lib");
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hark-versions-"));
 const rootDir = path.join(tmp, "app");
@@ -37,11 +29,9 @@ fs.writeFileSync(path.join(pluginDir, "plugin.json"), JSON.stringify({
   settings: { command: "!go", size: 40, color: "#ffffff", title: "Titre", show: true },
 }));
 
-const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
-const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2));
 let scene = "Jeu"; // scène d'OBS simulée
 const obs = { status: () => ({ connected: true, scene }) };
-const pm = createPluginManager({ rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: () => {}, readJson, writeJson, sanitizeSettings, obs, onPluginsChanged: () => {} });
+const pm = createPluginManager({ rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: () => {}, obs, onPluginsChanged: () => {} });
 pm.scan();
 
 // Requête simulée vers /plugins/test-versions/<rest>.
@@ -135,7 +125,7 @@ const act = (body) => call("POST", "versions", body);
     { id: "principale", name: "Interdit" },
     { id: "../x", name: "Mauvais identifiant" },
   ]));
-  const pm2 = createPluginManager({ rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: () => {}, readJson, writeJson, sanitizeSettings, obs, onPluginsChanged: () => {} });
+  const pm2 = createPluginManager({ rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: () => {}, obs, onPluginsChanged: () => {} });
   pm2.scan();
   const v2 = pm2.get("test-versions").versions;
   check("relu au démarrage : doublons, « principale » et identifiants invalides écartés", v2.length === 1 && v2[0].id === "intro" && v2[0].overrides.size === 30 && !("command" in v2[0].overrides), JSON.stringify(v2));
@@ -143,9 +133,5 @@ const act = (body) => call("POST", "versions", body);
   pm.stopAll();
   pm2.stopAll();
   fs.rmSync(tmp, { recursive: true, force: true });
-  console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
-  process.exit(failed ? 1 : 0);
-})().catch((err) => {
-  console.error(err);
-  process.exit(1);
-});
+  finish();
+})().catch(interrupted);

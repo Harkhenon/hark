@@ -26,7 +26,6 @@
 <script src="/core/client.js"></script>
 <script src="/core/forms.js"></script>
 <script>
-document.querySelectorAll(".obs-url").forEach((c) => { c.textContent = location.origin + Hark.base + "/" + c.dataset.page; });
 const VARS = "Variables : {raider} pseudo, {login} identifiant, {viewers} nombre de viewers, {game} dernier jeu";
 HarkForms.mount({
   form: document.getElementById("form"),

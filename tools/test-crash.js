@@ -11,14 +11,7 @@ const os = require("os");
 const path = require("path");
 const { createCrashGuard, MARKER } = require("../server/core/crash");
 const { buildReport, redact } = require("../server/core/report");
-
-let passed = 0;
-let failed = 0;
-function check(name, ok, detail = "") {
-  if (ok) passed++;
-  else failed++;
-  console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? " — " + detail : ""}`);
-}
+const { check, finish } = require("./test-lib");
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hark-crash-"));
 const dataDir = path.join(tmp, "data");
@@ -120,5 +113,4 @@ check("rapport : description, plantages et journaux", report.includes("inaccessi
 check("rapport : rien de secret", !report.includes("abcdefghij0123456789"));
 
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
-process.exit(failed ? 1 : 0);
+finish();

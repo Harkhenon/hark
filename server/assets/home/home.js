@@ -51,7 +51,7 @@ showTab(location.hash.slice(1));
 // --- Plugins ---
 // État au chargement, écrit dans la page par le serveur (core/pages.js), puis relu toutes les 10 s.
 let { plugins, bundled } = JSON.parse(document.getElementById("home-data").textContent);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const { esc, get, post } = HarkDom;
 // Licence d'un plugin ou d'un thème : lien vers son texte si l'auteur en donne un.
 const licenseHtml = (x) => !x.license ? "" : " · " + (x.licenseUrl ? '<a href="' + esc(x.licenseUrl) + '" target="_blank" rel="noopener">' + esc(x.license) + "</a>" : esc(x.license));
 const STATES = { active: "Actif", starting: "Démarrage…", disabled: "Désactivé", pending: "En attente de ton accord", error: "Arrêté (erreur)", invalid: "Invalide" };
@@ -199,15 +199,7 @@ function renderCards() {
   document.getElementById("home-cards-section").hidden = !html;
 }
 
-async function action(name, body, isFile) {
-  const res = await fetch("/api/plugins/" + name, {
-    method: "POST",
-    headers: { "Content-Type": isFile ? "application/octet-stream" : "application/json" },
-    body: isFile ? body : JSON.stringify(body || {}),
-  });
-  if (!res.ok) throw new Error(await res.text());
-  return res.json();
-}
+const action = (name, body) => post("/api/plugins/" + name, body);
 const fail = (err) => alert("Hark! : " + err.message);
 // Les listes de sources OBS changent : on recharge la page après une action.
 const done = () => location.reload();
@@ -244,7 +236,7 @@ zipInput.onchange = async () => {
   zipInput.value = "";
   if (!file) return;
   try {
-    const r = await action("upload", file, true);
+    const r = await action("upload", file);
     pendingToken = r.token;
     pendingReviewId = null;
     showInstall(r.plugin, r.update ? "Mettre à jour" : "Installer");
@@ -278,5 +270,5 @@ box.addEventListener("click", (e) => {
 
 // Mémoire et état en direct.
 setInterval(async () => {
-  try { plugins = await fetch("/api/plugins", { cache: "no-store" }).then((r) => r.json()); render(); renderCards(); } catch {}
+  try { plugins = await get("/api/plugins"); render(); renderCards(); } catch {}
 }, 10000);

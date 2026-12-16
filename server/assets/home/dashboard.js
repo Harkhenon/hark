@@ -389,7 +389,7 @@
     clearTimeout(timer);
     if (!visible()) { if (ring) ring.classList.add("paused"); return; }
     try {
-      render(await fetch("/api/stats", { cache: "no-store" }).then((r) => r.json()));
+      render(await HarkDom.get("/api/stats"));
       if (ring) {
         ring.classList.remove("run", "paused");
         void ring.offsetWidth;

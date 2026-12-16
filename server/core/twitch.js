@@ -7,6 +7,8 @@
 
 const fs = require("fs");
 const crypto = require("crypto");
+const { readJson, writeJson } = require("./files");
+const { createTwitchAuth, single } = require("./twitch-auth");
 
 // Autorisations demandées à Twitch. En ajouter une impose de reconnecter le compte (lien sur l'accueil).
 const SCOPES = [
@@ -27,8 +29,9 @@ const ALL_SCOPES = [...SCOPES, ...OPTIONAL_SCOPES];
 
 // wantedEvents() : types d'événements voulus par les plugins actifs ; eventTypes : leur version et leur condition.
 // onConnected({ id, login, scopes }) à chaque connexion, onEvent(type, événement) pour chaque événement reçu.
-function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, log, readJson, writeJson, wantedEvents, onConnected, onEvent }) {
+function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, log, wantedEvents, onConnected, onEvent }) {
   const redirectUri = `http://localhost:${port}/callback`;
+  const oauth = createTwitchAuth({ clientId, clientSecret });
   let tokens = readJson(tokensFile, null);
   let broadcaster = null; // { id, login }
   let eventSubStatus = "déconnecté";
@@ -66,138 +69,34 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
   async function finishLogin(state, code) {
     if (!oauthStates.has(state) || oauthStates.get(state) < Date.now()) return false;
     oauthStates.delete(state);
-    await exchangeCode(code);
+    tokens = await oauth.exchange(code, redirectUri);
+    save();
     await restart();
     return true;
   }
 
-  async function exchangeCode(code) {
-    const res = await fetch("https://id.twitch.tv/oauth2/token", {
-      method: "POST",
-      body: new URLSearchParams({
-        client_id: clientId,
-        client_secret: clientSecret,
-        code,
-        grant_type: "authorization_code",
-        redirect_uri: redirectUri,
-      }),
-    });
-    if (!res.ok) throw new Error(`Échange du code refusé (${res.status}) : ${await res.text()}`);
-    tokens = await res.json();
-    save();
-  }
-
-  let refreshing = null;
-  function refreshTokens() {
-    if (!refreshing) refreshing = doRefreshTokens().finally(() => { refreshing = null; });
-    return refreshing;
-  }
-  async function doRefreshTokens() {
+  const refreshTokens = single(async () => {
     if (!tokens?.refresh_token) throw new Error("Non connecté à Twitch");
-    const res = await fetch("https://id.twitch.tv/oauth2/token", {
-      method: "POST",
-      body: new URLSearchParams({
-        client_id: clientId,
-        // Application publique (connexion par code) : pas de clé secrète au rafraîchissement.
-        ...(clientSecret ? { client_secret: clientSecret } : {}),
-        refresh_token: tokens.refresh_token,
-        grant_type: "refresh_token",
-      }),
-    });
-    if (!res.ok) {
-      if (res.status !== 400 && res.status !== 401) throw new Error(`Twitch ne répond pas au rafraîchissement du token (${res.status}), nouvel essai plus tard.`);
-      tokens = null;
-      save();
-      throw new Error("Rafraîchissement du token impossible, reconnecte-toi sur http://localhost:" + port);
-    }
-    tokens = await res.json();
+    tokens = await oauth.refresh(tokens.refresh_token, "du token");
     save();
+    if (!tokens) throw new Error("Rafraîchissement du token impossible, reconnecte-toi sur http://localhost:" + port);
     log("Token rafraîchi.");
-  }
+  });
 
-  // Connexion par code (Device Code Flow) : le serveur demande un code à Twitch, l'utilisateur
-  // le valide sur twitch.tv/activate, et le serveur interroge Twitch jusqu'à recevoir le token.
-  let deviceAuth = null; // { userCode, verificationUri, expiresAt, status: "pending" | "done" | "error", error }
+  const device = oauth.deviceLogin({
+    scopes: ALL_SCOPES, log, logAs: "Connexion par code", expired: "Le code a expiré. Recommence la connexion.",
+    async onTokens(received, auth) {
+      tokens = received;
+      save();
+      auth.status = "done";
+      log("Compte Twitch connecté (connexion par code).");
+      await restart();
+    },
+  });
 
-  async function startDeviceAuth() {
-    if (deviceAuth?.status === "pending" && Date.now() < deviceAuth.expiresAt - 30000) return deviceAuth;
-    const res = await fetch("https://id.twitch.tv/oauth2/device", {
-      method: "POST",
-      body: new URLSearchParams({ client_id: clientId, scopes: ALL_SCOPES.join(" ") }),
-    });
-    if (!res.ok) throw new Error(`Twitch a refusé la demande de code (${res.status}) : ${await res.text()}`);
-    const d = await res.json();
-    const auth = {
-      userCode: d.user_code,
-      verificationUri: d.verification_uri,
-      expiresAt: Date.now() + d.expires_in * 1000,
-      status: "pending",
-      error: null,
-    };
-    deviceAuth = auth;
-    pollDeviceToken(auth, d.device_code, Math.max(1, d.interval || 5));
-    return auth;
-  }
-
-  async function pollDeviceToken(auth, deviceCode, intervalSec) {
-    while (deviceAuth === auth && auth.status === "pending") {
-      await new Promise((r) => setTimeout(r, intervalSec * 1000));
-      if (Date.now() > auth.expiresAt) {
-        Object.assign(auth, { status: "error", error: "Le code a expiré. Recommence la connexion." });
-        return;
-      }
-      try {
-        const res = await fetch("https://id.twitch.tv/oauth2/token", {
-          method: "POST",
-          body: new URLSearchParams({
-            client_id: clientId,
-            scopes: ALL_SCOPES.join(" "),
-            device_code: deviceCode,
-            grant_type: "urn:ietf:params:oauth:grant-type:device_code",
-          }),
-        });
-        const body = await res.json().catch(() => ({}));
-        if (res.ok) {
-          tokens = body;
-          save();
-          auth.status = "done";
-          log("Compte Twitch connecté (connexion par code).");
-          await restart();
-          return;
-        }
-        const reason = String(body.message || "");
-        if (reason === "authorization_pending") continue;
-        if (reason === "slow_down") { intervalSec += 5; continue; }
-        Object.assign(auth, {
-          status: "error",
-          error: reason === "authorization_denied" ? "Connexion refusée sur Twitch." : "Erreur Twitch : " + (reason || res.status),
-        });
-        return;
-      } catch (err) {
-        log("Connexion par code :", err.message); // coupure réseau : on réessaie
-      }
-    }
-  }
-
-  // Appel à l'API Helix, avec rafraîchissement automatique du token si expiré.
-  async function helix(method, endpoint, body, retried = false) {
+  async function helix(method, endpoint, body) {
     if (!tokens) throw new Error("Non connecté à Twitch");
-    const res = await fetch("https://api.twitch.tv/helix" + endpoint, {
-      method,
-      headers: {
-        "Client-Id": clientId,
-        Authorization: "Bearer " + tokens.access_token,
-        ...(body ? { "Content-Type": "application/json" } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (res.status === 401 && !retried) {
-      await refreshTokens();
-      return helix(method, endpoint, body, true);
-    }
-    const text = await res.text();
-    if (!res.ok) throw new Error(`Helix ${method} ${endpoint} -> ${res.status} : ${text}`);
-    return text ? JSON.parse(text) : null;
+    return oauth.helix(method, endpoint, body, () => tokens.access_token, refreshTokens);
   }
 
   async function start() {
@@ -330,8 +229,8 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
     // Avec une clé secrète : connexion classique (redirection vers /callback).
     // Sans : connexion par code à saisir sur twitch.tv/activate (« Device Code Flow »).
     usesCode: !clientSecret,
-    startDeviceAuth,
-    authStatus: () => ({ status: deviceAuth?.status || "none", error: deviceAuth?.error || null }),
+    startDeviceAuth: device.start,
+    authStatus: device.status,
     authorizeUrl,
     finishLogin,
     user: () => broadcaster,

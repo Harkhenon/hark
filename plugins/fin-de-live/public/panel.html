@@ -31,7 +31,6 @@
 <script src="/core/client.js"></script>
 <script src="/core/forms.js"></script>
 <script>
-document.querySelectorAll(".obs-url").forEach((c) => { c.textContent = location.origin + Hark.base + "/" + c.dataset.page; });
 HarkForms.mount({
   form: document.getElementById("form"),
   status: document.getElementById("status"),

@@ -4,15 +4,7 @@
 // Panel de réglages : un onglet par plugin actif (sa page, ouverte sur l'origine du plugin, donc
 // séparée du cœur par le navigateur) et l'onglet « Serveur », géré par le cœur seul.
 
-function el(tag, attrs = {}, children = []) {
-  const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(attrs)) {
-    if (k === "text") e.textContent = v;
-    else if (v !== undefined && v !== null) e.setAttribute(k, v);
-  }
-  for (const c of children) e.append(c);
-  return e;
-}
+const { el, get } = HarkDom;
 
 const nav = document.querySelector("nav.tabs");
 const mainEl = document.getElementById("server-view");
@@ -86,7 +78,7 @@ window.addEventListener("message", (e) => {
 });
 
 async function loadPluginTabs() {
-  try { renderPluginTabs(await fetch("/api/plugins", { cache: "no-store" }).then((r) => r.json())); } catch {}
+  try { renderPluginTabs(await get("/api/plugins")); } catch {}
 }
 try {
   new EventSource("/api/events").addEventListener("plugins", (e) => renderPluginTabs(JSON.parse(e.data)));
@@ -96,10 +88,10 @@ try {
 async function buildServerTab() {
   const form = document.getElementById("form-server");
   const [st, info, list, obs] = await Promise.all([
-    fetch("/api/status").then((r) => r.json()),
-    fetch("/api/server").then((r) => r.json()),
-    fetch("/api/plugins").then((r) => r.json()),
-    fetch("/api/obs").then((r) => r.json()),
+    get("/api/status"),
+    get("/api/server"),
+    get("/api/plugins"),
+    get("/api/obs"),
   ]).catch(() => [null, null, null, null]);
   if (!st) { form.textContent = "Serveur injoignable."; return; }
   const on = list.filter((p) => p.status === "active").length;
@@ -127,7 +119,7 @@ async function buildServerTab() {
 // Prévient si le compte Twitch doit être reconnecté pour accorder de nouvelles autorisations.
 async function checkScopes() {
   try {
-    const status = await fetch("/api/status").then((r) => r.json());
+    const status = await get("/api/status");
     const chip = document.getElementById("side-twitch");
     chip.classList.toggle("ok", status.connected);
     chip.replaceChildren(el("i"), status.connected ? "Twitch : " + status.login : "Twitch non connecté");

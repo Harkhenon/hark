@@ -527,6 +527,10 @@ Détecte tout seul l'id du plugin d'après l'adresse (`/plugins/<id>/…`).
 | `Hark.media.upload(fichier)` | `Promise<{ url, name }>` | envoie un `File` (input type=file) dans `media/` |
 | `Hark.fill(réglages, clé, nom)` | | couleur de texte unie ou en dégradé (champ `color` avec `gradient: true`), voir ci-dessous |
 | `Hark.paint(réglages, clé, nom, opacité)` | | couleur de fond unie ou en dégradé : `--nom` (1re couleur) et `--nom-bg`, voir ci-dessous |
+| `Hark.overlay(fn)` | `Promise` | `fn(réglages)` au chargement, à chaque modification et pendant les essais dans le panel |
+| `Hark.look(réglages, "400;700")` | | police Google Fonts (`fontFamily`, `googleFont`, graisses voulues) et CSS personnalisé (`customCss`, dans `<style id="custom-css">`) |
+| `Hark.fromPanel(type, fn)` | | messages `{ type, … }` de la page de réglages qui affiche l'overlay en aperçu (même plugin seulement) |
+| `Hark.rgba("#rrggbb", opacité)` | `string` | couleur avec une opacité en % |
 
 Les promesses échouent avec le texte de l'erreur du serveur si le code HTTP n'est pas 2xx.
 Le flux SSE se reconnecte tout seul (3 s). Toutes les pages ouvertes d'un même plugin **partagent une seule connexion**
@@ -641,6 +645,8 @@ dégradé, les emoji de la page sont placés dans un `<span class="hark-emoji">`
 Enregistrement automatique 350 ms après la dernière modification. `mount` renvoie
 `{ settings, setStatus(texte, "ok"|"err"), save(), rebuild(), pushPreviews(), el }`.
 `HarkForms.el(tag, attributs, enfants)` crée un élément (`text` = textContent).
+`HarkForms.sourcesList([[page, nom, largeur, hauteur]])`, donné comme `footer` d'un groupe, affiche les adresses des overlays
+avec un bouton « Copier ». `<code class="obs-url" data-page="overlay.html"></code>` se remplit tout seul.
 
 ### Menus déroulants
 

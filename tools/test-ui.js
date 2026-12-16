@@ -13,17 +13,10 @@ const { spawn } = require("child_process");
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
+const { check, finish, wait, interrupted } = require("./test-lib");
 
 const BASE = (process.argv[2] || "http://localhost:3000").replace(/\/$/, "");
 const PORT = new URL(BASE).port || "80";
-let passed = 0;
-let failed = 0;
-function check(name, ok, detail = "") {
-  if (ok) passed++;
-  else failed++;
-  console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? " — " + detail : ""}`);
-}
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function findBrowser() {
   const list = [
@@ -200,6 +193,5 @@ class Cdp {
 
   ws.close();
   quit();
-  console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
-  process.exit(failed ? 1 : 0);
-})().catch((err) => { console.error(err); process.exit(1); });
+  finish();
+})().catch(interrupted);

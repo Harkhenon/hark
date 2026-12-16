@@ -6,8 +6,8 @@
 
 const crypto = require("crypto");
 const path = require("path");
+const { str, readIdentity } = require("./packages");
 
-const ID_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
 const HELIX_RE = /^(GET|POST|PATCH|PUT|DELETE) (\/[a-z0-9_/]+)$/;
 const OUTPUT_RE = /^[\w.-]{1,60}\.txt$/;
 const HOST_RE = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{1,62}$/;
@@ -34,26 +34,14 @@ const EVENT_TYPES = {
   "channel.update": { label: "les changements de titre, de catégorie et de tags de la chaîne", version: "2" },
 };
 
-const str = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
-
 const CATEGORIES = ["ecran", "chat", "interaction", "musique", "dons", "autre"];
 
 // Vérifie plugin.json. Renvoie le manifeste nettoyé, ou lance une erreur lisible.
 function validateManifest(raw, dir) {
-  if (!raw || typeof raw !== "object") throw new Error("plugin.json illisible");
-  const id = str(raw.id, 40);
-  if (!ID_RE.test(id)) throw new Error("Identifiant invalide (minuscules, chiffres et tirets, 2 à 40 caractères)");
-  const name = str(raw.name, 40);
-  if (!name) throw new Error("Nom manquant");
+  const identity = readIdentity(raw, "plugin.json", "🧩");
+  const { name } = identity;
   const m = {
-    id,
-    name,
-    version: str(raw.version, 20) || "0.0.0",
-    author: str(raw.author, 60),
-    license: str(raw.license, 60),
-    licenseUrl: /^https?:\/\/[^\s"'<>]+$/i.test(str(raw.licenseUrl, 200)) ? str(raw.licenseUrl, 200) : "",
-    description: str(raw.description, 300),
-    icon: str(raw.icon, 8) || "🧩",
+    ...identity,
     // Rayon de la page « Mes outils » (filtres) : une valeur connue, sinon « autre ».
     category: CATEGORIES.includes(raw.category) ? raw.category : "autre",
     main: null,
@@ -169,4 +157,4 @@ function describePermissions(m) {
   return out;
 }
 
-module.exports = { ID_RE, EVENT_TYPES, validateManifest, fingerprint, describePermissions };
+module.exports = { EVENT_TYPES, validateManifest, fingerprint, describePermissions };

@@ -6,7 +6,6 @@ const { el } = HarkForms;
 const statusEl = document.getElementById("status");
 const listEl = document.getElementById("list");
 const frame = document.getElementById("frame");
-document.querySelectorAll(".obs-url").forEach((c) => { c.textContent = location.origin + Hark.base + "/" + c.dataset.page; });
 const ROLES = [["everyone", "Tout le monde"], ["subscriber", "Abonnés et plus"], ["vip", "VIP et plus"], ["moderator", "Modos et streamer"], ["broadcaster", "Streamer uniquement"]];
 let counters = [];
 let saveTimer = null;

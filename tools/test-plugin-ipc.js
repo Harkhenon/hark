@@ -10,16 +10,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { createPluginManager } = require("../server/core/plugins");
-const { sanitizeSettings } = require("../server/core/settings");
-
-let passed = 0;
-let failed = 0;
-function check(name, ok, detail = "") {
-  if (ok) passed++;
-  else failed++;
-  console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? " — " + detail : ""}`);
-}
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const { check, finish, wait, interrupted } = require("./test-lib");
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hark-ipc-"));
 const rootDir = path.join(tmp, "app");
@@ -56,11 +47,9 @@ fs.writeFileSync(path.join(sceneDir, "main.js"), `exports.start = async (hark) =
 };\n`);
 
 const logs = [];
-const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
-const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2));
 const pm = createPluginManager({
   rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: (...a) => logs.push(a.join(" ")),
-  readJson, writeJson, sanitizeSettings, obs: { status: () => ({ connected: true, scene: "A" }), control: async (kind, op) => (op === "list" ? { current: "A", scenes: ["A", "B"] } : { scene: "B" }) },
+  obs: { status: () => ({ connected: true, scene: "A" }), control: async (kind, op) => (op === "list" ? { current: "A", scenes: ["A", "B"] } : { scene: "B" }) },
   onPluginsChanged: () => {},
 });
 
@@ -131,6 +120,5 @@ process.on("uncaughtException", (err) => { uncaught = err; });
 
   await wait(500);
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} // Windows : dossier parfois encore ouvert
-  console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
-  process.exit(failed ? 1 : 0);
-})();
+  finish();
+})().catch(interrupted);

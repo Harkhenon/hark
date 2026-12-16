@@ -23,6 +23,8 @@
 // Versions d'affichage : au-dessus du formulaire, menu « Version » (Principale + versions du plugin). Une version
 // garde seulement les réglages qui diffèrent de la Principale ; les réglages « sharedSettings » du manifeste
 // sont grisés (communs à toutes les versions). versions: false les retire (formulaire sans overlay).
+// Adresses des overlays : <code class="obs-url" data-page="overlay.html"></code> se remplit tout seul ;
+// HarkForms.sourcesList([[page, nom, largeur, hauteur]]) fait une liste avec boutons « Copier ».
 // Pour une page construite à la main : HarkForms.group(titre, enfants, { open }) crée le même menu déroulant.
 // Mode Simple / Avancé : un réglage « advanced: true » (ou un groupe « advanced: true ») n'apparaît qu'en mode Avancé.
 // Sans précision, sont avancés : les champs « font », « googleFont », le CSS personnalisé (clé finissant par Css) et les
@@ -66,6 +68,8 @@
     "Poppins", "Montserrat", "Roboto", "Inter", "Bebas Neue", "Oswald", "Press Start 2P", "Bangers",
     "Nunito", "Lato", "Quicksand", "VT323",
   ];
+
+  const pageUrl = (page) => location.origin + window.Hark.base + "/" + page;
 
   function el(tag, attrs = {}, children = []) {
     const e = document.createElement(tag);
@@ -616,7 +620,7 @@
       if (!bar) return;
       // Adresses affichées par la page (<code class="obs-url" data-page="…">) : celles de la version choisie.
       for (const c of document.querySelectorAll(".obs-url[data-page]")) {
-        c.textContent = linkOf({ url: location.origin + window.Hark.base + "/" + c.dataset.page }, current);
+        c.textContent = linkOf({ url: pageUrl(c.dataset.page) }, current);
       }
       ensureDatalist("hark-version-names", SUGGESTED.filter((n) => !vinfo.versions.some((v) => v.name === n)));
       const select = el("select", { title: "Version affichée et réglée ici" }, [
@@ -725,5 +729,28 @@
     return api;
   }
 
-  window.HarkForms = Object.freeze({ mount, el, group, groupTools });
+  // Liste des overlays d'un plugin, avec leur adresse à copier : [[page, nom, largeur, hauteur, remarque?]].
+  // À donner comme footer d'un groupe : footer: HarkForms.sourcesList(SOURCES).
+  const sourcesList = (sources) => (api) => el("div", { class: "sources" }, sources.map(([page, name, w, h, note]) => {
+    const url = pageUrl(page);
+    const b = el("button", { type: "button", class: "btn", text: "Copier" });
+    b.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(url);
+        api.setStatus("✓ Adresse copiée : colle-la dans une source « Navigateur » d'OBS", "ok");
+      } catch {
+        api.setStatus("Copie impossible : sélectionne l'adresse à la main", "err");
+      }
+    });
+    return el("div", { class: "source" }, [
+      el("b", {}, [name + " ", el("small", { text: `${w} × ${h}` + (note ? " · " + note : "") })]),
+      b,
+      el("code", { text: url }),
+    ]);
+  }));
+
+  // <code class="obs-url" data-page="overlay.html"> : adresse à coller dans OBS (source « Navigateur »).
+  for (const c of document.querySelectorAll(".obs-url[data-page]")) c.textContent = pageUrl(c.dataset.page);
+
+  window.HarkForms = Object.freeze({ mount, el, group, groupTools, sourcesList });
 })();

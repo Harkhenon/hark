@@ -74,6 +74,8 @@ Sans compte Twitch connecté, le bouton **🧪 Tester** en haut des réglages d'
 - **Événements de test** (`_test: true`) : un plugin ne doit jamais écrire dans le chat ni modifier quoi que ce soit
   sur Twitch pour eux (voir `DOC-PLUGINS.md`, § 7).
 - **Fins de ligne LF** (`.gitattributes` s'en charge), indentation de 2 espaces, guillemets doubles, points-virgules.
+- **Pas de code recopié** : regarde d'abord `server/core/files.js` et `packages.js` (serveur), `server/assets/shell/dom.js`
+  (accueil et panel), `/core/client.js` et `/core/forms.js` (plugins), `tools/test-lib.js` (tests).
 - Garde le style du fichier que tu modifies, et des commentaires qui expliquent **pourquoi** plutôt que quoi.
 
 ## Tester avant de proposer

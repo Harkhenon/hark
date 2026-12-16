@@ -212,6 +212,7 @@ Autorisations demandées à Twitch à la connexion du compte : `moderator:read:f
 | `/api/plugins/<action>` | actions de l'accueil (POST, depuis l'accueil uniquement) |
 | `/api/events` | flux en direct pour le panel (liste des plugins) |
 | `/core/client.js`, `/core/forms.js`, `/core/forms.css` | outils communs des pages de plugins |
+| `/core/alerts.js`, `/core/alerts.css`, `/core/alerts-panel.js` | overlay d'alertes et sa page de réglages, communs aux plugins Alertes et Tipeee |
 | `/plugins/<id>/…` | pages, réglages (`settings`), événements (`events`), médias (`media`) et API (`api/…`) d'un plugin, sur `http://<id>.localhost` |
 
 ## Bon à savoir

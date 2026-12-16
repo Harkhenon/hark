@@ -12,18 +12,7 @@ const os = require("os");
 const path = require("path");
 const net = require("net");
 const http = require("http");
-
-let passed = 0, failed = 0;
-function check(name, ok, detail = "") {
-  if (ok) passed++; else failed++;
-  console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? " — " + String(detail).slice(0, 300) : ""}`);
-}
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, ms = 10000) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) { try { const v = await fn(); if (v) return v; } catch {} await wait(50); }
-  return null;
-}
+const { check, finish, until, interrupted } = require("./test-lib");
 
 // --- Ni Internet, ni le vrai OBS -------------------------------------------------------------------------------------
 globalThis.fetch = async () => { throw new Error("réseau coupé (test)"); };
@@ -221,7 +210,6 @@ globalThis.WebSocket = class {
   check("OBS : nouvel essai", (await post("/api/obs/reconnect")).status === 200);
 
   if (process.env.HARK_TEST_DUMP) fs.writeFileSync(process.env.HARK_TEST_DUMP, JSON.stringify(dump, null, 1).split(String(port)).join("<port>"));
-  console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
   process.on("exit", () => { try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch { /* journal encore ouvert */ } });
-  process.exit(failed ? 1 : 0);
-})().catch((err) => { console.log("✗ interrompu : " + err.stack); process.exit(1); });
+  finish();
+})().catch(interrupted);

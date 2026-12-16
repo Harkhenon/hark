@@ -6,6 +6,7 @@
 
 const fs = require("fs");
 const path = require("path");
+const { readJson } = require("./files");
 const { TIPEEE_PAGE } = require("./supporters");
 
 function escapeHtml(s) {
@@ -54,7 +55,7 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
 
   // Version des fichiers installés : relue à chaque fois, elle change dès qu'une mise à jour est posée.
   function installedVersion() {
-    try { return JSON.parse(fs.readFileSync(path.join(rootDir, "package.json"), "utf8")).version || "?"; } catch { return "?"; }
+    return readJson(path.join(rootDir, "package.json"), {}).version || "?";
   }
 
   const backgroundSlot = () => themeManager.slot("background", {}, "").replace(/^<div class="theme-slot"/, '<div class="theme-slot theme-background" aria-hidden="true"');

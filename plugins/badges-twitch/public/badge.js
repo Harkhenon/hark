@@ -83,12 +83,6 @@
     const m = Math.floor((t % 3600) / 60);
     return h || alwaysHours ? `${h}:${pad(m)}:${pad(t % 60)}` : `${pad(m)}:${pad(t % 60)}`;
   };
-  function hexToRgb(hex) {
-    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
-    if (!m) return [20, 20, 28];
-    const v = parseInt(m[1], 16);
-    return [v >> 16, (v >> 8) & 255, v & 255];
-  }
   const el = (tag, cls, html) => {
     const e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -343,18 +337,11 @@
     S = s || {};
     loaded = true;
     const root = document.documentElement.style;
-    const [r, g, b] = hexToRgb(S.cardColor);
-    const [ar, ag, ab] = hexToRgb(S.accentColor);
     root.setProperty("--font", `"${S.fontFamily}", "Segoe UI", Roboto, Arial, sans-serif`);
     Hark.paint(S, "accentColor", "accent"); // --accent (contours, halos) et --accent-bg (barres, pastilles)
-    root.setProperty("--accent-soft", `rgba(${ar}, ${ag}, ${ab}, 0.24)`);
-    const alpha = Math.min(100, Math.max(0, Number(S.cardOpacity))) / 100;
-    root.setProperty("--card", `rgba(${r}, ${g}, ${b}, ${alpha})`);
-    // Dégradé : --card-bg remplace le fond ; --card (1re couleur) reste pour les effets qui demandent une couleur.
-    if (S.cardMode === "gradient") {
-      const [r2, g2, b2] = hexToRgb(S.cardColor2);
-      root.setProperty("--card-bg", `linear-gradient(${(Math.round(Number(S.cardAngle)) || 0) % 360}deg, rgba(${r}, ${g}, ${b}, ${alpha}), rgba(${r2}, ${g2}, ${b2}, ${alpha}))`);
-    } else root.removeProperty("--card-bg");
+    root.setProperty("--accent-soft", Hark.rgba(S.accentColor, 24));
+    Hark.paint({ ...S, cardColorMode: S.cardMode, cardColorAngle: S.cardAngle }, "cardColor", "card", S.cardOpacity);
+    if (S.cardMode !== "gradient") root.removeProperty("--card-bg"); // fond uni : certains styles (néon) l'adaptent eux-mêmes
     Hark.radius(S); // --radius et --radius-box (coin par coin)
     // Couleurs de texte unies ou en dégradé (Hark.fill).
     Hark.fill(S, "labelColor", "label-color");
@@ -375,18 +362,7 @@
     cl.toggle("align-center", S.align === "center");
     cl.toggle("align-right", S.align === "right");
     cl.toggle("label-bottom", (S.labelPosition === "bottom") !== REVERSE);
-    document.getElementById("custom-css").textContent = S.customCss || "";
-
-    let link = document.getElementById("google-font");
-    if (S.googleFont && S.fontFamily) {
-      if (!link) {
-        link = document.createElement("link");
-        link.id = "google-font";
-        link.rel = "stylesheet";
-        document.head.appendChild(link);
-      }
-      link.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(S.fontFamily).replace(/%20/g, "+") + ":wght@400;600;700;800&display=swap";
-    } else if (link) link.remove();
+    Hark.look(S, "400;600;700;800");
 
     for (const c of cards) c.applyStyle();
     draw();
@@ -410,16 +386,12 @@
 
   if (PREVIEW) {
     // Aperçu du panel : réglages envoyés par la page de réglages, avant même d'être enregistrés.
-    window.addEventListener("message", (e) => {
-      if (e.source !== window.parent || !e.data) return;
-      if (e.data.type === "settings") applySettings(e.data.settings);
-      if (e.data.type === "focus" && GALLERY) {
-        const tile = document.querySelector(`.tile[data-type="${CSS.escape(String(e.data.badge))}"]`);
-        if (tile) {
-          tile.previousElementSibling.scrollIntoView({ behavior: "smooth", block: "start" });
-          replay(tile.querySelector(".badge"), "flash");
-        }
-      }
+    Hark.fromPanel("settings", (m) => applySettings(m.settings));
+    Hark.fromPanel("focus", (m) => {
+      const tile = GALLERY && document.querySelector(`.tile[data-type="${CSS.escape(String(m.badge))}"]`);
+      if (!tile) return;
+      tile.previousElementSibling.scrollIntoView({ behavior: "smooth", block: "start" });
+      replay(tile.querySelector(".badge"), "flash");
     });
     Hark.settings().then((r) => applySettings(r.settings)).catch(() => {});
   } else {

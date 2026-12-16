@@ -50,6 +50,8 @@ jobs:
         run: node tools/test-plugin-ipc.js
       - name: Tests du gestionnaire de plugins
         run: node tools/test-plugins-core.js
+      - name: Tests des thèmes
+        run: node tools/test-themes.js
       - name: Tests des plantages et du signalement
         run: node tools/test-crash.js
       - name: Tests de la scène Hark!

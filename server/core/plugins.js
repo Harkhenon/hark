@@ -8,7 +8,7 @@
 // - plugin-rpc.js      : demandes d'un plugin au cœur, refusées sans l'autorisation correspondante ;
 // - plugin-pages.js    : pages, réglages, médias et API d'un plugin ;
 // - plugin-versions.js : versions d'affichage ;
-// - plugin-install.js et plugin-official.js : installation, plugins livrés avec Hark!.
+// - plugin-official.js : plugins livrés avec Hark! ; packages.js : installation (commune aux thèmes).
 //
 // Un plugin ne peut jamais modifier le cœur : il ne voit ni les fichiers de server/, ni les
 // jetons Twitch, ni les autres plugins. Il passe par des messages, qui vérifient
@@ -16,16 +16,18 @@
 
 const fs = require("fs");
 const path = require("path");
+const { readJson, writeJson } = require("./files");
+const { createPackages } = require("./packages");
+const { sanitizeSettings } = require("./settings");
 const { EVENT_TYPES, validateManifest, fingerprint, describePermissions } = require("./plugin-manifest");
 const { createOfficialPlugins, folderDigest, RENAMED_PLUGINS } = require("./plugin-official");
 const { createVersions } = require("./plugin-versions");
 const { createPages } = require("./plugin-pages");
 const { createRpc } = require("./plugin-rpc");
 const { createProcesses } = require("./plugin-process");
-const { createInstaller } = require("./plugin-install");
 
 function createPluginManager(deps) {
-  const { rootDir, dataDir, outputDir, port, log, readJson, writeJson, sanitizeSettings, helix, sendChat, obs, onPluginsChanged, onQuickChanged } = deps;
+  const { rootDir, dataDir, outputDir, port, log, helix, sendChat, obs, onPluginsChanged, onQuickChanged } = deps;
   const PLUGINS_DIR = path.join(rootDir, "plugins");
   // Copies des plugins officiels livrées avec Hark! : réinstallables depuis l'accueil après une désinstallation.
   const BUNDLED_DIR = path.join(rootDir, "server", "plugins-officiels");
@@ -42,7 +44,7 @@ function createPluginManager(deps) {
   const state = readJson(STATE_FILE, { plugins: {} });
   if (!state.plugins) state.plugins = {};
   const saveState = () => writeJson(STATE_FILE, state);
-  const official = createOfficialPlugins({ pluginsDir: PLUGINS_DIR, bundledDir: BUNDLED_DIR, dataRoot: DATA_ROOT, dataDir, state, saveState, readJson, writeJson, log });
+  const official = createOfficialPlugins({ pluginsDir: PLUGINS_DIR, bundledDir: BUNDLED_DIR, dataRoot: DATA_ROOT, dataDir, state, saveState, log });
   official.rename();
   official.refresh();
 
@@ -60,7 +62,7 @@ function createPluginManager(deps) {
   const settingsFile = (id) => path.join(dataDirOf(id), "settings.json");
 
   const versions = createVersions({
-    dataDirOf, readJson, writeJson, sanitizeSettings,
+    dataDirOf,
     currentScene: () => obs?.status?.().scene,
     broadcast: (...args) => pages.broadcast(...args),
   });
@@ -71,7 +73,14 @@ function createPluginManager(deps) {
     getBroadcaster: () => broadcaster,
     isWanted: (p) => plugins.get(p.id) === p && !!state.plugins[p.id]?.enabled,
   });
-  const installer = createInstaller({ pluginsDir: PLUGINS_DIR, readJson, official, isInstalled: (id) => plugins.has(id), summary, install });
+  const packages = createPackages({
+    label: "Plugin", file: "plugin.json", dir: PLUGINS_DIR, bundledDir: BUNDLED_DIR, validate: validateManifest, install,
+    isInstalled: (id) => plugins.has(id),
+    describe: (manifest, dir) => {
+      if (manifest.main && !fs.existsSync(path.join(dir, manifest.main))) throw new Error("Fichier introuvable : " + manifest.main);
+      return { plugin: summary({ manifest, status: "pending", id: manifest.id }) };
+    },
+  });
 
   function saveSettings(p, partial) {
     p.settings = sanitizeSettings(partial && typeof partial === "object" ? partial : {}, { ...p.manifest.settings, ...p.settings });
@@ -96,10 +105,7 @@ function createPluginManager(deps) {
   }
 
   function scan() {
-    // Restes d'une installation interrompue.
-    for (const f of fs.readdirSync(PLUGINS_DIR)) {
-      if (f.startsWith(".install-")) fs.rmSync(path.join(PLUGINS_DIR, f), { recursive: true, force: true });
-    }
+    packages.clean();
     const found = new Set();
     for (const entry of fs.readdirSync(PLUGINS_DIR, { withFileTypes: true })) {
       if (!entry.isDirectory() || entry.name.startsWith(".")) continue;
@@ -259,13 +265,11 @@ function createPluginManager(deps) {
     onPluginsChanged();
   }
 
-  // Installation confirmée (core/plugin-install.js) : le dossier préparé prend sa place.
+  // Installation confirmée (core/packages.js) : l'ancien code part, les données restent.
   function install(manifest, preparedDir, update) {
     const { id } = manifest;
-    const target = path.join(PLUGINS_DIR, id);
     stop(id);
-    fs.rmSync(target, { recursive: true, force: true }); // mise à jour : l'ancien code part, les données restent
-    fs.renameSync(preparedDir, target);
+    packages.replace(id, preparedDir);
     state.plugins[id] = { enabled: true, approved: fingerprint(manifest) };
     saveState();
     log(`Plugin ${update ? "mis à jour" : "installé"} : ${manifest.name} ${manifest.version}.`);
@@ -311,6 +315,11 @@ function createPluginManager(deps) {
     };
   }
 
+  // Plugins officiels disponibles mais pas installés.
+  const bundled = () => packages.bundled()
+    .map((m) => ({ id: m.id, name: m.name, icon: m.icon, version: m.version, description: m.description }))
+    .sort((a, b) => a.name.localeCompare(b.name, "fr"));
+
   // Consommation des plugins actifs, pour le tableau de bord (relevés envoyés par chaque plugin toutes les 5 s).
   const stats = () => [...plugins.values()].filter((p) => p.child && p.status === "active").map((p) => ({
     id: p.id, name: p.manifest.name, icon: p.manifest.icon, memory: p.rss || 0, cpu: p.cpu || 0,
@@ -344,11 +353,11 @@ function createPluginManager(deps) {
     disable,
     uninstall,
     stopAll,
-    prepareInstall: installer.prepare,
-    prepareBundled: installer.prepareBundled,
-    confirmInstall: installer.confirm,
-    cancelInstall: installer.cancel,
-    bundled: () => official.available(plugins),
+    prepareInstall: packages.prepare,
+    prepareBundled: packages.prepareBundled,
+    confirmInstall: packages.confirm,
+    cancelInstall: packages.cancel,
+    bundled,
     handleHttp: pages.handle,
     wantedEvents,
     dispatchEvent,

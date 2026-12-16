@@ -29,13 +29,7 @@ if (!scenario) {
   process.exit(ko ? 1 : 0);
 }
 
-const check = (name, ok, detail = "") => console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? " — " + detail : ""}`);
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, ms = 8000) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) { const v = await fn(); if (v) return v; await wait(50); }
-  return null;
-}
+const { check, wait, until } = require("./test-lib");
 
 // --- Faux Twitch ---------------------------------------------------------------------------------------------------
 const ALL = "moderator:read:followers channel:read:subscriptions bits:read channel:read:redemptions user:read:chat user:write:chat chat:edit moderator:manage:shoutouts channel:manage:broadcast".split(" ");

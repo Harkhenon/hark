@@ -176,6 +176,9 @@ Deux outils du cœur sont à leur disposition :
 | `Hark.on("<événement>", fn)` | événements envoyés par `hark.broadcast` |
 | `Hark.api("route")` / `Hark.api("route", données)` | appelle `hark.http.get` / `hark.http.post` |
 | `Hark.media.list()`, `Hark.media.upload(fichier)` | images et sons du plugin (autorisation `media`) |
+| `Hark.overlay(fn)` | overlay : `fn(réglages)` au chargement, à chaque modification et pendant les essais dans le panel |
+| `Hark.look(réglages, "400;700")` | overlay : police Google Fonts (`fontFamily`, `googleFont`, graisses voulues) et CSS personnalisé (`customCss`, dans `<style id="custom-css">`) |
+| `Hark.fromPanel(type, fn)` | overlay : messages de la page de réglages qui l'affiche en aperçu |
 
 **`/core/forms.js`** construit un onglet de réglages complet, enregistré automatiquement :
 
@@ -198,6 +201,9 @@ Types de champs : `text`, `number`, `range` (`min`, `max`, `step`), `color`, `ch
 `textarea`, `font` (liste de polices), `media` (fichier du PC ou URL), `info` (texte d'aide seul).
 Options : `help`, `wide`, `placeholder`, `showIf: (réglages) => booléen`. Un groupe peut avoir un `footer: (api) => élément`
 (boutons de test…). Les aperçus (`<iframe src="overlay.html?preview=1">`) reçoivent `{ type: "settings", settings }` par `postMessage`.
+
+Les adresses à coller dans OBS : `<code class="obs-url" data-page="overlay.html"></code>` se remplit tout seul, et
+`footer: HarkForms.sourcesList([["overlay.html", "Mon overlay", 800, 200]])` ajoute une liste avec boutons « Copier ».
 
 Exemples complets : les plugins fournis (`badges-twitch` montre plusieurs sources et l'API Twitch,
 `chillhop` un site Internet déclaré dans `permissions.network` et du son joué dans OBS).

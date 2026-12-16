@@ -7,13 +7,7 @@
 // autorisation manquante, et changement fait ailleurs relayé aux pages.
 //   node tools/test-infos-stream.js
 
-let passed = 0;
-let failed = 0;
-function check(name, ok, detail = "") {
-  if (ok) passed++;
-  else failed++;
-  console.log((ok ? "✓ " : "✗ ") + name + (ok || !detail ? "" : " — " + detail));
-}
+const { check, finish, interrupted } = require("./test-lib");
 
 const SCOPE = "channel:manage:broadcast";
 const channel = {
@@ -268,6 +262,5 @@ const readProfilesForTest = () => JSON.parse(files["profils.json"] || "[]");
   r = await post("/profiles/delete", { id: jeu.id });
   check("profils : suppression", r.json.profiles.length === 1 && r.json.profiles[0].id === disc.id);
 
-  console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
-  process.exit(failed ? 1 : 0);
-})().catch((e) => { console.error(e); process.exit(1); });
+  finish();
+})().catch(interrupted);

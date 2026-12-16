@@ -5,23 +5,13 @@
 // L'aperçu est la vraie page /scene/<id> (mise à l'échelle) ; les cadres posés dessus se déplacent à la souris.
 // Chaque changement est envoyé tout de suite à l'aperçu, et enregistré une fraction de seconde plus tard.
 (() => {
-  const $ = (id) => document.getElementById(id);
+  const { $, el, get, post, toast } = HarkDom;
   const pane = document.querySelector('[data-pane="scene"]');
   if (!pane) return;
   // Taille de la mise en page ouverte (format : 1920×1080 par défaut, 1440p, 720p ou vertical).
   let W = 1920;
   let H = 1080;
   const GRID = 20;
-  const el = (tag, attrs = {}, children = []) => {
-    const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      if (k === "text") e.textContent = v;
-      else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? "" : v);
-    }
-    for (const c of children) if (c != null) e.append(c);
-    return e;
-  };
-  const toast = (icon, title, text) => window.HarkShell?.toast?.(icon, title, text);
 
   let data = null; // { layouts, catalog, obs }
   let cur = null; // mise en page en cours (copie modifiable)
@@ -35,13 +25,7 @@
   const snapshot = () => (cur ? JSON.stringify({ format: cur.format, width: cur.width, height: cur.height, items: cur.items }) : "");
   let saving = Promise.resolve();
 
-  async function api(path, body) {
-    const r = await fetch("/api/hark-scenes" + path, body
-      ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }
-      : { cache: "no-store" });
-    if (!r.ok) throw new Error(await r.text());
-    return r.json();
-  }
+  const api = (path, body) => (body ? post("/api/hark-scenes" + path, body) : get("/api/hark-scenes" + path));
   const status = (text, kind) => { $("hs-status").textContent = text || ""; $("hs-status").className = "hark-status" + (kind ? " " + kind : ""); };
 
   // --- Chargement -------------------------------------------------------------------------

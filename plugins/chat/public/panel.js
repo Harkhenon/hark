@@ -4,8 +4,6 @@
 // Onglet « Chat » du panel.
 const CHAT_THEMES = window.CHAT_THEMES || {};
 
-// Adresses à coller dans OBS (source « Navigateur »).
-document.querySelectorAll(".obs-url").forEach((c) => { c.textContent = location.origin + Hark.base + "/" + c.dataset.page; });
 document.querySelectorAll(".short-url").forEach((c) => { c.textContent = "http://localhost:" + location.port + "/chat"; });
 
 const frame = document.getElementById("chat-frame");

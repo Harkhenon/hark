@@ -7,8 +7,9 @@ const fs = require("fs");
 const path = require("path");
 const { createBackup, restoreBackup, checkBackup } = require("../core/backup");
 const { buildReport } = require("../core/report");
+const { readJson } = require("../core/files");
 
-module.exports = ({ http, port, version, serverDir, rootDir, dataDir, logFile, previousLogFile, launcher, readJson, crashGuard, stats, twitch, chat, obs, updates, updater, updateState, pluginManager, log }) => {
+module.exports = ({ http, port, version, serverDir, rootDir, dataDir, logFile, previousLogFile, launcher, crashGuard, stats, twitch, chat, obs, updates, updater, updateState, pluginManager, log }) => {
   const { send, sendJson, readJsonBody, readBuffer, fromHome } = http;
 
   // Sauvegarde des réglages. La réponse n'a pas d'en-tête CORS : une autre page ne peut pas la lire.

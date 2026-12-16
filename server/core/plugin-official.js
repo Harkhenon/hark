@@ -1,13 +1,15 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Plugins officiels : copies de référence livrées avec Hark! (server/plugins-officiels), remise à jour des copies
-// installées dans plugins/, et plugins renommés d'une version à l'autre.
+// Plugins officiels : remise à jour des copies installées dans plugins/ d'après leurs copies de référence livrées avec
+// Hark! (server/plugins-officiels), et plugins renommés d'une version à l'autre.
 
 const crypto = require("crypto");
 const fs = require("fs");
 const path = require("path");
-const { ID_RE, validateManifest, fingerprint } = require("./plugin-manifest");
+const { readJson, writeJson, listFiles } = require("./files");
+const { ID_RE } = require("./packages");
+const { validateManifest, fingerprint } = require("./plugin-manifest");
 
 // Plugins officiels renommés (ancien identifiant -> nouveau). Les anciennes adresses restent valables.
 const RENAMED_PLUGINS = { "dernier-follow-sub": "badges-twitch" };
@@ -24,20 +26,14 @@ const RENAMED_SETTINGS = {
 // Empreinte d'un dossier (chemins et contenus de tous ses fichiers).
 function folderDigest(dir) {
   const h = crypto.createHash("sha256");
-  const walk = (sub) => {
-    const list = fs.readdirSync(path.join(dir, sub), { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : 1));
-    for (const e of list) {
-      const rel = sub ? sub + "/" + e.name : e.name;
-      if (e.isDirectory()) walk(rel);
-      else if (e.isFile()) h.update(rel + "\0").update(crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, rel))).digest("hex") + "\0");
-    }
-  };
-  walk("");
+  for (const name of listFiles(dir)) {
+    h.update(name + "\0").update(crypto.createHash("sha256").update(fs.readFileSync(path.join(dir, name))).digest("hex") + "\0");
+  }
   return h.digest("hex");
 }
 
 // state : contenu de plugins.json (partagé avec le gestionnaire), enregistré par saveState.
-function createOfficialPlugins({ pluginsDir, bundledDir, dataRoot, dataDir, state, saveState, readJson, writeJson, log }) {
+function createOfficialPlugins({ pluginsDir, bundledDir, dataRoot, dataDir, state, saveState, log }) {
   // Une fiche identique à sa copie officielle ? (toujours oui sans copies officielles : dépôt de développement)
   function isOfficial(id, manifest) {
     if (!fs.existsSync(bundledDir)) return true;
@@ -127,38 +123,7 @@ function createOfficialPlugins({ pluginsDir, bundledDir, dataRoot, dataDir, stat
     if (changed) saveState();
   }
 
-  // Plugins officiels disponibles mais pas installés.
-  function available(installed) {
-    if (!fs.existsSync(bundledDir)) return [];
-    const out = [];
-    for (const e of fs.readdirSync(bundledDir, { withFileTypes: true })) {
-      if (!e.isDirectory() || installed.has(e.name)) continue;
-      try {
-        const m = validateManifest(readJson(path.join(bundledDir, e.name, "plugin.json"), null), path.join(bundledDir, e.name));
-        if (m.id === e.name) out.push({ id: m.id, name: m.name, icon: m.icon, version: m.version, description: m.description });
-      } catch {}
-    }
-    return out.sort((a, b) => a.name.localeCompare(b.name, "fr"));
-  }
-
-  // Fichiers d'un plugin officiel, comme ceux d'un .zip : [{ name, data }].
-  function entriesOf(id) {
-    if (!ID_RE.test(String(id))) throw new Error("Plugin introuvable : " + id);
-    const dir = path.join(bundledDir, id);
-    if (!fs.existsSync(path.join(dir, "plugin.json"))) throw new Error("Plugin introuvable : " + id);
-    const entries = [];
-    const walk = (sub) => {
-      for (const e of fs.readdirSync(path.join(dir, sub), { withFileTypes: true })) {
-        const rel = sub ? sub + "/" + e.name : e.name;
-        if (e.isDirectory()) walk(rel);
-        else if (e.isFile()) entries.push({ name: rel, data: fs.readFileSync(path.join(dir, rel)) });
-      }
-    };
-    walk("");
-    return entries;
-  }
-
-  return { isOfficial, refresh, rename, available, entriesOf };
+  return { isOfficial, refresh, rename };
 }
 
 module.exports = { createOfficialPlugins, folderDigest, RENAMED_PLUGINS };

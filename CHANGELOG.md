@@ -12,8 +12,16 @@
   `core/addresses.js` et les mesures dans `core/stats.js`. `server.js` passe de 2 440 à environ 400 lignes. Nouveau test
   `tools/test-routes.js`, dans la CI.
 - Développement : la gestion des plugins est découpée par sujet (`core/plugin-*.js` : contrôle de `plugin.json`,
-  processus, autorisations, pages, versions, installation, plugins officiels). `plugins.js` passe de 1 186 à environ
+  processus, autorisations, pages, versions, plugins officiels). `plugins.js` passe de 1 186 à environ
   360 lignes. Nouveau test `tools/test-plugins-core.js`, dans la CI.
+- Développement : le code écrit plusieurs fois n'existe plus qu'à un endroit. Connexion Twitch du compte et du bot :
+  `core/twitch-auth.js` ; installation des plugins et des thèmes : `core/packages.js` ; fichiers JSON :
+  `core/files.js` ; outils de l'accueil et du panel : `assets/shell/dom.js` ; alertes d'Alertes et de Tipeee :
+  `/core/alerts.js`, `/core/alerts.css` et `/core/alerts-panel.js`. Nouveau test `tools/test-themes.js`, dans la CI.
+- Plugins : `Hark.overlay`, `Hark.look`, `Hark.fromPanel` et `HarkForms.sourcesList` évitent de récrire dans chaque
+  overlay les réglages, la police, le CSS personnalisé et les adresses (voir `plugins/README.md`).
+- Correction : dans une scène Hark!, le chat suit maintenant la version prévue pour la scène d'OBS en cours, comme les
+  autres outils.
 - Correction : mettre un outil en pause pendant qu'une de ses pages lui envoyait des données arrêtait tout Hark!
   quelques secondes plus tard. Les pages qui attendent la réponse d'un outil arrêté sont aussi prévenues tout de suite,
   au lieu de 15 secondes après.

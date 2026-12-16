@@ -47,9 +47,6 @@
   function apply(s) {
     S = s || {};
     const r = document.documentElement.style;
-    const hex = String(S.cardColor || "#0f0f14").replace("#", "");
-    const rgb = hex.length === 6 ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(",") : "15,15,20";
-    r.setProperty("--card", `rgba(${rgb},${(Number(S.cardOpacity) || 0) / 100})`);
     // Fond, barres et gagnant unis ou en dégradé (--card-bg, --accent-bg, --winner-bg).
     Hark.paint({ ...S, cardColor: S.cardColor || "#0f0f14" }, "cardColor", "card", Number(S.cardOpacity) || 0);
     Hark.paint({ ...S, accentColor: S.accentColor || "#9147ff" }, "accentColor", "accent");
@@ -57,12 +54,7 @@
     Hark.fill({ ...S, textColor: S.textColor || "#ffffff" }, "textColor", "text"); // uni ou dégradé
     r.setProperty("--size", (Number(S.textSize) || 26) + "px");
     r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
-    document.getElementById("custom-css").textContent = S.customCss || "";
-    let link = document.getElementById("google-font");
-    if (S.googleFont && S.fontFamily) {
-      if (!link) { link = document.createElement("link"); link.id = "google-font"; link.rel = "stylesheet"; document.head.append(link); }
-      link.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(S.fontFamily).replace(/%20/g, "+") + ":wght@600;700;800&display=swap";
-    } else if (link) link.remove();
+    Hark.look(S, "600;700;800");
     render();
   }
 
@@ -106,11 +98,9 @@
   }
 
   setInterval(() => { const p = v && v.poll; if (p && !p.ended && p.endsAt) { const m = box.querySelector(".meta"); if (m) m.textContent = meta(p); } }, 1000);
-  Hark.on("settings", apply);
+  Hark.overlay(apply);
   Hark.on("poll", (d) => { if (!PREVIEW) { v = d; render(); } });
-  Hark.settings().then((r) => apply(r.settings)).catch(() => {});
   if (!PREVIEW) Hark.api("poll").then((d) => { v = d; render(); }).catch(() => {});
-  addEventListener("message", (e) => { if (e.origin === location.origin && e.data?.type === "settings") apply(e.data.settings); });
 })();
 </script>
 </body>

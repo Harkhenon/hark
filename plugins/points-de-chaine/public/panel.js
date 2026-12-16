@@ -5,8 +5,6 @@
 const { el } = HarkForms;
 const statusEl = document.getElementById("status");
 const listEl = document.getElementById("list");
-document.querySelectorAll(".obs-url").forEach((c) => { c.textContent = location.origin + Hark.base + "/" + c.dataset.page; });
-
 HarkForms.mount({
   form: document.getElementById("form"),
   status: statusEl,

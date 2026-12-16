@@ -19,27 +19,15 @@
     message: ["channel.subscription.message", "channel.cheer", "channel.chat.message", "channel.channel_points_custom_reward_redemption.add"],
     reward: ["channel.channel_points_custom_reward_redemption.add"],
   };
-  const el = (tag, attrs = {}, children = []) => {
-    const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      if (k === "text") e.textContent = v;
-      else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? "" : v);
-    }
-    for (const c of children) if (c != null) e.append(c);
-    return e;
-  };
+  const { el, get, post, toast } = HarkDom;
 
-  async function types(plugin) {
-    const r = await fetch("/api/test/types?plugin=" + encodeURIComponent(plugin), { cache: "no-store" });
-    if (!r.ok) throw new Error(await r.text());
-    return r.json();
-  }
+  const types = (plugin) => get("/api/test/types?plugin=" + encodeURIComponent(plugin));
 
   let dialog = null;
 
   async function open({ plugin, name = plugin, icon = "🧪" }) {
     let list;
-    try { list = await types(plugin); } catch (err) { return window.HarkShell?.toast?.("⚠️", "Tester", err.message); }
+    try { list = await types(plugin); } catch (err) { return toast("⚠️", "Tester", err.message); }
     const keys = Object.keys(list);
     dialog?.remove();
     dialog = el("dialog", { class: "hark-add hark-test" });
@@ -58,16 +46,10 @@
       b.addEventListener("click", async () => {
         b.disabled = true;
         try {
-          const r = await fetch("/api/test/event", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              type: t, plugin, name: pseudo.value, message: message.value, reward: reward.value,
-              ...(amount.value ? { amount: Number(amount.value) } : {}),
-            }),
+          const res = await post("/api/test/event", {
+            type: t, plugin, name: pseudo.value, message: message.value, reward: reward.value,
+            ...(amount.value ? { amount: Number(amount.value) } : {}),
           });
-          if (!r.ok) throw new Error(await r.text());
-          const res = await r.json();
           status.textContent = res.plugins.length ? "✓ " + list[t] + " envoyé à " + res.plugins.join(", ") + "." : "Le plugin n'a pas reçu l'événement (arrêté ?).";
         } catch (err) {
           status.textContent = "Erreur : " + err.message;

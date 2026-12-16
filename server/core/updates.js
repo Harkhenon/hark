@@ -7,7 +7,7 @@
 // l'accueil propose ensuite le bouton « Mettre à jour » (core/updater.js) ou le téléchargement manuel.
 // Requête anonyme : aucun identifiant, aucune donnée de l'utilisateur. Désactivable depuis l'accueil.
 
-const fs = require("fs");
+const { readJson, writeJson } = require("./files");
 
 const EVERY = 60 * 60 * 1000;
 const STALE = 15 * 60 * 1000;
@@ -25,8 +25,7 @@ function newer(a, b) {
 }
 
 function createUpdateChecker({ file, url, current, log, onChange = () => {} }) {
-  const read = () => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return {}; } };
-  let settings = { enabled: read().enabled !== false };
+  let settings = { enabled: readJson(file, {}).enabled !== false };
   let latest = null; // { version, name, url, publishedAt, notes, assets: [{ name, url, size }] }
   let checkedAt = null;
   let error = null;
@@ -77,7 +76,7 @@ function createUpdateChecker({ file, url, current, log, onChange = () => {} }) {
 
   function setEnabled(on) {
     settings.enabled = on === true;
-    fs.writeFileSync(file, JSON.stringify(settings, null, 2));
+    writeJson(file, settings);
     if (settings.enabled) check(); else onChange(state());
     return state();
   }

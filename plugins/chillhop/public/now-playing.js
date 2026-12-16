@@ -32,21 +32,14 @@
   const serverNow = () => Date.now() + skew;
   const view = () => (state && state.track ? state : PREVIEW ? { ...DEMO, station: state?.station || DEMO.station } : state);
 
-  function hexToRgb(hex) {
-    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
-    const n = m ? parseInt(m[1], 16) : 0;
-    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  }
   const px = (v, d) => (Number.isFinite(Number(v)) ? Number(v) : d) + "px";
   const fmt = (s) => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 
   function applyStyle() {
     const style = STYLES.includes(STYLE_OVERRIDE) ? STYLE_OVERRIDE : STYLES.includes(S.style) ? S.style : "carte";
-    const [r, g, b] = hexToRgb(S.cardColor);
-    const [ar, ag, ab] = hexToRgb(S.accentColor);
     root.setProperty("--font", `"${S.fontFamily}", "Segoe UI", Roboto, Arial, sans-serif`);
     Hark.paint(S, "accentColor", "accent"); // --accent (contours, halos) et --accent-bg (barres)
-    root.setProperty("--accent-soft", `rgba(${ar}, ${ag}, ${ab}, 0.26)`);
+    root.setProperty("--accent-soft", Hark.rgba(S.accentColor, 26));
     Hark.paint(S, "cardColor", "card", S.cardOpacity); // fond uni ou en dégradé (--card-bg)
     Hark.radius({ ...S, radius: Number.isFinite(Number(S.radius)) ? S.radius : 16 }); // --radius et --radius-box
     // Couleurs de texte unies ou en dégradé (Hark.fill).
@@ -72,17 +65,7 @@
       view() && !view().playing ? "paused" : "",
     ].filter(Boolean).join(" ");
 
-    $("custom-css").textContent = S.customCss || "";
-    let link = document.getElementById("google-font");
-    if (S.googleFont && S.fontFamily) {
-      if (!link) {
-        link = document.createElement("link");
-        link.id = "google-font";
-        link.rel = "stylesheet";
-        document.head.appendChild(link);
-      }
-      link.href = "https://fonts.googleapis.com/css2?family=" + encodeURIComponent(S.fontFamily).replace(/%20/g, "+") + ":wght@400;600;700;800&display=swap";
-    } else if (link) link.remove();
+    Hark.look(S, "400;600;700;800");
   }
 
   // Titre trop long : défilement aller-retour, ou « … ».
@@ -155,9 +138,7 @@
   }
 
   if (PREVIEW) {
-    window.addEventListener("message", (e) => {
-      if (e.source === window.parent && e.origin === location.origin && e.data && e.data.type === "settings") { S = e.data.settings; render(); }
-    });
+    Hark.fromPanel("settings", (m) => { S = m.settings; render(); });
     Hark.settings().then((r) => { S = S || r.settings; render(); });
   } else {
     Hark.on("settings", (s) => { S = s; render(); });

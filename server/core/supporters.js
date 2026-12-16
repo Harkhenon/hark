@@ -5,7 +5,7 @@
 // et gardée dans supporters.json (dernière liste connue si Tipeee ne répond pas, ou hors ligne).
 // Aucune donnée de l'utilisateur n'est envoyée : simple lecture de la liste publique (les tipeurs anonymes n'y ont pas de pseudo).
 
-const fs = require("fs");
+const { readJson, writeJson } = require("./files");
 
 const TIPEEE_PAGE = "https://fr.tipeee.com/harkhenon/";
 // Deux listes publiques de Tipeee (vérifiées le 11/12/2026) :
@@ -31,10 +31,8 @@ function namesOf(items) {
 
 function createSupporters({ file, log, fetchImpl = globalThis.fetch }) {
   let state = { names: [], updatedAt: null };
-  try {
-    const saved = JSON.parse(fs.readFileSync(file, "utf8"));
-    if (Array.isArray(saved.names)) state = { names: saved.names.filter((n) => typeof n === "string").slice(0, MAX_NAMES), updatedAt: saved.updatedAt || null };
-  } catch {}
+  const saved = readJson(file, null);
+  if (Array.isArray(saved?.names)) state = { names: saved.names.filter((n) => typeof n === "string").slice(0, MAX_NAMES), updatedAt: saved.updatedAt || null };
 
   // Relit la liste sur Tipeee ; garde l'ancienne si le site ne répond pas.
   async function refresh() {
@@ -54,8 +52,7 @@ function createSupporters({ file, log, fetchImpl = globalThis.fetch }) {
       }
       const unique = [...new Set(names)].slice(0, MAX_NAMES);
       state = { names: unique, updatedAt: new Date().toISOString() };
-      fs.writeFileSync(file + ".tmp", JSON.stringify(state, null, 2));
-      fs.renameSync(file + ".tmp", file);
+      writeJson(file, state);
     } catch (err) {
       log(`Tipeurs : liste non mise à jour (${err.message}), dernière liste connue gardée.`);
     }

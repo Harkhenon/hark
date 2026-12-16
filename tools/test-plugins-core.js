@@ -13,21 +13,8 @@ const path = require("path");
 const http = require("http");
 const { createPluginManager } = require("../server/core/plugins");
 const { createHttp } = require("../server/core/http");
-const { sanitizeSettings } = require("../server/core/settings");
 const { makeZip } = require("./test-update-lib");
-
-let passed = 0, failed = 0;
-function check(name, ok, detail = "") {
-  if (ok) passed++; else failed++;
-  console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail !== "" ? " — " + (typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 400) : ""}`);
-}
-const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-async function until(fn, ms = 15000) {
-  const end = Date.now() + ms;
-  while (Date.now() < end) { const v = await fn(); if (v) return v; await wait(50); }
-  return null;
-}
-const refusal = (fn) => { try { fn(); return null; } catch (err) { return err.message; } };
+const { check, finish, wait, until, refusal, readJson, writeJson, interrupted } = require("./test-lib");
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hark-plugins-"));
 const rootDir = path.join(tmp, "app"), dataDir = path.join(tmp, "data"), outputDir = path.join(tmp, "out");
@@ -35,8 +22,6 @@ const PLUGINS = path.join(rootDir, "plugins"), BUNDLED = path.join(rootDir, "ser
 fs.mkdirSync(dataDir, { recursive: true });
 fs.writeFileSync(path.join(rootDir, "..", "dehors.txt"), "secret");
 
-const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
-const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2));
 const state = () => readJson(path.join(dataDir, "plugins.json"), { plugins: {} }).plugins;
 function write(base, id, manifest, files = {}) {
   for (const [name, text] of Object.entries({ "plugin.json": typeof manifest === "string" ? manifest : JSON.stringify({ id, name: id, ...manifest }), ...files })) {
@@ -116,7 +101,7 @@ fs.mkdirSync(path.join(PLUGINS, ".install-reste"), { recursive: true });
   });
   const port = await new Promise((r) => server.listen(0, "127.0.0.1", () => r(server.address().port)));
   pm = createPluginManager({
-    rootDir, dataDir, outputDir, port, log: (...a) => logs.push(a.join(" ")), readJson, writeJson, sanitizeSettings,
+    rootDir, dataDir, outputDir, port, log: (...a) => logs.push(a.join(" ")),
     helix: async (...a) => { calls.push(["helix", ...a]); return { data: [1] }; }, sendChat: async (...a) => { calls.push(["chat", ...a]); return true; },
     obs: { status: () => ({ connected: true, scene }), control: async (...a) => { calls.push(["obs", ...a]); return { fait: true }; } },
     onPluginsChanged: () => changes++, onQuickChanged: () => quickChanges++,
@@ -286,6 +271,5 @@ fs.mkdirSync(path.join(PLUGINS, ".install-reste"), { recursive: true });
   server.close();
   await wait(500);
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} // Windows : dossier parfois encore ouvert
-  console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
-  process.exit(failed ? 1 : 0);
-})().catch((err) => { console.log("✗ interrompu : " + err.stack); process.exit(1); });
+  finish();
+})().catch(interrupted);

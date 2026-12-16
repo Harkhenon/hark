@@ -162,10 +162,9 @@
   startBox.addEventListener("click", () => { startBox.classList.remove("show"); sync(); play(true); });
 
   if (MONITOR) {
-    window.addEventListener("message", (e) => {
-      if (e.source !== window.parent || e.origin !== location.origin || !e.data || e.data.type !== "monitor") return;
-      monitorOn = !!e.data.on;
-      if (Number.isFinite(e.data.volume)) monitorVolume = Math.max(0, Math.min(1, e.data.volume));
+    Hark.fromPanel("monitor", (m) => {
+      monitorOn = !!m.on;
+      if (Number.isFinite(m.volume)) monitorVolume = Math.max(0, Math.min(1, m.volume));
       setGain(gain);
       sync();
     });

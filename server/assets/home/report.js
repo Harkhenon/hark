@@ -4,12 +4,7 @@
 // Avis de plantage (accueil) et « Signaler un problème » (À propos). Le rapport est préparé par le serveur
 // (server/core/report.js), qui masque jetons, clés, mots de passe, e-mails et nom du compte de l'ordinateur.
 (() => {
-  const $ = (id) => document.getElementById(id);
-  const post = async (url, body) => {
-    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) });
-    if (!r.ok) throw new Error((await r.text()) || r.status);
-    return r.json();
-  };
+  const { $, get, post } = HarkDom;
   const time = (at) => new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
   // --- Avis de plantage : une fois par plantage, jusqu'à « OK » ou « Signaler » ---
@@ -18,7 +13,7 @@
     const box = $("crash-notice");
     if (!box) return;
     let status = null;
-    try { status = await fetch("/api/status", { cache: "no-store" }).then((r) => r.json()); } catch { return; }
+    try { status = await get("/api/status"); } catch { return; }
     crash = status?.crash || null;
     box.hidden = !crash;
     if (!crash) return;

@@ -13,7 +13,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const os = require("os");
-const { sanitizeSettings } = require("./core/settings");
+const { readJson, writeJson } = require("./core/files");
 const { createSupporters } = require("./core/supporters");
 const { createPluginManager, RENAMED_PLUGINS, EVENT_TYPES } = require("./core/plugins");
 const { createThemeManager } = require("./core/themes");
@@ -65,23 +65,6 @@ const CLIENT_SECRET = config.clientSecret || "";
 // Dossiers dont les fichiers CSS et JS sont servis en /assets/<page>/<fichier>.
 const ASSET_PAGES = new Set(["shell", "panel", "home", "theme", "scene"]);
 const ASSET_TYPES = { ".css": "text/css", ".js": "application/javascript", ".svg": "image/svg+xml" };
-
-// ---------------------------------------------------------------------------
-// Utilitaires
-// ---------------------------------------------------------------------------
-
-function readJson(file, fallback) {
-  try {
-    return JSON.parse(fs.readFileSync(file, "utf8"));
-  } catch {
-    return fallback;
-  }
-}
-
-function writeJson(file, value) {
-  fs.writeFileSync(file + ".tmp", JSON.stringify(value, null, 2));
-  fs.renameSync(file + ".tmp", file);
-}
 
 const APP_VERSION = readJson(path.join(ROOT_DIR, "package.json"), {}).version || "?";
 
@@ -151,7 +134,7 @@ const stats = createStats({ pluginStats: () => pluginManager.stats() });
 
 // Compte Twitch du streamer (core/twitch.js) et messages de Hark! dans le chat (core/chat.js).
 const twitch = createTwitch({
-  tokensFile: TOKENS_FILE, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, port: PORT, eventTypes: EVENT_TYPES, log, readJson, writeJson,
+  tokensFile: TOKENS_FILE, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, port: PORT, eventTypes: EVENT_TYPES, log,
   wantedEvents: () => pluginManager.wantedEvents(),
   onConnected: (user) => pluginManager.setBroadcaster(user),
   onEvent: (type, e) => {
@@ -220,9 +203,6 @@ const pluginManager = createPluginManager({
   outputDir: OUTPUT_DIR,
   port: PORT,
   log,
-  readJson,
-  writeJson,
-  sanitizeSettings,
   helix: twitch.helix,
   sendChat: chat.send,
   obs,
@@ -239,14 +219,12 @@ const pluginManager = createPluginManager({
 let pluginsChangedTimer = null;
 
 // --- Scène Hark! : plusieurs overlays dans une seule source plein écran (core/hark-scenes.js) ---------------------
-const harkScenes = createHarkScenes({ dataDir: DATA_DIR, readJson, writeJson });
+const harkScenes = createHarkScenes({ dataDir: DATA_DIR });
 
 const themeManager = createThemeManager({
   rootDir: ROOT_DIR,
   dataDir: DATA_DIR,
   log,
-  readJson,
-  writeJson,
   onChanged: (appearance) => broadcast("appearance", appearance),
 });
 
@@ -280,7 +258,7 @@ function liveEvents(req, res) {
 const shared = {
   http: web, home: HOME, port: PORT, version: APP_VERSION, rootDir: ROOT_DIR, serverDir: DIR, dataDir: DATA_DIR, assetsDir: ASSETS_DIR,
   logFile: LOG_FILE, previousLogFile: PREVIOUS_LOG_FILE, launcher: LAUNCHER, matchHarkUrl: addresses.matchHarkUrl,
-  log, readJson, broadcast, crashGuard, stats, twitch, chat, obs, updates, updater, updateState, pluginManager, themeManager, harkScenes,
+  log, broadcast, crashGuard, stats, twitch, chat, obs, updates, updater, updateState, pluginManager, themeManager, harkScenes,
 };
 const themeRoutes = require("./routes/themes")(shared);
 const routes = [
@@ -300,7 +278,10 @@ const pluginUrl = (p) => pluginManager.originOf(pluginIdOfPath(p)) + p;
 
 // Outils communs du cœur pour les pages des plugins : /core/client.js (et son relais /core/events-worker.js), /core/forms.js…
 const JS = "application/javascript";
-const CORE_ASSETS = { "client.js": JS, "events-worker.js": JS, "forms.js": JS, "forms.css": "text/css", "appearance.js": JS, "details.js": JS };
+const CORE_ASSETS = {
+  "client.js": JS, "events-worker.js": JS, "forms.js": JS, "forms.css": "text/css", "appearance.js": JS, "details.js": JS,
+  "alerts.js": JS, "alerts.css": "text/css", "alerts-panel.js": JS,
+};
 
 const handler = async (req, res) => {
   const host = String(req.headers.host || "").toLowerCase();

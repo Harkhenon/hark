@@ -4,20 +4,10 @@
 // Accueil : « Mise en route » (4 étapes, masquée une fois finie ou à la demande), actions rapides,
 // et page « Connexions » (Twitch, OBS, bot du chat : état et lien vers leurs réglages).
 (() => {
-  const $ = (id) => document.getElementById(id);
-  const el = (tag, attrs = {}, children = []) => {
-    const e = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      if (k === "text") e.textContent = v;
-      else if (v !== undefined && v !== null && v !== false) e.setAttribute(k, v === true ? "" : v);
-    }
-    for (const c of children) if (c != null) e.append(c);
-    return e;
-  };
+  const { $, el, get, post, toast } = HarkDom;
   // Volet de l'accueil affiché (le bloc lui-même peut être masqué : c'est le volet qui compte).
   const shown = (id) => { const p = $(id)?.closest(".home-pane"); return !!p && !p.hidden; };
   const BOX_KEY = (id) => "hark-box:" + id; // boîte de l'accueil ouverte (1) ou fermée (0)
-  const get = (url) => fetch(url, { cache: "no-store" }).then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))));
   const store = {
     get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
     set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
@@ -120,9 +110,8 @@
       b.addEventListener("click", async () => {
         b.disabled = true;
         try {
-          const r = await fetch("/api/plugins/quick", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plugin: p.id, action: a.id }) });
-          if (!r.ok) throw new Error(await r.text());
-        } catch (err) { window.HarkShell?.toast?.("⚠️", p.name, err.message); }
+          await post("/api/plugins/quick", { plugin: p.id, action: a.id });
+        } catch (err) { toast("⚠️", p.name, err.message); }
         finally { setTimeout(() => { b.disabled = false; }, 800); }
       });
       acts.push(b);

@@ -10,15 +10,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { createPluginManager } = require("../server/core/plugins");
-const { sanitizeSettings } = require("../server/core/settings");
-
-let passed = 0;
-let failed = 0;
-function check(name, ok, detail = "") {
-  if (ok) passed++;
-  else failed++;
-  console.log(`${ok ? "✓" : "✗"} ${name}${!ok && detail ? " — " + detail : ""}`);
-}
+const { check, finish, readJson, writeJson } = require("./test-lib");
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hark-refresh-"));
 const rootDir = path.join(tmp, "app");
@@ -34,10 +26,8 @@ function writePlugin(base, id, page) {
 }
 const pageOf = (id) => fs.readFileSync(path.join(installed, id, "public", "page.html"), "utf8");
 
-const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
-const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2));
 const start = () => {
-  const pm = createPluginManager({ rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: () => {}, readJson, writeJson, sanitizeSettings, obs: { status: () => ({}) }, onPluginsChanged: () => {} });
+  const pm = createPluginManager({ rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: () => {}, obs: { status: () => ({}) }, onPluginsChanged: () => {} });
   pm.scan();
   pm.stopAll?.();
   return pm;
@@ -86,5 +76,4 @@ start();
 check("copie modifiée toujours gardée", pageOf("modifie") === "à la main");
 
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log(`\n${passed} réussi(s), ${failed} échec(s)`);
-process.exit(failed ? 1 : 0);
+finish();
