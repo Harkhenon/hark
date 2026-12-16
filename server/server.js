@@ -279,7 +279,7 @@ const pluginUrl = (p) => pluginManager.originOf(pluginIdOfPath(p)) + p;
 // Outils communs du cœur pour les pages des plugins : /core/client.js (et son relais /core/events-worker.js), /core/forms.js…
 const JS = "application/javascript";
 const CORE_ASSETS = {
-  "client.js": JS, "events-worker.js": JS, "forms.js": JS, "forms.css": "text/css", "appearance.js": JS, "details.js": JS,
+  "client.js": JS, "events-worker.js": JS, "forms.js": JS, "forms.css": "text/css", "oat.css": "text/css", "appearance.js": JS, "details.js": JS,
   "alerts.js": JS, "alerts.css": "text/css", "alerts-panel.js": JS,
 };
 

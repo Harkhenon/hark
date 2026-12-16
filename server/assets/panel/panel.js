@@ -120,9 +120,6 @@ async function buildServerTab() {
 async function checkScopes() {
   try {
     const status = await get("/api/status");
-    const chip = document.getElementById("side-twitch");
-    chip.classList.toggle("ok", status.connected);
-    chip.replaceChildren(el("i"), status.connected ? "Twitch : " + status.login : "Twitch non connecté");
     const box = document.getElementById("scope-warning");
     if (!status.connected) {
       box.replaceChildren("⚠️ Compte Twitch non connecté : les plugins ne reçoivent ni follows, ni subs, ni messages du chat. ",

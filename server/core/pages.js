@@ -169,7 +169,6 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
       stamp: String(look.stamp),
       "slot:background": backgroundSlot(),
       logo: heroParts.logo,
-      chips: heroParts.chips,
       actions: topActions,
       restart: restartButton(),
       tipeee: TIPEEE_BUTTON,

@@ -494,8 +494,9 @@ if (params.get("preview") === "1") {
 
 ### Styles fournis par `/core/forms.css`
 
-Variables CSS : `--bg --panel --panel-2 --line --text --muted --accent --accent-2 --ok --err`.
-Classes principales : `.hark-page` (formulaire à gauche, aperçus à droite), `.hark-status` (+ `.ok`, `.err`),
+Variables CSS : `--bg --panel --panel-2 --side --field --line --line-strong --text --muted --accent --accent-2 --on-accent --active --on-active --ok --err`.
+Ces styles sont dans une couche CSS (`@layer hark`) : le CSS de ta page passe toujours devant, sans `!important`.
+Classes principales : `.hark-page` (formulaire à gauche, aperçus à droite ; rangée en zones par `HarkForms`, § 10), `.hark-status` (+ `.ok`, `.err`),
 `fieldset`/`legend`, `details.hark-group` (menu déroulant, § 10), `.row` (+ `.wide`), `.help`, `.btn` (+ `.icon`), `.buttons`, `.reset`, `.previews`,
 `.preview` (avec un `h2`), `.preview-help`, `.stage` (zone d'aperçu, contient l'iframe), `.range`, `.color`,
 `.media-field`. Exemple de squelette : `plugins/badges-twitch/public/panel.html`.
@@ -648,9 +649,26 @@ Enregistrement automatique 350 ms après la dernière modification. `mount` renv
 `HarkForms.sourcesList([[page, nom, largeur, hauteur]])`, donné comme `footer` d'un groupe, affiche les adresses des overlays
 avec un bouton « Copier ». `<code class="obs-url" data-page="overlay.html"></code>` se remplit tout seul.
 
+### Une partie à la fois
+
+Quand le formulaire est dans une `.hark-page`, `mount` range la page en zones : barre du haut (versions, recherche, état),
+liste des parties, réglages, aperçus. Chaque groupe du formulaire est une partie ; une seule est affichée, et Hark!
+retient laquelle. Il n'y a rien à faire, et `collapsible` est alors sans effet visible. Sous 1100 px de large
+(moitié d'écran), l'aperçu passe au-dessus des réglages.
+
+- Élément de ta page à présenter comme une partie : `data-section="Titre"` sur l'élément, dans la colonne du formulaire.
+  Exemple : `plugins/compteurs/public/panel.html`.
+- Élément de cette colonne sans `data-section` : toujours visible.
+- Page construite sans `mount` : appelle `HarkForms.sections(form)` une fois la page remplie, et à nouveau si tu ajoutes
+  une partie. Renvoie `null` hors d'une `.hark-page`. Exemple : `plugins/commandes/public/panel.js`.
+- `HarkForms.sections(form).show("Titre")` affiche une partie.
+
+Classes : `.hark-head` (barre du haut), `.hark-sections` (liste ; partie choisie : `button[aria-current=true]`),
+`.hark-main` (réglages), `.previews` (aperçus).
+
 ### Menus déroulants
 
-Pour ne pas surcharger une page de réglages, les groupes peuvent se replier :
+Sans `.hark-page` seulement (sinon : une partie à la fois, ci-dessus). Pour ne pas surcharger une page de réglages, les groupes peuvent se replier :
 
 - `collapsible: true` dans `mount` : tous les groupes deviennent des menus déroulants, **fermés** par défaut.
 - Dans un groupe : `open: true` pour qu'il soit ouvert au départ, `collapsible: true` / `false` pour
@@ -734,7 +752,7 @@ Toutes sur `http://<id>.localhost:<port>`, préfixe `/plugins/<id>` :
 
 Types de médias acceptés : `.png .jpg .jpeg .gif .webp .svg .webm .mp4 .mp3 .ogg .wav .m4a`.
 
-Outils communs (sur toutes les origines) : `GET /core/client.js`, `/core/forms.js`, `/core/forms.css`.
+Outils communs (sur toutes les origines) : `GET /core/client.js`, `/core/forms.js`, `/core/forms.css` (qui charge `/core/oat.css`).
 
 Plugin désactivé : `settings`, `events` et `api/*` → **503** ; les pages → page vide (200).
 

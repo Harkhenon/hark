@@ -141,6 +141,10 @@ Le plus gros de l'aspect passe par des variables CSS. Redéfinis-les dans `:root
 --tag-bg --tag-text --state-ok --state-warn --state-ko --msg-ko --backdrop --highlight-line --highlight-bg --accent-shadow
 --accent-shadow-hover --font --mono --sidebar-w --radius`
 
+Depuis la 0.7.6 : `--field` (fond des champs), `--active` / `--on-active` (fond et texte de la ligne choisie dans un menu),
+`--live` (rouge « en live »), `--side` (colonne des aperçus d'un outil). Sans réglage de ta part, ils se calculent à partir de `--bg`, `--card`
+et `--accent`.
+
 **Graphiques du tableau de bord** : `--c1` à `--c7` (couleurs des séries, `--c1` = Hark!) et `--track` (fond des anneaux).
 
 **Panel et onglets des plugins** : `--panel --panel-2 --accent-2 --err` (sur l'accueil et le panel, ce sont des alias de
@@ -154,7 +158,7 @@ Tout le reste se style normalement. Quelques repères (inspecte les pages avec F
 
 - **Coquille (accueil et panel)** : `.app` (grille), `.sidebar` (menu latéral), `.side-brand` (logo), `.side-nav`,
   `.side-label` (titres de groupes), `.nav-item` / `.nav-item.active` (liens du menu ; `.tab` dans le panel), `.nav-ico`,
-  `.side-foot` (état de la connexion), `.content`, `.topbar` (titre de la page, `.crumb`, `#page-title`, `.tipeee-btn`, `.clock`), `.btn`,
+  `.side-foot` (version), `.content`, `.topbar` (titre de la page, `#page-title`, `.top-state` (Twitch, OBS, live ; + `.ok`, `.off`, `.on-air`), `.tipeee-btn`, `.clock`), `.btn`,
   `.btn.primary`, `.chip`, `.toast`.
 - **Accueil** : `.home-pane` (une par section), `.hero`, `.logo`, `.hello`, `.tagline`, `.actions` ; tableau de bord :
   `#dashboard-cards` (avant la 0.4.1 : `#dashboard`), `.kpis` / `.kpi` (chiffres clés), `.charts`, `.panel-card` (cartes à coins de viseur), `.chart-card`,

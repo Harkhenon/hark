@@ -29,6 +29,45 @@
     setInterval(tick, 1000);
   }
 
+  // --- État du live, de Twitch et d'OBS dans la barre du haut (rien n'est demandé quand la page est cachée) ---
+  const states = document.getElementById("top-states");
+  if (states) {
+    let live = null; // { ms, at } pendant un live : la durée avance ici chaque seconde
+    const OBS_STATE = { connected: "OBS", connecting: "OBS : connexion…", password: "OBS : mot de passe", "auth-failed": "OBS : mot de passe refusé", unsupported: "OBS trop ancien", off: "OBS désactivé" };
+    const item = (cls, text, href, title) => {
+      const a = document.createElement("a");
+      a.className = "top-state " + cls; a.href = href; a.title = title; a.textContent = text;
+      return a;
+    };
+    const clockText = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), p = (n) => String(n).padStart(2, "0"); return Math.floor(s / 3600) + ":" + p(Math.floor(s / 60) % 60) + ":" + p(s % 60); };
+    const liveText = () => "En live " + clockText(live.ms + Date.now() - live.at);
+    const show = async () => {
+      if (document.hidden) return;
+      let s;
+      try {
+        const r = await fetch("/api/stats", { cache: "no-store" });
+        if (!r.ok) throw new Error();
+        s = await r.json();
+      } catch {
+        live = null;
+        return states.replaceChildren(item("", "Hark! ne répond pas", "/", "Relance Hark! (ou OBS) si rien ne bouge"));
+      }
+      const t = s.twitch || {}, o = s.obs || {};
+      live = o.stream && o.stream.active ? { ms: o.stream.duration, at: Date.now() } : null;
+      const rt = t.eventSub === "connecté";
+      states.replaceChildren(
+        ...(live ? [item("on-air", liveText(), "/#dashboard", "Durée du live, donnée par OBS")] : []),
+        t.connected ? item(rt ? "ok" : "", "Twitch", "/#connexions", "Compte : " + t.login + " · temps réel : " + t.eventSub)
+          : item("", "Twitch non connecté", "/#connexions", "Connecter le compte Twitch"),
+        item(o.state === "connected" ? "ok" : o.state === "off" ? "off" : "", OBS_STATE[o.state] || "OBS fermé", "/#connexions", o.state === "connected" ? "Scène en cours : " + (o.scene || "?") : "Connexion à OBS"),
+      );
+    };
+    show();
+    setInterval(show, 10000);
+    setInterval(() => { const e = live && states.querySelector(".on-air"); if (e) e.textContent = liveText(); }, 1000);
+    document.addEventListener("visibilitychange", show);
+  }
+
   // --- Le « ! » du logo : un clic le fait sauter, plusieurs clics rapides font un combo ---
   let combo = 0, comboTimer = null;
   const COMBOS = { 5: ["🔥", "Combo ×5", "Le « ! » commence à avoir le tournis."], 10: ["⚡", "Combo ×10", "Doigts de speedrunner détectés."],
@@ -82,9 +121,10 @@
     });
     sync();
     side.append(btn);
+    new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["class"] }); // réduit d'office sur une demi-largeur d'écran
     // Menu réduit : le nom de chaque entrée en bulle d'aide (entrées ajoutées en direct comprises).
     document.querySelector(".sidebar").addEventListener("mouseover", (e) => {
-      const item = e.target.closest(".nav-item, .tab, .side-foot .chip");
+      const item = e.target.closest(".nav-item, .tab");
       if (!item || item.title) return;
       const text = (item.querySelector(".nav-text") || item).textContent.trim();
       if (text) item.title = text;

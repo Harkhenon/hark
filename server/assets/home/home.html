@@ -19,8 +19,7 @@
     <a class="nav-item" href="/panel#server"><span class="nav-ico">{{icon:server}}</span><span class="nav-text">Serveur</span></a>
   </nav>
   <div class="side-foot">
-    {{chips}}
-    <div class="side-version">HARK! v{{version}} · PORT {{port}}</div>
+    <div class="side-version">Hark! v{{version}} · port {{port}}</div>
   </div>
 </aside>
 
@@ -32,6 +31,7 @@
     <div class="topbar-sub" id="page-sub"></div>
   </div>
   <div class="topbar-right">
+    <div class="top-states" id="top-states"></div>
     {{actions}}
     {{restart}}
     <span class="refresh" id="refresh" title="Prochain relevé"><svg viewBox="0 0 20 20" aria-hidden="true"><circle class="bg" cx="10" cy="10" r="8" pathLength="100"/><circle class="fg" cx="10" cy="10" r="8" pathLength="100"/></svg>5 s</span>

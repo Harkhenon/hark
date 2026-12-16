@@ -1,6 +1,9 @@
 /* Hark! — Copyright (c) 2026 Harkhenon
    Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. */
 
+@layer fw, hark;
+/* Contrôles (champs, interrupteurs, curseurs) : Oat, dans la couche « fw ». */
+@import url("/core/oat.css");
 /* Styles du thème actif pour les onglets des plugins (vide sans thème). Hors couche : ils passent devant. */
 @import url("/theme/@plugins.css");
 
@@ -10,18 +13,23 @@
      Dans une page de plugin : <link rel="stylesheet" href="/core/forms.css"> */
 
   :root {
-    --bg: #0e0e10;
-    --panel: #18181b;
-    --panel-2: #1f1f23;
-    --line: #2f2f35;
-    --text: #efeff1;
-    --muted: #adadb8;
-    --accent: #9147ff;
+    --bg: #1a1a21;
+    --panel: #25252e;
+    --panel-2: #32323e;
+    --line: #3a3a47;
+    --line-strong: color-mix(in srgb, var(--line) 88%, var(--text));
+    --side: color-mix(in srgb, var(--bg) 50%, var(--panel)); /* colonne des aperçus */
+    --field: color-mix(in srgb, var(--bg) 60%, var(--panel)); /* champs de saisie */
+    --text: #ececf2;
+    --muted: #b4b3c2;
+    --accent: #8445f0;
     --accent-2: #bf94ff;
-    --ok: #00c853;
-    --err: #ff4f4f;
-    --faint: #5c5c66;
-    --faint2: #7a7a85;
+    --active: color-mix(in srgb, var(--accent) 30%, var(--side));
+    --on-active: color-mix(in srgb, var(--accent-2) 45%, var(--text));
+    --ok: #2fce7c;
+    --err: #ff5d6c;
+    --faint: #9492a3;
+    --faint2: #a3a1b2;
     --warn-bg: #4a2a00;
     --warn-line: #ff9800;
     --warn-text: #ffd8a8;
@@ -30,18 +38,21 @@
     color-scheme: dark;
   }
   :root[data-mode="light"] {
-    --bg: #f5f3f9;
+    --bg: #ffffff;
     --panel: #ffffff;
-    --panel-2: #f0edf6;
-    --line: #dcd6e6;
-    --text: #1c1a22;
-    --muted: #5d5869;
-    --accent: #9147ff;
+    --panel-2: #f1f1f4;
+    --line: #e4e4e7;
+    --side: #fafafa;
+    --text: #262626;
+    --muted: #5f5f68;
+    --accent: #8445f0;
     --accent-2: #6b2fd6;
+    --active: color-mix(in srgb, var(--accent) 12%, var(--side));
+    --on-active: color-mix(in srgb, var(--accent-2) 85%, #000);
     --ok: #0a8f3e;
     --err: #d23434;
-    --faint: #8a8596;
-    --faint2: #76717f;
+    --faint: #74747e;
+    --faint2: #6a6a74;
     --warn-bg: #fff3dc;
     --warn-line: #efa12a;
     --warn-text: #6b4100;
@@ -49,9 +60,10 @@
     color-scheme: light;
   }
   * { box-sizing: border-box; }
+  html { scrollbar-color: var(--line-strong) transparent; }
   body {
     margin: 0;
-    font-family: "Segoe UI", Inter, Roboto, Arial, sans-serif;
+    font-family: "Segoe UI Variable Text", "Segoe UI", Inter, Roboto, system-ui, sans-serif;
     background: var(--bg);
     color: var(--text);
     font-size: 14px;
@@ -69,7 +81,7 @@
     align-items: start;
   }
   @media (max-width: 900px) { .hark-page { grid-template-columns: 1fr; } }
-  .hark-status { display: block; min-height: 18px; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+  .hark-status { display: block; font-variant-numeric: tabular-nums; min-height: 18px; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
   .hark-status.ok { color: var(--ok); }
   .hark-status.err { color: var(--err); }
 
@@ -88,23 +100,21 @@
   .row.wide .help { grid-column: 1; }
   .help code { color: var(--accent-2); }
   .help.info { margin-top: 4px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: 4px; }
-  input[type=text], input[type=number], input[type=search], select, textarea {
-    width: 100%; background: var(--panel-2); color: var(--text);
-    border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; font: inherit;
-  }
-  input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-  textarea { font-family: Consolas, "Cascadia Code", monospace; font-size: 13px; min-height: 140px; resize: vertical; }
+  input[type=text], input[type=number], input[type=search], input[type=password], select, textarea { font-size: 14px; }
+  textarea { font-family: Consolas, "Cascadia Code", monospace; font-size: 13px; min-height: 140px; }
   .range { display: flex; gap: 10px; align-items: center; }
-  .range input[type=range] { flex: 1; accent-color: var(--accent); }
-  .range input[type=number] { width: 80px; }
+  .range input[type=range] { flex: 1; min-width: 0; }
+  .range input[type=number] { width: 78px; flex: none; }
   .color { display: flex; gap: 8px; align-items: center; }
-  .color input[type=color] { width: 44px; height: 32px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
+  .color input[type=color] { width: 44px; height: 36px; padding: 0; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; background: none; cursor: pointer; flex: none; }
+  .color input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  .color input[type=color]::-webkit-color-swatch { border: 0; }
   .color input[type=text] { width: 110px; font-family: Consolas, monospace; }
   /* Couleur unie ou dégradé : une ligne, et une petite fenêtre pour la 2e couleur et la direction. */
   .color-grad { position: relative; flex-wrap: nowrap; }
   .color-grad .grad-mode { width: auto; flex: none; }
   .color-grad input[type=text] { width: 92px; }
-  .grad-swatch { flex: none; width: 52px; height: 32px; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; padding: 0; }
+  .grad-swatch { flex: none; width: 52px; height: 36px; border: 1px solid var(--line-strong); border-radius: 8px; cursor: pointer; padding: 0; }
   .grad-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
   .grad-pop {
     position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: 280px; display: flex; flex-direction: column; gap: 10px;
@@ -117,7 +127,6 @@
   }
   .hark-versions-label { font-weight: 700; color: var(--accent-2); }
   .hark-versions .hark-add-obs { margin-left: auto; }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   .hark-versions select { width: auto; flex: 1 1 130px; max-width: 260px; } /* rétrécit avant de faire passer les boutons à la ligne */
   .hark-versions .btn { width: auto; flex: none; }
   .hark-versions input[type=text] { flex: 1; min-width: 160px; }
@@ -150,23 +159,27 @@
   .corner .range { gap: 6px; }
   .corner .range input[type=number] { width: 58px; }
   @media (max-width: 560px) { .corner-box { grid-template-columns: 1fr; } }
-  input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--accent); }
+  input[type=checkbox]:not([role=switch]) { width: 18px; height: 18px; flex: none; }
+  label:has(> input[type=checkbox]) { display: inline-flex; align-items: center; gap: 8px; }
   .media-field { display: flex; gap: 6px; }
   .media-field input[type=text] { flex: 1; min-width: 0; }
 
   .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; line-height: 1.45; white-space: nowrap; text-decoration: none;
     background: var(--panel-2); color: var(--text); border: 1px solid var(--line);
-    padding: 7px 12px; border-radius: 6px; cursor: pointer; font: inherit;
+    padding: 7px 13px; border-radius: 8px; cursor: pointer; font: inherit; font-weight: 600; transition: background .12s, border-color .12s;
   }
-  .btn:hover { border-color: var(--accent); }
-  .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn:hover { background: color-mix(in srgb, var(--panel-2), var(--text) 8%); border-color: var(--line-strong); }
+  .btn:focus-visible { outline: 2px solid var(--accent-2); outline-offset: 2px; }
+  .btn.primary { background: var(--accent); border-color: transparent; color: var(--on-accent); }
+  .btn.primary:hover { background: color-mix(in srgb, var(--accent), var(--text) 14%); }
   .btn.danger:hover { border-color: var(--err); color: var(--err); }
   .btn.icon { padding: 6px 10px; }
   .btn:disabled { opacity: .5; cursor: wait; }
   .buttons { display: flex; gap: 8px; flex-wrap: wrap; padding-top: 8px; }
   .reset {
     background: none; border: 1px solid var(--line); color: var(--muted);
-    padding: 8px 12px; border-radius: 6px; cursor: pointer; font: inherit;
+    padding: 7px 13px; border-radius: 8px; cursor: pointer; font: inherit;
   }
   .reset:hover { border-color: var(--err); color: var(--err); }
 
@@ -188,7 +201,8 @@
     background-size: 24px 24px;
     background-position: 0 0, 12px 12px;
   }
-  .stage iframe { border: 0; background: transparent; display: block; width: 100%; }
+  /* color-scheme : celui d'une page d'overlay ordinaire. Différent, le navigateur peindrait un fond blanc sous l'overlay. */
+  .stage iframe { color-scheme: light; border: 0; background: transparent; display: block; width: 100%; }
 
   /* Menus déroulants (groupes repliables de HarkForms : option collapsible, ou HarkForms.group) */
   details.hark-group {
@@ -230,5 +244,84 @@
   .hark-more:hover { color: var(--accent-2); border-color: var(--accent); }
   .hark-simple:not(.hark-searching) .hark-more { display: inline-block; }
   .search-miss { display: none !important; }
-}
 
+  /* --- Page de réglages en zones (posée par forms.js) : barre du haut, parties, réglages, aperçus ---
+     .hark-full tient dans la fenêtre. Une partie à la fois ; l'aperçu reste toujours visible. */
+  .hark-full {
+    height: 100dvh; padding: 0; gap: 0; align-items: stretch;
+    grid-template: auto minmax(0, 1fr) / 200px minmax(400px, 620px) minmax(0, 1fr);
+    grid-template-areas: "barre barre barre" "parties champs apercus";
+  }
+  .hark-full.hark-one { grid-template-columns: 0 minmax(400px, 620px) minmax(0, 1fr); }
+  .hark-head { grid-area: barre; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 24px; border-bottom: 1px solid var(--line); min-width: 0; }
+  .hark-head > * { margin: 0; }
+  .hark-head .hark-status { flex: 1 1 200px; min-height: 0; text-align: right; }
+  .hark-head .hark-versions { padding: 0; border: 0; background: none; flex-wrap: nowrap; gap: 8px; }
+  .hark-head .hark-versions-label { color: var(--muted); font-weight: 600; }
+  .hark-head .hark-versions select { flex: 0 1 220px; min-width: 130px; }
+  .hark-head .hark-versions .hark-add-obs { margin-left: 0; }
+  .hark-head .hark-search { margin: 0; max-width: none; width: 200px; flex: none; }
+  .hark-head .hark-toolbar { flex-wrap: nowrap; }
+  .hark-head .hark-vmenu {
+    position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; flex-direction: column; min-width: 240px; padding: 8px;
+    border: 1px solid var(--line-strong); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 30px #0006;
+  }
+  .hark-sections { grid-area: parties; display: flex; flex-direction: column; gap: 2px; padding: 16px 10px; overflow-y: auto; border-right: 1px solid var(--line); scrollbar-width: thin; }
+  .hark-one > .hark-sections { display: none; }
+  .hark-sections button {
+    flex: none; padding: 8px 12px; border: 0; border-radius: 8px; background: none; color: var(--muted); font: inherit; font-weight: 550;
+    line-height: 1.4; text-align: left; cursor: pointer;
+  }
+  .hark-sections button:hover { background: var(--panel-2); color: var(--text); }
+  .hark-sections button[aria-current=true] { background: var(--active); color: var(--on-active); }
+  .hark-sections button:focus-visible { outline: 2px solid var(--accent-2); outline-offset: -2px; }
+  .hark-main { grid-area: champs; min-width: 0; overflow-y: auto; scrollbar-width: thin; padding: 20px 24px 32px; }
+  .hark-full > .previews { grid-area: apercus; position: static; min-width: 0; overflow-y: auto; scrollbar-width: thin; padding: 20px 24px 28px; border-left: 1px solid var(--line); background: var(--side); }
+  .hark-full > .previews > * { flex: none; }
+
+  /* Une partie : son titre, puis un réglage sous l'autre, le nom au-dessus du champ. */
+  .hark-off:not(.hark-searching *) { display: none !important; }
+  .hark-searching [data-section] { display: none; }
+  /* Partie de la page placée hors du formulaire : celui-ci (et son bouton « Réinitialiser ») attend son tour. */
+  .hark-full:not(.hark-searching) > .hark-main:has(> [data-section]:not(.hark-off)) > form { display: none; }
+  .hark-full form > details.hark-group, .hark-full form > fieldset { border: 0; background: none; margin: 0 0 24px; padding: 0; min-width: 0; }
+  .hark-full form > details.hark-group > summary, .hark-full form > fieldset > legend, .hark-title {
+    margin: 0 0 16px; padding: 0; border: 0; font-size: 16px; font-weight: 650; line-height: 1.4; color: var(--text);
+  }
+  .hark-full form > details.hark-group > summary { pointer-events: none; }
+  .hark-full form > details.hark-group > summary::before { display: none; }
+  .hark-full form .hark-group-body, .hark-full form > fieldset { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px 24px; padding: 0; }
+  .hark-full form .hark-group-body > *, .hark-full form > fieldset > * { margin: 0; }
+  .hark-full form > fieldset > legend { margin-bottom: 16px; }
+  .hark-full .row { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 0; align-content: start; }
+  .hark-full .row > label { color: var(--text); font-weight: 600; }
+  .hark-full .row .help { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.45; }
+  .hark-full .row .version-back { grid-column: 1 / -1; margin: 0; }
+  .hark-full .row:has(> input[role=switch]) { grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; min-height: 36px; }
+  .hark-full .buttons { padding-top: 0; }
+  .hark-full .hark-more { justify-self: start; }
+  .hark-full form > .reset { margin-top: 4px; }
+
+  /* Moitié d'écran : l'aperçu au-dessus, les parties en ligne, les réglages sur deux colonnes. */
+  @media (max-width: 1100px) {
+    .hark-full, .hark-full.hark-one {
+      grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr);
+      grid-template-areas: "barre" "apercus" "parties" "champs";
+    }
+    .hark-head { padding: 10px 18px; }
+    .hark-full > .previews { max-height: 40dvh; border-left: 0; border-bottom: 1px solid var(--line); padding: 14px 18px; }
+    .hark-full .stage iframe { max-height: 31dvh; }
+    /* Rien à regarder (explications seulement) : après les réglages. */
+    .hark-full.hark-notes { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "barre" "parties" "champs" "apercus"; }
+    .hark-full.hark-notes > .previews { max-height: 26dvh; border-bottom: 0; border-top: 1px solid var(--line); }
+    .hark-sections { flex-direction: row; flex-wrap: wrap; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+    .hark-sections button { padding: 6px 11px; }
+    .hark-main { padding: 18px; }
+    .hark-full form .hark-group-body, .hark-full form > fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .hark-full form .hark-group-body > :is(.wide, .buttons, .sources, .hark-more, :not(.row)), .hark-full form > fieldset > :is(.wide, :not(.row)) { grid-column: 1 / -1; }
+  }
+  @media (max-width: 640px) {
+    .hark-full form .hark-group-body, .hark-full form > fieldset { grid-template-columns: minmax(0, 1fr); }
+    .hark-head .hark-versions, .hark-head .hark-toolbar { flex-wrap: wrap; }
+  }
+}

@@ -149,10 +149,13 @@ const srcH = document.getElementById("src-h");
 function fitChat() {
   const w = Math.max(100, Number(srcW.value) || 800);
   const h = Math.max(100, Number(srcH.value) || 1000);
-  const scale = Math.min(stage.clientWidth / w, 1);
+  // Aperçu entier dans la colonne : réduit en largeur et en hauteur, jamais agrandi.
+  const column = stage.closest(".previews");
+  const room = Math.max(220, column.clientHeight - stage.previousElementSibling.offsetHeight - 110);
+  const scale = Math.min(stage.clientWidth / w, room / h, 1);
   frame.style.width = w + "px";
   frame.style.height = h + "px";
-  frame.style.transform = `scale(${scale})`;
+  frame.style.transform = `translateX(${Math.max(0, (stage.clientWidth - w * scale) / 2)}px) scale(${scale})`;
   stage.style.height = Math.round(h * scale) + "px";
   try { localStorage.setItem("chat-src", JSON.stringify([w, h])); } catch {}
 }
@@ -164,3 +167,4 @@ try {
 srcW.addEventListener("input", fitChat);
 srcH.addEventListener("input", fitChat);
 new ResizeObserver(fitChat).observe(stage);
+window.addEventListener("resize", fitChat);

@@ -1,5 +1,18 @@
 # Journal des versions
 
+## 0.7.6 — nouvelle interface (en cours)
+
+- Panel : nouvelle présentation, pensée pour un écran entier ou une moitié d'écran. Fond sombre adouci, menu plus
+  simple, barre du haut compacte avec l'état de Twitch, d'OBS et du live.
+- Panel : les réglages d'un outil s'affichent une partie à la fois (liste à gauche), avec l'aperçu toujours visible à côté.
+  Sur une moitié d'écran, le menu se réduit aux icônes et l'aperçu passe au-dessus des réglages.
+- Panel : interrupteurs à la place des cases à cocher, textes d'aide plus lisibles, une seule barre de défilement.
+- Correction : l'aperçu des alertes restait sur fond blanc en mode sombre.
+- Chat : l'aperçu tient en entier dans la colonne, au lieu de dépasser de l'écran.
+- Thèmes : nouvelles variables `--field`, `--active`, `--on-active`, `--live`, `--side`. Les thèmes existants restent compatibles.
+- Plugins : `data-section="Titre"` et `HarkForms.sections` pour ranger une page de réglages en parties (DOC-PLUGINS.md, § 10).
+- Développement : les champs de formulaire viennent d'Oat (licence MIT, voir NOTICE), dans `/core/oat.css`.
+
 ## 0.7.5 — cœur allégé (16 décembre 2026)
 
 - Développement : la page d'accueil sort de `server.js` (`assets/home/home.html`, `assets/home/home.js`), assemblée

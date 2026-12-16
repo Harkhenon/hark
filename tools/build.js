@@ -82,6 +82,7 @@ const APP_FILES = [
   "server/assets/core/events-worker.js",
   "server/assets/core/forms.js",
   "server/assets/core/forms.css",
+  "server/assets/core/oat.css",
   "server/assets/core/alerts.js",
   "server/assets/core/alerts.css",
   "server/assets/core/alerts-panel.js",
