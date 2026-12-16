@@ -198,8 +198,8 @@ process.on("message", async (msg) => {
 
 // Mémoire et temps processeur utilisés, affichés sur le tableau de bord de l'accueil (toutes les 5 s).
 const sendStats = () => {
-  const c = process.cpuUsage();
-  send({ type: "stats", rss: process.memoryUsage().rss, cpu: c.user + c.system });
+  const c = process.cpuUsage(), m = process.memoryUsage();
+  send({ type: "stats", rss: m.rss, heap: m.heapTotal, cpu: c.user + c.system });
 };
 setInterval(sendStats, 5000).unref();
 setTimeout(sendStats, 1500).unref();

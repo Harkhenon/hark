@@ -20,6 +20,8 @@
   `/core/alerts.js`, `/core/alerts.css` et `/core/alerts-panel.js`. Nouveau test `tools/test-themes.js`, dans la CI.
 - Plugins : `Hark.overlay`, `Hark.look`, `Hark.fromPanel` et `HarkForms.sourcesList` évitent de récrire dans chaque
   overlay les réglages, la police, le CSS personnalisé et les adresses (voir `plugins/README.md`).
+- Correction : la mémoire affichée sur l'accueil et le panel était bien trop haute (environ 800 Mo au lieu de 300 avec
+  tous les outils) : le programme commun à tous les outils était compté une fois par outil.
 - Correction : dans une scène Hark!, le chat suit maintenant la version prévue pour la scène d'OBS en cours, comme les
   autres outils.
 - Correction : mettre un outil en pause pendant qu'une de ses pages lui envoyait des données arrêtait tout Hark!

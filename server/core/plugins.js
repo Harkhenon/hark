@@ -137,7 +137,7 @@ function createPluginManager(deps) {
         error,
         child: null,
         httpPending: new Map(), // pages qui attendent une réponse du plugin
-        rss: 0,
+        memory: 0,
         crashes: [],
         settings: {},
         versions: [],
@@ -303,7 +303,7 @@ function createPluginManager(deps) {
       status: p.status,
       error: p.error || null,
       enabled: !!state.plugins[m.id]?.enabled,
-      memory: p.rss || 0,
+      memory: p.memory || 0,
       hasCode: !!m.main,
       home: p.status === "active" ? p.home || [] : [],
       quick: p.status === "active" ? p.quick || [] : [],
@@ -322,7 +322,7 @@ function createPluginManager(deps) {
 
   // Consommation des plugins actifs, pour le tableau de bord (relevés envoyés par chaque plugin toutes les 5 s).
   const stats = () => [...plugins.values()].filter((p) => p.child && p.status === "active").map((p) => ({
-    id: p.id, name: p.manifest.name, icon: p.manifest.icon, memory: p.rss || 0, cpu: p.cpu || 0,
+    id: p.id, name: p.manifest.name, icon: p.manifest.icon, memory: p.memory || 0, cpu: p.cpu || 0,
   }));
 
   const list = () => [...plugins.values()].sort((a, b) => a.manifest.name.localeCompare(b.manifest.name, "fr")).map(summary);

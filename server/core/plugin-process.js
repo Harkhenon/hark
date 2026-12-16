@@ -10,6 +10,10 @@ const HOST_FILE = path.join(__dirname, "plugin-host.js");
 // package.json de Hark! (« type: commonjs ») : Deno le lit pour charger les plugins en CommonJS.
 const PACKAGE_FILE = path.join(__dirname, "..", "..", "package.json");
 const CPU_COUNT = Math.max(1, require("os").cpus().length);
+// Le programme Deno n'est chargé qu'une fois en mémoire pour tous les plugins, mais le système le compte dans chacun :
+// on le retire (il reste compté avec le cœur). Estimation, mesurée sous Windows avec un Deno vide : 48 Mo annoncés,
+// dont 13 à lui seul.
+const SHARED_MEMORY = 35 * 1048576;
 
 // rpc(p, action, args) : demande d'un plugin ; pages : pages ouvertes des plugins ; getBroadcaster() : compte Twitch ;
 // isWanted(p) : outil toujours installé et activé (relance après un plantage).
@@ -110,7 +114,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
   // Plus de processus : mesures et cartes effacées, pages qui attendaient une réponse prévenues.
   function forget(p) {
     p.child = null;
-    p.rss = 0; p.cpu = 0; p.cpuAt = 0;
+    p.memory = 0; p.cpu = 0; p.cpuAt = 0;
     p.home = [];
     pages.failPending(p, "Le plugin s'est arrêté");
   }
@@ -146,7 +150,8 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
         }
         p.cpuTime = cpu;
         p.cpuAt = now;
-        p.rss = Number(msg.rss) || 0;
+        // Au moins la mémoire de son code : Windows peut retirer de la mémoire vive une partie du programme partagé.
+        p.memory = Math.max((Number(msg.rss) || 0) - SHARED_MEMORY, Number(msg.heap) || 0);
         break;
       }
       case "home": {
