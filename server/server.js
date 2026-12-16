@@ -12,9 +12,7 @@
 const http = require("http");
 const fs = require("fs");
 const path = require("path");
-
 const os = require("os");
-const crypto = require("crypto");
 const { sanitizeSettings } = require("./core/settings");
 const { createSupporters } = require("./core/supporters");
 const { createPluginManager, RENAMED_PLUGINS, EVENT_TYPES } = require("./core/plugins");
@@ -23,14 +21,14 @@ const { migrate } = require("./core/migrate");
 const { createObsClient } = require("./core/obs");
 const { createTwitch } = require("./core/twitch");
 const { createChat } = require("./core/chat");
-const { TEST_TYPES, makeTestEvent } = require("./core/test-events");
-const { createBackup, restoreBackup, checkBackup } = require("./core/backup");
 const { createUpdateChecker } = require("./core/updates");
 const { createUpdater } = require("./core/updater");
 const { createCrashGuard } = require("./core/crash");
-const { createHarkScenes, FORMATS: SCENE_FORMATS, formatOf } = require("./core/hark-scenes");
-const { buildReport } = require("./core/report");
-const { createPages, escapeHtml } = require("./core/pages");
+const { createHarkScenes } = require("./core/hark-scenes");
+const { createStats } = require("./core/stats");
+const { createHttp } = require("./core/http");
+const { createAddresses, pluginIdOfPath, LEGACY_ROUTES } = require("./core/addresses");
+const { createPages } = require("./core/pages");
 
 const DIR = __dirname; // fichiers de l'application (pages, scripts)
 
@@ -67,6 +65,7 @@ const CLIENT_SECRET = config.clientSecret || "";
 // Dossiers dont les fichiers CSS et JS sont servis en /assets/<page>/<fichier>.
 const ASSET_PAGES = new Set(["shell", "panel", "home", "theme", "scene"]);
 const ASSET_TYPES = { ".css": "text/css", ".js": "application/javascript", ".svg": "image/svg+xml" };
+
 // ---------------------------------------------------------------------------
 // Utilitaires
 // ---------------------------------------------------------------------------
@@ -83,6 +82,8 @@ function writeJson(file, value) {
   fs.writeFileSync(file + ".tmp", JSON.stringify(value, null, 2));
   fs.renameSync(file + ".tmp", file);
 }
+
+const APP_VERSION = readJson(path.join(ROOT_DIR, "package.json"), {}).version || "?";
 
 // Écrit dans la console et dans server.log (utile quand le serveur est lancé par OBS, sans fenêtre).
 const LOG_FILE = path.join(DATA_DIR, "server.log");
@@ -114,7 +115,7 @@ if (PARENT_PID) {
 const LAUNCHER = process.env.HARK_LAUNCHER || "";
 const crashGuard = createCrashGuard({
   dataDir: DATA_DIR, serverDir: DIR, launcher: LAUNCHER, logFile: LOG_FILE,
-  version: readJson(path.join(ROOT_DIR, "package.json"), {}).version || "?",
+  version: APP_VERSION,
 });
 process.on("uncaughtException", (err) => {
   log("Erreur fatale :", err.stack || err.message);
@@ -139,20 +140,14 @@ function broadcast(event, value) {
   for (const client of eventClients) client.write(payload);
 }
 
-function readBody(req, limit = 200000) {
-  return new Promise((resolve, reject) => {
-    let body = "";
-    req.on("data", (chunk) => {
-      body += chunk;
-      if (body.length > limit) {
-        reject(new Error("Requête trop volumineuse"));
-        req.destroy();
-      }
-    });
-    req.on("end", () => resolve(body));
-    req.on("error", reject);
-  });
-}
+// Adresses et origines (core/addresses.js), réponses et contrôles communs (core/http.js).
+const addresses = createAddresses({ port: PORT });
+const HOME = addresses.home; // http://localhost:<port>
+const web = createHttp({ port: PORT, home: HOME, log });
+const { send, sendPage, redirect } = web;
+
+// Consommation et activité, pour le tableau de bord (core/stats.js).
+const stats = createStats({ pluginStats: () => pluginManager.stats() });
 
 // Compte Twitch du streamer (core/twitch.js) et messages de Hark! dans le chat (core/chat.js).
 const twitch = createTwitch({
@@ -161,7 +156,7 @@ const twitch = createTwitch({
   onConnected: (user) => pluginManager.setBroadcaster(user),
   onEvent: (type, e) => {
     if (type === "channel.chat.message" && chat.isOwn(e)) return;
-    countEvent(type);
+    stats.countEvent(type);
     pluginManager.dispatchEvent(type, e);
   },
 });
@@ -170,207 +165,10 @@ const chat = createChat({
   onChange: (state) => broadcast("bot", state),
 });
 
-// opts (compte bot) : { title, intro, statusUrl, retryUrl, back }
-function devicePage(auth, nonce, opts = {}) {
-  const code = escapeHtml(auth.userCode);
-  const link = escapeHtml(auth.verificationUri);
-  const statusUrl = opts.statusUrl || "/api/auth/status";
-  const retryUrl = opts.retryUrl || "/auth";
-  const back = opts.back || "/";
-  return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hark! — ${escapeHtml(opts.title || "Connexion Twitch")}</title>
-<style>
-  body { margin:0; min-height:100vh; display:grid; place-items:center; font-family:"Segoe UI",Inter,Roboto,Arial,sans-serif;
-         color:#efeff1; background: radial-gradient(900px 450px at 20% -10%, #9147ff33, transparent 60%), #0e0e10; }
-  .box { background:#18181b; border:1px solid #2f2f35; border-radius:16px; padding:32px 36px; max-width:460px; text-align:center; }
-  h1 { margin:0 0 6px; font-size:26px; } h1 span { color:#bf94ff; }
-  p { color:#adadb8; line-height:1.5; }
-  .code { font: 800 40px Consolas, monospace; letter-spacing: 6px; color:#fff; background:#0e0e10; border:1px dashed #9147ff;
-          border-radius:12px; padding:14px 10px; margin:18px 0; user-select:all; }
-  a.btn { display:inline-block; padding:12px 20px; border-radius:10px; font-weight:700; color:#fff; text-decoration:none;
-          background:linear-gradient(135deg,#9147ff,#772ce8); box-shadow:0 6px 20px #9147ff55; }
-  #state { margin-top:18px; font-size:14px; }
-  .err { color:#ff6b6b; } a { color:#bf94ff; }
-  .tip { text-align:left; background:#2a1d3f; border:1px solid #9147ff66; border-radius:10px; padding:10px 14px; font-size:14px; color:#e5dcff; }
-  .copy { margin-left:8px; padding:12px 16px; border-radius:10px; border:1px solid #3d3d45; background:#1f1f23; color:#efeff1; font-weight:700; cursor:pointer; }
-</style></head><body><div class="box">
-<h1>Hark<span>!</span> — ${escapeHtml(opts.title || "Connexion Twitch")}</h1>
-${opts.intro || "<p>Clique sur le bouton, connecte-toi à Twitch si besoin, puis vérifie que ce code s'affiche et valide :</p>"}
-<div class="code">${code}</div>
-<a class="btn" href="${link}" target="_blank" rel="noopener">Ouvrir Twitch pour valider</a>${opts.copyLink ? `<button class="copy" id="copy-link" data-link="${link}">Copier le lien</button>` : ""}
-<p id="state">⏳ En attente de ta validation sur Twitch…</p>
-</div>
-<script nonce="${nonce}">
-const state = document.getElementById("state");
-const copyBtn = document.getElementById("copy-link");
-if (copyBtn) copyBtn.addEventListener("click", async () => {
-  try { await navigator.clipboard.writeText(copyBtn.dataset.link); copyBtn.textContent = "✓ Copié"; } catch { copyBtn.textContent = "Copie impossible"; }
-});
-const timer = setInterval(async () => {
-  try {
-    const s = await fetch(${JSON.stringify(statusUrl)}).then(r => r.json());
-    if (s.status === "done") { clearInterval(timer); state.textContent = "✓ Compte connecté ! Retour à l'accueil…"; setTimeout(() => location.href = ${JSON.stringify(back)}, 1200); }
-    else if (s.status === "error") { clearInterval(timer); state.innerHTML = '<span class="err">' + s.error.replace(/[<>&]/g, "") + '</span> <a href=${JSON.stringify(retryUrl)}>Recommencer</a>'; }
-  } catch {}
-}, 2000);
-</script></body></html>`;
-}
-
-// --- Tableau de bord : consommation et activité, relevées toutes les 5 s -----------------------
-// Rien n'est enregistré sur le disque : les compteurs repartent de zéro à chaque démarrage.
-const STATS_EVERY = 5000;
-const STATS_HISTORY = 60; // 5 minutes de relevés
-const eventStats = { total: 0, byType: {}, recent: [] }; // recent : horodatages de la dernière minute
-
-function countEvent(type) {
-  eventStats.total++;
-  eventStats.byType[type] = (eventStats.byType[type] || 0) + 1;
-  eventStats.recent.push(Date.now());
-  if (eventStats.recent.length > 5000) eventStats.recent.shift();
-}
-
-const cpuTotals = () => os.cpus().reduce((a, c) => {
-  const t = c.times;
-  a.idle += t.idle;
-  a.all += t.user + t.nice + t.sys + t.idle + t.irq;
-  return a;
-}, { idle: 0, all: 0 });
-
-const sampler = { at: Date.now(), cpus: cpuTotals(), core: process.cpuUsage(), last: null, history: [] };
-
-function takeSample() {
-  const now = Date.now();
-  const cpus = cpuTotals();
-  const core = process.cpuUsage();
-  const all = cpus.all - sampler.cpus.all;
-  const system = all > 0 ? Math.max(0, Math.min(100, 100 * (1 - (cpus.idle - sampler.cpus.idle) / all))) : 0;
-  const coreCpu = Math.min(100, ((core.user - sampler.core.user) + (core.system - sampler.core.system)) / ((now - sampler.at) * 10) / CPU_COUNT);
-  Object.assign(sampler, { at: now, cpus, core });
-  const plugins = pluginManager.stats();
-  const pluginsCpu = plugins.reduce((n, p) => n + p.cpu, 0);
-  const pluginsMem = plugins.reduce((n, p) => n + p.memory, 0);
-  while (eventStats.recent.length && now - eventStats.recent[0] > 60000) eventStats.recent.shift();
-  sampler.last = {
-    time: now,
-    uptime: Math.round(process.uptime()),
-    cpu: { system: round1(system), hark: round1(Math.min(system || 100, coreCpu + pluginsCpu)), core: round1(coreCpu), cores: CPU_COUNT, model: String((os.cpus()[0] || {}).model || "").replace(/\0/g, "").trim() },
-    memory: { total: os.totalmem(), free: os.freemem(), core: process.memoryUsage().rss, plugins: pluginsMem },
-    plugins: plugins.map((p) => ({ ...p, cpu: round1(p.cpu) })),
-    events: { total: eventStats.total, perMinute: eventStats.recent.length, byType: { ...eventStats.byType } },
-  };
-  sampler.history.push({ t: now, cpu: sampler.last.cpu.system, hark: sampler.last.cpu.hark, mem: sampler.last.memory.core + pluginsMem, events: eventStats.recent.length });
-  if (sampler.history.length > STATS_HISTORY) sampler.history.shift();
-}
-const round1 = (n) => Math.round(n * 10) / 10;
-const CPU_COUNT = Math.max(1, os.cpus().length);
-setTimeout(takeSample, 1000).unref();
-setInterval(takeSample, STATS_EVERY).unref();
-
-// ---------------------------------------------------------------------------
-// Serveur HTTP
-// ---------------------------------------------------------------------------
-
-// Les réponses ne sont lisibles par une autre origine que si c'est une page de Hark! (http://localhost ou
-// http://<plugin>.localhost) : un site web ouvert dans le navigateur ne peut rien lire (compte Twitch, dossiers…).
-const corsHeaders = (res) => (res.harkOrigin ? { "Access-Control-Allow-Origin": res.harkOrigin, Vary: "Origin" } : {});
-
-function send(res, status, contentType, body) {
-  res.writeHead(status, {
-    "Content-Type": contentType + "; charset=utf-8",
-    "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff",
-    ...corsHeaders(res),
-  });
-  res.end(body);
-}
-
-// Pages du cœur (accueil, panel, connexion) : politique de sécurité stricte. Seuls les scripts de Hark!
-// s'exécutent (fichiers du serveur, ou balises <script> portant le nonce de la page) : un gabarit ou un CSS
-// de thème ne peut lancer aucun code, ni charger quoi que ce soit hors de l'ordinateur (sauf Google Fonts).
-function sendPage(res, render) {
-  const nonce = crypto.randomBytes(16).toString("base64");
-  res.writeHead(200, {
-    "Content-Type": "text/html; charset=utf-8",
-    "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff",
-    "Content-Security-Policy": [
-      "default-src 'self'",
-      `script-src 'self' 'nonce-${nonce}'`,
-      "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-      "font-src 'self' data: https://fonts.gstatic.com",
-      "img-src 'self' data:",
-      "connect-src 'self'",
-      `frame-src 'self' http://*.localhost:${PORT}`,
-      "object-src 'none'",
-      "base-uri 'none'",
-      "form-action 'self'",
-      "frame-ancestors 'self'",
-    ].join("; "),
-  });
-  res.end(render(nonce));
-}
-
-const MEDIA_TYPES = {
-  ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif",
-  ".webp": "image/webp", ".svg": "image/svg+xml", ".webm": "video/webm", ".mp4": "video/mp4",
-  ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".wav": "audio/wav", ".m4a": "audio/mp4",
-};
-
-const MAX_UPLOAD = 100 * 1024 * 1024; // 100 Mo
-
-// Reçoit un fichier choisi dans l'onglet d'un plugin et le copie dans le dossier media/ du plugin.
-// Le navigateur ne donne jamais le chemin réel d'un fichier : on le copie donc à côté du serveur.
-// Le corps est le fichier brut (application/octet-stream) et son nom est dans l'en-tête X-Filename :
-// ce format oblige le navigateur à une requête préalable, ce qui empêche un site tiers d'envoyer des fichiers.
-function uploadMedia(req, res, dir, urlPrefix) {
-  if (!String(req.headers["content-type"] || "").startsWith("application/octet-stream") || !req.headers["x-filename"]) {
-    return send(res, 415, "text/plain", "Fichier attendu");
-  }
-  const original = path.basename(decodeURIComponent(String(req.headers["x-filename"])));
-  const ext = path.extname(original).toLowerCase();
-  if (!MEDIA_TYPES[ext]) return send(res, 400, "text/plain", "Type de fichier non pris en charge : " + (ext || "sans extension"));
-  if (Number(req.headers["content-length"]) > MAX_UPLOAD) return send(res, 413, "text/plain", "Fichier trop volumineux (100 Mo max)");
-
-  // Nom sans caractères gênants ; suffixe -1, -2… si un fichier du même nom existe déjà.
-  const base = path.basename(original, path.extname(original)).replace(/[^\p{L}\p{N}_.-]+/gu, "_").slice(0, 80) || "fichier";
-  let name = base + ext;
-  for (let i = 1; fs.existsSync(path.join(dir, name)); i++) name = `${base}-${i}${ext}`;
-  const file = path.join(dir, name);
-
-  let size = 0;
-  let failed = false;
-  const out = fs.createWriteStream(file);
-  req.on("data", (chunk) => {
-    size += chunk.length;
-    if (size > MAX_UPLOAD && !failed) {
-      failed = true;
-      req.unpipe(out);
-      out.destroy();
-      fs.rmSync(file, { force: true });
-      send(res, 413, "text/plain", "Fichier trop volumineux (100 Mo max)");
-      req.destroy();
-    }
-  });
-  req.pipe(out);
-  out.on("finish", () => {
-    if (failed) return;
-    log("Fichier ajouté dans media :", name);
-    sendJson(res, { url: urlPrefix + encodeURIComponent(name), name });
-  });
-  out.on("error", (err) => {
-    if (failed) return;
-    failed = true;
-    fs.rmSync(file, { force: true });
-    send(res, 500, "text/plain", err.message);
-  });
-}
-
-const sendJson = (res, value, status = 200) => send(res, status, "application/json", JSON.stringify(value));
-
-// Connexion à OBS (obs-websocket) : lecture, et pilotage par les plugins si le streamer l'autorise. Voir core/obs.js.
 // Tipeurs (« À propos ») : liste publique de Tipeee relue au lancement, dernière liste connue sinon.
 const supporters = createSupporters({ file: path.join(DATA_DIR, "supporters.json"), log });
 
+// Connexion à OBS (obs-websocket) : lecture, et pilotage par les plugins si le streamer l'autorise. Voir core/obs.js.
 // Scène d'OBS changée : les plugins qui changent de version selon la scène préviennent leurs pages.
 const obs = createObsClient({ file: path.join(DATA_DIR, "obs.json"), log, onScene: (scene) => {
   try { pluginManager.sceneChanged(scene); } catch {} // (pas encore créé au tout début)
@@ -386,136 +184,6 @@ async function refreshObsAfterUpdate() {
   const n = await obs.refreshBrowserSources((url) => ours.test(url));
   try { writeJson(file, { version: APP_VERSION, at: new Date().toISOString() }); } catch {}
   if (n) log(`OBS : ${n} source(s) de Hark! actualisée(s) après la mise à jour en ${APP_VERSION}.`);
-}
-
-// Réglages de la connexion à OBS, depuis l'accueil (POST JSON, page du cœur uniquement).
-async function obsAction(req, res, action) {
-  if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
-  if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
-  try {
-    if (action === "reconnect") return sendJson(res, obs.reconnect());
-    if (action !== "settings") return send(res, 404, "text/plain", "Action inconnue");
-    if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, "text/plain", "JSON attendu");
-    const body = JSON.parse((await readBody(req, 2000)) || "{}");
-    const partial = {};
-    for (const k of ["enabled", "port", "password", "allowControl"]) if (k in body) partial[k] = body[k];
-    return sendJson(res, obs.update(partial));
-  } catch (err) {
-    return send(res, 400, "text/plain", err.message);
-  }
-}
-
-// --- Sources OBS de Hark! : état des lieux et ajout dans OBS ------------------------------------------
-
-// Adresse d'une source navigateur d'OBS -> { plugin, page, version } si c'est une page de Hark! (null sinon).
-// Reconnaît les adresses des plugins (http://<id>.localhost:port/plugins/<id>/…), celles sur localhost,
-// les anciennes adresses courtes (/chat, /overlay/alerts…) et les plugins renommés.
-function matchHarkUrl(raw, catalog) {
-  let u;
-  try { u = new URL(raw); } catch { return null; }
-  if (u.protocol !== "http:" || String(u.port || "80") !== String(PORT)) return null;
-  if (!/^(([a-z0-9-]+\.)?localhost|127\.0\.0\.1)$/.test(u.hostname)) return null;
-  let pathname = Object.hasOwn(LEGACY_ROUTES, u.pathname) ? LEGACY_ROUTES[u.pathname] : u.pathname;
-  let id = pluginIdOfPath(pathname);
-  if (!id) return null;
-  if (Object.hasOwn(RENAMED_PLUGINS, id)) {
-    pathname = `/plugins/${RENAMED_PLUGINS[id]}` + pathname.slice(`/plugins/${id}`.length);
-    id = RENAMED_PLUGINS[id];
-  }
-  const p = catalog.find((x) => x.id === id);
-  if (!p) return null;
-  const rest = pathname.slice(`/plugins/${id}/`.length);
-  // Page déclarée : même fichier, et mêmes paramètres que ceux de la page (ex : goal.html?goal=subs).
-  const source = p.sources.find((s) => {
-    const [file, query = ""] = s.page.split("?");
-    if (file !== rest) return false;
-    for (const [k, v] of new URLSearchParams(query)) if (u.searchParams.get(k) !== v) return false;
-    return true;
-  }) || p.sources.find((s) => s.page.split("?")[0] === rest);
-  if (!source) return null;
-  const v = u.searchParams.get("v");
-  return { plugin: id, page: source.page, version: p.versions.some((x) => x.id === v) ? v : null };
-}
-
-// Plugins actifs, leurs sources et versions, et où elles sont posées dans OBS.
-async function sourcesState() {
-  const plugins = pluginManager.catalog().map((p) => ({ ...p, used: [] }));
-  const state = { obs: { connected: false, scenes: [], current: null }, plugins, others: 0 };
-  if (!obs.status().connected) return state;
-  try {
-    const { scenes, current, sources } = await obs.browserSources();
-    state.obs = { connected: true, scenes, current };
-    for (const s of sources) {
-      const m = matchHarkUrl(s.url, plugins);
-      if (!m) continue;
-      plugins.find((p) => p.id === m.plugin).used.push({ page: m.page, version: m.version, source: s.name, scenes: s.scenes });
-    }
-  } catch (err) {
-    state.obs.error = err.message;
-  }
-  return state;
-}
-
-// POST /api/sources/add { plugin, page, version, scene } : pose la source dans OBS (accueil et panel seulement).
-// POST /api/sources/scenes { plugin, follow?, version?, scenes? } : version selon la scène.
-async function sourcesAction(req, res, action) {
-  if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
-  if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
-  if (action !== "add" && action !== "scenes") return send(res, 404, "text/plain", "Action inconnue");
-  if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, "text/plain", "JSON attendu");
-  try {
-    const body = JSON.parse((await readBody(req, 20000)) || "{}");
-    if (action === "scenes") {
-      if (!pluginManager.catalog().some((x) => x.id === body.plugin)) throw new Error("Plugin introuvable ou désactivé");
-      return sendJson(res, pluginManager.setVersionScenes(body.plugin, { follow: body.follow, version: body.version ?? null, scenes: body.scenes }));
-    }
-    const p = pluginManager.catalog().find((x) => x.id === body.plugin);
-    if (!p) throw new Error("Plugin introuvable ou désactivé");
-    const s = p.sources.find((x) => x.page === body.page) || (p.sources.length === 1 ? p.sources[0] : null);
-    if (!s) throw new Error("Source introuvable");
-    const v = body.version ? p.versions.find((x) => x.id === body.version) : null;
-    if (body.version && !v) throw new Error("Version introuvable");
-    const url = v ? s.url + (s.url.includes("?") ? "&" : "?") + "v=" + v.id : s.url;
-    const name = ["Hark!", p.sources.length > 1 ? s.label : p.name, v ? v.name : null].filter(Boolean).join(" · ");
-    const catalog = pluginManager.catalog();
-    const sameAs = (other) => {
-      const m = matchHarkUrl(other, catalog);
-      return !!m && m.plugin === p.id && m.page === s.page && m.version === (v ? v.id : null);
-    };
-    const r = await obs.addBrowserSource({ scene: body.scene, name, url, width: s.width, height: s.height, sameAs });
-    log(`OBS : « ${r.source} » ${r.already ? "déjà dans" : r.created ? "créée dans" : "ajoutée à"} la scène « ${r.scene} ».`);
-    return sendJson(res, { ...r, url });
-  } catch (err) {
-    return send(res, 400, "text/plain", err.message);
-  }
-}
-
-// Sauvegarde des réglages (accueil seulement). La réponse n'a pas d'en-tête CORS : une autre page ne peut pas la lire.
-const APP_VERSION = readJson(path.join(ROOT_DIR, "package.json"), {}).version || "?";
-async function backupAction(req, res, action) {
-  if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
-  if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
-  try {
-    if (action === "save") {
-      const body = JSON.stringify(createBackup(DATA_DIR, APP_VERSION));
-      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" });
-      log("Sauvegarde des réglages téléchargée.");
-      return res.end(body);
-    }
-    if (action === "restore") {
-      const obj = JSON.parse((await readBuffer(req, 220 * 1024 * 1024)).toString("utf8"));
-      // Les plugins gardent leurs données en mémoire : on les arrête pour qu'ils n'écrasent pas les fichiers restaurés.
-      // Ils repartent au redémarrage de Hark!.
-      checkBackup(obj); // fichier refusé : les plugins continuent de tourner
-      pluginManager.stopAll();
-      const r = restoreBackup(DATA_DIR, obj, APP_VERSION);
-      log(`Sauvegarde restaurée (${r.restored} fichiers). Copie d'avant : ${r.before}. Redémarrage de Hark! nécessaire.`);
-      return sendJson(res, r);
-    }
-    return send(res, 404, "text/plain", "Action inconnue");
-  } catch (err) {
-    return send(res, 400, "text/plain", err instanceof SyntaxError ? "Ce fichier n'est pas une sauvegarde de Hark!." : err.message);
-  }
 }
 
 // Avis de mise à jour (voir core/updates.js) : activer / désactiver, vérifier maintenant.
@@ -545,154 +213,6 @@ const updater = createUpdater({
   },
 });
 const updateState = () => ({ ...updates.state(), updater: updater.state() });
-// Avis de plantage lu, et texte du signalement. En POST : le journal n'est lisible que par les pages de Hark!
-// (les pages des plugins peuvent lire les routes GET du cœur).
-async function reportAction(req, res, pathname) {
-  if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
-  if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
-  if (pathname === "/api/crash/dismiss") { crashGuard.dismiss(); return sendJson(res, { ok: true }); }
-  let body;
-  try { body = JSON.parse((await readBody(req, 8000)) || "{}"); } catch { return send(res, 400, "text/plain", "JSON attendu"); }
-  const read = (file) => { try { return fs.readFileSync(file, "utf8"); } catch { return ""; } };
-  const text = buildReport({
-    problem: typeof body.problem === "string" ? body.problem : "",
-    version: APP_VERSION, launcher: LAUNCHER, port: PORT,
-    obs: obs.snapshot(),
-    twitch: twitch.state(),
-    plugins: pluginManager.list(),
-    crashes: crashGuard.details(),
-    log: read(LOG_FILE),
-    previousLog: read(PREVIOUS_LOG_FILE),
-  });
-  return sendJson(res, { text });
-}
-
-async function updateAction(req, res, action) {
-  if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
-  if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
-  if (action === "check") { await updates.check(); return sendJson(res, updateState()); }
-  if (action === "install" || action === "revert") {
-    let body;
-    try { body = JSON.parse((await readBody(req, 200)) || "{}"); } catch { return send(res, 400, "text/plain", "JSON attendu"); }
-    try {
-      if (action === "install") await updater.install({ confirmLive: body.confirmLive === true });
-      else await updater.revert();
-      return sendJson(res, updateState());
-    } catch (err) {
-      return sendJson(res, { ...updateState(), failed: err.message, live: !!err.live }, 409);
-    }
-  }
-  if (action === "dismiss") { updater.dismissNotice(); return sendJson(res, updateState()); }
-  if (action === "enabled") {
-    let body;
-    try { body = JSON.parse((await readBody(req, 200)) || "{}"); } catch { return send(res, 400, "text/plain", "JSON attendu"); }
-    updates.setEnabled(body.enabled === true);
-    return sendJson(res, updateState());
-  }
-  return send(res, 404, "text/plain", "Action inconnue");
-}
-
-// Mode test : faux événement envoyé aux plugins (fenêtre « Tester » du panel, pages du cœur seulement ;
-// body.plugin : à ce plugin seulement). Rien ne part vers Twitch.
-async function testEvent(req, res) {
-  if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
-  if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
-  if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, "text/plain", "JSON attendu");
-  try {
-    const body = JSON.parse((await readBody(req, 4000)) || "{}");
-    const e = makeTestEvent(String(body.type || ""), body, twitch.user());
-    const only = typeof body.plugin === "string" && body.plugin ? body.plugin : null;
-    const got = pluginManager.dispatchEvent(body.type, e, only);
-    log(`Test : ${TEST_TYPES[body.type]} (${got.length ? got.join(", ") : "aucun plugin"}).`);
-    return sendJson(res, { type: body.type, plugins: got });
-  } catch (err) {
-    return send(res, 400, "text/plain", err.message);
-  }
-}
-
-// Compte bot du chat : activer / désactiver, déconnecter, message de test (depuis l'accueil seulement).
-async function botAction(req, res, action) {
-  if (action === "auth-status") return sendJson(res, chat.bot.authStatus());
-  if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
-  if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
-  try {
-    if (action === "disconnect") {
-      chat.disconnectBot();
-      return sendJson(res, chat.state());
-    }
-    if (action === "enabled") {
-      if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, "text/plain", "JSON attendu");
-      const body = JSON.parse((await readBody(req, 500)) || "{}");
-      chat.bot.setEnabled(body.enabled === true);
-      return sendJson(res, chat.state());
-    }
-    if (action === "style") {
-      if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, "text/plain", "JSON attendu");
-      chat.bot.setStyle(JSON.parse((await readBody(req, 2000)) || "{}"));
-      return sendJson(res, chat.state());
-    }
-    if (action === "test") {
-      if (!twitch.user()) return send(res, 409, "text/plain", "Connecte d'abord ton compte Twitch");
-      const r = await chat.send("Test de Hark! : voici à quoi ressemblent mes messages dans ton chat.");
-      return sendJson(res, { ...r, bot: chat.state() });
-    }
-    return send(res, 404, "text/plain", "Action inconnue");
-  } catch (err) {
-    return send(res, 400, "text/plain", err.message);
-  }
-}
-
-// Sécurité : seules les requêtes adressées à « localhost » sont acceptées. Un site web malveillant
-// qui ferait pointer son propre nom de domaine vers 127.0.0.1 (« DNS rebinding ») est ainsi refusé.
-const ALLOWED_HOSTS = new Set([`localhost:${PORT}`, `127.0.0.1:${PORT}`, `[::1]:${PORT}`]);
-
-// Des « origines » séparées pour le navigateur : le cœur sur http://localhost, chaque plugin sur
-// http://<id>.localhost (même ordinateur). Le navigateur empêche ainsi la page d'un plugin d'agir
-// sur le cœur ou sur un autre plugin (par exemple envoyer un message dans le chat à sa place).
-const CORE_ORIGIN = `http://localhost:${PORT}`;
-const PLUGIN_HOST_RE = new RegExp(`^([a-z0-9][a-z0-9-]{1,39})\\.localhost:${PORT}$`);
-const HARK_ORIGIN_RE = new RegExp(`^http://([a-z0-9][a-z0-9-]{1,39}\\.)?localhost:${PORT}$`);
-const pluginIdOfPath = (p) => (/^\/plugins\/([a-z0-9][a-z0-9-]{1,39})(\/|$)/.exec(p) || [])[1] || null;
-// Outils communs du cœur pour les pages des plugins : /core/client.js (et son relais /core/events-worker.js), /core/forms.js, /core/forms.css, /core/appearance.js.
-const CORE_ASSETS = { "client.js": "application/javascript", "events-worker.js": "application/javascript", "forms.js": "application/javascript", "forms.css": "text/css", "appearance.js": "application/javascript", "details.js": "application/javascript" };
-const MAX_PLUGIN_ZIP = 100 * 1024 * 1024;
-
-// Anciennes adresses (sources OBS déjà configurées) -> pages et API des plugins officiels.
-const LEGACY_ROUTES = {
-  "/chat": "/plugins/chat/chat.html",
-  "/overlay/alerts": "/plugins/alertes/alerts.html",
-  "/overlay/follower": "/plugins/badges-twitch/follower.html",
-  "/overlay/subscriber": "/plugins/badges-twitch/subscriber.html",
-  "/api/latest": "/plugins/badges-twitch/api/latest",
-  "/api/follower": "/plugins/badges-twitch/api/follower",
-  "/api/subscriber": "/plugins/badges-twitch/api/subscriber",
-  "/follower.txt": "/plugins/badges-twitch/api/follower.txt",
-  "/subscriber.txt": "/plugins/badges-twitch/api/subscriber.txt",
-};
-
-// Adresse complète d'une page de plugin (/plugins/<id>/…), sur l'origine de ce plugin.
-const pluginUrl = (p) => pluginManager.originOf(pluginIdOfPath(p)) + p;
-
-function redirect(res, location) {
-  res.writeHead(302, { Location: location, "Cache-Control": "no-store" });
-  res.end();
-}
-
-function readBuffer(req, limit) {
-  return new Promise((resolve, reject) => {
-    const chunks = [];
-    let size = 0;
-    req.on("data", (c) => {
-      size += c.length;
-      if (size > limit) {
-        reject(new Error(`Fichier trop volumineux (${Math.round(limit / 1048576)} Mo max)`));
-        req.destroy();
-      } else chunks.push(c);
-    });
-    req.on("end", () => resolve(Buffer.concat(chunks)));
-    req.on("error", reject);
-  });
-}
 
 const pluginManager = createPluginManager({
   rootDir: ROOT_DIR,
@@ -720,111 +240,6 @@ let pluginsChangedTimer = null;
 
 // --- Scène Hark! : plusieurs overlays dans une seule source plein écran (core/hark-scenes.js) ---------------------
 const harkScenes = createHarkScenes({ dataDir: DATA_DIR, readJson, writeJson });
-const sceneUrl = (id) => `${CORE_ORIGIN}/scene/${encodeURIComponent(id)}`;
-
-// Mise en page prête à afficher : adresses des overlays (outils actifs seulement), version et suivi de la scène d'OBS.
-function resolveScene(layout, catalog = pluginManager.catalog()) {
-  const items = [];
-  for (const it of layout.items) {
-    const p = catalog.find((x) => x.id === it.plugin);
-    const s = p && p.sources.find((x) => x.page === it.page);
-    if (!s) { items.push({ ...it, url: null, label: it.plugin, missing: true }); continue; }
-    const v = it.version && p.versions.find((x) => x.id === it.version);
-    // hark-scene=1 : la page suit la scène d'OBS comme une source seule (versions « selon la scène »), même dans un cadre.
-    const url = s.url + (s.url.includes("?") ? "&" : "?") + (v ? "v=" + v.id : "hark-scene=1");
-    // Même nom que dans l'éditeur (assets/home/hark-scene.js, labelOf) : icône, outil · overlay, version.
-    const label = `${s.icon || p.icon || ""} ${p.sources.length > 1 ? p.name + " · " + s.label : p.name}${v ? " · " + v.name : ""}`.trim();
-    items.push({ ...it, version: v ? v.id : null, url, label, missing: false });
-  }
-  const f = formatOf(layout);
-  return { id: layout.id, name: layout.name, format: layout.format, width: f.width, height: f.height, url: sceneUrl(layout.id), items, bg: { ...layout.bg, image: harkScenes.hasImage(layout.id) } };
-}
-
-// GET /api/hark-scenes : mises en page et overlays possibles (accueil). GET /api/hark-scenes/<id> : une mise en page
-// prête à afficher (page /scene/<id>). POST /api/hark-scenes/save | delete | obs : accueil seulement.
-async function harkSceneAction(req, res, rest) {
-  if (req.headers.origin && req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Réservé aux pages de Hark!");
-  if (req.method === "GET") {
-    if (!rest) {
-      const catalog = pluginManager.catalog();
-      const st = obs.status();
-      let scenes = [];
-      if (st.connected) try { scenes = (await obs.control("scene", "list")).scenes || []; } catch {}
-      return sendJson(res, { layouts: harkScenes.list().map((l) => resolveScene(l, catalog)), formats: SCENE_FORMATS, catalog, obs: { connected: !!st.connected, scenes, current: st.scene || null } });
-    }
-    // Image de fond de l'aperçu : /api/hark-scenes/<id>/fond
-    const m = /^(.+)\/fond$/.exec(rest);
-    if (m) {
-      const id = decodeURIComponent(m[1]);
-      if (!harkScenes.hasImage(id)) return send(res, 404, "text/plain", "Pas d'image");
-      res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
-      return res.end(fs.readFileSync(harkScenes.imagePath(id)));
-    }
-    const l = harkScenes.get(decodeURIComponent(rest));
-    return l ? sendJson(res, resolveScene(l)) : send(res, 404, "text/plain", "Mise en page introuvable");
-  }
-  if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
-  if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
-  if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, "text/plain", "JSON attendu");
-  try {
-    const body = JSON.parse((await readBody(req, rest === "background" ? 3000000 : 100000)) || "{}");
-    // Fond de l'aperçu : image du PC (data URL JPEG, réduite par l'éditeur), ou null pour l'enlever.
-    if (rest === "background") {
-      const id = String(body.id || "");
-      const m = body.image == null ? null : /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(body.image));
-      if (body.image != null && !m) throw new Error("Image JPEG attendue.");
-      harkScenes.setImage(id, m ? Buffer.from(m[1], "base64") : null);
-      return sendJson(res, { ok: true, image: harkScenes.hasImage(id) });
-    }
-    // Fond de l'aperçu : image de la scène d'OBS choisie (jamais enregistrée).
-    if (rest === "capture") {
-      if (!obs.status().connected) throw new Error("OBS n'est pas connecté.");
-      return sendJson(res, { image: await obs.screenshot(String(body.scene || "")) });
-    }
-    if (rest === "save") {
-      const r = harkScenes.save(body.layout);
-      broadcast("hark-scene", { id: r.layout.id });
-      return sendJson(res, { layout: resolveScene(r.layout), layouts: r.layouts.map((l) => resolveScene(l)) });
-    }
-    if (rest === "delete") {
-      const r = harkScenes.remove(String(body.id || ""));
-      broadcast("hark-scene", { id: String(body.id || "") });
-      return sendJson(res, { layouts: r.layouts.map((l) => resolveScene(l)) });
-    }
-    if (rest === "obs") {
-      const l = harkScenes.get(String(body.id || ""));
-      if (!l) throw new Error("Mise en page introuvable");
-      const url = sceneUrl(l.id);
-      const r = await obs.addBrowserSource({ scene: body.scene, name: "Hark! · Scène " + l.name, url, width: formatOf(l).width, height: formatOf(l).height, sameAs: (u) => u === url });
-      log(`OBS : scène Hark! « ${l.name} » ${r.already ? "déjà dans" : r.created ? "créée dans" : "ajoutée à"} la scène « ${r.scene} ».`);
-      return sendJson(res, { ...r, url });
-    }
-    return send(res, 404, "text/plain", "Action inconnue");
-  } catch (err) {
-    return send(res, 400, "text/plain", err.message);
-  }
-}
-
-// POST /api/restart : redémarrage demandé depuis la barre du haut (accueil, panel). Même chemin que la relance
-// après une mise à jour : fichier « redemarrer », puis arrêt ; le lanceur relance Hark!.
-async function restartAction(req, res) {
-  if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
-  if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
-  if (!LAUNCHER) return send(res, 409, "text/plain", "Hark! a été lancé sans lanceur : il ne pourrait pas redémarrer tout seul. Ferme-le puis relance-le.");
-  if (updater.isBusy()) return send(res, 409, "text/plain", "Une mise à jour est en cours : attends qu'elle se termine.");
-  fs.writeFileSync(path.join(DIR, "redemarrer"), "");
-  log("Redémarrage demandé depuis l'accueil.");
-  sendJson(res, { ok: true });
-  setTimeout(() => process.exit(0), 600);
-}
-
-// Page plein écran d'une mise en page (source navigateur d'OBS, 1920×1080, fond transparent).
-function scenePage(id) {
-  return (nonce) => `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Scène Hark!</title>
-<link rel="stylesheet" href="/assets/scene/scene.css"></head>
-<body data-scene="${escapeHtml(id)}"><div id="stage"></div>
-<script src="/assets/scene/scene.js"></script></body></html>`;
-}
 
 const themeManager = createThemeManager({
   rootDir: ROOT_DIR,
@@ -835,71 +250,6 @@ const themeManager = createThemeManager({
   onChanged: (appearance) => broadcast("appearance", appearance),
 });
 
-// Actions sur les thèmes et l'apparence depuis l'onglet Réglages (POST, page du cœur uniquement).
-async function themeAction(req, res, action) {
-  if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
-  if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
-  try {
-    if (action === "upload") {
-      if (!String(req.headers["content-type"] || "").startsWith("application/octet-stream")) return send(res, 415, "text/plain", "Fichier .zip attendu");
-      return sendJson(res, themeManager.prepareInstall(await readBuffer(req, MAX_PLUGIN_ZIP)));
-    }
-    if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, "text/plain", "JSON attendu");
-    const body = JSON.parse((await readBody(req)) || "{}");
-    if (action === "bundled") return sendJson(res, themeManager.prepareBundled(body.id));
-    switch (action) {
-      case "scan": themeManager.scan(); break;
-      case "confirm": themeManager.confirmInstall(body.token, body.activate !== false); break;
-      case "cancel": themeManager.cancelInstall(body.token); break;
-      case "activate": themeManager.activate(body.id ?? null); break;
-      case "uninstall": themeManager.uninstall(body.id); break;
-      case "mode": themeManager.setMode(body.mode); break;
-      default: return send(res, 404, "text/plain", "Action inconnue");
-    }
-    return sendJson(res, themeManager.list());
-  } catch (err) {
-    log("Thèmes :", err.message);
-    return send(res, 400, "text/plain", err.message);
-  }
-}
-
-// Fichiers du thème actif, pour toutes les origines (cœur et onglets des plugins) : styles, images, polices,
-// réglages d'apparence, et l'iframe isolée de son script de style. Le HTML d'un thème n'est jamais servi ici :
-// ses gabarits passent par le nettoyage des emplacements.
-function serveTheme(req, res, url) {
-  let name;
-  try { name = decodeURIComponent(url.pathname.slice(7)); } catch { return send(res, 400, "text/plain", "Adresse invalide"); }
-  const headers = (type) => ({
-    "Content-Type": type + (/^text\/|javascript|json/.test(type) ? "; charset=utf-8" : ""),
-    "Cache-Control": "no-store",
-    "X-Content-Type-Options": "nosniff",
-    "Access-Control-Allow-Origin": "*",
-    // Ouvert seul dans un onglet (un SVG par exemple), un fichier du thème ne peut rien exécuter.
-    "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:",
-  });
-  const reply = (type, body) => { res.writeHead(200, headers(type)); res.end(body); };
-  if (name === "@appearance.json") return reply("application/json", JSON.stringify(themeManager.appearance()));
-  const sheet = /^@(home|panel|plugins)\.css$/.exec(name);
-  if (sheet) return reply("text/css", themeManager.stylesheet(sheet[1]));
-  if (name === "@runtime.js") return reply("application/javascript", fs.readFileSync(path.join(ASSETS_DIR, "theme", "runtime.js")));
-  if (name === "@sandbox.html") {
-    const script = themeManager.activeScript();
-    if (!script) return send(res, 404, "text/plain", "Ce thème n'a pas de script");
-    const file = script.split("/").map(encodeURIComponent).join("/");
-    res.writeHead(200, {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store",
-      "X-Content-Type-Options": "nosniff",
-      // Script de style du thème : origine opaque, aucun réseau, aucune autre ressource que ces deux scripts.
-      "Content-Security-Policy": `sandbox allow-scripts; default-src 'none'; script-src ${CORE_ORIGIN}/theme/@runtime.js ${CORE_ORIGIN}/theme/${file}`,
-    });
-    return res.end(`<!DOCTYPE html><meta charset="utf-8"><script src="${CORE_ORIGIN}/theme/@runtime.js"></script><script src="${CORE_ORIGIN}/theme/${file}"></script>`);
-  }
-  const f = themeManager.file(name);
-  if (!f) return send(res, 404, "text/plain", "Introuvable");
-  return reply(f.type, f.data);
-}
-
 // Accueil et panel (core/pages.js).
 const pages = createPages({
   assetsDir: ASSETS_DIR, rootDir: ROOT_DIR, port: PORT, version: APP_VERSION, pluginManager, themeManager, supporters,
@@ -909,42 +259,56 @@ const pages = createPages({
   },
 });
 
-// Actions sur les plugins depuis l'accueil (POST JSON, page du cœur uniquement).
-async function pluginAction(req, res, action) {
-  if (req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
-  if (req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Action réservée à l'accueil de Hark!");
-  try {
-    if (action === "upload") {
-      if (!String(req.headers["content-type"] || "").startsWith("application/octet-stream")) return send(res, 415, "text/plain", "Fichier .zip attendu");
-      return sendJson(res, pluginManager.prepareInstall(await readBuffer(req, MAX_PLUGIN_ZIP)));
-    }
-    if (!String(req.headers["content-type"] || "").startsWith("application/json")) return send(res, 415, "text/plain", "JSON attendu");
-    const body = JSON.parse((await readBody(req)) || "{}");
-    if (action === "bundled") return sendJson(res, pluginManager.prepareBundled(body.id));
-    switch (action) {
-      case "scan": pluginManager.scan(); break;
-      case "quick": pluginManager.quickAction(body.plugin, String(body.action || "")); break;
-      case "confirm": pluginManager.confirmInstall(body.token); break;
-      case "cancel": pluginManager.cancelInstall(body.token); break;
-      case "enable": pluginManager.enable(body.id); break;
-      case "disable": pluginManager.disable(body.id); break;
-      case "uninstall": pluginManager.uninstall(body.id, body.keepData !== false); break;
-      default: return send(res, 404, "text/plain", "Action inconnue");
-    }
-    return sendJson(res, pluginManager.list());
-  } catch (err) {
-    log("Plugins :", err.message);
-    return send(res, 400, "text/plain", err.message);
-  }
+// Événements en direct des pages du cœur (voir broadcast).
+function liveEvents(req, res) {
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-store",
+    ...web.corsHeaders(res),
+    Connection: "keep-alive",
+  });
+  res.write("retry: 3000\n\n");
+  eventClients.add(res);
+  const ping = setInterval(() => res.write(": ping\n\n"), 25000);
+  req.on("close", () => {
+    clearInterval(ping);
+    eventClients.delete(res);
+  });
 }
+
+// Routes : { exact: { adresse: (req, res, url) }, under: { début d'adresse: (req, res, suite, url) } }.
+const shared = {
+  http: web, home: HOME, port: PORT, version: APP_VERSION, rootDir: ROOT_DIR, serverDir: DIR, dataDir: DATA_DIR, assetsDir: ASSETS_DIR,
+  logFile: LOG_FILE, previousLogFile: PREVIOUS_LOG_FILE, launcher: LAUNCHER, matchHarkUrl: addresses.matchHarkUrl,
+  log, readJson, broadcast, crashGuard, stats, twitch, chat, obs, updates, updater, updateState, pluginManager, themeManager, harkScenes,
+};
+const themeRoutes = require("./routes/themes")(shared);
+const routes = [
+  { exact: { "/": (req, res) => sendPage(res, pages.home), "/panel": (req, res) => sendPage(res, pages.panel), "/api/events": liveEvents }, under: {} },
+  themeRoutes,
+  require("./routes/plugins")(shared),
+  require("./routes/obs")(shared),
+  require("./routes/scenes")(shared),
+  require("./routes/twitch")(shared),
+  require("./routes/system")(shared),
+];
+const exact = Object.assign({}, ...routes.map((r) => r.exact));
+const under = Object.assign({}, ...routes.map((r) => r.under));
+
+// Adresse complète d'une page de plugin (/plugins/<id>/…), sur l'origine de ce plugin.
+const pluginUrl = (p) => pluginManager.originOf(pluginIdOfPath(p)) + p;
+
+// Outils communs du cœur pour les pages des plugins : /core/client.js (et son relais /core/events-worker.js), /core/forms.js…
+const JS = "application/javascript";
+const CORE_ASSETS = { "client.js": JS, "events-worker.js": JS, "forms.js": JS, "forms.css": "text/css", "appearance.js": JS, "details.js": JS };
 
 const handler = async (req, res) => {
   const host = String(req.headers.host || "").toLowerCase();
-  if (!ALLOWED_HOSTS.has(host) && !PLUGIN_HOST_RE.test(host)) {
+  if (!addresses.isAllowedHost(host)) {
     return send(res, 403, "text/plain", "Accès refusé : utilise http://localhost:" + PORT);
   }
   const hostName = host.replace(/:\d+$/, "");
-  res.harkOrigin = HARK_ORIGIN_RE.test(String(req.headers.origin || "")) ? req.headers.origin : null;
+  res.harkOrigin = addresses.isHarkOrigin(req.headers.origin) ? req.headers.origin : null;
   const url = new URL(req.url, `http://localhost:${PORT}`);
   try {
     // Outils communs pour les pages des plugins (réglages, événements en direct, formulaires).
@@ -955,10 +319,10 @@ const handler = async (req, res) => {
     }
 
     // Thème actif : styles, images et polices, aussi pour les onglets des plugins (voir serveTheme).
-    if (url.pathname.startsWith("/theme/")) return serveTheme(req, res, url);
+    if (url.pathname.startsWith("/theme/")) return themeRoutes.serveTheme(req, res, url);
 
     // Origine d'un plugin (http://<id>.localhost) : uniquement ses propres pages, réglages et API.
-    const pluginHost = (PLUGIN_HOST_RE.exec(host) || [])[1] || null;
+    const pluginHost = addresses.pluginOfHost(host);
     const pathPlugin = pluginIdOfPath(url.pathname);
     // Plugin renommé : ses anciennes adresses (sources OBS déjà configurées) mènent au nouveau.
     if (pathPlugin && Object.hasOwn(RENAMED_PLUGINS, pathPlugin)) {
@@ -966,73 +330,32 @@ const handler = async (req, res) => {
       return redirect(res, pluginUrl(`/plugins/${newId}` + url.pathname.slice(`/plugins/${pathPlugin}`.length)) + url.search);
     }
     if (pluginHost) {
-      if (pathPlugin !== pluginHost) return redirect(res, pathPlugin ? pluginUrl(url.pathname) + url.search : CORE_ORIGIN + req.url);
+      if (pathPlugin !== pluginHost) return redirect(res, pathPlugin ? pluginUrl(url.pathname) + url.search : HOME + req.url);
       // Une modification ne peut venir que des pages de ce plugin (ou d'OBS, sans origine).
       if (req.method !== "GET" && req.method !== "HEAD" && req.headers.origin && req.headers.origin !== pluginManager.originOf(pluginHost)) {
         return send(res, 403, "text/plain", "Action réservée aux pages de ce plugin");
       }
-      return await pluginManager.handleHttp(req, res, url, { send, sendJson, readBody, uploadMedia, MEDIA_TYPES });
+      return await pluginManager.handleHttp(req, res, url, web);
     }
     if (url.pathname.startsWith("/plugins/")) {
       return pathPlugin ? redirect(res, pluginUrl(url.pathname) + url.search) : send(res, 404, "text/plain", "Introuvable");
     }
 
     // Pages du cœur : toujours sur http://localhost.
-    if (hostName !== "localhost" && (url.pathname === "/" || url.pathname === "/panel")) return redirect(res, CORE_ORIGIN + req.url);
+    if (hostName !== "localhost" && (url.pathname === "/" || url.pathname === "/panel")) return redirect(res, HOME + req.url);
     // Toute modification du cœur venant d'une autre page (un plugin, un site web) est refusée.
-    if (req.method !== "GET" && req.method !== "HEAD" && req.headers.origin && req.headers.origin !== CORE_ORIGIN) {
+    if (req.method !== "GET" && req.method !== "HEAD" && req.headers.origin && req.headers.origin !== HOME) {
       return send(res, 403, "text/plain", "Action réservée aux pages de Hark!");
     }
     // Anciennes adresses des modules devenus des plugins (sources OBS déjà configurées).
     if (Object.hasOwn(LEGACY_ROUTES, url.pathname)) return redirect(res, pluginUrl(LEGACY_ROUTES[url.pathname]) + url.search);
     // Anciens fichiers du dossier media/ (images et sons des alertes, déplacés dans le plugin Alertes).
     if (url.pathname.startsWith("/media/")) return redirect(res, pluginUrl("/plugins/alertes/media/" + url.pathname.slice(7)));
-    if (url.pathname.startsWith("/api/plugins/")) return await pluginAction(req, res, url.pathname.slice(13));
-    if (url.pathname === "/api/plugins") return sendJson(res, pluginManager.list());
-    if (url.pathname === "/api/themes") return sendJson(res, themeManager.list());
-    if (url.pathname === "/api/themes/preview" || url.pathname === "/api/themes/license") {
-      const id = url.searchParams.get("id");
-      if (url.pathname.endsWith("/license")) {
-        const text = themeManager.licenseText(id);
-        if (text === null) return send(res, 404, "text/plain", "Ce thème n'a pas de fichier de licence");
-        res.writeHead(200, { "Content-Type": "text/plain; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store" });
-        return res.end(text);
-      }
-      const img = themeManager.previewImage(id);
-      if (!img) return send(res, 404, "text/plain", "Pas d'aperçu");
-      res.writeHead(200, { "Content-Type": img.type, "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store",
-        "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'" });
-      return res.end(img.data);
-    }
-    if (url.pathname.startsWith("/api/themes/")) return await themeAction(req, res, url.pathname.slice(12));
-    if (url.pathname.startsWith("/api/obs/")) return await obsAction(req, res, url.pathname.slice(9));
-    if (url.pathname.startsWith("/api/bot/")) return await botAction(req, res, url.pathname.slice(9));
-    if (url.pathname === "/api/test/types") {
-      // ?plugin=<id> : seulement les événements que ce plugin écoute (et qu'il peut recevoir : plugin lancé).
-      const id = url.searchParams.get("plugin");
-      if (!id) return sendJson(res, TEST_TYPES);
-      const p = pluginManager.get(id);
-      const events = p && p.child ? p.manifest.permissions.events : [];
-      return sendJson(res, Object.fromEntries(Object.entries(TEST_TYPES).filter(([t]) => events.includes(t))));
-    }
-    if (url.pathname.startsWith("/api/backup/")) return await backupAction(req, res, url.pathname.slice(12));
-    if (url.pathname === "/api/sources") {
-      // Noms des sources et des scènes d'OBS : pour les pages du cœur seulement (pas pour les pages des plugins).
-      if (req.headers.origin && req.headers.origin !== CORE_ORIGIN) return send(res, 403, "text/plain", "Réservé à l'accueil de Hark!");
-      return sendJson(res, await sourcesState());
-    }
-    if (url.pathname.startsWith("/api/sources/")) return await sourcesAction(req, res, url.pathname.slice(13));
-    if (url.pathname === "/api/hark-scenes" || url.pathname.startsWith("/api/hark-scenes/")) return await harkSceneAction(req, res, url.pathname.slice(17));
-    if (url.pathname.startsWith("/scene/")) {
-      const id = decodeURIComponent(url.pathname.slice(7));
-      if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) return send(res, 404, "text/plain", "Introuvable");
-      return sendPage(res, scenePage(id));
-    }
-    if (url.pathname === "/api/update") { updates.refreshIfStale(); return sendJson(res, updateState()); }
-    if (url.pathname.startsWith("/api/update/")) return await updateAction(req, res, url.pathname.slice(12));
-    if (url.pathname === "/api/restart") return await restartAction(req, res);
-    if (url.pathname === "/api/crash/dismiss" || url.pathname === "/api/report") return await reportAction(req, res, url.pathname);
-    if (url.pathname === "/api/test/event") return await testEvent(req, res);
+
+    // Pages et actions du cœur, rangées par sujet dans routes/ : adresse exacte, sinon début d'adresse (« /api/obs/ »).
+    if (Object.hasOwn(exact, url.pathname)) return await exact[url.pathname](req, res, url);
+    const start = Object.keys(under).find((p) => url.pathname.startsWith(p));
+    if (start) return await under[start](req, res, url.pathname.slice(start.length), url);
 
     // CSS et JS des pages : /assets/<page>/<fichier>.css|.js, uniquement dans les dossiers prévus.
     if (url.pathname.startsWith("/assets/")) {
@@ -1043,128 +366,7 @@ const handler = async (req, res) => {
       return send(res, 200, type, fs.readFileSync(file, "utf8"));
     }
 
-    switch (url.pathname) {
-      case "/":
-        return sendPage(res, pages.home);
-
-      case "/api/auth/status":
-        return sendJson(res, twitch.authStatus());
-
-      case "/auth": {
-        const dest = req.headers["sec-fetch-dest"];
-        if (dest && dest !== "document") return send(res, 403, "text/plain", "À ouvrir comme une page");
-        if (!CLIENT_ID) {
-          return send(res, 500, "text/html", "<p style='font-family:sans-serif'>Aucune application Twitch configurée " +
-            "(identifiant manquant dans server.js ou config.json).</p>");
-        }
-        if (twitch.usesCode) {
-          try {
-            const auth = await twitch.startDeviceAuth();
-            return sendPage(res, (nonce) => devicePage(auth, nonce));
-          } catch (err) {
-            log(err.message);
-            return send(res, 502, "text/plain", err.message);
-          }
-        }
-        res.writeHead(302, { Location: twitch.authorizeUrl() });
-        return res.end();
-      }
-
-      // Compte bot du chat : connexion par code, avec le compte du bot (fenêtre privée conseillée).
-      case "/auth/bot": {
-        const dest = req.headers["sec-fetch-dest"];
-        if (dest && dest !== "document") return send(res, 403, "text/plain", "À ouvrir comme une page");
-        const user = twitch.user();
-        if (!user) { res.writeHead(302, { Location: "/" }); return res.end(); }
-        try {
-          const auth = await chat.bot.startAuth(user.id);
-          return sendPage(res, (nonce) => devicePage(auth, nonce, {
-            title: "Compte bot du chat",
-            intro: `<p>Connecte ici le <b>second compte Twitch</b> qui écrira dans ton chat à la place de <b>${escapeHtml(user.login)}</b>.</p>
-<p class="tip">⚠️ Ton navigateur est sûrement connecté à Twitch avec ton compte principal. <b>Copie le lien</b>, ouvre-le dans une
-<b>fenêtre de navigation privée</b> (Ctrl + Maj + N), connecte-toi avec le compte du bot, puis valide ce code :</p>`,
-            copyLink: true,
-            statusUrl: "/api/bot/auth-status",
-            retryUrl: "/auth/bot",
-            back: "/#bot",
-          }));
-        } catch (err) {
-          log(err.message);
-          return send(res, 502, "text/plain", err.message);
-        }
-      }
-
-      case "/api/bot":
-        return sendJson(res, chat.state());
-
-      case "/callback": {
-        const code = url.searchParams.get("code");
-        if (!code) return send(res, 400, "text/plain", "Autorisation refusée : " + (url.searchParams.get("error_description") || "pas de code"));
-        if (!(await twitch.finishLogin(url.searchParams.get("state") || "", code))) {
-          return send(res, 400, "text/plain", "Connexion expirée ou non demandée par Hark! : recommence depuis l'accueil.");
-        }
-        res.writeHead(302, { Location: "/" });
-        return res.end();
-      }
-
-      case "/panel":
-        return sendPage(res, pages.panel);
-
-      case "/api/server":
-        return sendJson(res, {
-          version: readJson(path.join(ROOT_DIR, "package.json"), {}).version || "?",
-          port: PORT,
-          dataDir: DATA_DIR,
-          pluginsDir: pluginManager.PLUGINS_DIR,
-        });
-
-      case "/api/stats": {
-        if (!sampler.last) takeSample();
-        const session = twitch.state();
-        return sendJson(res, {
-          ...sampler.last,
-          every: STATS_EVERY,
-          history: sampler.history,
-          twitch: { connected: session.connected, login: session.login, eventSub: session.eventSub },
-          obs: obs.snapshot(),
-        });
-      }
-
-      case "/api/obs":
-        return sendJson(res, obs.snapshot());
-
-      case "/api/status": {
-        const session = twitch.state();
-        return sendJson(res, {
-          connected: session.connected,
-          login: session.login,
-          eventSub: session.eventSub,
-          missingScopes: session.missing,
-          bot: chat.state(),
-          crash: crashGuard.notice(),
-        });
-      }
-
-      case "/api/events": {
-        res.writeHead(200, {
-          "Content-Type": "text/event-stream; charset=utf-8",
-          "Cache-Control": "no-store",
-          ...corsHeaders(res),
-          Connection: "keep-alive",
-        });
-        res.write("retry: 3000\n\n");
-        eventClients.add(res);
-        const ping = setInterval(() => res.write(": ping\n\n"), 25000);
-        req.on("close", () => {
-          clearInterval(ping);
-          eventClients.delete(res);
-        });
-        return;
-      }
-
-      default:
-        return send(res, 404, "text/plain", "Introuvable");
-    }
+    return send(res, 404, "text/plain", "Introuvable");
   } catch (err) {
     log("Erreur :", err.message);
     return send(res, 500, "text/plain", err.message);

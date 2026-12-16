@@ -7,6 +7,10 @@
   `server/assets` oublié dans sa liste.
 - Développement : la connexion Twitch et les événements en temps réel sont dans `core/twitch.js`, les messages du chat
   dans `core/chat.js`. Nouveau test `tools/test-twitch.js` (faux Twitch, rien ne sort de l'ordinateur), dans la CI.
+- Développement : les actions de l'accueil sont rangées par sujet dans `server/routes/` (plugins, OBS, scène Hark!,
+  thèmes, Twitch, système), avec les réponses et contrôles communs dans `core/http.js`, les adresses dans
+  `core/addresses.js` et les mesures dans `core/stats.js`. `server.js` passe de 2 440 à environ 400 lignes. Nouveau test
+  `tools/test-routes.js`, dans la CI.
 
 ## 0.7.4 — test de l'interface dans la CI (14 décembre 2026)
 

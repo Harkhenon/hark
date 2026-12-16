@@ -213,4 +213,59 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
   return { home, panel };
 }
 
-module.exports = { createPages, escapeHtml };
+// Connexion par code (compte principal ou bot) : le code à valider sur Twitch, et l'attente de la réponse.
+// opts (compte bot) : { title, intro, statusUrl, retryUrl, back }
+function devicePage(auth, nonce, opts = {}) {
+  const code = escapeHtml(auth.userCode);
+  const link = escapeHtml(auth.verificationUri);
+  const statusUrl = opts.statusUrl || "/api/auth/status";
+  const retryUrl = opts.retryUrl || "/auth";
+  const back = opts.back || "/";
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hark! — ${escapeHtml(opts.title || "Connexion Twitch")}</title>
+<style>
+  body { margin:0; min-height:100vh; display:grid; place-items:center; font-family:"Segoe UI",Inter,Roboto,Arial,sans-serif;
+         color:#efeff1; background: radial-gradient(900px 450px at 20% -10%, #9147ff33, transparent 60%), #0e0e10; }
+  .box { background:#18181b; border:1px solid #2f2f35; border-radius:16px; padding:32px 36px; max-width:460px; text-align:center; }
+  h1 { margin:0 0 6px; font-size:26px; } h1 span { color:#bf94ff; }
+  p { color:#adadb8; line-height:1.5; }
+  .code { font: 800 40px Consolas, monospace; letter-spacing: 6px; color:#fff; background:#0e0e10; border:1px dashed #9147ff;
+          border-radius:12px; padding:14px 10px; margin:18px 0; user-select:all; }
+  a.btn { display:inline-block; padding:12px 20px; border-radius:10px; font-weight:700; color:#fff; text-decoration:none;
+          background:linear-gradient(135deg,#9147ff,#772ce8); box-shadow:0 6px 20px #9147ff55; }
+  #state { margin-top:18px; font-size:14px; }
+  .err { color:#ff6b6b; } a { color:#bf94ff; }
+  .tip { text-align:left; background:#2a1d3f; border:1px solid #9147ff66; border-radius:10px; padding:10px 14px; font-size:14px; color:#e5dcff; }
+  .copy { margin-left:8px; padding:12px 16px; border-radius:10px; border:1px solid #3d3d45; background:#1f1f23; color:#efeff1; font-weight:700; cursor:pointer; }
+</style></head><body><div class="box">
+<h1>Hark<span>!</span> — ${escapeHtml(opts.title || "Connexion Twitch")}</h1>
+${opts.intro || "<p>Clique sur le bouton, connecte-toi à Twitch si besoin, puis vérifie que ce code s'affiche et valide :</p>"}
+<div class="code">${code}</div>
+<a class="btn" href="${link}" target="_blank" rel="noopener">Ouvrir Twitch pour valider</a>${opts.copyLink ? `<button class="copy" id="copy-link" data-link="${link}">Copier le lien</button>` : ""}
+<p id="state">⏳ En attente de ta validation sur Twitch…</p>
+</div>
+<script nonce="${nonce}">
+const state = document.getElementById("state");
+const copyBtn = document.getElementById("copy-link");
+if (copyBtn) copyBtn.addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(copyBtn.dataset.link); copyBtn.textContent = "✓ Copié"; } catch { copyBtn.textContent = "Copie impossible"; }
+});
+const timer = setInterval(async () => {
+  try {
+    const s = await fetch(${JSON.stringify(statusUrl)}).then(r => r.json());
+    if (s.status === "done") { clearInterval(timer); state.textContent = "✓ Compte connecté ! Retour à l'accueil…"; setTimeout(() => location.href = ${JSON.stringify(back)}, 1200); }
+    else if (s.status === "error") { clearInterval(timer); state.innerHTML = '<span class="err">' + s.error.replace(/[<>&]/g, "") + '</span> <a href=${JSON.stringify(retryUrl)}>Recommencer</a>'; }
+  } catch {}
+}, 2000);
+</script></body></html>`;
+}
+
+// Page plein écran d'une mise en page (source navigateur d'OBS, 1920×1080, fond transparent).
+function scenePage(id) {
+  return `<!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><title>Scène Hark!</title>
+<link rel="stylesheet" href="/assets/scene/scene.css"></head>
+<body data-scene="${escapeHtml(id)}"><div id="stage"></div>
+<script src="/assets/scene/scene.js"></script></body></html>`;
+}
+
+module.exports = { createPages, devicePage, scenePage, escapeHtml };
