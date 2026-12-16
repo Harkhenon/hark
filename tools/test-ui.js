@@ -66,15 +66,26 @@ class Cdp {
   const debugPort = 9300 + Math.floor(Math.random() * 500);
   const browser = spawn(exe, ["--headless=new", `--remote-debugging-port=${debugPort}`, `--user-data-dir=${profile}`, "--no-first-run",
     "--no-default-browser-check", "--disable-gpu", "--no-sandbox", "--window-size=1400,1000", "--autoplay-policy=no-user-gesture-required", "about:blank"],
-  { stdio: "ignore" });
+  { stdio: ["ignore", "ignore", "pipe"] });
+  let browserLog = ""; // affiché seulement si le navigateur ne démarre pas
+  let browserEnd = null;
+  browser.stderr.on("data", (d) => { browserLog = (browserLog + d).slice(-3000); });
+  browser.on("error", (err) => { browserEnd = err.message; });
   const quit = () => { try { browser.kill(); } catch {} };
   process.on("exit", () => { quit(); try { fs.rmSync(profile, { recursive: true, force: true }); } catch {} });
 
+  // Jusqu'à 60 s : Chrome démarre parfois lentement sur les machines de la CI.
   let info = null;
-  for (let i = 0; i < 40 && !info; i++) {
-    try { info = await (await fetch(`http://127.0.0.1:${debugPort}/json/version`)).json(); } catch { await wait(250); }
+  const started = Date.now();
+  while (!info && !browserEnd && Date.now() - started < 60000) {
+    try { info = await (await fetch(`http://127.0.0.1:${debugPort}/json/version`, { signal: AbortSignal.timeout(5000) })).json(); } catch { await wait(250); }
   }
-  if (!info) { console.log("Le navigateur n'a pas démarré."); process.exit(1); }
+  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  if (!info) {
+    console.log(`Le navigateur n'a pas démarré (${seconds} s)${browserEnd ? " : " + browserEnd : ""}.\n${browserLog}`);
+    process.exit(1);
+  }
+  console.log(`Navigateur prêt en ${seconds} s.`);
   const ws = new WebSocket(info.webSocketDebuggerUrl);
   await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
   const cdp = new Cdp(ws);
