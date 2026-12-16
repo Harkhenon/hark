@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.5 — cœur allégé (à venir)
+## 0.7.5 — cœur allégé (16 décembre 2026)
 
 - Développement : la page d'accueil sort de `server.js` (`assets/home/home.html`, `assets/home/home.js`), assemblée
   avec le panel par `core/pages.js`. Rien ne change à l'écran. La fabrication refuse maintenant tout fichier de
