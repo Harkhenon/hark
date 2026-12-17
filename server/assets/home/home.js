@@ -16,21 +16,24 @@ const TABS = {
   sources: ["Dans OBS", "Ce que tes outils affichent dans OBS, et dans quelles scènes"],
   scene: ["Scène Hark!", "Tous tes overlays dans une seule source d'OBS, placés où tu veux"],
   plugins: ["Mes outils", "Active, règle et ajoute dans OBS tes outils de stream"],
-  obs: ["Connexions · OBS", "Live, débit et images perdues sur le tableau de bord, et pilotage par les plugins si tu l'autorises"],
-  bot: ["Connexions · Bot du chat", "Les réponses de Hark! dans le chat, avec un autre pseudo que le tien"],
-  backup: ["Sauvegarde", "Tes réglages dans un fichier : avant une mise à jour, pour changer de PC ou revenir en arrière"],
-  settings: ["Apparence", "Mode clair ou sombre, et thèmes"],
-  connexions: ["Connexions", "Twitch, OBS et le bot du chat : leur état et leurs réglages"],
+  // Paramètres : une page, quatre onglets (OBS et le bot du chat s'ouvrent depuis Connexions).
+  connexions: ["Paramètres", "Twitch, OBS et le bot du chat : leur état et leurs réglages"],
+  obs: ["Paramètres", "Live, débit et images perdues sur le tableau de bord, et pilotage par les plugins si tu l'autorises"],
+  bot: ["Paramètres", "Les réponses de Hark! dans le chat, avec un autre pseudo que le tien"],
+  backup: ["Paramètres", "Tes réglages dans un fichier : avant une mise à jour, pour changer de PC ou revenir en arrière"],
+  settings: ["Paramètres", "Mode clair ou sombre, et thèmes"],
+  server: ["Paramètres", "Le cœur de Hark! : aucun plugin ne peut le modifier"],
   about: ["À propos", "Ta version de Hark! et ses mises à jour, son auteur et celles et ceux qui le soutiennent"],
 };
 function showTab(name) {
   if (!TABS[name]) name = "dashboard";
-  document.querySelectorAll(".nav-item[data-tab]").forEach((t) => {
-    // « Connexions » reste en surbrillance sur ses sous-pages (OBS, bot).
+  document.querySelectorAll(".nav-item[data-tab], .param-tab").forEach((t) => {
+    // « Paramètres » reste en surbrillance sur tous ses onglets, et l'onglet « Connexions » sur OBS et le bot.
     const on = t.dataset.tab === name || (t.dataset.also || "").split(" ").includes(name);
     t.classList.toggle("active", on);
     if (on) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
   });
+  document.getElementById("param-tabs").hidden = TABS[name][0] !== "Paramètres";
   // Le rappel « Connecte Twitch » ne double pas la mise en route (accueil) ni la page Connexions.
   const warn = document.getElementById("twitch-warn");
   if (warn) warn.hidden = name === "dashboard" || name === "connexions";

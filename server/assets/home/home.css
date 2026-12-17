@@ -5,6 +5,18 @@
 @layer hark {
   h2 { font-size: 15px; font-weight: 650; color: var(--text); margin: 0 0 12px; display: flex; align-items: baseline; gap: 10px; }
   h2 small { color: var(--muted); font-weight: 400; font-size: 13px; }
+  /* Paramètres : onglets sous la barre du haut ; OBS et le bot gardent un lien de retour vers Connexions. */
+  .param-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin: -20px -24px 20px; padding: 0 20px; border-bottom: 1px solid var(--line); }
+  .param-tab { display: inline-flex; align-items: center; padding: 12px 12px 10px; border-bottom: 2px solid transparent; color: var(--muted); font-weight: 550; text-decoration: none; }
+  .param-tab:hover { color: var(--text); }
+  .param-tab.active { color: var(--text); border-color: var(--accent); }
+  .param-tab:focus-visible { outline: 2px solid var(--accent2); outline-offset: -4px; border-radius: 8px; }
+  .pane-back { margin: 0; color: var(--muted); }
+  .pane-back b { color: var(--text); }
+  .server-info { padding: 7px 18px; }
+  .server-info .line { display: grid; grid-template-columns: 190px minmax(0, 1fr) auto; gap: 4px 16px; align-items: baseline; padding: 11px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+  .server-info .line:last-child { border-bottom: 0; }
+  .server-info .line b { color: var(--muted); font-weight: 600; }
   .pane-help { color: var(--muted); font-size: 13px; margin: 0 0 16px; }
   .sub { color: var(--muted); font-size: 13px; line-height: 1.5; }
   .section { margin-bottom: 28px; }
@@ -22,13 +34,6 @@
   .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
   .actions { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
   .top-actions { margin-left: 0; gap: 8px; }
-  .top-actions #hero-version { padding: 5px 10px; font-size: 12px; text-decoration: none; color: inherit; }
-  .top-actions #hero-version:is([class="chip"], .ok) { display: none; } /* version : en bas du menu ; ici, seulement une nouvelle */
-  .top-actions #hero-version:hover { border-color: var(--accent); }
-  .top-actions #hero-version:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-  .top-actions #hero-version.new { border-color: var(--accent2); color: var(--text); }
-  .top-actions #hero-version.new i { background: var(--accent2); box-shadow: 0 0 8px var(--accent2); animation: pulse 2.4s ease-in-out infinite; }
-
   /* --- Tuiles de chiffres clés --- */
   .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 14px; }
   .kpi { padding: 14px 16px; display: flex; align-items: center; gap: 14px; }

@@ -68,6 +68,13 @@
     document.addEventListener("visibilitychange", show);
   }
 
+  // --- Version dans la barre du haut du panel : à jour, ou nouvelle version sortie (sur l'accueil : assets/home/backup.js) ---
+  const versionChip = document.getElementById("hero-version");
+  if (versionChip && !document.getElementById("update-state")) HarkDom.get("/api/update").then((u) => {
+    if (u.available && u.latest) { versionChip.classList.add("new"); versionChip.lastChild.textContent = `Hark! v${u.current} · ${u.latest.version} disponible`; }
+    else if (u.enabled && u.configured && !u.error && u.checkedAt) versionChip.classList.add("ok");
+  }).catch(() => {});
+
   // --- Le « ! » du logo : un clic le fait sauter, plusieurs clics rapides font un combo ---
   let combo = 0, comboTimer = null;
   const COMBOS = { 5: ["🔥", "Combo ×5", "Le « ! » commence à avoir le tournis."], 10: ["⚡", "Combo ×10", "Doigts de speedrunner détectés."],

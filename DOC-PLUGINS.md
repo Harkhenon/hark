@@ -58,7 +58,7 @@ adresses HTTP, événements Twitch, limites et règles de sécurité.
   servis sur l'**origine propre au plugin** : `http://<id>.localhost:<port>`.
 - Pages ⇄ code : par HTTP (`hark.http.get/post` ⇄ `Hark.api`) et par flux d'événements SSE
   (`hark.broadcast` → `Hark.on`).
-- Aucun plugin ne peut modifier le cœur (accueil, panel, onglet « 🛡️ Serveur »), ni un autre plugin.
+- Aucun plugin ne peut modifier le cœur (accueil, panel, Paramètres), ni un autre plugin.
 
 Environnement : **Deno 2.9** (fourni avec Hark!), avec sa compatibilité Node : `main.js` s'écrit en **CommonJS** comme pour
 Node (`require`, `module.exports`) et les modules intégrés de Node (`fs`, `path`, `crypto`…) sont disponibles. Aucune
@@ -186,7 +186,7 @@ Format exact :
   l'API Twitch passe par `hark.twitch.helix`, et les images ou emotes peuvent être chargées par les **pages** du plugin.
 - `obs` : la lecture (`hark.obs.status`, listes de scènes, sources, sons) marche dès qu'une des trois est déclarée ;
   `"watch"` seul donne `hark.obs.status`, `hark.obs.scenes` et l'événement `obs:scene`, rien d'autre ;
-  les actions demandent la permission correspondante **et** l'accord du streamer dans « Connexions → OBS ». Lancer ou couper
+  les actions demandent la permission correspondante **et** l'accord du streamer dans « Paramètres → Connexions → OBS ». Lancer ou couper
   le live, l'enregistrement ou modifier les réglages d'OBS est **impossible** (liste fermée de requêtes).
 - Un plugin sans `main` n'a besoin d'aucune autorisation (simple page).
 

@@ -233,7 +233,7 @@ const themeManager = createThemeManager({
 
 // Accueil et panel (core/pages.js).
 const pages = createPages({
-  assetsDir: ASSETS_DIR, rootDir: ROOT_DIR, port: PORT, version: APP_VERSION, pluginManager, themeManager, supporters,
+  assetsDir: ASSETS_DIR, port: PORT, version: APP_VERSION, pluginManager, themeManager, supporters,
   session: () => {
     const { connected, login, missing, eventSub } = twitch.state();
     return { login: connected ? login : null, missing: connected ? missing : [], eventSub };

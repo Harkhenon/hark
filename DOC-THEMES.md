@@ -32,7 +32,7 @@ Exemple complet : le thème officiel **Néon** (`themes/neon/`). Exemple de ce q
 
 ## 1. Installer, activer, mode clair / sombre
 
-Tout se fait sur l'accueil (`http://localhost:3000`), section **Apparence** du menu latéral :
+Tout se fait sur l'accueil (`http://localhost:3000`), **Paramètres → Apparence** :
 
 - **Apparence** : 🖥️ Automatique, ☀️ Clair ou 🌙 Sombre. En automatique, Hark! suit le réglage clair / sombre de
   l'ordinateur ; si le navigateur ne le donne pas (cas de certains docks OBS), il se base sur l'heure : clair de 7 h à 19 h,
@@ -121,7 +121,7 @@ Réglages. Si le thème actif devient invalide ou disparaît, Hark! revient au t
 |---|---|
 | `all` | accueil, panel et onglets des plugins (chargé avant le fichier propre à la page) |
 | `home` | l'accueil (`/`) |
-| `panel` | le panel (`/panel`) : barre d'onglets, onglet « 🛡️ Serveur », cadre autour des plugins |
+| `panel` | le panel (`/panel`) : menu, cadre autour des plugins |
 | `plugins` | les onglets de réglages des plugins (toute page de plugin qui utilise `/core/forms.css`) |
 
 Les overlays d'OBS ne reçoivent jamais le CSS du thème.
@@ -158,7 +158,7 @@ Tout le reste se style normalement. Quelques repères (inspecte les pages avec F
 
 - **Coquille (accueil et panel)** : `.app` (grille), `.sidebar` (menu latéral), `.side-brand` (logo), `.side-nav`,
   `.side-label` (titres de groupes), `.nav-item` / `.nav-item.active` (liens du menu ; `.tab` dans le panel), `.nav-ico`,
-  `.side-foot` (version), `.content`, `.topbar` (titre de la page, `#page-title`, `.top-state` (Twitch, OBS, live ; + `.ok`, `.off`, `.on-air`), `.tipeee-btn`, `.clock`), `.btn`,
+  `.side-foot` (« Paramètres » et « À propos », en bas du menu), `#hero-version` (version, barre du haut ; + `.ok`, `.new`), `.content`, `.topbar` (titre de la page, `#page-title`, `.top-state` (Twitch, OBS, live ; + `.ok`, `.off`, `.on-air`), `.tipeee-btn`, `.clock`), `.btn`,
   `.btn.primary`, `.chip`, `.toast`.
 - **Accueil** : `.home-pane` (une par section), `.home-top` (les trois cartes du haut ; sur une moitié d'écran, la première prend toute la largeur), `.hero` (celui de Hark! est masqué par défaut depuis la 0.7.6, celui d'un thème reste affiché), `.logo`, `.hello`, `.tagline`, `.actions` ; tableau de bord :
   `#dashboard-cards` (avant la 0.4.1 : `#dashboard`), `.kpis` / `.kpi` (chiffres clés), `.charts`, `.panel-card` (cartes), `.chart-card`,
@@ -166,8 +166,8 @@ Tout le reste se style normalement. Quelques repères (inspecte les pages avec F
   `.hype.legendary` au niveau maximum), cartes OBS : `.obs-live` (`.on-air` pendant le live, `.on-air-time`,
   `.obs-facts`, `.obs-help` si OBS n'est pas connecté), `.obs-rate` (`.rate-now`, `.congestion`) ; `.info` (une ligne d'« Infos des outils » : `.info-icon`, `.info-label`, `.info-value`, `.info-sub`, `.info-bar` ; avant la 0.7.6 : `.grid` et `.card`), `.url` (sources OBS), `.setup` (mise en route, en une ligne), `details.home-box` (cartes dépliables de l'accueil : `[data-box="live|plugins-info|tech"]`), `.figures` / `.figure` (chiffres du live), `.latest` (derniers événements), `.tech-sum` (résumé dans le titre des détails techniques), `.conn-card` (page Connexions), `.tool` (lignes de « Mes outils » : `.tool-icon`, `.tool-text`, `.tool-head`, `.tool-desc`, `.tool-obs`, `.tool-actions`, `.tool-more`, `.switch`, `.tool-pin`), `.hs-plan`, `.hs-edit` et `.hs-overlays` (éditeur de la scène Hark! : aperçu, panneau de gauche et panneau de droite, tous deux `.hs-side`), `.plugin`
   (section Plugins), `.settings-block`, `footer`.
-- **Panel** : `.brand`, `.tab.plugin` (onglets des plugins), `.tab.core` (Serveur), `#plugin-view` (cadre des onglets des
-  plugins), `#server-view`, `#form-server`.
+- **Panel** : `.brand`, `.tab.plugin` (onglets des plugins), `#plugin-view` (cadre des onglets des
+  plugins).
 - **Onglets des plugins** : les classes de `/core/forms.css` (`.card`, `.row`, `.field`, `.hint`, `details.hark-group`…),
   décrites dans `DOC-PLUGINS.md` (« Styles fournis par /core/forms.css » et « Style des menus déroulants »).
 - **Emplacements remplis par le thème** : `.theme-slot[data-slot="home.hero"]`, etc. ; le fond décoratif est dans
@@ -210,7 +210,7 @@ son propre contenu (déjà sûr). Chaque bloc ne peut être placé qu'une fois.
 | `home.before-tabs` | tableau de bord, juste sous le bandeau | — | — |
 | `home.footer` | pied de page de l'accueil | `{{credits}}` `{{theme}}` `{{port}}` | `{{credits}}` |
 | `panel.brand` | logo en haut du menu latéral du panel | `{{brand}}` | — |
-| `panel.footer` | pied de page du panel | `{{credits}}` `{{theme}}` | `{{credits}}` |
+| `panel.footer` | pied de page du panel (plus affiché depuis la 0.7.6 : les crédits sont sur l'accueil) | `{{credits}}` `{{theme}}` | `{{credits}}` |
 
 « Toujours présent » : si le gabarit oublie ce bloc, Hark! l'ajoute à la fin. La version installée, le bouton
 « Mettre à jour », « Connecter Twitch » et les crédits de Hark! ne peuvent donc pas disparaître. `{{theme}}` affiche « thème X par Y (licence) ».
@@ -290,7 +290,7 @@ html.theme-nuit body { filter: saturate(.8); }
 | Champ | Valeurs |
 |---|---|
 | `page` | `"home"` ou `"panel"` |
-| `section` | section ouverte : `dashboard`, `sources`, `plugins`, `obs`, `settings` (accueil), `plugin:<id>:<onglet>` ou `server` (panel) |
+| `section` | section ouverte : `dashboard`, `sources`, `scene`, `plugins`, `about`, ou un onglet de « Paramètres » : `connexions`, `obs`, `bot`, `backup`, `settings`, `server` (accueil) ; `plugin:<id>:<onglet>` (panel) |
 | `mode` | `"dark"` ou `"light"` (mode affiché) |
 | `modeSetting` | `"auto"`, `"dark"` ou `"light"` |
 | `hour`, `minute` | heure locale |
@@ -321,7 +321,7 @@ html.theme-nuit body { filter: saturate(.8); }
 | poser un fichier exécutable ou exotique | refusé à l'installation (liste fermée d'extensions) |
 
 Un thème reste du CSS : il peut tout à fait **cacher** des éléments (`display: none`) ou rendre la page illisible. Si un
-thème casse l'affichage, l'onglet Réglages permet toujours de revenir à « Hark! (par défaut) » ; en dernier recours,
+thème casse l'affichage, la page Paramètres → Apparence permet toujours de revenir à « Hark! (par défaut) » ; en dernier recours,
 supprime son dossier dans `themes/` et relance Hark!.
 
 Le thème de test `tools/test-themes/malveillant/` essaie tout ce qui précède : voir `tools/test-themes/README.md`.

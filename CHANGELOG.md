@@ -7,6 +7,9 @@
 - Panel : les réglages d'un outil s'affichent une partie à la fois (liste à gauche), avec l'aperçu toujours visible à côté.
   Sur une moitié d'écran, le menu se réduit aux icônes et l'aperçu passe au-dessus des réglages.
 - Panel : interrupteurs à la place des cases à cocher, textes d'aide plus lisibles, une seule barre de défilement.
+- Menu : « Pilotage » et « Raccourcis » restent en haut, « Paramètres » et « À propos » sont en bas, toujours visibles.
+- **Paramètres** : Connexions, Sauvegarde, Apparence et Serveur sont réunis sur une page, en onglets.
+- La version de Hark! est dans la barre du haut, sur toutes les pages. Un clic ouvre « À propos ».
 - Accueil : trois cartes de même taille en haut. **Infos du stream** (une mini-carte par pré-réglage, avec la jaquette du jeu :
   « Régler » l'envoie sur Twitch, le crayon le modifie), **Ta chaîne** (chiffres et derniers événements) et **Infos des
   outils** (sondage avec ses résultats, file d'attente, compteurs). Juste dessous, les **détails techniques**, dont le titre

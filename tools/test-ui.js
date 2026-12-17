@@ -142,6 +142,13 @@ class Cdp {
     check(`accueil, onglet « ${t} » : affiché sans erreur`, shown && errors.length === 0, shown ? errors.slice(0, 2).join(" | ") : "onglet caché");
   }
 
+  // Menu : Paramètres et À propos en bas ; Paramètres garde sa surbrillance et ses quatre onglets.
+  const menu = await evaluate(`location.hash = "#bot"; await new Promise((r) => setTimeout(r, 400));
+    const foot = document.querySelector(".side-foot"), b = foot.getBoundingClientRect();
+    return { links: [...foot.querySelectorAll(".nav-text")].map((x) => x.textContent), bottom: Math.round(innerHeight - b.bottom), active: foot.querySelector(".active .nav-text")?.textContent,
+      tabs: [...document.querySelectorAll(".param-tab")].map((x) => x.textContent.trim()), tab: document.querySelector(".param-tab.active")?.textContent.trim(), version: document.getElementById("hero-version").getBoundingClientRect().width > 0 };`);
+  check("menu : Paramètres et À propos collés en bas, quatre onglets, version en haut", menu.links.join() === "Paramètres,À propos" && menu.bottom < 30 && menu.active === "Paramètres" && menu.tabs.length === 4 && menu.tab === "Connexions" && menu.version, JSON.stringify(menu));
+
   // Cartes qui se replient : la hauteur passe par une valeur intermédiaire (animation), puis l'état est gardé.
   const fold = await evaluate(`location.hash = "#dashboard"; await new Promise((r) => setTimeout(r, 400));
     const d = [...document.querySelectorAll("details.home-box")].find((x) => x.open && x.offsetParent);

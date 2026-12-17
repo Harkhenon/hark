@@ -177,7 +177,8 @@
       // « à jour » seulement après une vérification réussie.
       const upToDate = u.enabled && u.configured && !u.error && u.checkedAt;
       if (upToDate) chip.className = "chip ok";
-      label(`Hark! v${u.current}` + (upToDate ? " · à jour" : ""));
+      chip.title = upToDate ? "Hark! est à jour. À propos et nouveautés" : "À propos de Hark! et mises à jour";
+      label(`Hark! v${u.current}`);
     }
   }
 

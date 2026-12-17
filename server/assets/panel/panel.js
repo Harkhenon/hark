@@ -2,12 +2,11 @@
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
 // Panel de réglages : un onglet par plugin actif (sa page, ouverte sur l'origine du plugin, donc
-// séparée du cœur par le navigateur) et l'onglet « Serveur », géré par le cœur seul.
+// séparée du cœur par le navigateur). Les réglages de Hark! lui-même sont sur l'accueil, dans « Paramètres ».
 
 const { el, get } = HarkDom;
 
 const nav = document.querySelector("nav.tabs");
-const mainEl = document.getElementById("server-view");
 const pluginView = document.getElementById("plugin-view");
 const pluginFrame = document.getElementById("plugin-frame");
 
@@ -21,15 +20,8 @@ nav.addEventListener("click", (e) => {
   history.replaceState(null, "", "#" + encodeURIComponent(btn.dataset.tab));
   document.getElementById("page-title").textContent = btn.dataset.title || btn.textContent;
   document.getElementById("page-sub").textContent = btn.dataset.sub || "";
-  if (btn.dataset.url) {
-    mainEl.hidden = true;
-    pluginView.hidden = false;
-    if (pluginFrame.getAttribute("src") !== btn.dataset.url) pluginFrame.setAttribute("src", btn.dataset.url);
-    return;
-  }
-  mainEl.hidden = false;
-  pluginView.hidden = true;
-  buildServerTab();
+  pluginView.hidden = false;
+  if (pluginFrame.getAttribute("src") !== btn.dataset.url) pluginFrame.setAttribute("src", btn.dataset.url);
 });
 
 // Onglets des plugins actifs : mis à jour en direct quand un plugin est activé ou désactivé.
@@ -61,7 +53,7 @@ function renderPluginTabs(list) {
   // L'onglet ouvert appartenait à un plugin désactivé : retour au premier onglet.
   const still = active && nav.querySelector('.tab[data-tab="' + CSS.escape(active) + '"]');
   if (still) still.classList.add("active");
-  else if (active) nav.querySelector(".tab").click();
+  else if (active) openFirst();
   showPinned();
 }
 
@@ -77,44 +69,18 @@ window.addEventListener("message", (e) => {
   e.source.postMessage({ type: "hark:mode", advanced: on }, e.origin);
 });
 
+// Premier outil de la liste ; sans outil actif, le panel n'a rien à montrer : page « Mes outils ».
+function openFirst() {
+  const first = nav.querySelector(".tab");
+  if (first) first.click(); else location.replace("/#plugins");
+}
+
 async function loadPluginTabs() {
-  try { renderPluginTabs(await get("/api/plugins")); } catch {}
+  try { renderPluginTabs(await get("/api/plugins")); return true; } catch { return false; }
 }
 try {
   new EventSource("/api/events").addEventListener("plugins", (e) => renderPluginTabs(JSON.parse(e.data)));
 } catch {}
-
-// Onglet « Serveur » : informations du cœur de Hark! (aucun plugin ne peut le modifier).
-async function buildServerTab() {
-  const form = document.getElementById("form-server");
-  const [st, info, list, obs] = await Promise.all([
-    get("/api/status"),
-    get("/api/server"),
-    get("/api/plugins"),
-    get("/api/obs"),
-  ]).catch(() => [null, null, null, null]);
-  if (!st) { form.textContent = "Serveur injoignable."; return; }
-  const on = list.filter((p) => p.status === "active").length;
-  const mem = list.reduce((n, p) => n + (p.status === "active" ? p.memory : 0), 0);
-  const line = (label, value) => el("div", { class: "line" }, [el("b", {}, [label]), value]);
-  form.replaceChildren(el("fieldset", {}, [
-    el("legend", {}, ["Serveur Hark!"]),
-    el("div", { class: "server-info" }, [
-      line("Compte Twitch", el("span", {}, [st.connected ? "✓ " + st.login : "non connecté", " · ", el("a", { href: "/auth" }, [st.connected ? "reconnecter" : "connecter"])])),
-      line("Bot du chat", el("span", {}, [st.bot && st.bot.connected ? (st.bot.enabled ? "✓ " + st.bot.login : st.bot.login + " (désactivé)") : "aucun (Hark! écrit avec ton compte)", " · ", el("a", { href: "/#bot" }, ["régler"])])),
-      line("Temps réel (EventSub)", el("span", {}, [st.eventSub])),
-      line("OBS (WebSocket)", el("span", {}, [{ off: "désactivé", connecting: "connexion…", connected: "✓ connecté" + (obs.version && obs.version.obs ? " · OBS " + obs.version.obs : ""),
-        unreachable: "injoignable", password: "mot de passe requis", "auth-failed": "mot de passe refusé", unsupported: "OBS trop ancien" }[obs.state] || obs.state,
-        " · ", el("a", { href: "/#obs" }, ["régler"])])),
-      line("Plugins actifs", el("span", {}, [on + " / " + list.length + (mem ? " · " + Math.round(mem / 1048576) + " Mo" : "") + " · ", el("a", { href: "/#plugins" }, ["gérer sur l'accueil"])])),
-      line("Version", el("span", {}, ["Hark! " + info.version])),
-      line("Port", el("code", {}, [String(info.port)])),
-      line("Données", el("code", {}, [info.dataDir])),
-      line("Plugins", el("code", {}, [info.pluginsDir])),
-    ]),
-  ]));
-  if (!on) form.append(el("p", { class: "empty", text: "Aucun plugin actif : active-les sur l'accueil pour retrouver leurs onglets ici." }));
-}
 
 // Prévient si le compte Twitch doit être reconnecté pour accorder de nouvelles autorisations.
 async function checkScopes() {
@@ -135,13 +101,15 @@ async function checkScopes() {
 }
 
 (async () => {
+  // Ancienne adresse de la page « Serveur » : elle est sur l'accueil, dans « Paramètres ».
+  if (location.hash === "#server") return location.replace("/#server");
   checkScopes();
-  await loadPluginTabs();
+  if (!await loadPluginTabs()) return;
   let tab = null;
   try { tab = decodeURIComponent(location.hash.slice(1)) || localStorage.getItem("panel-tab"); } catch {}
   // Ancien onglet intégré (chat, alertes…) : il s'appelle maintenant « plugin:<id>:… ».
   const legacy = { chat: "plugin:chat:reglages", alerts: "plugin:alertes:reglages", commands: "plugin:commandes:commandes", timers: "plugin:commandes:messages-auto" };
   if (legacy[tab]) tab = legacy[tab];
-  const btn = (tab && nav.querySelector('.tab[data-tab="' + CSS.escape(tab) + '"]')) || nav.querySelector(".tab");
-  btn.click();
+  const btn = tab && nav.querySelector('.tab[data-tab="' + CSS.escape(tab) + '"]');
+  if (btn) btn.click(); else openFirst();
 })();

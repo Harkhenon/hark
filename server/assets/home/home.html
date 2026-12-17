@@ -16,13 +16,10 @@
     {{nav:pilotage}}
     <div class="side-label">Raccourcis</div>
     <div id="side-plugin-tabs"></div>
-    <div class="side-label">Réglages</div>
-    {{nav:reglages}}
-    <a class="nav-item" href="/panel#server"><span class="nav-ico">{{icon:server}}</span><span class="nav-text">Serveur</span></a>
   </nav>
-  <div class="side-foot">
-    <div class="side-version">Hark! v{{version}} · port {{port}}</div>
-  </div>
+  <nav class="side-foot" aria-label="Paramètres et à propos">
+    {{nav:foot}}
+  </nav>
 </aside>
 
 <main class="content">
@@ -40,6 +37,13 @@
     <span class="clock" id="clock"></span>
   </div>
 </div>
+
+<nav class="param-tabs" id="param-tabs" aria-label="Paramètres" hidden>
+  <a class="param-tab" href="#connexions" data-tab="connexions" data-also="obs bot" data-icon="plug">Connexions</a>
+  <a class="param-tab" href="#backup" data-tab="backup" data-icon="save">Sauvegarde</a>
+  <a class="param-tab" href="#settings" data-tab="settings" data-icon="sun">Apparence</a>
+  <a class="param-tab" href="#server" data-tab="server" data-icon="monitor">Serveur</a>
+</nav>
 
 {{warn:twitch}}
 {{warn:scopes}}
@@ -156,6 +160,7 @@
 </section>
 
 <section class="home-pane" data-pane="obs" id="obs-pane" hidden>
+<p class="pane-back wide"><a href="#connexions">Connexions</a> / <b>OBS</b></p>
 <div class="obs-state" id="obs-state">
   <span class="ico" id="obs-state-icon" data-icon="plug"></span>
   <div><b id="obs-state-title">Connexion à OBS…</b><p id="obs-state-help"></p></div>
@@ -199,6 +204,7 @@
 </section>
 
 <section class="home-pane" data-pane="bot" id="bot-pane" hidden>
+<p class="pane-back wide"><a href="#connexions">Connexions</a> / <b>Bot du chat</b></p>
 <div class="obs-state" id="bot-state">
   <span class="ico" id="bot-state-icon" data-icon="bot"></span>
   <div><b id="bot-state-title">Bot du chat…</b><p id="bot-state-help"></p></div>
@@ -360,7 +366,7 @@
 
 <section class="home-pane" data-pane="settings" hidden>
 <div class="settings-block">
-  <h2>Apparence</h2>
+  <h2>Mode d'affichage</h2>
   <div class="segmented" id="mode-switch" role="radiogroup" aria-label="Mode d'affichage">
     <button type="button" role="radio" data-mode="auto" data-icon="monitor">Automatique</button>
     <button type="button" role="radio" data-mode="light" data-icon="sun">Clair</button>
@@ -384,6 +390,10 @@
   <div class="themes" id="themes"></div>
   <div id="themes-bundled"></div>
 </div>
+</section>
+
+<section class="home-pane" data-pane="server" id="server-pane" hidden>
+<div class="panel-card server-info" id="server-info"><p class="sub">Chargement…</p></div>
 </section>
 
 <dialog id="theme-dialog">
@@ -431,6 +441,7 @@
 <script src="/assets/home/dashboard.js"></script>
 <script src="/assets/home/settings.js"></script>
 <script src="/assets/home/start.js"></script>
+<script src="/assets/home/server-info.js"></script>
 <script src="/assets/home/report.js"></script>
 <script src="/assets/theme/host.js"></script>
 </body></html>

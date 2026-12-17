@@ -18,20 +18,9 @@
     #scope-warning { margin: 12px 24px; flex: none; }
     #plugin-view { flex: 1; min-height: 0; }
     #plugin-view iframe { height: 100%; min-height: 0; }
-    #server-view { flex: 1; min-height: 0; overflow-y: auto; padding: 24px; max-width: none; }
-    #server-view form { max-width: 860px; }
     .panel-foot { flex: none; padding: 0 24px 14px; }
   }
   #plugin-view:not([hidden]) ~ .panel-foot { display: none; }
-
-  /* Onglet « Serveur » (protégé, géré par le cœur de Hark!) */
-  fieldset { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); margin: 0 0 16px; padding: 14px 18px 18px; position: relative; }
-  legend { font-size: 14px; font-weight: 650; color: var(--text); padding: 0 6px; }
-  .server-info { display: grid; gap: 0; }
-  .server-info .line { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px dashed var(--line); }
-  .server-info .line:last-child { border-bottom: 0; }
-  .server-info .line b { min-width: 190px; color: var(--muted); font-weight: 600; }
-  .server-info code { overflow-wrap: anywhere; }
 
   .credits { margin: 0; text-align: center; color: var(--faint); font-size: 12px; }
   .credits a { color: var(--faint2); }
