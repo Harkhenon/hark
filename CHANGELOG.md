@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.6 — nouvelle interface (en cours)
+## 0.7.6 — nouvelle interface (17 décembre 2026)
 
 - Panel : nouvelle présentation, pensée pour un écran entier ou une moitié d'écran. Fond sombre adouci, menu plus
   simple, barre du haut compacte avec l'état de Twitch, d'OBS et du live.
