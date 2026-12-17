@@ -80,7 +80,9 @@ const TYPES = [
 HarkAlertsPanel.mount({
   types: TYPES,
   general: [
-    { key: "showMessage", label: "Afficher le message du tipeur", type: "checkbox", help: "Seulement s'il l'a rendu public" },
-    { key: "minAmount", label: "Tip minimum", type: "number", step: 0.5, help: "Les tips en dessous de ce montant (dans ta monnaie) ne déclenchent pas d'alerte. 0 = tous" },
+    { key: "messages", type: "lines", lines: [
+      { toggle: "showMessage", text: "Afficher le message du tipeur (seulement s'il l'a rendu public)" },
+      { text: "Pas d'alerte pour les tips de moins de {minAmount} (dans ta monnaie, 0 = tous)", inputs: { minAmount: { min: 0, step: 0.5 } } },
+    ] },
   ],
 });

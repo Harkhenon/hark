@@ -317,6 +317,7 @@
     // Encadré de phrases réglables (type lines).
     function buildLines(f) {
       const box = el("div", { class: "hark-lines" });
+      const anyToggle = f.lines.some((l) => l.toggle); // sans aucun levier, pas de retrait pour l'aligner
       for (const line of f.lines) {
         const t = line.toggle ? toggleOf(line.toggle) : null;
         const parts = [];
@@ -330,7 +331,8 @@
         });
         const row = el("div", { class: "hark-line" });
         if (!t) {
-          row.append(el("span", { class: "hark-line-gap" }), el("span", { class: "hark-line-text" }, parts));
+          if (anyToggle) row.append(el("span", { class: "hark-line-gap" }));
+          row.append(el("span", { class: "hark-line-text" }, parts));
           box.append(row);
           continue;
         }

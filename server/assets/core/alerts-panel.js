@@ -3,6 +3,7 @@
 
 // Page de réglages d'un plugin d'alertes (overlay : /core/alerts.js). À charger après /core/forms.js :
 //   HarkAlertsPanel.mount({ general: [champs], types: [[type, titre, variables du texte, aide?]] });
+// general : réglages propres au plugin, rangés dans l'encadré « Messages et montants » de la partie Général.
 // La page contient #form, #status et l'aperçu <iframe id="alerts-frame"> ; le code du plugin répond à « sample?type= »
 // (alerte d'exemple) et « test » (alerte envoyée à OBS).
 (() => {
@@ -34,14 +35,18 @@
 
   const fields = ([type, legend, vars, info]) => ({ legend, footer: testButtons(type), fields: [
     ...(info ? [{ key: type + "Help", type: "info", help: info }] : []),
-    { key: type + "Enabled", label: "Activer", type: "checkbox" },
-    { key: type + "Text", label: "Texte", type: "text", help: "Variables : " + vars, showIf: (s) => s[type + "Enabled"] },
-    { key: type + "Image", label: "Image / GIF / vidéo", type: "media", showIf: (s) => s[type + "Enabled"],
-      accept: "image/*,video/webm,video/mp4",
-      help: "Le bouton dossier pour choisir un fichier sur le PC, ou colle l'URL d'un fichier externe. Vide = pas d'image" },
-    { key: type + "Sound", label: "Son", type: "media", showIf: (s) => s[type + "Enabled"],
-      accept: "audio/*,.mp3,.ogg,.wav,.m4a",
-      help: "Le bouton dossier pour choisir un fichier sur le PC, ou colle l'URL d'un son externe. Vide = pas de son" },
+    { key: type + "Enabled", label: "Activer", type: "checkbox", wide: true },
+    { box: "Texte et image", fields: [
+      { key: type + "Text", label: "Texte", type: "text", help: "Variables : " + vars, showIf: (s) => s[type + "Enabled"] },
+      { key: type + "Image", label: "Image / GIF / vidéo", type: "media", showIf: (s) => s[type + "Enabled"],
+        accept: "image/*,video/webm,video/mp4",
+        help: "Le bouton dossier pour choisir un fichier sur le PC, ou colle l'URL d'un fichier externe. Vide = pas d'image" },
+    ]},
+    { box: "Son", fields: [
+      { key: type + "Sound", label: "Son", type: "media", showIf: (s) => s[type + "Enabled"],
+        accept: "audio/*,.mp3,.ogg,.wav,.m4a",
+        help: "Le bouton dossier pour choisir un fichier sur le PC, ou colle l'URL d'un son externe. Vide = pas de son" },
+    ]},
   ] });
 
   const mount = ({ general, types }) => HarkForms.mount({
@@ -51,31 +56,45 @@
     previews: () => [frame],
     schema: [
       { legend: "Général", open: true, fields: [
-        { key: "duration", label: "Durée d'une alerte (s)", type: "range", min: 2, max: 30 },
-        { key: "animation", label: "Animation", type: "select",
-          options: [["zoom", "Zoom"], ["slide", "Glissement"], ["bounce", "Rebond"], ["fade", "Fondu"]] },
-        { key: "volume", label: "Volume des sons (%)", type: "range", min: 0, max: 100 },
-        ...general,
+        { box: "Alertes", fields: [
+          { key: "timing", type: "lines", lines: [
+            { text: "Chaque alerte reste affichée {duration} secondes", inputs: { duration: { min: 2, max: 30 } } },
+            { text: "Volume des sons : {volume} %", inputs: { volume: { min: 0, max: 100 } } },
+          ] },
+          { key: "animation", label: "Animation", type: "select",
+            options: [["zoom", "Zoom"], ["slide", "Glissement"], ["bounce", "Rebond"], ["fade", "Fondu"]] },
+        ]},
+        ...(general.length ? [{ box: "Messages et montants", fields: general }] : []),
       ]},
       { legend: "Style", fields: [
-        { key: "fontFamily", label: "Police", type: "font" },
-        { key: "googleFont", label: "Charger depuis Google Fonts", type: "checkbox" },
-        { key: "textSize", label: "Taille du texte (px)", type: "range", min: 12, max: 120 },
-        { key: "textColor", label: "Couleur du texte", type: "color", gradient: true },
-        { key: "accentColor", label: "Couleur pseudo / montant", type: "color", gradient: true },
-        { key: "messageSize", label: "Taille du message (px)", type: "range", min: 10, max: 80 },
-        { key: "messageColor", label: "Couleur du message", type: "color", gradient: true },
-        { key: "imageSize", label: "Hauteur de l'image (px)", type: "range", min: 40, max: 600 },
-        { key: "textOffset", label: "Décalage vertical du texte (px)", type: "range", min: -400, max: 200,
-          help: "Négatif : le texte remonte vers l'image, et passe dessus au-delà de l'espace qui les sépare. Positif : il s'éloigne. 0 = position normale" },
-        { key: "bgColor", label: "Couleur du fond", type: "color", gradient: { mode: "bgMode", second: "bgColor2", angle: "bgAngle" } },
-        { key: "bgOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100, help: "À 0, pas de fond (ni couleur ni dégradé)" },
-        { key: "radius", label: "Arrondi (px)", type: "range", corners: true, min: 0, max: 60 },
+        { box: "Texte", fields: [
+          { key: "fontFamily", label: "Police", type: "font" },
+          { key: "googleFont", label: "Charger depuis Google Fonts", type: "checkbox" },
+          { key: "textSize", label: "Taille du texte (px)", type: "range", min: 12, max: 120 },
+          { key: "textColor", label: "Couleur du texte", type: "color", gradient: true },
+          { key: "accentColor", label: "Couleur pseudo / montant", type: "color", gradient: true },
+          { key: "textOffset", label: "Décalage vertical du texte (px)", type: "range", min: -400, max: 200,
+            help: "Négatif : le texte remonte vers l'image, et passe dessus au-delà de l'espace qui les sépare. Positif : il s'éloigne. 0 = position normale" },
+        ]},
+        { box: "Message du viewer", fields: [
+          { key: "messageSize", label: "Taille du message (px)", type: "range", min: 10, max: 80 },
+          { key: "messageColor", label: "Couleur du message", type: "color", gradient: true },
+        ]},
+        { box: "Image", fields: [
+          { key: "imageSize", label: "Hauteur de l'image (px)", type: "range", min: 40, max: 600 },
+        ]},
+        { box: "Fond", fields: [
+          { key: "bgColor", label: "Couleur du fond", type: "color", gradient: { mode: "bgMode", second: "bgColor2", angle: "bgAngle" } },
+          { key: "bgOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100, help: "À 0, pas de fond (ni couleur ni dégradé)" },
+          { key: "radius", label: "Arrondi (px)", type: "range", corners: true, min: 0, max: 60 },
+        ]},
       ]},
       ...types.map(fields),
       { legend: "CSS personnalisé", fields: [
-        { key: "customCss", type: "textarea", wide: true, placeholder: ".text { text-transform: uppercase; }",
-          help: "Classes : .alert, .media, .caption (texte + message), .text, .accent, .message" },
+        { box: "CSS", fields: [
+          { key: "customCss", type: "textarea", wide: true, placeholder: ".text { text-transform: uppercase; }",
+            help: "Classes : .alert, .media, .caption (texte + message), .text, .accent, .message" },
+        ]},
       ]},
     ],
   });
