@@ -40,6 +40,16 @@ const { createHttp } = require("../server/core/http");
   createLog({ file, previousFile, maxSize: 1000, keep: 2, toConsole: false }).start(); // Hark! relancé
   check("rotation : relancement, morceaux effacés", !fs.existsSync(piece(1)) && !fs.existsSync(piece(2)) && read(file) === "");
 
+  // Plantage avant le démarrage : premières lignes ajoutées à la fin, rien renommé ni effacé.
+  fs.writeFileSync(file, "journal en cours\n");
+  const previousBefore = read(previousFile);
+  journal = createLog({ file, previousFile, toConsole: false });
+  journal.log("lecture des réglages");
+  journal.flush();
+  const crashed = read(file);
+  check("plantage au démarrage : premières lignes ajoutées au journal existant",
+    crashed.startsWith("journal en cours\n----- lancement interrompu") && crashed.includes("lecture des réglages") && read(previousFile) === previousBefore, crashed);
+
   // Fichier impossible à écrire : le journal ne fait pas planter Hark!.
   journal = createLog({ file: path.join(dir, "absent", "x.log"), previousFile: path.join(dir, "absent", "y.log"), toConsole: false });
   let ok = true;

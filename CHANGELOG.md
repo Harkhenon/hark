@@ -8,12 +8,19 @@
   puis d'un nouvel essai. Un appel bloqué ne retient plus les suivants.
 - Twitch : un événement envoyé deux fois n'est traité qu'une fois (plus d'alerte en double). Un abonnement
   retiré par Twitch est refait seul ; si le compte a été délié, l'accueil demande de le reconnecter.
+- Twitch : le jeton est vérifié toutes les heures, comme Twitch le demande (compte principal et bot du chat).
+  Un compte délié depuis Twitch est repéré même pendant un moment calme.
+- Twitch : un événement qu'un outil attend mais que Twitch refuse d'envoyer (autorisation manquante, panne) est
+  affiché dans Paramètres → Connexions avec sa raison, et la pastille Twitch de la barre du haut passe au rouge.
+- Twitch : quand le temps réel est coupé à répétition (panne), les nouveaux essais s'espacent (5 s, 10 s, 20 s…
+  jusqu'à 2 minutes) au lieu de revenir toutes les 5 s.
 - Journal : `server.log` passe dans `server.1.log` puis `server.2.log` au-delà de 5 Mo (20 Mo au plus en tout).
   Un plugin écrit 120 lignes par minute au plus ; au-delà, une seule ligne dit combien ont été ignorées.
-- Journal : les messages du tout début du lancement ne se retrouvent plus dans `server-precedent.log`.
+- Journal : les messages du tout début du lancement ne se retrouvent plus dans `server-precedent.log`, et restent
+  dans `server.log` si Hark! plante avant d'avoir démarré.
 - Correction : un texte long (réglages d'un outil de plus de 64 Ko) pouvait perdre des accents ou des emojis.
 - Développement : `tools/test-core.js` (journal, lecture des requêtes) ; `test-twitch` teste aussi réseau absent,
-  Twitch muet et « trop de requêtes ».
+  Twitch muet, « trop de requêtes », jeton refusé, abonnements refusés et coupures à répétition.
 
 ## 0.7.6 — nouvelle interface (17 décembre 2026)
 

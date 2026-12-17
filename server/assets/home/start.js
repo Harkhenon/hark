@@ -104,7 +104,8 @@
     ]);
     const tw = status?.connected;
     const missing = status?.missingScopes?.length;
-    const twitch = card("video", "Twitch", tw ? (missing ? "Autorisations à compléter" : "Connecté") : "Non connecté", tw && !missing,
+    const refused = tw ? status.refused || [] : [];
+    const twitch = card("video", "Twitch", tw ? (missing ? "Autorisations à compléter" : refused.length ? "Événements non reçus" : "Connecté") : "Non connecté", tw && !missing && !refused.length,
       tw ? `Compte ${status.login} · temps réel : ${status.eventSub}.` : "Sans Twitch, les outils ne reçoivent ni follows, ni subs, ni messages du chat.",
       [el("a", { class: "btn small" + (tw && !missing ? "" : " primary"), href: "/auth", text: tw ? (missing ? "Reconnecter pour les accorder" : "Reconnecter") : "Connecter Twitch" })]);
     const os = OBS_STATES[obs?.state] || [obs?.state || "Inconnu", ""];
@@ -115,6 +116,9 @@
     const botCard = card("bot", "Bot du chat", bot.connected ? (bot.enabled ? "Actif : " + bot.login : "Connecté, pas utilisé") : "Facultatif", true,
       bot.connected ? "Hark! peut écrire dans le chat avec ce second compte." : "Sans bot, Hark! écrit dans le chat avec ton compte. Tu peux régler le style de ses messages.",
       [el("a", { class: "btn small", href: "#bot", text: "Réglages" })]);
+    // Événements qu'un outil attend mais que Twitch n'envoie pas : dits clairement, pas seulement dans le journal.
+    if (refused.length) twitch.querySelector(".sub").after(el("ul", { class: "conn-refused" },
+      refused.map((r) => el("li", {}, [el("b", { text: r.label[0].toUpperCase() + r.label.slice(1) }), " : " + r.reason + "."]))));
     box.replaceChildren(twitch, obsCard, botCard);
   }
 

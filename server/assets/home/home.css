@@ -396,6 +396,8 @@
   .conn-head { display: flex; align-items: center; gap: 10px; }
   .conn-head b { flex: 1; font-size: 15px; }
   .conn-icon { font-size: 20px; color: var(--accent2); }
+  .conn-refused { margin: 0; padding-left: 18px; font-size: 13px; color: var(--state-warn); display: grid; gap: 4px; }
+  .conn-refused b { font-weight: 650; }
   .conn-state { font-size: 12px; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); white-space: nowrap; }
   .conn-state.ok { color: var(--state-ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
   .conn-state.ko { color: var(--state-warn); border-color: color-mix(in srgb, var(--state-warn) 45%, transparent); }

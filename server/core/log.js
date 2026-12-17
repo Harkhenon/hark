@@ -5,7 +5,8 @@
 //
 // - À chaque lancement, le journal d'avant devient server-precedent.log (pour le signalement d'un problème après un
 //   plantage). Les lignes écrites avant le démarrage du serveur web attendent en mémoire : si le port est déjà pris
-//   (Hark! déjà lancé), le journal de l'autre Hark! n'est pas touché.
+//   (Hark! déjà lancé), le journal de l'autre Hark! n'est pas touché. Plantage avant le démarrage : flush() ajoute ces
+//   lignes à la fin du journal, sans rien renommer ni effacer, pour que le plantage reste compréhensible.
 // - Rotation : au-delà de maxSize, server.log devient server.1.log (l'ancien server.1.log devient server.2.log…),
 //   et seuls `keep` morceaux sont gardés. Le journal ne dépasse donc jamais (keep + 2) × maxSize sur le disque.
 // - limiter() : nombre de lignes par minute pour une source bavarde (un plugin), avec une ligne de résumé.
@@ -65,7 +66,16 @@ function createLog({ file, previousFile, maxSize = MAX_SIZE, keep = KEEP, toCons
     for (const line of lines) write(line);
   }
 
-  return { log, start, files: () => [file, ...Array.from({ length: keep }, (_, i) => piece(i + 1))] };
+  // Plantage avant start() : les lignes en attente sont ajoutées au journal existant, sous une ligne de séparation.
+  function flush() {
+    if (started || !waiting.length) return;
+    const lines = waiting;
+    waiting = [];
+    write("----- lancement interrompu avant le démarrage du serveur web");
+    for (const line of lines) write(line);
+  }
+
+  return { log, start, flush, files: () => [file, ...Array.from({ length: keep }, (_, i) => piece(i + 1))] };
 }
 
 // Au plus `perMinute` lignes par minute ; au-delà, les lignes sont ignorées, et une seule ligne le dit à la fin de la

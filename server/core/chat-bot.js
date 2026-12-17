@@ -70,6 +70,9 @@ function createChatBot({ file, styleFile, clientId, clientSecret, log, onChange 
     log("Bot du chat : jeton rafraîchi.");
   });
 
+  // Vérification horaire du jeton (demandée par Twitch) : un bot délié depuis Twitch est repéré sans attendre un message.
+  oauth.validateEvery({ token: () => bot?.access_token, renew: refresh, label: "Bot du chat", log });
+
   // Connexion par code : la personne valide le code sur twitch.tv/activate, connectée avec le compte du bot.
   const device = oauth.deviceLogin({
     scopes: BOT_SCOPES, log, logAs: "Bot du chat, connexion par code", expired: "Le code a expiré. Recommence la connexion du bot.",

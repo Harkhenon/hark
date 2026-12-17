@@ -99,6 +99,7 @@ const crashGuard = createCrashGuard({
 });
 process.on("uncaughtException", (err) => {
   log("Erreur fatale :", err.stack || err.message);
+  journal.flush(); // plantage au démarrage : les premières lignes vont quand même dans server.log
   let restart = false;
   try { restart = crashGuard.record(err); } catch { /* ne jamais planter ici */ }
   if (restart) log("Hark! va redémarrer tout seul.");

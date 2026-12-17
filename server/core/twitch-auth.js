@@ -12,6 +12,8 @@ function single(fn) {
 
 const TIMEOUT = Number(process.env.HARK_TEST_TWITCH_TIMEOUT) || 15000; // appel sans réponse abandonné au bout de 15 s (tests : plus court)
 const MAX_RATE_WAIT = 10000; // « trop de requêtes » : attente maximale avant le nouvel essai
+// Twitch demande de vérifier toutes les heures un jeton gardé ouvert (/oauth2/validate). Tests : plus souvent.
+const VALIDATE_EVERY = Number(process.env.HARK_TEST_TWITCH_VALIDATE) || 60 * 60 * 1000;
 
 // fetch avec délai maximum, et une erreur lisible si Twitch ne répond pas.
 async function twitchFetch(url, opts) {
@@ -53,6 +55,30 @@ function createTwitchAuth({ clientId, clientSecret }) {
 
   const revoke = (token) => { post("revoke", { token }).catch(() => {}); };
 
+  // Jeton encore valable ? true / false ; erreur si Twitch ne répond pas (on ne conclut rien d'une panne).
+  async function validate(token) {
+    const res = await twitchFetch("https://id.twitch.tv/oauth2/validate", { headers: { Authorization: "OAuth " + token } });
+    if (res.ok) return true;
+    if (res.status === 401) return false;
+    throw new Error(`Twitch ne répond pas à la vérification du jeton (${res.status})`);
+  }
+
+  // Vérification horaire d'un jeton : jeton refusé -> renew() (rafraîchissement, ou compte
+  // à reconnecter si Twitch refuse aussi). token() : jeton actuel, ou null si aucun compte n'est lié.
+  function validateEvery({ token, renew, label, log }) {
+    async function check() {
+      const t = token();
+      if (!t) return;
+      let ok;
+      try { ok = await validate(t); } catch { return; } // panne passagère : prochaine vérification dans une heure
+      if (ok) return;
+      try { await renew(); log(`${label} : jeton refusé à la vérification horaire, renouvelé.`); } catch (err) { log(`${label} : ${err.message}`); }
+    }
+    const timer = setInterval(check, VALIDATE_EVERY);
+    timer.unref?.();
+    return check; // pour vérifier tout de suite (tests)
+  }
+
   // Appel à l'API Helix. getToken() : jeton actuel ; renew() : appelé une fois si Twitch le dit expiré, puis nouvel essai.
   // « Trop de requêtes » (429) : un seul nouvel essai, après l'attente demandée par Twitch (10 s au plus).
   async function helix(method, endpoint, body, getToken, renew = null) {
@@ -71,7 +97,7 @@ function createTwitchAuth({ clientId, clientSecret }) {
       res = await call();
     }
     const text = await res.text();
-    if (!res.ok) throw new Error(`Helix ${method} ${endpoint} -> ${res.status} : ${text}`);
+    if (!res.ok) throw Object.assign(new Error(`Helix ${method} ${endpoint} -> ${res.status} : ${text}`), { status: res.status });
     return text ? JSON.parse(text) : null;
   }
 
@@ -118,7 +144,7 @@ function createTwitchAuth({ clientId, clientSecret }) {
     return { start, cancel: () => { current = null; }, status: () => ({ status: current?.status || "none", error: current?.error || null }) };
   }
 
-  return { exchange, refresh, revoke, helix, deviceLogin };
+  return { exchange, refresh, revoke, validate, validateEvery, helix, deviceLogin };
 }
 
 module.exports = { createTwitchAuth, single };
