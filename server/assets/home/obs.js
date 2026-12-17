@@ -5,17 +5,17 @@
 // Le mot de passe saisi ici part au serveur de Hark! (même ordinateur) et n'est jamais renvoyé à la page.
 (() => {
   const STATES = {
-    off: { icon: "⏸️", title: "Connexion à OBS désactivée", tone: "idle",
+    off: { icon: "circle-pause", title: "Connexion à OBS désactivée", tone: "idle",
       help: "Active-la pour voir ton live, ton débit et les images perdues sur le tableau de bord." },
-    connecting: { icon: "🔌", title: "Connexion à OBS…", tone: "idle", help: "Hark! cherche OBS sur cet ordinateur." },
-    connected: { icon: "🟢", title: "Connecté à OBS", tone: "ok", help: "Hark! lit l'état d'OBS toutes les 2 secondes." },
-    unreachable: { icon: "📡", title: "OBS injoignable", tone: "ko",
+    connecting: { icon: "plug", title: "Connexion à OBS…", tone: "idle", help: "Hark! cherche OBS sur cet ordinateur." },
+    connected: { icon: "circle-check", title: "Connecté à OBS", tone: "ok", help: "Hark! lit l'état d'OBS toutes les 2 secondes." },
+    unreachable: { icon: "unplug", title: "OBS injoignable", tone: "ko",
       help: "OBS est fermé, ou son serveur WebSocket n'est pas activé. Dans OBS : Outils → Paramètres du serveur WebSocket → « Activer le serveur WebSocket »." },
-    password: { icon: "🔑", title: "OBS demande un mot de passe", tone: "warn",
+    password: { icon: "key-round", title: "OBS demande un mot de passe", tone: "warn",
       help: "Dans OBS : Outils → Paramètres du serveur WebSocket → « Afficher les informations de connexion », puis copie le mot de passe ici." },
-    "auth-failed": { icon: "⛔", title: "Mot de passe refusé par OBS", tone: "ko",
+    "auth-failed": { icon: "ban", title: "Mot de passe refusé par OBS", tone: "ko",
       help: "Il ne correspond plus (a-t-il été régénéré dans OBS ?). Recopie-le depuis « Afficher les informations de connexion »." },
-    unsupported: { icon: "🦖", title: "OBS trop ancien", tone: "ko",
+    unsupported: { icon: "triangle-exclamation-point", title: "OBS trop ancien", tone: "ko",
       help: "Hark! a besoin d'OBS 28 ou plus récent (obs-websocket 5 intégré). Mets OBS à jour depuis obsproject.com." },
   };
 
@@ -35,7 +35,7 @@
     const st = STATES[s.state] || STATES.unreachable;
     const box = $("obs-state");
     box.className = "obs-state tone-" + st.tone;
-    $("obs-state-icon").textContent = st.icon;
+    HarkDom.setIcon($("obs-state-icon"), st.icon);
     $("obs-state-title").textContent = st.title + (s.state === "connected" && s.version && s.version.obs ? " · OBS " + s.version.obs : "");
     $("obs-state-help").textContent = st.help;
     $("obs-retry").hidden = s.state === "connected" || !s.enabled;

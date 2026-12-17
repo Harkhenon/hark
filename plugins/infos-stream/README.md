@@ -1,6 +1,6 @@
 # 📝 Infos de stream
 
-Règle les infos de ton live **depuis l'accueil de Hark!** (boîte « Infos du stream »), ou depuis son onglet du panel :
+Règle les infos de ton live **depuis Hark!**, comme sur Twitch. La page de l'outil règle tout :
 
 - **Titre** (140 caractères au plus) ;
 - **Catégorie** : recherche pendant la frappe, comme sur Twitch, avec la jaquette et le nombre de spectateurs ;
@@ -12,26 +12,27 @@ Règle les infos de ton live **depuis l'accueil de Hark!** (boîte « Infos du s
 Rien n'est envoyé à Twitch avant **« Enregistrer sur Twitch »** ; « Annuler les changements » reprend les infos de Twitch.
 Si tu modifies tes infos ailleurs (site de Twitch, dock d'OBS…), la page se met à jour toute seule.
 
-## Profils
+## Pré-réglages
 
-Un **profil** garde un jeu d'infos complet (titre, catégorie, tags, langue, classification, contenu promotionnel) pour le
-renvoyer sur Twitch d'un coup : un profil « Minecraft », un « Discussion », un « Fin de live »…
+Un **pré-réglage** garde un jeu d'infos complet (titre, catégorie, tags, langue, classification, contenu promotionnel) pour le
+renvoyer sur Twitch d'un coup : un pré-réglage « Minecraft », un « Discussion », un « Fin de live »…
 
-- **Gérer** → donne un nom → **Enregistrer le formulaire comme profil** : le profil prend ce qui est dans le formulaire
+- **Sur l'accueil de Hark!**, la boîte « Infos du stream » montre une carte par pré-réglage (jaquette et nom) : **Régler**
+  l'envoie sur Twitch, le crayon ouvre la page pour le modifier, et **Ajouter un pré-réglage** pour en créer un.
+- **Gérer** → donne un nom → **Enregistrer le formulaire comme pré-réglage** : le pré-réglage prend ce qui est dans le formulaire
   (même pas encore envoyé à Twitch).
-- **Un clic sur la pastille d'un profil** l'envoie sur Twitch. La pastille en surbrillance est celle qui correspond à tes
+- **Un clic sur la pastille d'un pré-réglage** l'envoie sur Twitch. La pastille en surbrillance est celle qui correspond à tes
   infos actuelles.
-- **Charger** met le profil dans le formulaire sans l'envoyer (pour le retoucher), **Remplacer** l'écrase avec le
-  formulaire, **Supprimer** l'efface. 20 profils au plus.
-- **Scène d'OBS** : un profil lié à une scène est envoyé quand tu passes sur cette scène dans OBS (une scène ne sert qu'à
-  un profil). Rien n'est envoyé au démarrage de Hark! ni quand OBS se connecte : seulement un vrai changement de scène.
-- **Début ou fin du live** : dans le même menu, un profil peut être envoyé automatiquement quand le live commence ou
-  quand il s'arrête (par exemple un titre « Hors ligne, à demain 20 h »). Un seul profil pour chacun ; les tests
-  d'événements de l'accueil ne l'envoient pas. Demande la permission de recevoir le début et la fin du live.
-- **⚡ Actions rapides** : un profil épinglé a son bouton dans « Actions rapides » de l'accueil (6 au plus).
+- **Charger** met le pré-réglage dans le formulaire sans l'envoyer (pour le retoucher), **Remplacer** l'écrase avec le
+  formulaire, **Supprimer** l'efface. 20 pré-réglages au plus.
+- **Scène d'OBS** : un pré-réglage lié à une scène est envoyé quand tu passes sur cette scène dans OBS (une scène ne sert qu'à
+  un pré-réglage). Rien n'est envoyé au démarrage de Hark! ni quand OBS se connecte : seulement un vrai changement de scène.
   OBS doit être connecté à Hark! (accueil → Connexions → OBS) ; le pilotage d'OBS n'a pas besoin d'être autorisé.
+- **Début ou fin du live** : dans le même menu, un pré-réglage peut être envoyé automatiquement quand le live commence ou
+  quand il s'arrête (par exemple un titre « Hors ligne, à demain 20 h »). Un seul pré-réglage pour chacun ; les tests
+  d'événements de l'accueil ne l'envoient pas. Demande la permission de recevoir le début et la fin du live.
 
-Les profils sont dans `profils.json`, dans le dossier de données du plugin (et donc dans les sauvegardes).
+Les pré-réglages sont dans `profils.json`, dans le dossier de données du plugin (et donc dans les sauvegardes).
 
 ## Première utilisation
 
@@ -67,4 +68,4 @@ a davantage). Twitch ne donne pas le nombre de followers d'une catégorie.
   (`GET /search/categories`, `GET /games`), compter les spectateurs et les tags des lives (`GET /streams`), jeux les plus
   regardés pour écarter leurs tags (`GET /games/top`), noms des classifications (`GET /content_classification_labels`).
 - Événement `channel.update` : changements faits ailleurs.
-- OBS (`watch`) : savoir quelle scène est affichée, pour les profils liés à une scène. Le plugin ne pilote pas OBS.
+- OBS (`watch`) : savoir quelle scène est affichée, pour les pré-réglages liés à une scène. Le plugin ne pilote pas OBS.

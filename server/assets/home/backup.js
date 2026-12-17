@@ -141,7 +141,8 @@
     $("update-progress").hidden = !working;
     $("update-bar").style.width = Math.round((up.progress || 0) * 100) + "%";
     $("update-install").hidden = !(up.canInstall && !working && up.phase !== "manual");
-    $("update-install").textContent = up.phase === "error" ? "🔁 Réessayer" : "⬇️ Mettre à jour";
+    $("update-install").textContent = up.phase === "error" ? "Réessayer" : "Mettre à jour";
+    $("update-install").dataset.icon = up.phase === "error" ? "refresh-cw" : "download";
     $("update-link").hidden = !(u.latest && u.latest.url) || working;
     if (u.latest && u.latest.url) $("update-link").href = u.latest.url;
     const notes = u.latest && u.latest.notes && !working ? u.latest.notes : "";
@@ -176,7 +177,8 @@
       // « à jour » seulement après une vérification réussie.
       const upToDate = u.enabled && u.configured && !u.error && u.checkedAt;
       if (upToDate) chip.className = "chip ok";
-      label(`Hark! v${u.current}` + (upToDate ? " · à jour" : ""));
+      chip.title = upToDate ? "Hark! est à jour. À propos et nouveautés" : "À propos de Hark! et mises à jour";
+      label(`Hark! v${u.current}`);
     }
   }
 

@@ -38,7 +38,8 @@ module.exports = {
       q.list = sorted();
       hark.storage.write("queue.json", q);
       hark.broadcast("queue", q);
-      hark.home.set([{ icon: "🙋", label: "File d'attente" + (q.open ? "" : " (fermée)"), value: q.list.length + " en attente",
+      // Accueil : rien quand la file est fermée et vide.
+      hark.home.set(!q.open && !q.list.length && !q.current ? [] : [{ icon: "🙋", label: "File d'attente" + (q.open ? "" : " (fermée)"), value: q.list.length + " en attente",
         sub: q.current ? "en cours : " + q.current.name : q.list[0] ? "prochain : " + q.list[0].name : "", highlight: q.open && q.list.length > 0 }]);
     }
 

@@ -6,7 +6,6 @@
 
 const fs = require("fs");
 const path = require("path");
-const { readJson } = require("./files");
 const { TIPEEE_PAGE } = require("./supporters");
 
 function escapeHtml(s) {
@@ -21,6 +20,7 @@ const ICONS = Object.fromEntries(Object.entries({
   plugins: '<path d="M9 3h6v3.5a1.5 1.5 0 0 0 3 0V6h3v6h-1.5a1.5 1.5 0 0 0 0 3H21v6H3v-6h1.5a1.5 1.5 0 0 0 0-3H3V6h6"/>',
   appearance: '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 0 0 18z" fill="currentColor"/>',
   about: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r="1.2" fill="currentColor"/>',
+  settings: '<path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3M14 2v4M8 10v4M16 18v4"/>',
   server: '<path d="M12 3 20 6v6c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6z"/><path d="m9 12 2 2 4-4"/>',
   obs: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M12 3v5.5M4.2 16.5l4.8-2.8M19.8 16.5 15 13.7"/>',
   backup: '<path d="M5 4h11l3 3v13H5z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
@@ -45,7 +45,7 @@ const HOME_HERO = `<header class="hero">
 const HOME_FOOTER = "<footer>{{credits}}{{theme}}<br>{{port}}</footer>";
 
 // session() : { login (null si Twitch n'est pas connecté), missing (autorisations manquantes), eventSub (état) }.
-function createPages({ assetsDir, rootDir, port, version, session, pluginManager, themeManager, supporters }) {
+function createPages({ assetsDir, port, version, session, pluginManager, themeManager, supporters }) {
   const HOME_FILE = path.join(assetsDir, "home", "home.html");
   const PANEL_FILE = path.join(assetsDir, "panel", "panel.html");
 
@@ -53,17 +53,12 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
   const fill = (file, fills) => fs.readFileSync(file, "utf8").replace(/\{\{([a-z]+(?::[\w.-]+)?)\}\}/g, (m, key) =>
     (key.startsWith("icon:") ? ICONS[key.slice(5)] : fills[key]) ?? "");
 
-  // Version des fichiers installés : relue à chaque fois, elle change dès qu'une mise à jour est posée.
-  function installedVersion() {
-    return readJson(path.join(rootDir, "package.json"), {}).version || "?";
-  }
-
   const backgroundSlot = () => themeManager.slot("background", {}, "").replace(/^<div class="theme-slot"/, '<div class="theme-slot theme-background" aria-hidden="true"');
 
   // Bouton « Redémarrer » de la barre du haut (accueil et panel) : seulement quand un lanceur (script OBS,
   // Lancer Hark.bat, lancer-hark.sh) relance Hark! ; sans lanceur, Hark! resterait arrêté. Voir /api/restart.
   const restartButton = () => (process.env.HARK_LAUNCHER
-    ? `<button type="button" class="btn small icon" id="hark-restart" title="Redémarrer Hark! (les overlays se coupent quelques secondes)" aria-label="Redémarrer Hark!">↻</button>`
+    ? `<button type="button" class="btn small icon" id="hark-restart" title="Redémarrer Hark! (les overlays se coupent quelques secondes)" aria-label="Redémarrer Hark!" data-icon="refresh-cw"></button>`
     : "");
 
   // Crédit du thème actif, affiché avec ceux de Hark!.
@@ -89,18 +84,20 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
     ].join("\n    ");
   }
 
-  // Liens « Réglages » de Hark! lui-même (connexions, sauvegarde, apparence…), sous les raccourcis des outils.
-  function reglagesNav(home) {
+  // Bas du menu : « Paramètres » (Connexions, Sauvegarde, Apparence et Serveur, en onglets sur l'accueil) et « À propos ».
+  function footNav(home) {
     const item = (tab, icon, label, extra = "", also = "") => `<a class="nav-item" href="${home ? "" : "/"}#${tab}"${home ? ` data-tab="${tab}"` : ""}${home && also ? ` data-also="${also}"` : ""}>`
       + `<span class="nav-ico">${ICONS[icon]}</span><span class="nav-text">${label}</span>${extra}</a>`;
     const dot = (id) => (home ? `<span class="alert-dot" id="${id}" hidden></span>` : "");
     return [
-      item("connexions", "obs", "Connexions", dot("obs-alert") + dot("bot-alert"), "obs bot"),
-      item("backup", "backup", "Sauvegarde"),
-      item("settings", "appearance", "Apparence"),
+      item("connexions", "settings", "Paramètres", dot("obs-alert") + dot("bot-alert"), "obs bot backup settings server"),
       item("about", "about", "À propos", dot("update-alert")),
     ].join("\n    ");
   }
+
+  // Version installée, dans la barre du haut de l'accueil et du panel : lien vers « À propos » (mises à jour, nouveautés).
+  // Le point et l'annonce d'une nouvelle version viennent de assets/home/backup.js (accueil) et assets/shell/shell.js (panel).
+  const versionChip = (home) => `<a class="chip" id="hero-version" href="${home ? "" : "/"}#about" title="À propos de Hark! et mises à jour"><i></i>Hark! v${escapeHtml(version)}</a>`;
 
   // Volet « À propos » : auteur, liens publics, tipeurs (pseudos séparés par un tiret).
   function aboutPane() {
@@ -112,14 +109,14 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
     <h2>Hark! <span class="sub">v${escapeHtml(version)}</span></h2>
     <p>Outil gratuit pour streamer sur Twitch avec OBS, créé par <b>Harkhenon</b>.</p>
     <ul class="about-links">
-      <li>🎮 Twitch : ${link("https://twitch.tv/harkhenon", "twitch.tv/harkhenon")}</li>
-      <li>💻 Code, suggestions et bugs : ${link("https://github.com/Harkhenon/hark", "github.com/Harkhenon/hark")} (${link("https://github.com/Harkhenon/hark/issues", "signaler un problème")})</li>
-      <li>💜 Soutenir le projet : ${link(TIPEEE_PAGE, "tipeee.com/harkhenon")}</li>
+      <li data-icon="gamepad-2">Twitch : ${link("https://twitch.tv/harkhenon", "twitch.tv/harkhenon")}</li>
+      <li data-icon="code">Code, suggestions et bugs : ${link("https://github.com/Harkhenon/hark", "github.com/Harkhenon/hark")} (${link("https://github.com/Harkhenon/hark/issues", "signaler un problème")})</li>
+      <li data-icon="heart">Soutenir le projet : ${link(TIPEEE_PAGE, "tipeee.com/harkhenon")}</li>
     </ul>
     <p class="sub">Licence CC BY-NC-SA 4.0, avec autorisation pour les lives monétisés (fichiers LICENSE et NOTICE).</p>
   </div>
   <div class="about-card">
-    <h3>💜 Merci aux tipeurs</h3>
+    <h3 data-icon="heart">Merci aux tipeurs</h3>
     ${names.length
       ? `<p class="about-tippers">${names.map(escapeHtml).join(" - ")}</p>`
       : `<p class="sub">Pas encore de tipeur : ${link(TIPEEE_PAGE, "sois le premier ou la première")} !</p>`}
@@ -134,13 +131,6 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
     const connected = !!login;
     const chip = (ok, label) => `<span class="chip ${ok ? "ok" : "ko"}"><i></i>${label}</span>`;
     const pluginList = pluginManager.list();
-    const homeCard = (c) => `
-  <div class="card pcard${c.highlight ? " highlight" : ""}">
-    <div class="big-icon">${escapeHtml(c.icon)}</div>
-    <div class="label">${escapeHtml(c.label)}</div>
-    <div class="value">${escapeHtml(c.value || "—")}${c.tag ? '<span class="tag">' + escapeHtml(c.tag) + "</span>" : ""}</div>
-    <div class="sub">${escapeHtml(c.sub) || "&nbsp;"}</div>
-  </div>`;
 
     // Blocs du cœur qu'un thème peut placer dans ses gabarits ({{logo}}, {{actions}}…).
     const heroParts = {
@@ -155,8 +145,8 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
     // l'on lit les nouveautés) ; une nouvelle version s'annonce dans la même bulle (texte rempli par assets/home/backup.js).
     // « Connecter / Reconnecter Twitch » seulement s'il le faut (pas connecté, ou autorisations manquantes).
     const needAuth = !connected || missing.length > 0;
-    const topActions = `<div class="actions top-actions"><a class="chip" id="hero-version" href="#about" title="À propos de Hark! et mises à jour"><i></i>Hark! v${escapeHtml(version)}</a>`
-      + (needAuth ? `<a class="btn small${connected ? "" : " primary"}" id="top-auth" href="/auth">🔑 ${connected ? "Reconnecter" : "Connecter"} Twitch</a>` : "")
+    const topActions = `<div class="actions top-actions">${versionChip(true)}`
+      + (needAuth ? `<a class="btn small${connected ? "" : " primary"}" id="top-auth" href="/auth" data-icon="key-round">${connected ? "Reconnecter" : "Connecter"} Twitch</a>` : "")
       + "</div>";
     const footerParts = {
       credits: CREDITS,
@@ -169,22 +159,17 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
       stamp: String(look.stamp),
       "slot:background": backgroundSlot(),
       logo: heroParts.logo,
-      chips: heroParts.chips,
       actions: topActions,
       restart: restartButton(),
       tipeee: TIPEEE_BUTTON,
       "nav:pilotage": pilotageNav(true),
-      "nav:reglages": reglagesNav(true),
-      version: escapeHtml(installedVersion()),
+      "nav:foot": footNav(true),
       "version:url": encodeURIComponent(version),
-      port: String(port),
-      "warn:twitch": !connected ? `<div class="warn" id="twitch-warn">⚠️ Connecte ton compte Twitch pour que les plugins reçoivent les follows, subs, messages du chat… <a href="/auth">Connecter mon compte</a></div>` : "",
-      "warn:scopes": missing.length ? `<div class="warn">⚠️ Des autorisations manquent (${escapeHtml(missing.join(", "))}). <a href="/auth">Reconnecte ton compte Twitch</a> une fois pour les accorder.</div>` : "",
+      "warn:twitch": !connected ? `<div class="warn" id="twitch-warn" data-icon="triangle-exclamation-point">Connecte ton compte Twitch pour que les plugins reçoivent les follows, subs, messages du chat… <a href="/auth">Connecter mon compte</a></div>` : "",
+      "warn:scopes": missing.length ? `<div class="warn" data-icon="triangle-exclamation-point">Des autorisations manquent (${escapeHtml(missing.join(", "))}). <a href="/auth">Reconnecte ton compte Twitch</a> une fois pour les accorder.</div>` : "",
       "slot:home.hero": themeManager.slot("home.hero", heroParts, HOME_HERO),
       "slot:home.before-tabs": themeManager.slot("home.before-tabs", {}, ""),
       "slot:home.footer": themeManager.slot("home.footer", footerParts, HOME_FOOTER),
-      "cards:hidden": pluginList.some((p) => p.home.length) ? "" : " hidden",
-      cards: pluginList.flatMap((p) => p.home).sort((x, y) => y.highlight - x.highlight).map(homeCard).join(""),
       "dir:plugins": escapeHtml(pluginManager.PLUGINS_DIR),
       "dir:themes": escapeHtml(themeManager.THEMES_DIR),
       about: aboutPane(),
@@ -201,11 +186,10 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
       stamp: String(look.stamp),
       "slot:background": backgroundSlot(),
       "slot:panel.brand": themeManager.slot("panel.brand", { brand: '<h1 class="brand">Hark<span>!</span> <small>panel</small></h1>' }, "{{brand}}"),
-      version: escapeHtml(installedVersion()),
-      port: String(port),
       "slot:panel.footer": themeManager.slot("panel.footer", { credits: CREDITS, theme: themeCredit() }, '<p class="credits">{{credits}}{{theme}}</p>'),
       "nav:pilotage": pilotageNav(false),
-      "nav:reglages": reglagesNav(false),
+      "nav:foot": footNav(false),
+      version: versionChip(false),
       tipeee: TIPEEE_BUTTON,
       restart: restartButton(),
     });
@@ -243,7 +227,7 @@ function devicePage(auth, nonce, opts = {}) {
 ${opts.intro || "<p>Clique sur le bouton, connecte-toi à Twitch si besoin, puis vérifie que ce code s'affiche et valide :</p>"}
 <div class="code">${code}</div>
 <a class="btn" href="${link}" target="_blank" rel="noopener">Ouvrir Twitch pour valider</a>${opts.copyLink ? `<button class="copy" id="copy-link" data-link="${link}">Copier le lien</button>` : ""}
-<p id="state">⏳ En attente de ta validation sur Twitch…</p>
+<p id="state">En attente de ta validation sur Twitch…</p>
 </div>
 <script nonce="${nonce}">
 const state = document.getElementById("state");

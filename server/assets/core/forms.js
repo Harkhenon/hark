@@ -26,6 +26,9 @@
 // Adresses des overlays : <code class="obs-url" data-page="overlay.html"></code> se remplit tout seul ;
 // HarkForms.sourcesList([[page, nom, largeur, hauteur]]) fait une liste avec boutons « Copier ».
 // Pour une page construite à la main : HarkForms.group(titre, enfants, { open }) crée le même menu déroulant.
+// Page « .hark-page » : mount la range en zones (barre du haut, parties, réglages, aperçus) et montre une partie à la fois ;
+// chaque groupe du formulaire, et chaque élément de la page avec data-section="Titre", est une partie. Page construite à la
+// main : HarkForms.sections(form) fait pareil.
 // Mode Simple / Avancé : un réglage « advanced: true » (ou un groupe « advanced: true ») n'apparaît qu'en mode Avancé.
 // Sans précision, sont avancés : les champs « font », « googleFont », le CSS personnalisé (clé finissant par Css) et les
 // réglages fins courants de la liste FINE ci-dessous (opacités, arrondis, décalages, tailles secondaires…).
@@ -108,7 +111,7 @@
       el("summary", { text: legend }),
       el("div", { class: "hark-group-body" }, children),
     ]);
-    details.addEventListener("toggle", () => rememberOpen(id, details.open));
+    details.addEventListener("toggle", () => { if (!details.closest(".hark-full")) rememberOpen(id, details.open); });
     return details;
   }
 
@@ -121,6 +124,68 @@
       return b;
     };
     return el("div", { class: "hark-group-tools" }, [btn("Tout ouvrir", true), btn("Tout fermer", false)]);
+  }
+
+  // Page de réglages en zones : <div class="hark-page"><div>…formulaire…</div><div class="previews">…</div></div> reçoit une
+  // barre du haut (.hark-head) et la liste des parties (.hark-sections), une seule partie étant affichée. null si la page
+  // n'a pas cette structure (le formulaire garde alors ses menus déroulants).
+  let zones = null;
+  function sections(form) {
+    const page = form.closest(".hark-page");
+    const main = page && [...page.children].find((c) => c.contains(form));
+    if (!main || main === form) return null;
+    if (zones) { zones.update(); return zones; }
+    const KEY = "hark-section:" + location.pathname;
+    const head = el("div", { class: "hark-head" });
+    const nav = el("nav", { class: "hark-sections", "aria-label": "Parties des réglages" });
+    const previews = page.querySelector(":scope > .previews");
+    const status = main.querySelector(".hark-status");
+    if (status) { status.setAttribute("role", "status"); head.append(status); }
+    page.prepend(head, nav);
+    main.classList.add("hark-main");
+    page.classList.add("hark-full");
+    if (previews && !previews.querySelector(".stage, button, input")) page.classList.add("hark-notes");
+
+    const PARTS = "[data-section], form > details.hark-group, form > fieldset";
+    const titleOf = (p) => p.dataset.section || p.querySelector(":scope > summary, :scope > legend")?.textContent || "";
+    // Parties possibles : sans celles rangées dans une autre, ni celles du mode Avancé en mode Simple.
+    const all = () => [...main.querySelectorAll(PARTS)].filter((p) => !p.parentElement.closest(PARTS));
+    let wanted = null;
+    try { wanted = localStorage.getItem(KEY); } catch {}
+    let shown = null;
+
+    function update() {
+      const parts = all();
+      const simple = (p) => p.classList.contains("adv") && !!p.closest(".hark-simple");
+      const usable = parts.filter((p) => !simple(p));
+      const cur = usable.find((p) => titleOf(p) === wanted) || usable[0] || null;
+      for (const p of parts) {
+        p.classList.toggle("hark-off", p !== cur);
+        if (p.dataset.section && !p.querySelector(":scope > h2")) p.prepend(el("h2", { class: "hark-title", text: p.dataset.section }));
+        if (p.tagName === "DETAILS") {
+          p.querySelector("summary").tabIndex = -1;
+          p.open = p === cur || !!p.closest(".hark-searching");
+        }
+      }
+      nav.replaceChildren(...usable.map((p) => {
+        const b = el("button", { type: "button", text: titleOf(p), "aria-current": p === cur ? "true" : null });
+        b.addEventListener("click", () => show(titleOf(p), true));
+        return b;
+      }));
+      page.classList.toggle("hark-one", usable.length < 2);
+      const id = cur ? titleOf(cur) : null;
+      if (id !== shown) { shown = id; main.scrollTop = 0; }
+    }
+    function show(title, focus) {
+      wanted = title;
+      try { localStorage.setItem(KEY, title); } catch {}
+      page.dispatchEvent(new CustomEvent("hark-section", { detail: title })); // la recherche s'efface
+      update();
+      if (focus) nav.querySelector("[aria-current=true]")?.focus();
+    }
+    zones = { page, main, head, nav, update, show: (title) => show(title, false) };
+    update();
+    return zones;
   }
 
   async function mount(opts) {
@@ -217,10 +282,10 @@
       const value = settings[f.key];
       let control;
       if (f.type === "checkbox") {
-        control = el("input", { type: "checkbox", id });
+        control = el("input", { type: "checkbox", role: "switch", id });
         control.checked = !!value;
       } else if (f.type === "range") {
-        const range = el("input", { type: "range", min: f.min, max: f.max, step: f.step || 1 });
+        const range = el("input", { type: "range", min: f.min, max: f.max, step: f.step || 1, "aria-label": f.label });
         const num = el("input", { type: "number", id, min: f.min, step: f.step || 1 });
         range.value = num.value = value;
         range.addEventListener("input", () => { num.value = range.value; onChange(f.key, Number(range.value)); });
@@ -228,7 +293,7 @@
         control = el("div", { class: "range" }, [range, num]);
         if (f.corners) control = cornersControl(f, control, range, num);
       } else if (f.type === "color") {
-        const picker = el("input", { type: "color" });
+        const picker = el("input", { type: "color", "aria-label": f.label });
         const hex = el("input", { type: "text", id, spellcheck: "false" });
         picker.value = /^#[0-9a-f]{6}$/i.test(value) ? value : "#000000";
         hex.value = value;
@@ -243,7 +308,7 @@
         control = el("select", { id }, f.options.map(([v, t]) => el("option", { value: v, text: t })));
         control.value = value;
       } else if (f.type === "textarea") {
-        control = el("textarea", { id, spellcheck: "false", placeholder: f.placeholder || "" });
+        control = el("textarea", { id, spellcheck: "false", "aria-label": f.label ? null : f.placeholder || f.help || f.key, placeholder: f.placeholder || "" });
         control.value = value;
       } else if (f.type === "number") {
         control = el("input", { type: "number", id, min: f.min, max: f.max, step: f.step });
@@ -251,7 +316,7 @@
         control.addEventListener("input", () => { if (control.value !== "") onChange(f.key, Number(control.value)); });
       } else {
         const list = { font: "hark-fonts", media: "hark-media" }[f.type] || null;
-        control = el("input", { type: "text", id, list, placeholder: f.placeholder || (f.type === "media" ? "https://… ou fichier choisi avec 📁" : null) });
+        control = el("input", { type: "text", id, list, placeholder: f.placeholder || (f.type === "media" ? "https://… ou fichier du PC (bouton dossier)" : null) });
         control.value = value;
       }
 
@@ -260,8 +325,8 @@
       if (f.type === "media" && media) {
         const input = control;
         const picker = el("input", { type: "file", accept: f.accept || "", hidden: true });
-        const browse = el("button", { type: "button", class: "btn icon", title: "Choisir un fichier sur le PC", text: "📁" });
-        const clear = el("button", { type: "button", class: "btn icon", title: "Retirer", text: "✕" });
+        const browse = el("button", { type: "button", class: "btn icon", title: "Choisir un fichier sur le PC", "data-icon": "folder-open" });
+        const clear = el("button", { type: "button", class: "btn icon", title: "Retirer", "data-icon": "x" });
         browse.addEventListener("click", () => picker.click());
         clear.addEventListener("click", () => { input.value = ""; onChange(f.key, ""); });
         picker.addEventListener("change", async () => {
@@ -303,7 +368,7 @@
           for (const c of row.querySelectorAll("input, select, textarea, button")) c.disabled = true;
           row.append(el("div", { class: "help", text: "Commun à toutes les versions : se règle dans la Principale." }));
         } else {
-          const back = el("button", { type: "button", class: "version-back", title: "Reprendre le réglage de la Principale", text: "↺ Principale" });
+          const back = el("button", { type: "button", class: "version-back", title: "Reprendre le réglage de la Principale", "data-icon": "rotate-ccw", text: "Principale" });
           back.addEventListener("click", () => {
             for (const k of keys) {
               if (base[k] === undefined) delete settings[k];
@@ -338,7 +403,7 @@
       const show = () => {
         const on = settings[k + "Corners"] === true;
         box.hidden = !on;
-        toggle.textContent = on ? "▴" : "▾";
+        toggle.dataset.icon = on ? "chevron-up" : "chevron-down";
         toggle.title = on ? "Revenir à un arrondi commun aux quatre coins" : "Régler chaque coin séparément";
         toggle.setAttribute("aria-expanded", String(on));
         toggle.classList.toggle("on", on);
@@ -370,7 +435,7 @@
       // Clés enregistrées : <clé>Mode, <clé>2, <clé>Angle, ou celles données (gradient: { mode, second, angle }).
       const K = typeof f.gradient === "object" ? f.gradient : { mode: k + "Mode", second: k + "2", angle: k + "Angle" };
       const HEX = /^#[0-9a-f]{6}$/i;
-      const mode = el("select", { class: "grad-mode", title: "Couleur unie ou dégradé" }, [el("option", { value: "solid", text: "Uni" }), el("option", { value: "gradient", text: "Dégradé" })]);
+      const mode = el("select", { class: "grad-mode", title: "Couleur unie ou dégradé", "aria-label": (f.label || k) + " : unie ou en dégradé" }, [el("option", { value: "solid", text: "Uni" }), el("option", { value: "gradient", text: "Dégradé" })]);
       mode.value = settings[K.mode] === "gradient" ? "gradient" : "solid";
       const second = () => (HEX.test(settings[K.second]) ? settings[K.second] : "#9147ff");
       const angle = () => (settings[K.angle] !== undefined && Number.isFinite(Number(settings[K.angle])) ? Number(settings[K.angle]) : 90);
@@ -385,8 +450,8 @@
       const picker = el("input", { type: "color", title: "Deuxième couleur" });
       const hex = el("input", { type: "text", spellcheck: "false", title: "Deuxième couleur" });
       picker.value = hex.value = second();
-      const range = el("input", { type: "range", min: 0, max: 360, step: 5 });
-      const num = el("input", { type: "number", min: 0, max: 360, step: 5 });
+      const range = el("input", { type: "range", min: 0, max: 360, step: 5, "aria-label": "Direction" });
+      const num = el("input", { type: "number", min: 0, max: 360, step: 5, "aria-label": "Direction (degrés)" });
       range.value = num.value = angle();
       const setAngle = (a) => { range.value = num.value = a; onChange(K.angle, Number(a)); paint(); };
       // Rose des vents : la flèche indique vers où va le dégradé (de la 1re vers la 2e couleur).
@@ -473,7 +538,7 @@
         if (gAdv) box.classList.add("adv");
         form.append(box);
       }
-      if (collapsibles > 1) form.prepend(groupTools(form));
+      if (collapsibles > 1 && !zones) form.prepend(groupTools(form));
       if (defaults && opts.reset !== false) {
         const reset = el("button", { type: "button", class: "reset", text: current ? "Reprendre la Principale partout" : "Réinitialiser cette page" });
         reset.addEventListener("click", () => {
@@ -497,6 +562,7 @@
       updateVisibility();
       markOverrides();
       applySearch();
+      if (zones) zones.update();
     }
 
     // --- Barre « Simple / Avancé » et recherche, au-dessus du formulaire (créée une fois) ---
@@ -525,6 +591,7 @@
     function applyMode() {
       form.classList.toggle("hark-simple", !advanced);
       if (modeBtns) modeBtns.forEach((x, i) => x.setAttribute("aria-checked", String(i === 1 ? advanced : !advanced)));
+      if (zones) zones.update();
     }
     modeListeners.add(applyMode);
     applyMode();
@@ -533,6 +600,7 @@
     function applySearch() {
       const q = norm(searchInput ? searchInput.value.trim() : "");
       form.classList.toggle("hark-searching", !!q);
+      if (zones) zones.page.classList.toggle("hark-searching", !!q);
       for (const box of form.querySelectorAll(":scope > details.hark-group, :scope > fieldset")) {
         const legend = norm(box.querySelector(":scope > summary, :scope > legend")?.textContent);
         let hits = 0;
@@ -543,11 +611,12 @@
           if (hit && !row.hidden) hits++; // (un réglage masqué par sa condition ne compte pas)
         }
         box.classList.toggle("search-miss", !!q && !hits && !legend.includes(q));
-        if (box.tagName === "DETAILS") {
+        if (box.tagName === "DETAILS" && !zones) {
           if (q) { if (!("wasOpen" in box.dataset)) box.dataset.wasOpen = box.open ? "1" : "0"; box.open = true; }
           else if ("wasOpen" in box.dataset) { box.open = box.dataset.wasOpen === "1"; delete box.dataset.wasOpen; }
         }
       }
+      if (zones) zones.update(); // recherche : toutes les parties ouvertes, sinon la partie choisie
     }
 
     function markOverrides() {
@@ -560,6 +629,9 @@
     // Barre des versions, au-dessus du formulaire.
     const SUGGESTED = ["Jeu", "Discussion", "Pause", "Début de live", "Fin de live"];
     const bar = vinfo ? el("div", { class: "hark-versions" }) : null;
+    // Un clic ailleurs ou Échap referme le menu « ⋯ ».
+    document.addEventListener("pointerdown", (e) => { if (menuOpen && zones && !bar.contains(e.target)) { menuOpen = false; renderBar(); } });
+    document.addEventListener("keydown", (e) => { if (menuOpen && e.key === "Escape") { menuOpen = false; renderBar(); } });
     const linkOf = (s, vid) => (vid ? s.url + (s.url.includes("?") ? "&" : "?") + "v=" + vid : s.url);
     let menuOpen = false;
     // Bouton « Tester » : le cœur (panel) dit si ce plugin écoute des événements Twitch.
@@ -637,18 +709,18 @@
         await selectVersion(r.version.id);
       }));
 
-      const more = el("button", { type: "button", class: "btn", title: "Liens, renommer, supprimer", text: "⋯" });
+      const more = el("button", { type: "button", class: "btn", title: "Liens, renommer, supprimer", "data-icon": "ellipsis" });
       more.addEventListener("click", () => { menuOpen = !menuOpen; renderBar(); });
 
       const children = [el("span", { class: "hark-versions-label", text: "Version" }), select, add, more];
       // Dans le panel : le cœur affiche la fenêtre « Ajouter dans OBS » (choix du widget et de la scène).
       if (window.parent !== window) {
-        const obs = el("button", { type: "button", class: "btn primary hark-add-obs", title: "Créer la source navigateur dans OBS, avec la bonne taille", text: "🎬 Ajouter dans OBS" });
+        const obs = el("button", { type: "button", class: "btn primary hark-add-obs", title: "Créer la source navigateur dans OBS, avec la bonne taille", "data-icon": "clapperboard", text: "Ajouter dans OBS" });
         obs.addEventListener("click", () => window.parent.postMessage({ type: "hark:add-source", version: current }, "http://localhost:" + location.port));
         children.push(obs);
         // « Tester » : seulement si le plugin réagit à des événements Twitch (le cœur répond à hark:test-hello).
         if (testable) {
-          const test = el("button", { type: "button", class: "btn hark-test-btn", title: "Envoyer un faux follow, raid, message… à ce plugin (rien n'est envoyé sur Twitch)", text: "🧪 Tester" });
+          const test = el("button", { type: "button", class: "btn hark-test-btn", title: "Envoyer un faux follow, raid, message… à ce plugin (rien n'est envoyé sur Twitch)", "data-icon": "flask-conical", text: "Tester" });
           test.addEventListener("click", () => window.parent.postMessage({ type: "hark:test" }, "http://localhost:" + location.port));
           children.push(test);
         }
@@ -657,13 +729,13 @@
         const menu = el("div", { class: "hark-vmenu" });
         // Dans le panel : règles « version selon la scène » (fenêtre du cœur, qui connaît les scènes d'OBS).
         if (window.parent !== window) {
-          const sc = el("button", { type: "button", class: "btn", text: "🔀 Selon la scène" + (vinfo.follow ? " (activé)" : "…") });
+          const sc = el("button", { type: "button", class: "btn", "data-icon": "shuffle", text: "Selon la scène" + (vinfo.follow ? " (activé)" : "…") });
           sc.addEventListener("click", () => window.parent.postMessage({ type: "hark:version-scenes", version: current }, "http://localhost:" + location.port));
           menu.append(sc);
         }
         for (const s of vinfo.sources) {
           const url = linkOf(s, current);
-          const copy = el("button", { type: "button", class: "btn", title: url, text: "🔗 Copier le lien" + (vinfo.sources.length > 1 ? " · " + s.label : "") });
+          const copy = el("button", { type: "button", class: "btn", title: url, "data-icon": "link", text: "Copier le lien" + (vinfo.sources.length > 1 ? " · " + s.label : "") });
           copy.addEventListener("click", async () => {
             try { await navigator.clipboard.writeText(url); setStatus("✓ Lien copié : " + url, "ok"); }
             catch { setStatus("Lien : " + url); }
@@ -672,12 +744,12 @@
         }
         if (current) {
           const v = versionOf(current);
-          const rename = el("button", { type: "button", class: "btn", text: "✏️ Renommer" });
+          const rename = el("button", { type: "button", class: "btn", "data-icon": "pencil", text: "Renommer" });
           rename.addEventListener("click", () => askName("Renommer", v.name, async (name) => {
             await window.Hark.versionAction({ action: "rename", id: v.id, name });
             await selectVersion(v.id);
           }));
-          const del = el("button", { type: "button", class: "btn danger", text: "🗑️ Supprimer" });
+          const del = el("button", { type: "button", class: "btn danger", "data-icon": "trash", text: "Supprimer" });
           del.addEventListener("click", async () => {
             if (!confirm(`Supprimer la version « ${v.name} » ?\n\nLes sources OBS qui l'utilisent afficheront la Principale.`)) return;
             try {
@@ -693,9 +765,11 @@
     }
 
     form.addEventListener("submit", (e) => e.preventDefault());
+    sections(form);
+    if (zones) zones.page.addEventListener("hark-section", () => { if (searchInput && searchInput.value) { searchInput.value = ""; applySearch(); } });
     const api = { settings, setStatus, save, rebuild: build, pushPreviews, el };
     if (bar) {
-      form.before(bar);
+      if (zones) zones.head.prepend(bar); else form.before(bar);
       // Versions modifiées ailleurs (scènes, autre onglet) : barre à jour, sauf pendant la saisie d'un nom.
       window.Hark.on("versions", async () => {
         if (bar.querySelector("input[type=text]")) return;
@@ -718,7 +792,7 @@
       }
       renderBar();
     }
-    if (toolbar) form.before(toolbar);
+    if (toolbar) { if (!zones) form.before(toolbar); else if (bar) bar.after(toolbar); else zones.head.prepend(toolbar); }
     build();
     loadMediaList();
     // Les aperçus reçoivent les réglages dès qu'ils sont chargés.
@@ -752,5 +826,5 @@
   // <code class="obs-url" data-page="overlay.html"> : adresse à coller dans OBS (source « Navigateur »).
   for (const c of document.querySelectorAll(".obs-url[data-page]")) c.textContent = pageUrl(c.dataset.page);
 
-  window.HarkForms = Object.freeze({ mount, el, group, groupTools, sourcesList });
+  window.HarkForms = Object.freeze({ mount, el, group, groupTools, sections, sourcesList });
 })();

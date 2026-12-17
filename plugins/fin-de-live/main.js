@@ -25,7 +25,6 @@ module.exports = {
         session.chatters = [...chatters].slice(0, 2000);
         hark.storage.write("session.json", session);
         hark.broadcast("recap", recap());
-        homeCard();
       }, 1000);
     }
     const addName = (list, name, extra = {}) => {
@@ -89,16 +88,8 @@ module.exports = {
       } catch {}
     }, 120000);
 
-    function homeCard() {
-      const bits = session.bits.reduce((n, b) => n + b.amount, 0);
-      hark.home.set([{ icon: "🎬", label: session.endedAt ? "Récap du dernier live" : "Récap du live en cours",
-        value: `${session.follows.length} follows · ${session.subs.length + session.gifts.length} subs`,
-        sub: `${bits} bits · ${session.raids.length} raids · ${chatters.size} viewers dans le chat` }]);
-    }
-
     hark.http.get("/recap", () => ({ json: recap() }));
     hark.http.post("/reset", () => { session = { ...empty(), startedAt: new Date().toISOString() }; chatters.clear(); changed(); return { json: recap() }; });
     hark.http.post("/restart", () => { hark.broadcast("restart", recap()); return { json: { ok: true } }; });
-    homeCard();
   },
 };

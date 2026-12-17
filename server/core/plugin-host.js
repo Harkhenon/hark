@@ -92,12 +92,11 @@ function makeApi() {
       write: (name, text) => rpc("output.write", { name, text: String(text ?? "") }),
     }),
     // Cartes affichées sur l'accueil de Hark! (texte seulement, 4 au plus) :
-    // [{ icon, label, value, sub, tag, highlight }]
+    // [{ icon, label, value, sub, tag, highlight, bars: [{ label, value }] }]
     home: Object.freeze({
       set: (cards) => send({ type: "home", cards: Array.isArray(cards) ? cards : [] }),
-      // Boutons du bloc « Actions rapides » de l'accueil (6 au plus) : [{ id, icon, label, title }]. Un clic envoie
-      // l'événement « home:action » (id du bouton) au plugin.
-      actions: (list) => send({ type: "home-actions", actions: Array.isArray(list) ? list : [] }),
+      // Les « Actions rapides » n'existent plus (0.7.6) : sans effet, pour les plugins écrits avant.
+      actions: () => {},
     }),
     // Envoie un événement aux pages du plugin (overlay, onglet du panel) via /plugins/<id>/events.
     broadcast: (event, data) => send({ type: "broadcast", event: String(event), data }),
@@ -175,9 +174,6 @@ process.on("message", async (msg) => {
       break;
     case "obs-scene":
       emit("obs:scene", msg.scene || null);
-      break;
-    case "home-action":
-      emit("home:action", String(msg.id || ""));
       break;
     case "connected":
       ctx.broadcaster = msg.broadcaster;

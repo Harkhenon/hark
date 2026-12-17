@@ -8,7 +8,7 @@
 .cmd-card .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 8px; }
 .cmd-card .grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
 .cmd-card .grid label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; }
-.cmd-card .count { color: #7a7a85; font-size: 12px; display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.cmd-card .count { color: var(--muted); font-size: 12px; display: flex; gap: 8px; align-items: center; margin-top: 8px; }
 .cmd-card.off { opacity: .55; }
 .cmd-card.dup .cmd-head input[type=text] { outline: 2px solid var(--err); }
 .timer-next { flex: 1; color: var(--muted); font-size: 12px; }
@@ -17,7 +17,7 @@
 .try-box { padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
 .try-box .try-row { display: flex; gap: 8px; }
 .try-box input { flex: 1; }
-.try-result { background: #0e0e10; border: 1px solid var(--line); border-radius: 6px; padding: 10px; min-height: 40px; white-space: pre-wrap; }
+.try-result { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 10px; min-height: 40px; white-space: pre-wrap; }
 .vars { margin: 0; padding: 0 14px 14px; color: var(--muted); font-size: 12px; line-height: 1.7; }
 .vars code { color: var(--accent-2); }
 #timer-status { white-space: pre-wrap; }

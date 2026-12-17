@@ -80,6 +80,9 @@ globalThis.fetch = async (input, opts = {}) => {
     if (!tw.valid.has(call.token)) return reply(401, { message: "Invalid OAuth token" });
     if (url.pathname === "/helix/users") return reply(200, { data: [tw.users[call.token]] });
     if (url.pathname === "/helix/eventsub/subscriptions") return call.method === "DELETE" ? reply(204, null) : reply(202, { data: [{ id: "sub-" + call.body.type }] });
+    if (url.pathname === "/helix/streams") return reply(200, { data: [{ viewer_count: 42, started_at: "2026-12-17T20:00:00Z" }] });
+    if (url.pathname === "/helix/channels/followers") return reply(200, { total: 1234, data: [] });
+    if (url.pathname === "/helix/subscriptions") return reply(400, { message: "pas affilié" });
     if (url.pathname === "/helix/chat/messages") {
       if (tw.drop && tw.drop.who === call.body.sender_id) return reply(200, { data: [{ message_id: "", is_sent: false, drop_reason: { code: "x", message: tw.drop.why } }] });
       return reply(200, { data: [{ message_id: "msg" + ++tw.n, is_sent: true }] });
@@ -188,7 +191,7 @@ const posted = () => callsTo("/helix/chat/messages").map((c) => c.body);
   check("code : jeton enregistré", saved()?.access_token === [...tw.valid][0]);
   check("code : le jeton n'apparaît pas dans le journal", !log().includes(saved().access_token));
   const page = (await get("/")).text;
-  check("code : l'accueil nomme le compte et l'autorisation manquante", page.includes("Twitch : streameuse") && /Des autorisations manquent \(bits:read\)/.test(page));
+  check("code : l'accueil nomme le compte et l'autorisation manquante", page.includes("GG <b>streameuse</b>") && /Des autorisations manquent \(bits:read\)/.test(page));
   tw.scope = ALL;
 
   // --- EventSub
@@ -209,6 +212,16 @@ const posted = () => callsTo("/helix/chat/messages").map((c) => c.body);
   s.event("channel.chat.message", chatLine(r.body.id, "Test de Hark!"));
   const after = await until(async () => { const e = await seen(); return e.total > before.total && e; }, 12000);
   check("chat : message reçu transmis, message de Hark! ignoré", after && after.byType["channel.chat.message"] === 1, JSON.stringify(after));
+
+  // --- Accueil : chiffres de la chaîne et derniers événements
+  s.event("channel.follow", { user_name: "Luna", user_login: "luna", user_id: "5" });
+  await post("/api/test/event", { type: "channel.raid", name: "Mira", amount: 23 });
+  const ch = await json("/api/channel");
+  check("accueil : chiffres lus sur Twitch, inconnu sans erreur", ch.online && ch.viewers === 42 && ch.followers === 1234 && ch.subscribers === null && ch.chatPerMinute === 1, JSON.stringify(ch));
+  check("accueil : derniers événements, le test est marqué et le chat n'y est pas", ch.latest.map((e) => e.name + e.amount + e.test).join() === "Mira23true,Luna0false", JSON.stringify(ch.latest));
+  const asked = callsTo("/helix/subscriptions").length + callsTo("/helix/streams").length;
+  await json("/api/channel");
+  check("accueil : Twitch interrogé une fois par minute au plus", asked > 0 && callsTo("/helix/subscriptions").length + callsTo("/helix/streams").length === asked);
 
   // --- Outil désactivé : désabonnement de ce que plus personne ne demande
   const wantsChat = (await json("/api/plugins")).filter((p) => p.status === "active");
@@ -297,7 +310,7 @@ const posted = () => callsTo("/helix/chat/messages").map((c) => c.body);
   st = await json("/api/status");
   check("connexion révoquée : compte retiré, à reconnecter", /reconnecte-toi/.test(r.text) && !st.connected && !saved(), r.text);
   const home = (await get("/")).text;
-  check("connexion révoquée : l'accueil propose de se connecter", home.includes('id="twitch-warn"') && home.includes("Twitch non connecté") && !home.includes("GG <b>"));
+  check("connexion révoquée : l'accueil propose de se connecter", home.includes('id="twitch-warn"') && !home.includes("GG <b>"));
   finish();
 
   function finish() {

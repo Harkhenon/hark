@@ -55,12 +55,5 @@ module.exports = {
       return { json: alert };
     });
 
-    // Carte de l'accueil : nombre d'alertes activées.
-    const TYPES = Object.keys(SAMPLES);
-    const card = (s) => hark.home.set([{
-      icon: "🎉", label: "Alertes actives", value: `${TYPES.filter((t) => s[t + "Enabled"]).length} / ${TYPES.length}`, sub: "follow, sub, bits, raid…",
-    }]);
-    card(hark.settings.get());
-    hark.on("settings", card);
   },
 };

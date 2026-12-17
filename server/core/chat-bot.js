@@ -60,7 +60,7 @@ function createChatBot({ file, styleFile, clientId, clientSecret, log, onChange 
     if (!bot) throw new Error("Bot du chat non connecté");
     const t = await oauth.refresh(bot.refresh_token, "du bot"); // panne passagère de Twitch : on garde la connexion du bot
     if (!t) {
-      lastError = `La connexion du bot ${bot.user.login} a expiré : reconnecte-le sur l'accueil (🤖 Bot du chat).`;
+      lastError = `La connexion du bot ${bot.user.login} a expiré : reconnecte-le sur l'accueil (Bot du chat).`;
       bot = null;
       save();
       throw new Error(lastError);

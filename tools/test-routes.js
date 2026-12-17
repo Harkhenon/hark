@@ -102,7 +102,7 @@ globalThis.WebSocket = class {
     const r = await get(p); check(`introuvable : ${p}`, r.status === 404, r.status);
   }
   check("scène : page servie", (await get("/scene/jeu")).text.includes('data-scene="jeu"'));
-  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/obs", "/api/bot", "/api/themes", "/api/update", "/api/test/types", "/api/test/types?plugin=alertes", "/api/auth/status", "/api/bot/auth-status", "/api/sources", "/api/hark-scenes"]) {
+  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/channel", "/api/obs", "/api/bot", "/api/themes", "/api/update", "/api/test/types", "/api/test/types?plugin=alertes", "/api/auth/status", "/api/bot/auth-status", "/api/sources", "/api/hark-scenes"]) {
     const r = await get(p); check(`lecture ${p}`, r.status === 200 && r.json !== null, r.status);
   }
   const types = (await get("/api/test/types?plugin=alertes")).json;
@@ -116,7 +116,7 @@ globalThis.WebSocket = class {
   check("autre site : réponse illisible", !r.headers["access-control-allow-origin"]);
   r = await get("/api/status", { origin: plug });
   check("page d'un plugin : lecture permise", r.headers["access-control-allow-origin"] === plug);
-  for (const p of ["/api/sources", "/api/hark-scenes"]) check(`${p} : fermé aux pages des plugins`, (await get(p, { origin: plug })).status === 403);
+  for (const p of ["/api/sources", "/api/hark-scenes", "/api/channel"]) check(`${p} : fermé aux pages des plugins`, (await get(p, { origin: plug })).status === 403);
 
   // Toutes les actions : accueil seulement, en POST, en JSON, et action inconnue refusée.
   const actions = {
@@ -201,6 +201,8 @@ globalThis.WebSocket = class {
   r = await post("/api/hark-scenes/obs", { id: "jeu", scene: "Jeu" });
   check("scène Hark! : ajoutée à OBS au bon format", r.json?.created && obs.inputs[r.json.source].height === 1920, r.text);
   check("scène Hark! : image de la scène d'OBS", (await post("/api/hark-scenes/capture", { scene: "Jeu" })).json?.image === "data:image/jpg;base64,AAAA");
+  r = await post("/api/hark-scenes/capture", { scene: "Jeu", source: "Partie" });
+  check("scène Hark! : source absente, toute la scène et la liste des sources", r.json?.source === "" && r.json.place === null && Array.isArray(r.json.sources), r.text);
   const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString("base64");
   check("scène Hark! : fond enregistré et relu", (await post("/api/hark-scenes/background", { id: "jeu", image: "data:image/jpeg;base64," + jpg })).json?.image === true && (await get("/api/hark-scenes/jeu/fond")).headers["content-type"] === "image/jpeg");
   check("scène Hark! : fond qui n'est pas une image refusé", (await post("/api/hark-scenes/background", { id: "jeu", image: "data:text/html;base64,AAAA" })).status === 400);

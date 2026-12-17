@@ -5,7 +5,8 @@
 // dépendance) : l'accueil et chacun de ses onglets, le panel, les pages des outils, l'éditeur de la scène Hark! et la
 // page de la scène. Échoue sur toute erreur JavaScript, et vérifie quelques gestes (cartes qui se replient, ajout d'un
 // overlay, alignement, annuler).
-//   node tools/test-ui.js [http://localhost:3000]
+//   node tools/test-ui.js http://localhost:3198
+// L'adresse est obligatoire : sans elle, le test écrirait dans le Hark! de tous les jours (port 3000).
 // Hark! doit déjà tourner à cette adresse (données de test : la mise en page créée est supprimée à la fin).
 // CHROME=<chemin> pour choisir le navigateur.
 
@@ -15,7 +16,8 @@ const os = require("os");
 const path = require("path");
 const { check, finish, wait, interrupted } = require("./test-lib");
 
-const BASE = (process.argv[2] || "http://localhost:3000").replace(/\/$/, "");
+if (!/^https?:\/\/./.test(process.argv[2] || "")) { console.error("Adresse du Hark! de test à donner : node tools/test-ui.js http://localhost:3198"); process.exit(2); }
+const BASE = process.argv[2].replace(/\/$/, "");
 const PORT = new URL(BASE).port || "80";
 
 function findBrowser() {
@@ -140,6 +142,13 @@ class Cdp {
     check(`accueil, onglet « ${t} » : affiché sans erreur`, shown && errors.length === 0, shown ? errors.slice(0, 2).join(" | ") : "onglet caché");
   }
 
+  // Menu : Paramètres et À propos en bas ; Paramètres garde sa surbrillance et ses quatre onglets.
+  const menu = await evaluate(`location.hash = "#bot"; await new Promise((r) => setTimeout(r, 400));
+    const foot = document.querySelector(".side-foot"), b = foot.getBoundingClientRect();
+    return { links: [...foot.querySelectorAll(".nav-text")].map((x) => x.textContent), bottom: Math.round(innerHeight - b.bottom), active: foot.querySelector(".active .nav-text")?.textContent,
+      tabs: [...document.querySelectorAll(".param-tab")].map((x) => x.textContent.trim()), tab: document.querySelector(".param-tab.active")?.textContent.trim(), version: document.getElementById("hero-version").getBoundingClientRect().width > 0 };`);
+  check("menu : Paramètres et À propos collés en bas, quatre onglets, version en haut", menu.links.join() === "Paramètres,À propos" && menu.bottom < 30 && menu.active === "Paramètres" && menu.tabs.length === 4 && menu.tab === "Connexions" && menu.version, JSON.stringify(menu));
+
   // Cartes qui se replient : la hauteur passe par une valeur intermédiaire (animation), puis l'état est gardé.
   const fold = await evaluate(`location.hash = "#dashboard"; await new Promise((r) => setTimeout(r, 400));
     const d = [...document.querySelectorAll("details.home-box")].find((x) => x.open && x.offsetParent);
@@ -150,6 +159,11 @@ class Cdp {
     s.click(); await new Promise((r) => setTimeout(r, 400));
     return { h0, mid, end, closed, back: d.open };`);
   check("accueil : une carte se replie en douceur puis se rouvre", fold && fold.closed && fold.back && fold.mid < fold.h0 && fold.mid > fold.end, JSON.stringify(fold));
+
+  // Accueil : les trois cartes du haut ont la même taille, et la boîte des pré-réglages est dans la première.
+  const top = await evaluate(`const d = [...document.querySelectorAll(".home-top details")].map((x) => x.getBoundingClientRect());
+    return { n: d.length, sizes: [...new Set(d.map((r) => Math.round(r.width) + "x" + Math.round(r.height)))], tech: !!document.querySelector("#home-tech details"), quick: !!document.getElementById("quick") };`);
+  check("accueil : cartes du haut de même taille, détails techniques dessous", top.n >= 2 && top.sizes.length === 1 && top.tech && !top.quick, JSON.stringify(top));
 
   // --- Panel -----------------------------------------------------------------------------------
   await open(BASE + "/panel", 2500);
@@ -178,20 +192,24 @@ class Cdp {
     $("hs-new").click(); await w(800);
     if ($("hs-add").disabled) return { skipped: true };
     $("hs-add").click(); await w(500);
-    const li = () => document.querySelector("#hs-items li.on");
-    const x = () => +[...li().querySelectorAll(".hs-num input")].find((n) => n.getAttribute("aria-label") === "X").value;
+    const sel = () => document.querySelector("#hs-items li.on") && $("hs-sel");
+    const x = () => +[...sel().querySelectorAll(".hs-num input")].find((n) => n.getAttribute("aria-label") === "X").value;
     const x0 = x();
-    li().querySelector('[title="Aligner à gauche"]').click(); await w(300);
+    sel().querySelector('[title="Aligner à gauche"]').click(); await w(300);
     const x1 = x();
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true })); await w(300);
     const x2 = x();
+    const box = (s) => document.querySelector(s).getBoundingClientRect();
+    const [a, b, c] = [box(".hs-edit"), box(".hs-plan"), box(".hs-overlays")];
+    const columns = innerWidth > 1500 ? a.right <= b.left + 1 && b.right <= c.left + 1 : b.bottom <= a.top + 1 && b.bottom <= c.top + 1 && a.right <= c.left + 1;
     await w(800);
     const frame = $("hs-preview").contentDocument;
-    return { x0, x1, x2, boxes: document.querySelectorAll(".hs-box").length, frames: frame.querySelectorAll("#stage iframe").length, url: $("hs-url").value };`);
+    return { x0, x1, x2, columns, boxes: document.querySelectorAll(".hs-box").length, frames: frame.querySelectorAll("#stage iframe").length, url: $("hs-url").value };`);
   if (edit && edit.skipped) check("éditeur : aucun outil à placer (rien à vérifier)", true);
   else {
     check("éditeur : nouvelle mise en page, overlay ajouté et affiché dans l'aperçu", edit.boxes === 1 && edit.frames === 1, JSON.stringify(edit));
     check("éditeur : aligner à gauche puis Ctrl+Z", edit.x1 === 0 && edit.x2 === edit.x0 && edit.x0 !== 0, JSON.stringify(edit));
+    check("éditeur : panneaux de part et d'autre de l'aperçu (ou dessous), sans chevauchement", edit.columns === true);
     noErrors("éditeur, gestes");
     await open(edit.url.replace(/^https?:\/\/[^/]+/, BASE), 1500);
     noErrors("page de la scène");

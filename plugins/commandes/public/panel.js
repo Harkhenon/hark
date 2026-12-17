@@ -79,7 +79,7 @@ function buildCommands() {
   const form = FORM_COMMANDS;
   form.innerHTML = "";
 
-  const enabled = el("input", { type: "checkbox", id: "cmd-enabled" });
+  const enabled = el("input", { type: "checkbox", role: "switch", id: "cmd-enabled" });
   enabled.checked = cmds.enabled;
   enabled.addEventListener("change", () => { cmds.enabled = enabled.checked; saveCommandsSoon(); });
   form.append(HarkForms.group("Général", [
@@ -103,9 +103,8 @@ function buildCommands() {
     document.querySelector('.cmd-card[data-index="0"] .cmd-head input[type=text]')?.select();
     saveCommandsSoon();
   });
-  form.append(el("div", { class: "cmd-tools" }, [search, add]));
-
-  cmds.list.forEach((c, i) => form.append(buildCommandCard(c, i)));
+  const part = el("div", { "data-section": "Mes commandes" }, [el("div", { class: "cmd-tools" }, [search, add])]);
+  cmds.list.forEach((c, i) => part.append(buildCommandCard(c, i)));
 
   const reset = el("button", { type: "button", class: "reset", text: "Remettre les commandes d'exemple" });
   reset.addEventListener("click", () => {
@@ -114,8 +113,10 @@ function buildCommands() {
     buildCommands();
     saveCommandsNow({ resetCounts: Object.keys(cmds.counts) });
   });
-  form.append(reset);
+  part.append(reset);
+  form.prepend(part);
   form.addEventListener("submit", e => e.preventDefault());
+  HarkForms.sections?.(form); // une partie à la fois : « Mes commandes », « Général »
   filterCards();
   markDuplicates();
 }
@@ -137,7 +138,7 @@ function buildCommandCard(c, i) {
   const name = el("input", { type: "text", value: c.name, spellcheck: "false", "aria-label": "Nom de la commande" });
   name.addEventListener("input", () => set("name", name.value));
   name.addEventListener("change", () => { name.value = triggerOf(name.value); set("name", name.value); });
-  const del = el("button", { type: "button", class: "btn icon danger", title: "Supprimer", text: "🗑" });
+  const del = el("button", { type: "button", class: "btn icon danger", title: "Supprimer", "data-icon": "trash" });
   del.addEventListener("click", () => {
     if (!confirm(`Supprimer la commande ${c.name} ?`)) return;
     cmds.list.splice(i, 1);
@@ -264,7 +265,7 @@ function buildTimers() {
   const form = FORM_TIMERS;
   form.innerHTML = "";
   const check = (key, label, help) => {
-    const input = el("input", { type: "checkbox", id: "tmr-" + key });
+    const input = el("input", { type: "checkbox", role: "switch", id: "tmr-" + key });
     input.checked = !!cmds[key];
     input.addEventListener("change", () => { cmds[key] = input.checked; saveCommandsSoon(); });
     const row = el("div", { class: "row" }, [el("label", { for: "tmr-" + key, text: label }), input]);
@@ -288,7 +289,7 @@ function buildTimers() {
     document.querySelector('#form-timers .cmd-card textarea')?.focus();
     saveCommandsSoon();
   });
-  form.append(el("div", { class: "cmd-tools" }, [add]));
+  const part = el("div", { "data-section": "Mes messages" }, [el("div", { class: "cmd-tools" }, [add])]);
 
   cmds.timers.forEach((t, i) => {
     const card = el("fieldset", { class: "cmd-card" + (t.enabled ? "" : " off"), "data-timer": t.id });
@@ -308,7 +309,7 @@ function buildTimers() {
       }
       refreshTimerStatus();
     });
-    const del = el("button", { type: "button", class: "btn icon danger", title: "Supprimer", text: "🗑" });
+    const del = el("button", { type: "button", class: "btn icon danger", title: "Supprimer", "data-icon": "trash" });
     del.addEventListener("click", () => {
       if (!confirm("Supprimer ce message automatique ?")) return;
       cmds.timers.splice(i, 1);
@@ -331,9 +332,11 @@ function buildTimers() {
         el("label", {}, ["Messages du chat requis entre deux passages", num("minLines", 0, 1000)]),
       ]),
     );
-    form.append(card);
+    part.append(card);
   });
+  form.prepend(part);
   form.addEventListener("submit", e => e.preventDefault());
+  HarkForms.sections?.(form); // une partie à la fois : « Mes messages », « Général »
   refreshTimerStatus();
 }
 

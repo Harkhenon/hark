@@ -9,6 +9,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hark! — Panel de réglages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%239147ff'/%3E%3Cg transform='rotate(12 32 32)'%3E%3Cpath d='M32 13v24' stroke='white' stroke-width='9' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='50' r='5.5' fill='white'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="stylesheet" href="/core/oat.css">
+<link rel="stylesheet" href="/core/icons.css">
 <link rel="stylesheet" href="/assets/shell/shell.css">
 <link rel="stylesheet" href="/assets/panel/panel.css">
 <link rel="stylesheet" href="/theme/@panel.css?v={{stamp}}">
@@ -21,20 +23,16 @@
   <div class="side-brand">{{slot:panel.brand}}</div>
   <nav class="side-nav tabs" aria-label="Menu du panel">
     <div class="side-label">Pilotage</div>
-    <!-- Même liste que sur l'accueil (server.js, pilotageNav et reglagesNav). -->
+    <!-- Même liste que sur l'accueil (core/pages.js, pilotageNav et footNav). -->
     {{nav:pilotage}}
     <div class="side-label">Raccourcis</div>
     <!-- Un onglet par outil actif, ajouté ici en direct : seuls les épinglés (et celui ouvert) sont visibles. -->
     <span class="tab-sep" id="plugin-tabs-sep" hidden></span>
-    <a class="nav-item side-hint" id="pin-hint" href="/#plugins" hidden><span class="nav-ico">📌</span><span class="nav-text">Épingler un outil</span></a>
-    <div class="side-label">Réglages</div>
-    {{nav:reglages}}
-    <button class="tab core" data-tab="server" data-title="Serveur" data-sub="Le cœur de Hark! : aucun plugin ne peut le modifier"><span class="nav-ico">{{icon:server}}</span><span class="nav-text">Serveur</span></button>
+    <a class="nav-item side-hint" id="pin-hint" href="/#plugins" hidden><span class="nav-ico" data-icon="pin"></span><span class="nav-text">Épingler un outil</span></a>
   </nav>
-  <div class="side-foot">
-    <span class="chip" id="side-twitch"><i></i>Twitch…</span>
-    <div class="side-version">HARK! v{{version}} · PORT {{port}}</div>
-  </div>
+  <nav class="side-foot" aria-label="Paramètres et à propos">
+    {{nav:foot}}
+  </nav>
 </aside>
 
 <main class="content">
@@ -44,13 +42,12 @@
       <h1 id="page-title">Panel de réglages</h1>
       <div class="topbar-sub" id="page-sub"></div>
     </div>
-    <div class="topbar-right">{{restart}}{{tipeee}}<span class="clock" id="clock"></span></div>
+    <div class="topbar-right"><div class="top-states" id="top-states"></div>{{version}}{{restart}}{{tipeee}}<span class="clock" id="clock"></span></div>
   </div>
 
   <div id="scope-warning" class="warning" hidden></div>
   <div id="plugin-view" hidden><iframe id="plugin-frame" title="Réglages du plugin"></iframe></div>
-  <div id="server-view"><form id="form-server"></form></div>
-  {{slot:panel.footer}}
+  <div class="panel-foot">{{slot:panel.footer}}</div>
 </main>
 </div>
 

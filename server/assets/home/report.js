@@ -52,15 +52,15 @@
   let fileUrl = null;
   make.addEventListener("click", async () => {
     make.disabled = true;
-    make.textContent = "⏳ Préparation…";
+    make.textContent = "Préparation…";
     try {
       const { text } = await post("/api/report", { problem: $("report-problem").value.trim() });
       $("report-text").value = text;
       $("report-out").hidden = false;
       note.textContent = NOTE;
-      make.textContent = "🔄 Préparer de nouveau";
+      make.textContent = "Préparer de nouveau";
     } catch (err) {
-      make.textContent = "📋 Préparer le rapport";
+      make.textContent = "Préparer le rapport";
       alert("Hark! : rapport impossible (" + err.message + ")");
     } finally {
       make.disabled = false;
@@ -69,7 +69,7 @@
   $("report-copy").addEventListener("click", async () => {
     const area = $("report-text");
     try { await navigator.clipboard.writeText(area.value); } catch { area.select(); document.execCommand("copy"); }
-    note.textContent = "✅ Rapport copié. " + NOTE;
+    note.textContent = "✓ Rapport copié. " + NOTE;
   });
   $("report-save").addEventListener("click", () => {
     if (fileUrl) URL.revokeObjectURL(fileUrl);

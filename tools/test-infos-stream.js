@@ -52,7 +52,6 @@ const handlers = {};
 const broadcasts = [];
 const files = {};
 let obsNow = "Jeu";
-let quickList = null;
 let broadcaster = { id: "42", login: "streameur", scopes: [SCOPE] };
 const hark = {
   id: "infos-stream",
@@ -61,7 +60,6 @@ const hark = {
   broadcast: (e, d) => broadcasts.push({ e, d }),
   http: { get: (r, fn) => { routes["GET " + r] = fn; }, post: (r, fn) => { routes["POST " + r] = fn; } },
   twitch: { get broadcaster() { return broadcaster; }, helix },
-  home: { actions: (l) => { quickList = l; } },
   storage: { read: (n, d) => (n in files ? JSON.parse(files[n]) : d), write: (n, v) => { files[n] = JSON.stringify(v); } },
   obs: {
     status: async () => ({ connected: true, scene: obsNow }),
@@ -69,7 +67,6 @@ const hark = {
   },
 };
 
-const readProfilesForTest = () => JSON.parse(files["profils.json"] || "[]");
 (async () => {
   require("../plugins/infos-stream/main.js").start(hark);
   const get = (r, query = {}) => routes["GET " + r]({ query });
@@ -248,16 +245,9 @@ const readProfilesForTest = () => JSON.parse(files["profils.json"] || "[]");
   r = await post("/profiles/save", { ...jeu, scene: "Pause", live: "online" });
   check("live et scène exclusifs (le live l'emporte)", r.json.profile.live === "online" && r.json.profile.scene === "");
 
-  // Actions rapides de l'accueil.
+  // Ancien réglage « épinglé » (actions rapides, retirées en 0.7.6) : oublié sans abîmer le profil.
   r = await post("/profiles/save", { ...r.json.profile, quick: true });
-  check("actions rapides : profil épinglé publié", quickList && quickList.length === 1 && quickList[0].id === jeu.id && quickList[0].label === "Jeu", JSON.stringify(quickList));
-  calls.length = 0;
-  await handlers["home:action"](jeu.id);
-  check("actions rapides : clic = profil envoyé", calls.some((c) => c.method === "PATCH" && c.body.title === "On joue"), JSON.stringify(calls));
-  for (let i = 0; i < 5; i++) await post("/profiles/save", { name: "Q" + i, title: "T" + i, quick: true });
-  r = await post("/profiles/save", { name: "Q9", title: "T9", quick: true });
-  check("actions rapides : 6 au plus", r.status === 400 && quickList.length === 6, JSON.stringify(r));
-  for (const x of readProfilesForTest()) if (/^Q\d$/.test(x.name)) await post("/profiles/delete", { id: x.id });
+  check("profils : ancien réglage « épinglé » oublié", r.json.profile.id === jeu.id && !("quick" in r.json.profile), JSON.stringify(r));
 
   r = await post("/profiles/delete", { id: jeu.id });
   check("profils : suppression", r.json.profiles.length === 1 && r.json.profiles[0].id === disc.id);

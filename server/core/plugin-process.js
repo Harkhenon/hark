@@ -17,7 +17,7 @@ const SHARED_MEMORY = 35 * 1048576;
 
 // rpc(p, action, args) : demande d'un plugin ; pages : pages ouvertes des plugins ; getBroadcaster() : compte Twitch ;
 // isWanted(p) : outil toujours installé et activé (relance après un plantage).
-function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted, onPluginsChanged, onQuickChanged }) {
+function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted, onPluginsChanged }) {
   // Lance l'hôte d'un plugin dans un processus séparé, avec le strict nécessaire :
   // lecture de son dossier et de son dossier de données, écriture dans ses données, rien d'autre.
   // Sous Deno : aucun réseau, aucun programme, aucune variable d'environnement, aucun module
@@ -159,15 +159,9 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
         p.home = (Array.isArray(msg.cards) ? msg.cards : []).slice(0, 4).map((c) => ({
           icon: t(c && c.icon, 8), label: t(c && c.label, 40), value: t(c && c.value, 60),
           sub: t(c && c.sub, 80), tag: t(c && c.tag, 20), highlight: !!(c && c.highlight),
+          bars: (c && Array.isArray(c.bars) ? c.bars : []).slice(0, 6)
+            .map((b) => ({ label: t(b && b.label, 40), value: Math.max(0, Math.min(100, Math.round(Number(b && b.value) || 0))) })),
         }));
-        break;
-      }
-      case "home-actions": {
-        const t = (v, n) => (v == null ? "" : String(v).replace(/\s+/g, " ").trim().slice(0, n));
-        p.quick = (Array.isArray(msg.actions) ? msg.actions : []).slice(0, 6)
-          .map((a) => ({ id: t(a && a.id, 40), icon: t(a && a.icon, 8), label: t(a && a.label, 40), title: t(a && a.title, 120) }))
-          .filter((a) => /^[\w.-]{1,40}$/.test(a.id) && a.label);
-        onQuickChanged?.();
         break;
       }
       case "broadcast":

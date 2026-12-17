@@ -5,7 +5,7 @@
 //  - message de bienvenue dans le chat ;
 //  - shoutout officiel de Twitch (/shoutout) après un délai, sinon un message « Allez voir … » ;
 //  - carte du raideur sur l'overlay (avatar, pseudo, dernier jeu).
-// Raid de test (bouton « 🧪 Tester » des réglages) : seulement la carte, rien dans le chat ni sur Twitch.
+// Raid de test (bouton « Tester » des réglages) : seulement la carte, rien dans le chat ni sur Twitch.
 
 const fill = (text, v) => String(text || "").replace(/\{(raider|login|viewers|game)\}/g, (m, k) => String(v[k] ?? ""));
 
@@ -59,20 +59,12 @@ module.exports = {
         history.splice(20);
         hark.storage.write("history.json", history);
       }
-      homeCard();
       if (e._test) { hark.log("Raid de test : carte seulement (rien dans le chat ni sur Twitch)."); return; }
       if (s.welcomeEnabled && s.welcomeText) await hark.chat.send(fill(s.welcomeText, info).slice(0, 500)).catch((err) => hark.log("Bienvenue impossible :", err.message));
       if (s.shoutoutEnabled) setTimeout(() => shoutout(e, info), Math.max(0, Number(s.shoutoutDelay) || 0) * 1000);
     });
 
-    function homeCard() {
-      const last = history[0];
-      hark.home.set([{ icon: "🚀", label: "Dernier raid", value: last ? last.raider : "—",
-        sub: last ? `${last.viewers} viewers · ${new Date(last.at).toLocaleDateString("fr-FR")}` : "pas encore de raid" }]);
-    }
-
     hark.http.get("/history", () => ({ json: history }));
     hark.on("settings", () => { soAllowed = true; });
-    homeCard();
   },
 };

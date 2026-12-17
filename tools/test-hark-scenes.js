@@ -60,13 +60,13 @@ check("format vertical gardé, overlay borné à 1080×1920", fmt[0].format === 
 check("format inconnu = 1080p", fmt[1].format === "1080p");
 
 // « Adapter le contenu » et fond de l'aperçu.
-const fit = cleanLayouts([{ name: "F", bg: { mode: "obs", scene: "Jeu", opacity: 500 }, items: [
+const fit = cleanLayouts([{ name: "F", bg: { mode: "obs", scene: "Jeu", source: "Décor", opacity: 500 }, items: [
   { plugin: "compteurs", page: "counter.html", w: 1000, h: 320, fit: 1, bw: 500, bh: 160 },
   { plugin: "chat", page: "chat.html", w: 400, h: 300, bw: 1 },
 ] }, { name: "G", bg: { mode: "pirate" } }]);
 check("adapter : fit et taille prévue gardés", fit[0].items[0].fit === true && fit[0].items[0].bw === 500 && fit[0].items[0].bh === 160);
 check("adapter : taille prévue absente = taille du cadre, mini 100 px", fit[0].items[1].fit === false && fit[0].items[1].bw === 100 && fit[0].items[1].bh === 300, JSON.stringify(fit[0].items[1]));
-check("fond : mode, scène, opacité bornée", fit[0].bg.mode === "obs" && fit[0].bg.scene === "Jeu" && fit[0].bg.opacity === 100);
+check("fond : mode, scène, source, opacité bornée", fit[0].bg.source === "Décor" && fit[1].bg.source === "" && fit[0].bg.mode === "obs" && fit[0].bg.scene === "Jeu" && fit[0].bg.opacity === 100);
 check("fond : mode inconnu = aucun", fit[1].bg.mode === "none" && fit[1].bg.opacity === 60);
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3]);
 hs.setImage("ecran-d-accueil", jpeg);

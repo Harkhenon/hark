@@ -10,7 +10,7 @@
   .size-opts { display: flex; gap: 6px; align-items: center; font-weight: 400; white-space: nowrap; }
   .size-opts input { width: 70px; padding: 3px 6px; }
   #chat-stage { height: 520px; }
-  #chat-stage iframe { position: absolute; top: 0; left: 0; transform-origin: 0 0; width: 800px; }
+  #chat-stage iframe { position: absolute; top: 0; left: 0; transform-origin: 0 0; width: 800px; max-height: none; }
 </style>
 </head>
 <body>
@@ -24,8 +24,8 @@
       <h2>
         <span>Aperçu du chat (faux messages) — <code class="obs-url" data-page="chat.html"></code></span>
         <span class="size-opts">Source OBS
-          <input type="number" id="src-w" value="800" min="100" step="10"> ×
-          <input type="number" id="src-h" value="1000" min="100" step="10">
+          <input type="number" id="src-w" aria-label="Largeur de la source OBS" value="800" min="100" step="10"> ×
+          <input type="number" id="src-h" aria-label="Hauteur de la source OBS" value="1000" min="100" step="10">
         </span>
       </h2>
       <div class="stage" id="chat-stage"><iframe id="chat-frame" src="chat.html?demo=1" title="Aperçu du chat"></iframe></div>

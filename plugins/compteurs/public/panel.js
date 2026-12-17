@@ -44,7 +44,7 @@ function card(c, i) {
   minus.addEventListener("click", () => bump(c, { delta: -c.step }));
   plus.addEventListener("click", () => bump(c, { delta: c.step }));
   reset.addEventListener("click", () => { if (confirm("Remettre « " + c.label + " » à 0 ?")) bump(c, { set: 0 }); });
-  const del = el("button", { type: "button", class: "btn icon danger", title: "Supprimer", text: "🗑" });
+  const del = el("button", { type: "button", class: "btn icon danger", title: "Supprimer", "data-icon": "trash" });
   del.addEventListener("click", () => { if (confirm("Supprimer « " + c.label + " » ?")) { counters.splice(i, 1); render(); saveSoon(); } });
   const perm = el("select", {}, ROLES.map(([v, t]) => el("option", { value: v, text: t })));
   perm.value = c.permission;

@@ -1,14 +1,6 @@
 /* Hark! — Copyright (c) 2026 Harkhenon
    Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. */
-.si { padding: 16px 18px; max-width: 1100px; }
-html.home body { background: transparent; }
-html.home .si { padding: 0; max-width: none; }
-/* Sur l'accueil : intitulés comme les titres des cartes (petites capitales), contrôles sur le fond de la carte. */
-html.home .si-label { font-size: 12px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; color: var(--muted); }
-html.home .si-label .si-count { letter-spacing: 0; text-transform: none; font-weight: 400; }
-html.home .si-ccl { background: transparent; }
-html.home .si-ccl > summary .si-sub { text-transform: none; letter-spacing: 0; }
-html.home .si-actions { margin-top: 16px; padding-top: 14px; }
+.si { padding: 20px 24px; max-width: 1100px; }
 .si-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px 28px; }
 @media (max-width: 760px) { .si-grid { grid-template-columns: 1fr; } }
 .si-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
@@ -35,7 +27,7 @@ html.home .si-actions { margin-top: 16px; padding-top: 14px; }
 .si-results .si-empty { cursor: default; color: var(--muted); }
 
 /* Tags : pastilles + champ dans la même boîte, comme sur Twitch. */
-.si-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel-2); }
+.si-tags { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 5px; border: 1px solid var(--line); border-radius: 8px; background: var(--field, var(--panel-2)); }
 .si-tags:focus-within { border-color: var(--accent); }
 .si-tags input[type=text] { flex: 1; min-width: 140px; width: auto; border: 0; background: none; padding: 4px; }
 .si-tags input[type=text]:focus { outline: none; }
@@ -61,7 +53,7 @@ html.home .si-actions { margin-top: 16px; padding-top: 14px; }
 .si-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
 .si-actions .hark-status { margin: 0; }
 
-/* Profils : pastilles en haut de la boîte, volet de gestion dessous. */
+/* Pré-réglages : pastilles en haut de la boîte, volet de gestion dessous. */
 .si-profiles { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .si-profiles-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .si-profile-list { display: flex; gap: 6px; flex-wrap: wrap; flex: 1; min-width: 0; }

@@ -12,7 +12,7 @@
   // Boutons de test d'une alerte : aperçu ici, ou envoi à la vraie source OBS.
   function testButtons(type) {
     return (api) => {
-      const preview = el("button", { type: "button", class: "btn primary", text: "▶ Aperçu" });
+      const preview = el("button", { type: "button", class: "btn primary", "data-icon": "play", text: "Aperçu" });
       const obs = el("button", { type: "button", class: "btn", text: "Tester dans OBS" });
       preview.addEventListener("click", async () => {
         const alert = await Hark.api("sample?type=" + type);
@@ -38,10 +38,10 @@
     { key: type + "Text", label: "Texte", type: "text", help: "Variables : " + vars, showIf: (s) => s[type + "Enabled"] },
     { key: type + "Image", label: "Image / GIF / vidéo", type: "media", showIf: (s) => s[type + "Enabled"],
       accept: "image/*,video/webm,video/mp4",
-      help: "📁 pour choisir un fichier sur le PC, ou colle l'URL d'un fichier externe. Vide = pas d'image" },
+      help: "Le bouton dossier pour choisir un fichier sur le PC, ou colle l'URL d'un fichier externe. Vide = pas d'image" },
     { key: type + "Sound", label: "Son", type: "media", showIf: (s) => s[type + "Enabled"],
       accept: "audio/*,.mp3,.ogg,.wav,.m4a",
-      help: "📁 pour choisir un fichier sur le PC, ou colle l'URL d'un son externe. Vide = pas de son" },
+      help: "Le bouton dossier pour choisir un fichier sur le PC, ou colle l'URL d'un son externe. Vide = pas de son" },
   ] });
 
   const mount = ({ general, types }) => HarkForms.mount({

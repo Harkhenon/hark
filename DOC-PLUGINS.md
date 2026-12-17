@@ -58,7 +58,7 @@ adresses HTTP, événements Twitch, limites et règles de sécurité.
   servis sur l'**origine propre au plugin** : `http://<id>.localhost:<port>`.
 - Pages ⇄ code : par HTTP (`hark.http.get/post` ⇄ `Hark.api`) et par flux d'événements SSE
   (`hark.broadcast` → `Hark.on`).
-- Aucun plugin ne peut modifier le cœur (accueil, panel, onglet « 🛡️ Serveur »), ni un autre plugin.
+- Aucun plugin ne peut modifier le cœur (accueil, panel, Paramètres), ni un autre plugin.
 
 Environnement : **Deno 2.9** (fourni avec Hark!), avec sa compatibilité Node : `main.js` s'écrit en **CommonJS** comme pour
 Node (`require`, `module.exports`) et les modules intégrés de Node (`fs`, `path`, `crypto`…) sont disponibles. Aucune
@@ -150,7 +150,7 @@ l'utilisateur le souhaite, lors d'une désinstallation. Selon l'installation, le
 | `permissions` | objet | non | voir § 4. Tout ce qui n'est pas déclaré est refusé. |
 | `panel` | tableau | non | **6 onglets max** : `{ id (30 car.), label (30 car.), page }`. `page` est relatif à `public/`. |
 | `sources` | tableau | non | **12 max** : `{ label (40), description (160), icon, page, width, height }`. La page « Dans OBS » de l'accueil et le bouton « Ajouter dans OBS » des pages de réglages les créent dans OBS à cette taille (ou donnent le lien). Défauts : 800 × 600. |
-| `homePanel` | objet | non | boîte dépliable sur l'**accueil** de Hark!, qui affiche une page du plugin (réglages à portée de main) : `{ title (40), icon, page, height }`. `page` est relatif à `public/` ; elle est ouverte avec `?home=1`. `height` (80 à 1200, défaut 300) est la hauteur de départ : la page peut l'ajuster en envoyant `parent.postMessage({ type: "hark:height", height }, "http://localhost:" + location.port)` (hauteur de son contenu, 40 à 3000 px). Mets un fond transparent quand `?home=1`. |
+| `homePanel` | objet | non | boîte dépliable sur l'**accueil** de Hark!, qui affiche une page du plugin (de quoi agir sans ouvrir l'outil, pas tous ses réglages) : `{ title (40), icon, page, height }`. `page` est relatif à `public/` ; elle est ouverte avec `?home=1`. `height` (80 à 1200, défaut 300) est la hauteur de départ : la page peut l'ajuster en envoyant `parent.postMessage({ type: "hark:height", height }, "http://localhost:" + location.port)` (hauteur de son contenu, 40 à 3000 px). Mets un fond transparent quand `?home=1`. |
 | `settings` | objet | non | réglages et **valeurs par défaut** (voir § 5). |
 | `sharedSettings` | tableau de clés de `settings` | non | réglages **communs à toutes les versions** d'affichage (voir « Versions d'affichage ») : ce que lit le code du plugin (commandes, objectifs, minuteurs…). Les autres réglages peuvent changer d'une version à l'autre. |
 
@@ -186,7 +186,7 @@ Format exact :
   l'API Twitch passe par `hark.twitch.helix`, et les images ou emotes peuvent être chargées par les **pages** du plugin.
 - `obs` : la lecture (`hark.obs.status`, listes de scènes, sources, sons) marche dès qu'une des trois est déclarée ;
   `"watch"` seul donne `hark.obs.status`, `hark.obs.scenes` et l'événement `obs:scene`, rien d'autre ;
-  les actions demandent la permission correspondante **et** l'accord du streamer dans « Connexions → OBS ». Lancer ou couper
+  les actions demandent la permission correspondante **et** l'accord du streamer dans « Paramètres → Connexions → OBS ». Lancer ou couper
   le live, l'enregistrement ou modifier les réglages d'OBS est **impossible** (liste fermée de requêtes).
 - Un plugin sans `main` n'a besoin d'aucune autorisation (simple page).
 
@@ -264,7 +264,6 @@ module.exports = {
 | `hark.http.get(route, fn)` | | `undefined` | déclare `GET /plugins/<id>/api<route>`. |
 | `hark.http.post(route, fn)` | | `undefined` | déclare `POST /plugins/<id>/api<route>` (corps JSON). |
 | `hark.home.set(cartes)` | tableau | `undefined` | cartes de l'accueil (4 max), remplacent les précédentes. |
-| `hark.home.actions(boutons)` | tableau | `undefined` | boutons du bloc « Actions rapides » de l'accueil (6 max), remplacent les précédents. Un clic envoie l'événement `home:action` (id du bouton). |
 | `hark.obs.status()` | | `Promise<{ connected, control, scene, streaming, recording }>` | état d'OBS. `control` = le streamer autorise le pilotage. Permission `obs` (n'importe laquelle). |
 | `hark.obs.scenes()` | | `Promise<{ current, scenes }>` | noms des scènes. Permission `obs: ["scene"]` ou `["watch"]`. |
 | `hark.obs.setScene(nom)` | chaîne | `Promise<{ scene }>` | passe sur la scène. Permission `scene` + pilotage autorisé. |
@@ -331,38 +330,22 @@ Les routes correspondent **exactement** (pas de paramètres dans le chemin : uti
 
 ```js
 hark.home.set([
-  { icon: "💜", label: "Dernier follower", value: "Pseudo", sub: "il y a 5 min", tag: "nouveau", highlight: true },
+  { icon: "🙋", label: "File d'attente", value: "3 en attente", sub: "prochain : Pseudo", tag: "nouveau", highlight: true },
 ]);
 ```
 
 | Champ | Max | Rôle |
 |---|---|---|
-| `icon` | 8 | emoji en haut à droite |
-| `label` | 40 | titre (petites capitales) |
-| `value` | 60 | valeur principale (vide → « — ») |
+| `icon` | 8 | emoji à gauche (icône du plugin par défaut) |
+| `label` | 40 | nom de l'info |
+| `value` | 60 | valeur, à droite (vide → « — ») |
 | `sub` | 80 | ligne secondaire |
 | `tag` | 20 | petite étiquette orange après la valeur |
 | `highlight` | booléen | carte mise en avant (affichée en premier) |
+| `bars` | 6 | barres sous la carte, par exemple les réponses d'un sondage : `[{ label (40), value }]`, `value` de 0 à 100 |
 
-### Actions rapides de l'accueil (`hark.home.actions`)
-
-Des boutons dans le bloc « Actions rapides » de l'accueil, à côté de ceux de Hark!. Aucune permission : seul le
-streamer peut cliquer (l'accueil de Hark!, jamais une page de plugin). Reste léger : ne propose que ce qui sert pendant
-un live (Infos de stream n'y met que les profils épinglés).
-
-```js
-hark.home.actions([{ id: "pause", icon: "⏸", label: "Pause", title: "Envoyer le profil Pause sur Twitch" }]);
-hark.on("home:action", (id) => { if (id === "pause") { /* … */ } });
-```
-
-| Champ | Max | Rôle |
-|---|---|---|
-| `id` | 40, lettres, chiffres, `_ . -` | reçu par `home:action` ; un bouton sans `id` valide ou sans `label` est ignoré |
-| `icon` | 8 | emoji avant le texte (icône du plugin par défaut) |
-| `label` | 40 | texte du bouton |
-| `title` | 120 | bulle d'aide |
-
-Le plugin n'a pas de réponse à donner : pour un retour, prévenir ses pages avec `hark.broadcast`.
+N'affiche que ce qui se regarde **pendant un live** (un résultat, une file, un compteur), et `hark.home.set([])` quand il n'y a
+rien à dire. Un clic sur la carte ouvre la page de l'outil.
 
 Texte seulement (le HTML est échappé). Les cartes disparaissent quand le plugin est désactivé ou s'arrête :
 appelle `home.set` dans `start`, puis à chaque changement.
@@ -410,7 +393,7 @@ Particularités :
   le plugin) **ne sont pas** renvoyés aux plugins : pas de boucle infinie possible. Les messages tapés à la
   main par le streamer, eux, arrivent normalement.
 - Pas d'événement tant que le compte Twitch n'est pas connecté.
-- **Événements de test** : le bouton « 🧪 Tester » des réglages (panel) envoie au plugin de faux événements de la même forme, avec
+- **Événements de test** : le bouton « Tester » des réglages (panel) envoie au plugin de faux événements de la même forme, avec
   **`_test: true`**. Pour eux, un plugin doit montrer ce qu'il montrerait (overlay, compteur, action OBS locale…) mais
   **ne jamais agir hors de Hark!** : pas de `hark.chat.send`, pas d'appel Helix qui modifie quelque chose. Un faux
   événement Twitch (follow, sub, bits…) ne doit rien enregistrer pour de bon (il ne devient pas « dernier follower »).
@@ -494,8 +477,9 @@ if (params.get("preview") === "1") {
 
 ### Styles fournis par `/core/forms.css`
 
-Variables CSS : `--bg --panel --panel-2 --line --text --muted --accent --accent-2 --ok --err`.
-Classes principales : `.hark-page` (formulaire à gauche, aperçus à droite), `.hark-status` (+ `.ok`, `.err`),
+Variables CSS : `--bg --panel --panel-2 --side --field --line --line-strong --text --muted --accent --accent-2 --on-accent --active --on-active --ok --err`.
+Ces styles sont dans une couche CSS (`@layer hark`) : le CSS de ta page passe toujours devant, sans `!important`.
+Classes principales : `.hark-page` (formulaire à gauche, aperçus à droite ; rangée en zones par `HarkForms`, § 10), `.hark-status` (+ `.ok`, `.err`),
 `fieldset`/`legend`, `details.hark-group` (menu déroulant, § 10), `.row` (+ `.wide`), `.help`, `.btn` (+ `.icon`), `.buttons`, `.reset`, `.previews`,
 `.preview` (avec un `h2`), `.preview-help`, `.stage` (zone d'aperçu, contient l'iframe), `.range`, `.color`,
 `.media-field`. Exemple de squelette : `plugins/badges-twitch/public/panel.html`.
@@ -648,9 +632,26 @@ Enregistrement automatique 350 ms après la dernière modification. `mount` renv
 `HarkForms.sourcesList([[page, nom, largeur, hauteur]])`, donné comme `footer` d'un groupe, affiche les adresses des overlays
 avec un bouton « Copier ». `<code class="obs-url" data-page="overlay.html"></code>` se remplit tout seul.
 
+### Une partie à la fois
+
+Quand le formulaire est dans une `.hark-page`, `mount` range la page en zones : barre du haut (versions, recherche, état),
+liste des parties, réglages, aperçus. Chaque groupe du formulaire est une partie ; une seule est affichée, et Hark!
+retient laquelle. Il n'y a rien à faire, et `collapsible` est alors sans effet visible. Sous 1100 px de large
+(moitié d'écran), l'aperçu passe au-dessus des réglages.
+
+- Élément de ta page à présenter comme une partie : `data-section="Titre"` sur l'élément, dans la colonne du formulaire.
+  Exemple : `plugins/compteurs/public/panel.html`.
+- Élément de cette colonne sans `data-section` : toujours visible.
+- Page construite sans `mount` : appelle `HarkForms.sections(form)` une fois la page remplie, et à nouveau si tu ajoutes
+  une partie. Renvoie `null` hors d'une `.hark-page`. Exemple : `plugins/commandes/public/panel.js`.
+- `HarkForms.sections(form).show("Titre")` affiche une partie.
+
+Classes : `.hark-head` (barre du haut), `.hark-sections` (liste ; partie choisie : `button[aria-current=true]`),
+`.hark-main` (réglages), `.previews` (aperçus).
+
 ### Menus déroulants
 
-Pour ne pas surcharger une page de réglages, les groupes peuvent se replier :
+Sans `.hark-page` seulement (sinon : une partie à la fois, ci-dessus). Pour ne pas surcharger une page de réglages, les groupes peuvent se replier :
 
 - `collapsible: true` dans `mount` : tous les groupes deviennent des menus déroulants, **fermés** par défaut.
 - Dans un groupe : `open: true` pour qu'il soit ouvert au départ, `collapsible: true` / `false` pour
@@ -734,7 +735,11 @@ Toutes sur `http://<id>.localhost:<port>`, préfixe `/plugins/<id>` :
 
 Types de médias acceptés : `.png .jpg .jpeg .gif .webp .svg .webm .mp4 .mp3 .ogg .wav .m4a`.
 
-Outils communs (sur toutes les origines) : `GET /core/client.js`, `/core/forms.js`, `/core/forms.css`.
+Outils communs (sur toutes les origines) : `GET /core/client.js`, `/core/forms.js`, `/core/forms.css` (qui charge `/core/oat.css` et `/core/icons.css`).
+
+**Icônes** : avec `forms.css`, un bouton reçoit une icône au trait, de la couleur du texte, avec `data-icon` :
+`<button class="btn" data-icon="save">Enregistrer</button>`. Un bouton sans texte garde un `title`. Les noms disponibles sont
+ceux de `server/assets/core/icons.css` (icônes Lucide, voir NOTICE).
 
 Plugin désactivé : `settings`, `events` et `api/*` → **503** ; les pages → page vide (200).
 
@@ -851,9 +856,9 @@ Bonnes pratiques :
 - Zippe le dossier du plugin : `plugin.json` à la **racine** du .zip, ou dans **un unique** dossier principal.
 - N'inclus **pas** de données personnelles (`settings.json`, fichiers `storage`, médias de l'utilisateur) :
   elles vivent dans le dossier de données, pas dans le dossier du plugin.
-- Installation : accueil → onglet « 🧩 Plugins » → « 📦 Installer un plugin (.zip) ». L'utilisateur voit
+- Installation : accueil → onglet « 🧩 Plugins » → « Installer un plugin (.zip) ». L'utilisateur voit
   les autorisations et confirme. Une installation non confirmée est annulée après 15 minutes.
-- Installation manuelle : copier le dossier dans `plugins/`, puis « 🔍 Rechercher dans le dossier plugins ».
+- Installation manuelle : copier le dossier dans `plugins/`, puis « Rechercher dans le dossier plugins ».
 - Numérote tes versions (`version`) : l'accueil l'affiche et l'utilise pour « Mettre à jour ».
 
 ---

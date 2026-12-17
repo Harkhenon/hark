@@ -169,12 +169,6 @@ module.exports = {
       if (force || key !== lastKey) {
         lastKey = key;
         hark.broadcast("now", s);
-        hark.home.set([{
-          icon: "🎧",
-          label: s.playing ? "Chillhop · en écoute" : "Chillhop · en pause",
-          value: s.track ? s.track.title : "—",
-          sub: s.track ? s.track.artists + " · " + s.station.name : s.error || s.station.name,
-        }]);
       }
       const text = s.playing && s.track ? fill(S().textFormat, s.track, s.station) : "";
       if (text !== lastText) {

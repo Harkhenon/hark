@@ -5,7 +5,7 @@
 <head>
 <meta charset="UTF-8">
 <title>Infos de stream</title>
-<!-- Onglet du panel, et boîte « Infos du stream » de l'accueil (?home=1 : fond transparent, hauteur envoyée à l'accueil). -->
+<!-- Onglet du panel. La boîte « Infos du stream » de l'accueil est dans accueil.html. -->
 <link rel="stylesheet" href="/core/forms.css">
 <link rel="stylesheet" href="infos.css">
 </head>
@@ -16,15 +16,15 @@
   <form id="form" hidden novalidate>
     <section class="si-profiles" id="profiles" aria-labelledby="profiles-label">
       <div class="si-profiles-bar">
-        <span class="si-label" id="profiles-label">Profils</span>
+        <span class="si-label" id="profiles-label">Pré-réglages</span>
         <div class="si-profile-list" id="profile-list"></div>
         <button type="button" class="btn small" id="profiles-manage" aria-expanded="false" aria-controls="profiles-panel">Gérer</button>
       </div>
-      <small class="si-sub" id="profiles-help">Un profil garde titre, catégorie, tags, langue et classification. Un clic l'envoie sur Twitch.</small>
+      <small class="si-sub" id="profiles-help">Un pré-réglage garde titre, catégorie, tags, langue et classification. Un clic l'envoie sur Twitch.</small>
       <div class="si-profiles-panel" id="profiles-panel" hidden>
         <div class="si-profile-new">
-          <input type="text" id="profile-name" maxlength="40" autocomplete="off" placeholder="Nom du profil (ex. Minecraft, Discussion…)" aria-label="Nom du nouveau profil">
-          <button type="button" class="btn small" id="profile-add">＋ Enregistrer le formulaire comme profil</button>
+          <input type="text" id="profile-name" maxlength="40" autocomplete="off" placeholder="Nom du pré-réglage (ex. Minecraft, Discussion…)" aria-label="Nom du nouveau pré-réglage">
+          <button type="button" class="btn small" id="profile-add" data-icon="plus">Enregistrer le formulaire comme pré-réglage</button>
         </div>
         <ul class="si-profile-rows" id="profile-rows"></ul>
         <small class="si-sub" id="profiles-obs"></small>
@@ -79,7 +79,7 @@
           <span>Contenu promotionnel<small class="si-sub">Placement de produit, sponsor, partenariat rémunéré…</small></span></label>
 
         <div class="si-twitch">
-          <button type="button" class="btn" id="open-twitch">↗ Autres réglages sur Twitch</button>
+          <button type="button" class="btn" id="open-twitch" data-icon="external-link">Autres réglages sur Twitch</button>
           <small class="si-sub">Notification de live, rediffusion, live réservé aux abonnés : Twitch ne les ouvre pas aux autres applis.</small>
         </div>
       </div>
@@ -93,6 +93,7 @@
   </form>
 </main>
 <script src="/core/client.js"></script>
+<script src="commun.js"></script>
 <script src="infos.js"></script>
 </body>
 </html>

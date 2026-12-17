@@ -55,21 +55,21 @@
     const box = $("bot-state");
     let icon, title, help, tone;
     if (!s.connected) {
-      icon = "💬"; tone = "idle";
+      icon = "message-circle"; tone = "idle";
       title = "Hark! écrit dans le chat avec ton compte" + (s.streamer ? " (" + s.streamer + ")" : "");
       help = "Ajoute un préfixe ou des messages /me pour distinguer ses messages des tiens, ou connecte un compte bot pour qu'il ait son propre pseudo.";
     } else if (!s.enabled) {
-      icon = "⏸️"; tone = "warn";
+      icon = "circle-pause"; tone = "warn";
       title = "Bot " + s.name + " connecté, mais désactivé";
       help = "Hark! écrit avec ton compte. Coche « Envoyer les messages de Hark! avec le compte bot » pour utiliser le bot.";
     } else {
-      icon = "🟢"; tone = "ok";
+      icon = "circle-check"; tone = "ok";
       title = "Les messages de Hark! partent avec " + s.name;
       help = "Commandes, Chillhop et tous les plugins qui écrivent dans le chat utilisent ce compte. Pense à le nommer modérateur : /mod " + s.login;
     }
     if (s.error) { tone = "ko"; help = s.error; }
     box.className = "obs-state tone-" + tone;
-    $("bot-state-icon").textContent = icon;
+    HarkDom.setIcon($("bot-state-icon"), icon);
     $("bot-state-title").textContent = title;
     $("bot-state-help").textContent = help;
 
@@ -81,7 +81,7 @@
     }
     $("bot-enabled").checked = s.enabled;
     $("bot-enabled").disabled = !s.connected;
-    $("bot-connect").textContent = s.connected ? "🔑 Changer de compte bot" : "🔑 Connecter un compte bot";
+    $("bot-connect").textContent = s.connected ? "Changer de compte bot" : "Connecter un compte bot";
     $("bot-disconnect").hidden = !s.connected;
     $("bot-test").disabled = !s.streamer;
     $("bot-test").title = s.streamer ? "" : "Connecte d'abord ton compte Twitch";

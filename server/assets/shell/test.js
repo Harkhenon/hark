@@ -9,9 +9,9 @@
 //   postMessage { type: "hark:test" }        -> le cœur ouvre la fenêtre pour ce plugin
 (() => {
   const ICONS = {
-    "channel.follow": "💜", "channel.subscribe": "⭐", "channel.subscription.message": "🔁", "channel.subscription.gift": "🎁",
-    "channel.cheer": "💎", "channel.raid": "🚀", "channel.channel_points_custom_reward_redemption.add": "🏆",
-    "channel.chat.message": "💬", "stream.online": "🔴", "stream.offline": "⏹️",
+    "channel.follow": "heart", "channel.subscribe": "star", "channel.subscription.message": "repeat", "channel.subscription.gift": "gift",
+    "channel.cheer": "gem", "channel.raid": "rocket", "channel.channel_points_custom_reward_redemption.add": "trophy",
+    "channel.chat.message": "message-circle", "stream.online": "radio", "stream.offline": "circle-stop",
   };
   // Champs utiles selon les événements proposés.
   const NEEDS = {
@@ -25,9 +25,9 @@
 
   let dialog = null;
 
-  async function open({ plugin, name = plugin, icon = "🧪" }) {
+  async function open({ plugin, name = plugin, icon = "flask-conical" }) {
     let list;
-    try { list = await types(plugin); } catch (err) { return toast("⚠️", "Tester", err.message); }
+    try { list = await types(plugin); } catch (err) { return toast("triangle-exclamation-point", "Tester", err.message); }
     const keys = Object.keys(list);
     dialog?.remove();
     dialog = el("dialog", { class: "hark-add hark-test" });
@@ -42,7 +42,7 @@
     const buttons = el("div", { class: "hark-test-buttons" });
 
     for (const t of keys) {
-      const b = el("button", { type: "button", class: "btn", text: (ICONS[t] || "🧪") + " " + list[t] });
+      const b = el("button", { type: "button", class: "btn", "data-icon": ICONS[t] || "flask-conical", text: list[t] });
       b.addEventListener("click", async () => {
         b.disabled = true;
         try {
@@ -63,7 +63,7 @@
     const close = el("button", { type: "button", class: "btn", text: "Fermer" });
     close.addEventListener("click", () => dialog.close());
     dialog.append(...[
-      el("h3", {}, [el("span", { text: icon }), el("span", { text: "Tester " + name })]),
+      el("h3", {}, [HarkDom.setIcon(el("span"), icon), el("span", { text: "Tester " + name })]),
       keys.length
         ? el("p", { class: "hark-add-where", text: "Un faux événement, envoyé seulement à ce plugin : ses overlays réagissent (aperçu et OBS). Rien n'est envoyé sur Twitch." })
         : el("p", { class: "hark-add-off", text: "Ce plugin ne réagit à aucun événement Twitch." }),
@@ -95,7 +95,7 @@
       return;
     }
     const nav = document.querySelector(`[data-tab^="plugin:${id}:"]`);
-    open({ plugin: id, name: nav?.dataset.name || id, icon: nav?.dataset.icon || "🧪" });
+    open({ plugin: id, name: nav?.dataset.name || id, icon: nav?.dataset.emoji || "flask-conical" });
   });
 
   window.HarkTest = Object.freeze({ open });

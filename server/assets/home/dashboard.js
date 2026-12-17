@@ -2,31 +2,31 @@
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
 // Tableau de bord de l'accueil : consommation de Hark! et activité du live, relevées par le serveur
-// toutes les 5 s (/api/stats). Rien n'est demandé quand l'onglet du navigateur ou le tableau de bord est caché.
+// toutes les 5 s (/api/stats, /api/channel). Rien n'est demandé quand l'onglet du navigateur ou le tableau de bord est caché.
 (() => {
   const root = document.getElementById("dashboard-cards");
   if (!root) return;
 
   const EVENTS = {
-    "channel.chat.message": ["💬", "Messages du chat"],
-    "channel.follow": ["💜", "Follows"],
-    "channel.subscribe": ["⭐", "Abonnements"],
-    "channel.subscription.message": ["🔁", "Réabonnements"],
-    "channel.subscription.gift": ["🎁", "Subs offerts"],
-    "channel.cheer": ["💎", "Bits"],
-    "channel.raid": ["🚀", "Raids"],
-    "channel.channel_points_custom_reward_redemption.add": ["🎯", "Points de chaîne"],
-    "stream.online": ["🔴", "Début du live"],
-    "stream.offline": ["⏹️", "Fin du live"],
+    "channel.chat.message": ["message-circle", "Messages du chat"],
+    "channel.follow": ["heart", "Follows"],
+    "channel.subscribe": ["star", "Abonnements"],
+    "channel.subscription.message": ["repeat", "Réabonnements"],
+    "channel.subscription.gift": ["gift", "Subs offerts"],
+    "channel.cheer": ["gem", "Bits"],
+    "channel.raid": ["rocket", "Raids"],
+    "channel.channel_points_custom_reward_redemption.add": ["trophy", "Points de chaîne"],
+    "stream.online": ["radio", "Début du live"],
+    "stream.offline": ["circle-stop", "Fin du live"],
   };
   // Hype-mètre : messages et événements de la dernière minute.
   const HYPE = [
-    { min: 0, icon: "😴", label: "Calme plat", desc: "Le chat fait la sieste.", color: "var(--c6)" },
-    { min: 1, icon: "🙂", label: "Ça frémit", desc: "Quelques signes de vie.", color: "var(--c2)" },
-    { min: 6, icon: "🔥", label: "Ça chauffe", desc: "Le chat se réveille.", color: "var(--c5)" },
-    { min: 20, icon: "🚀", label: "En feu", desc: "Ambiance de folie !", color: "var(--c4)" },
-    { min: 50, icon: "⚡", label: "Hype totale", desc: "Tiens bon la manette.", color: "var(--c3)" },
-    { min: 100, icon: "👑", label: "Légendaire", desc: "Ce live entre dans l'histoire.", color: "var(--c1)" },
+    { min: 0, icon: "moon", label: "Calme plat", desc: "Le chat fait la sieste.", color: "var(--c6)" },
+    { min: 1, icon: "face-slightly-smiling", label: "Ça frémit", desc: "Quelques signes de vie.", color: "var(--c2)" },
+    { min: 6, icon: "flame", label: "Ça chauffe", desc: "Le chat se réveille.", color: "var(--c5)" },
+    { min: 20, icon: "rocket", label: "En feu", desc: "Ambiance de folie !", color: "var(--c4)" },
+    { min: 50, icon: "zap", label: "Hype totale", desc: "Tiens bon la manette.", color: "var(--c3)" },
+    { min: 100, icon: "crown", label: "Légendaire", desc: "Ce live entre dans l'histoire.", color: "var(--c1)" },
   ];
   const COLORS = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)", "var(--c5)", "var(--c6)", "var(--c7)"];
 
@@ -37,6 +37,7 @@
     return (h ? h + " h " : "") + String(m).padStart(h ? 2 : 1, "0") + " min " + String(sec).padStart(2, "0") + " s";
   };
   const h = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const ico = (cls, icon) => HarkDom.setIcon(h("span", cls), icon);
   const SVG = "http://www.w3.org/2000/svg";
   const svg = (tag, attrs) => { const e = document.createElementNS(SVG, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
 
@@ -46,7 +47,7 @@
     c.style.setProperty("--kc", color);
     const body = h("div");
     body.append(h("div", "kpi-label", label), Object.assign(h("div", "kpi-value", "—"), { id }));
-    c.append(h("div", "kpi-ico", icon), body);
+    c.append(ico("kpi-ico", icon), body);
     return c;
   }
 
@@ -90,7 +91,7 @@
   function chartCard(title, opts = {}) {
     const card = h("section", "panel-card chart-card" + (opts.cls ? " " + opts.cls : ""));
     const head = h("div", "chart-head");
-    head.append(h("h3", null, title), h("span", "live", "LIVE"));
+    head.append(h("h3", null, title));
     const donut = makeDonut(opts.arc);
     const body = h("div", "chart-body");
     const side = opts.legend === false ? h("div", "chart-side") : h("ul", "legend");
@@ -107,7 +108,9 @@
       const li = h("li");
       const dot = h("i");
       dot.style.color = it.color;
-      li.append(dot, h("span", "name", it.name), h("span", "val", it.val));
+      const name = h("span", "name", it.name);
+      if (it.icon) name.prepend(ico("", it.icon), " ");
+      li.append(dot, name, h("span", "val", it.val));
       if (it.title) li.title = it.name + " : " + it.title;
       return li;
     }) : [h("li", "none", "Rien pour l'instant")]));
@@ -129,10 +132,10 @@
 
   const kpis = h("div", "kpis");
   kpis.append(
-    kpi("kpi-uptime", "⏱️", "Session en cours", "var(--c2)"),
-    kpi("kpi-plugins", "🧩", "Plugins actifs", "var(--c1)"),
-    kpi("kpi-events", "⚡", "Événements reçus", "var(--c4)"),
-    kpi("kpi-live", "📡", "Temps réel Twitch", "var(--c5)"),
+    kpi("kpi-uptime", "timer", "Session en cours", "var(--c2)"),
+    kpi("kpi-plugins", "puzzle", "Plugins actifs", "var(--c1)"),
+    kpi("kpi-events", "zap", "Événements reçus", "var(--c4)"),
+    kpi("kpi-live", "satellite-dish", "Temps réel Twitch", "var(--c5)"),
   );
   const cpu = chartCard("Processeur", { spark: true });
   const mem = chartCard("Mémoire", { spark: true });
@@ -156,7 +159,7 @@
 
   const rate = h("section", "panel-card chart-card obs-rate");
   const rateHead = h("div", "chart-head");
-  rateHead.append(h("h3", null, "Débit du stream"), h("span", "live", "LIVE"));
+  rateHead.append(h("h3", null, "Débit du stream"));
   const rateNow = h("div", "rate-now"), rateSub = h("div", "rate-sub");
   const rateSpark = svg("svg", { class: "spark rate-spark", viewBox: "0 0 100 30", preserveAspectRatio: "none" });
   const congestion = h("div", "congestion"), congBar = h("i"), congLabel = h("span");
@@ -168,23 +171,87 @@
   const obsRow = h("div", "charts obs-row");
   obsRow.append(obsLive, rate, health.card);
   // Boîtes dépliables de l'accueil (ouvertes ou fermées au choix, retenu par assets/home/start.js).
-  const box = (id, title, small, open, ...children) => {
+  const box = (id, title, open, ...children) => {
     const d = h("details", "home-box");
     d.dataset.box = id;
     d.open = open;
     const sum = h("summary");
-    const t = h("h2", null, title);
-    if (small) t.append(" ", h("small", null, small));
-    sum.append(t);
+    sum.append(h("h2", null, title));
     d.append(sum, ...children);
     return d;
   };
-  root.append(
-    box("obs", "OBS", "live, débit et santé du stream", true, obsRow),
-    box("activite", "Activité du live", "événements et hype", true, row2),
-    // Consommation de Hark! : fermée par défaut.
-    box("tech", "Détails techniques", "processeur, mémoire, Hark! en détail", false, kpis, row1),
-  );
+  // « Ta chaîne » : les chiffres, puis ce qui vient de se passer. « Détails techniques » : graphiques d'OBS, de l'activité et
+  // de Hark!, fermés par défaut ; l'essentiel (OBS, débit, images perdues) se lit dans le titre.
+  const figures = h("div", "figures");
+  const figure = (label) => {
+    const f = h("div", "figure"), value = h("b", null, "—");
+    f.append(value, h("span", null, label));
+    figures.append(f);
+    return value;
+  };
+  const fig = { viewers: figure("spectateurs"), followers: figure("followers"), subscribers: figure("abonnés"), chat: figure("messages / min") };
+  const latest = h("ul", "latest");
+  root.append(box("live", "Ta chaîne", true, figures, latest));
+  obsRow.hidden = true;
+  const obsHelp = h("div", "obs-help");
+  const techBox = box("tech", "Détails techniques", false, obsHelp, obsRow, row2, kpis, row1);
+  const techSum = h("span", "tech-sum");
+  techBox.querySelector("summary").append(techSum);
+  document.getElementById("home-tech").append(techBox);
+
+  // Phrase d'un événement : [icône, pseudo en gras, suite].
+  const s = (n) => (n > 1 ? "s" : "");
+  const SAY = {
+    "channel.follow": () => ["heart", " suit la chaîne"],
+    "channel.subscribe": (e) => ["star", e.gift ? " reçoit un abonnement" : " s'abonne"],
+    "channel.subscription.message": (e) => ["star", " se réabonne" + (e.amount ? ", " + e.amount + (e.amount > 1 ? "e" : "er") + " mois" : "")],
+    "channel.subscription.gift": (e) => ["gift", ` offre ${e.amount || 1} abonnement${s(e.amount)}`],
+    "channel.cheer": (e) => ["gem", ` envoie ${nf(e.amount, 0)} bit${s(e.amount)}`],
+    "channel.raid": (e) => ["rocket", ` arrive en raid, ${nf(e.amount, 0)} personne${s(e.amount)}`],
+    "channel.channel_points_custom_reward_redemption.add": (e) => ["trophy", ` : « ${e.reward} »`],
+    "stream.online": () => ["radio", "Le live commence"],
+    "stream.offline": () => ["circle-stop", "Le live est terminé"],
+  };
+  const ago = (t) => {
+    const min = Math.floor((Date.now() - t) / 60000);
+    return min < 1 ? "à l'instant" : min < 60 ? min + " min" : Math.floor(min / 60) + " h";
+  };
+  function renderChannel(c) {
+    const n = (v) => (v == null ? "—" : nf(v, 0));
+    fig.viewers.textContent = c.online ? n(c.viewers) : "—";
+    fig.viewers.title = c.online ? "" : "Pas de live en cours";
+    fig.followers.textContent = n(c.followers);
+    fig.subscribers.textContent = n(c.subscribers);
+    fig.chat.textContent = nf(c.chatPerMinute, 0);
+    const list = c.latest.filter((e) => SAY[e.type]).slice(0, 5);
+    latest.replaceChildren(...(list.length ? list.map((e) => {
+      const [icon, text] = SAY[e.type](e);
+      const li = h("li"), body = h("span"), who = !e.type.startsWith("stream.") && e.name;
+      if (who) body.append(h("b", null, e.name));
+      body.append(text);
+      if (e.test) body.append(" ", h("span", "tag", "test"));
+      li.append(ico("latest-ico", icon), body, h("time", null, ago(e.at)));
+      return li;
+    }) : [h("li", "none", "Rien depuis le démarrage de Hark!. Les follows, abonnements, raids et bits s'affichent ici.")]));
+  }
+
+  // Résumé dans le titre des détails techniques : ce qu'il faut savoir sans l'ouvrir.
+  function renderSummary(o) {
+    const parts = [];
+    let bad = false;
+    if (o && o.state === "connected" && o.stream) {
+      const perf = o.perf || {}, st = o.stream;
+      if (st.active) { // hors live, le compte des images perdues d'OBS ne dit rien d'utile
+        const lost = (st.skipped || 0) + (perf.encoderSkipped || 0) + (perf.renderSkipped || 0);
+        bad = pct(st.skipped, st.total) + pct(perf.encoderSkipped, perf.encoderTotal) + pct(perf.renderSkipped, perf.renderTotal) >= 1;
+        parts.push(kbps(o.bitrate.now), nf(lost, 0) + (lost > 1 ? " images perdues" : " image perdue"));
+      }
+      parts.push("OBS : " + nf(perf.cpu, 1) + " % du processeur");
+      if ((o.record || {}).active) parts.push("enregistrement en cours");
+    } else if (o && o.enabled) parts.push("OBS non connecté");
+    techSum.textContent = parts.join(" · ");
+    techSum.classList.toggle("ko", bad);
+  }
 
   const clock = (ms) => {
     const t = Math.floor(ms / 1000);
@@ -200,62 +267,56 @@
     const dot = document.getElementById("obs-alert");
     if (dot) dot.hidden = !(o && o.enabled && ["unreachable", "password", "auth-failed", "unsupported"].includes(o.state));
     obsLive.classList.toggle("on-air", !!(connected && o.stream.active));
-    obsLiveTag.textContent = connected ? (o.version && o.version.obs ? "OBS " + o.version.obs : "OBS") : "HORS LIGNE";
+    obsLiveTag.textContent = connected ? (o.version && o.version.obs ? "OBS " + o.version.obs : "OBS") : "Non connecté";
     obsLiveTag.classList.toggle("off", !connected);
 
     if (!connected) {
-      // Pas d'OBS : on explique quoi faire, directement dans la carte (reconstruite seulement si l'état change).
+      // Pas d'OBS : on explique quoi faire, dans les détails techniques (reconstruit seulement si l'état change).
       const key = o ? o.state + ":" + o.enabled : "none";
       if (helpKey === key) return;
       helpKey = key;
-      const st = S[o ? o.state : "unreachable"] || { icon: "📡", title: "OBS injoignable", help: "" };
-      const help = h("div", "obs-help");
+      const st = S[o ? o.state : "unreachable"] || { icon: "unplug", title: "OBS injoignable", help: "" };
+      obsRow.hidden = true;
+      obsHelp.hidden = false;
       const title = h("div", "obs-help-title");
-      title.append(h("span", "obs-help-ico", st.icon), h("b", null, st.title));
+      title.append(ico("obs-help-ico", st.icon), h("b", null, st.title));
       const actions = h("div", "obs-help-actions");
       const cfg = Object.assign(h("a", "btn small primary", "Configurer"), { href: "#obs" });
       actions.append(cfg);
       if (o && o.enabled && o.state !== "connecting") {
-        const retry = h("button", "btn small", "↻ Réessayer");
+        const retry = h("button", "btn small", "Réessayer");
+        retry.dataset.icon = "refresh-cw";
         retry.type = "button";
         retry.addEventListener("click", () => { retry.disabled = true; HarkObs.reconnect().finally(() => setTimeout(refresh, 1500)); });
         actions.append(retry);
       }
-      help.append(title, h("p", null, st.help), actions);
-      obsLiveBody.replaceChildren(help);
+      obsHelp.replaceChildren(title, h("p", null, st.help), actions);
       liveBase = recBase = null;
-      rateNow.textContent = "—";
-      rateSub.textContent = "Connecte OBS pour suivre ton débit en direct.";
-      sparkline(rateSpark, []);
-      congBar.style.width = "0";
-      congLabel.textContent = "—";
-      health.donut.set([]);
-      health.donut.value.textContent = "—";
-      health.donut.sub.textContent = "images OK";
-      legend(health.side, []);
       obsWasLive = null;
       return;
     }
 
     helpKey = null;
+    obsRow.hidden = false;
+    obsHelp.hidden = true;
     const st = o.stream, rec = o.record || {}, perf = o.perf || {};
     // Toasts : début du live, et un succès après une heure sans image perdue.
-    if (obsWasLive === false && st.active && window.HarkShell) HarkShell.toast("🔴", "C'est parti !", "Le live est lancé. Bon stream !");
+    if (obsWasLive === false && st.active && window.HarkShell) HarkShell.toast("radio", "C'est parti !", "Le live est lancé. Bon stream !");
     if (st.active && st.duration >= 3600000 && st.skipped === 0 && !perfectShown && window.HarkShell) {
       perfectShown = true;
-      HarkShell.toast("💎", "Succès débloqué", "Stream parfait : une heure sans aucune image perdue.");
+      HarkShell.toast("gem", "Succès débloqué", "Stream parfait : une heure sans aucune image perdue.");
     }
     obsWasLive = st.active;
     liveBase = st.active ? { ms: st.duration, at: Date.now() } : null;
     recBase = rec.active && !rec.paused ? { ms: rec.duration, at: Date.now() } : null;
 
     const state = h("div", "on-air-state");
-    state.append(h("span", "dot"), h("b", null, st.active ? (st.reconnecting ? "RECONNEXION…" : "EN DIRECT") : "HORS LIGNE"));
+    state.append(h("span", "dot"), h("b", null, st.active ? (st.reconnecting ? "Reconnexion…" : "En direct") : "Hors ligne"));
     const timer = h("div", "on-air-time", st.active ? clock(st.duration) : "00:00:00");
     timer.id = "obs-live-time";
     const rows = h("ul", "obs-facts");
     const fact = (k, v, id) => { const li = h("li"); const val = h("b", null, v); if (id) val.id = id; li.append(h("span", null, k), val); rows.append(li); };
-    fact("Enregistrement", rec.active ? (rec.paused ? "⏸ en pause · " : "● REC · ") + clock(rec.duration) : "non", "obs-rec-time");
+    fact("Enregistrement", rec.active ? (rec.paused ? "en pause · " : "● REC · ") + clock(rec.duration) : "non", "obs-rec-time");
     fact("Scène", o.scene || "—");
     fact("Images / s", nf(perf.fps, 1) + " · rendu " + nf(perf.renderTime, 1) + " ms");
     fact("OBS", nf(perf.cpu, 1) + " % CPU · " + nf(perf.memory, 0) + " Mo");
@@ -297,7 +358,6 @@
 
   // --- Mise à jour ---
   let uptimeBase = null, uptimeAt = 0, lastLevel = 0, timer = null, every = 5000;
-  const ring = document.getElementById("refresh");
 
   function render(s) {
     every = s.every || 5000;
@@ -309,6 +369,7 @@
     ev.replaceChildren(nf(s.events.total, 0) + " ", h("small", null, nf(s.events.perMinute, 0) + "/min"));
     document.getElementById("kpi-live").textContent = s.twitch.eventSub;
     renderObs(s.obs);
+    renderSummary(s.obs);
 
     // Processeur : Hark!, autres programmes, libre
     const other = Math.max(0, s.cpu.system - s.cpu.hark);
@@ -338,12 +399,12 @@
     sparkline(mem.spark, [{ values: s.history.map((x) => x.mem), color: "var(--c1)", area: true }]);
 
     // Hark! en détail : le cœur et chaque plugin
-    const parts = [{ name: "Cœur de Hark!", icon: "⚙️", memory: m.core, cpu: s.cpu.core }, ...s.plugins.map((p) => ({ ...p, name: p.name }))];
+    const parts = [{ name: "Cœur de Hark!", icon: "settings", memory: m.core, cpu: s.cpu.core }, ...s.plugins.map((p) => ({ ...p, name: p.name }))];
     const total = parts.reduce((n, p) => n + p.memory, 0) || 1;
     hark.donut.set(parts.map((p, i) => ({ value: p.memory / total, color: COLORS[i % COLORS.length] })));
     hark.donut.value.replaceChildren(nf(total / 1048576, 0), h("small", null, " Mo"));
     hark.donut.sub.textContent = parts.length + " processus";
-    legend(hark.side, parts.map((p, i) => ({ name: p.icon + " " + p.name, val: bytes(p.memory), color: COLORS[i % COLORS.length] })));
+    legend(hark.side, parts.map((p, i) => ({ icon: p.icon, name: p.name, val: bytes(p.memory), color: COLORS[i % COLORS.length] })));
     const busiest = parts.slice().sort((a, b) => b.cpu - a.cpu)[0];
     hark.foot.replaceChildren(h("span", null, "Le plus actif"), Object.assign(h("b"), { textContent: busiest ? busiest.name + " · " + nf(busiest.cpu) + " %" : "—" }));
 
@@ -354,8 +415,8 @@
     events.donut.value.textContent = nf(s.events.total, 0);
     events.donut.sub.textContent = "reçus";
     legend(events.side, types.slice(0, 6).map(([t, n], i) => {
-      const [icon, label] = EVENTS[t] || ["•", t];
-      return { name: icon + " " + label, val: nf(n, 0), color: COLORS[i % COLORS.length] };
+      const [icon, label] = EVENTS[t] || ["zap", t];
+      return { icon, name: label, val: nf(n, 0), color: COLORS[i % COLORS.length] };
     }));
     sparkline(events.spark, [{ values: s.history.map((x) => x.events), color: "var(--c4)", area: true }]);
 
@@ -367,7 +428,8 @@
     hype.donut.set([{ value: Math.min(1, Math.log10(1 + pm) / Math.log10(151)), color: L.color }]);
     hype.donut.value.replaceChildren(nf(pm, 0));
     hype.donut.sub.textContent = "par minute";
-    hypeLevel.textContent = L.icon + " " + L.label;
+    hypeLevel.textContent = L.label;
+    hypeLevel.dataset.icon = L.icon;
     hypeLevel.style.color = L.color;
     hypeDesc.textContent = L.desc;
     hypeSteps.style.setProperty("--hc", L.color);
@@ -387,18 +449,8 @@
 
   async function refresh() {
     clearTimeout(timer);
-    if (!visible()) { if (ring) ring.classList.add("paused"); return; }
-    try {
-      render(await HarkDom.get("/api/stats"));
-      if (ring) {
-        ring.classList.remove("run", "paused");
-        void ring.offsetWidth;
-        ring.style.setProperty("--every", every / 1000 + "s");
-        ring.classList.add("run");
-      }
-    } catch {
-      if (ring) ring.classList.add("paused");
-    }
+    if (!visible()) return;
+    await Promise.allSettled([HarkDom.get("/api/stats").then(render), HarkDom.get("/api/channel").then(renderChannel)]);
     timer = setTimeout(refresh, every);
   }
 

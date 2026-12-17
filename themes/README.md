@@ -11,7 +11,7 @@ Un dossier par thème ; le nom du dossier est l'identifiant du thème.
 
 ## Gérer les thèmes
 
-Accueil de Hark! (`http://localhost:3000`), section **Apparence** du menu latéral :
+Accueil de Hark! (`http://localhost:3000`), **Paramètres → Apparence** :
 
 - **Apparence** : automatique (réglage de l'ordinateur, sinon l'heure), clair ou sombre ;
 - **Installer un thème (.zip)**, ou déposer son dossier ici puis **Rechercher dans le dossier themes** ;

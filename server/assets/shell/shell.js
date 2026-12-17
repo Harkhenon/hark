@@ -12,7 +12,7 @@
     if (!box) { box = document.createElement("div"); box.className = "toasts"; box.setAttribute("role", "status"); document.body.append(box); }
     const t = document.createElement("div");
     t.className = "toast";
-    const i = document.createElement("span"); i.className = "toast-ico"; i.textContent = icon;
+    const i = document.createElement("span"); i.className = "toast-ico"; HarkDom.setIcon(i, icon);
     const body = document.createElement("div");
     const b = document.createElement("b"); b.textContent = title;
     body.append(b, text);
@@ -28,6 +28,52 @@
     tick();
     setInterval(tick, 1000);
   }
+
+  // --- État du live, de Twitch et d'OBS dans la barre du haut (rien n'est demandé quand la page est cachée) ---
+  const states = document.getElementById("top-states");
+  if (states) {
+    let live = null; // { ms, at } pendant un live : la durée avance ici chaque seconde
+    const OBS_STATE = { connected: "OBS", connecting: "OBS : connexion…", password: "OBS : mot de passe", "auth-failed": "OBS : mot de passe refusé", unsupported: "OBS trop ancien", off: "OBS désactivé" };
+    const item = (cls, text, href, title) => {
+      const a = document.createElement("a");
+      a.className = "top-state " + cls; a.href = href; a.title = title; a.textContent = text;
+      return a;
+    };
+    const clockText = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), p = (n) => String(n).padStart(2, "0"); return Math.floor(s / 3600) + ":" + p(Math.floor(s / 60) % 60) + ":" + p(s % 60); };
+    const liveText = () => "En live " + clockText(live.ms + Date.now() - live.at);
+    const show = async () => {
+      if (document.hidden) return;
+      let s;
+      try {
+        const r = await fetch("/api/stats", { cache: "no-store" });
+        if (!r.ok) throw new Error();
+        s = await r.json();
+      } catch {
+        live = null;
+        return states.replaceChildren(item("", "Hark! ne répond pas", "/", "Relance Hark! (ou OBS) si rien ne bouge"));
+      }
+      const t = s.twitch || {}, o = s.obs || {};
+      live = o.stream && o.stream.active ? { ms: o.stream.duration, at: Date.now() } : null;
+      const rt = t.eventSub === "connecté";
+      states.replaceChildren(
+        ...(live ? [item("on-air", liveText(), "/#dashboard", "Durée du live, donnée par OBS")] : []),
+        t.connected ? item(rt ? "ok" : "", "Twitch", "/#connexions", "Compte : " + t.login + " · temps réel : " + t.eventSub)
+          : item("", "Twitch non connecté", "/#connexions", "Connecter le compte Twitch"),
+        item(o.state === "connected" ? "ok" : o.state === "off" ? "off" : "", OBS_STATE[o.state] || "OBS fermé", "/#connexions", o.state === "connected" ? "Scène en cours : " + (o.scene || "?") : "Connexion à OBS"),
+      );
+    };
+    show();
+    setInterval(show, 10000);
+    setInterval(() => { const e = live && states.querySelector(".on-air"); if (e) e.textContent = liveText(); }, 1000);
+    document.addEventListener("visibilitychange", show);
+  }
+
+  // --- Version dans la barre du haut du panel : à jour, ou nouvelle version sortie (sur l'accueil : assets/home/backup.js) ---
+  const versionChip = document.getElementById("hero-version");
+  if (versionChip && !document.getElementById("update-state")) HarkDom.get("/api/update").then((u) => {
+    if (u.available && u.latest) { versionChip.classList.add("new"); versionChip.lastChild.textContent = `Hark! v${u.current} · ${u.latest.version} disponible`; }
+    else if (u.enabled && u.configured && !u.error && u.checkedAt) versionChip.classList.add("ok");
+  }).catch(() => {});
 
   // --- Le « ! » du logo : un clic le fait sauter, plusieurs clics rapides font un combo ---
   let combo = 0, comboTimer = null;
@@ -82,9 +128,10 @@
     });
     sync();
     side.append(btn);
+    new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["class"] }); // réduit d'office sur une demi-largeur d'écran
     // Menu réduit : le nom de chaque entrée en bulle d'aide (entrées ajoutées en direct comprises).
     document.querySelector(".sidebar").addEventListener("mouseover", (e) => {
-      const item = e.target.closest(".nav-item, .tab, .side-foot .chip");
+      const item = e.target.closest(".nav-item, .tab");
       if (!item || item.title) return;
       const text = (item.querySelector(".nav-text") || item).textContent.trim();
       if (text) item.title = text;
@@ -132,9 +179,9 @@
       if (!r.ok) throw new Error(await r.text());
     } catch (err) {
       restartBtn.disabled = false;
-      return toast("⚠️", "Redémarrage impossible", err.message);
+      return toast("triangle-exclamation-point", "Redémarrage impossible", err.message);
     }
-    toast("↻", "Redémarrage de Hark!", "La page se recharge dès que Hark! répond de nouveau.");
+    toast("refresh-cw", "Redémarrage de Hark!", "La page se recharge dès que Hark! répond de nouveau.");
     const started = Date.now();
     let down = false;
     const tick = async () => {
@@ -144,7 +191,7 @@
       } catch { down = true; }
       if (Date.now() - started > 60000) {
         restartBtn.disabled = false;
-        return toast("⚠️", "Hark! ne répond pas", "Si rien ne bouge, relance-le à la main (ou redémarre OBS).");
+        return toast("triangle-exclamation-point", "Hark! ne répond pas", "Si rien ne bouge, relance-le à la main (ou redémarre OBS).");
       }
       setTimeout(tick, 700);
     };

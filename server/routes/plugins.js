@@ -5,7 +5,7 @@
 
 const { TEST_TYPES, makeTestEvent } = require("../core/test-events");
 
-module.exports = ({ http, pluginManager, twitch, log }) => {
+module.exports = ({ http, pluginManager, twitch, stats, log }) => {
   const { send, sendJson, readJsonBody, readZip, fromHome, isJson, isZip } = http;
 
   // Actions sur les plugins depuis l'accueil (POST JSON, page du cœur uniquement).
@@ -21,7 +21,6 @@ module.exports = ({ http, pluginManager, twitch, log }) => {
       if (action === "bundled") return sendJson(res, pluginManager.prepareBundled(body.id));
       switch (action) {
         case "scan": pluginManager.scan(); break;
-        case "quick": pluginManager.quickAction(body.plugin, String(body.action || "")); break;
         case "confirm": pluginManager.confirmInstall(body.token); break;
         case "cancel": pluginManager.cancelInstall(body.token); break;
         case "enable": pluginManager.enable(body.id); break;
@@ -46,6 +45,7 @@ module.exports = ({ http, pluginManager, twitch, log }) => {
       const e = makeTestEvent(String(body.type || ""), body, twitch.user());
       const only = typeof body.plugin === "string" && body.plugin ? body.plugin : null;
       const got = pluginManager.dispatchEvent(body.type, e, only);
+      stats.remember(body.type, e);
       log(`Test : ${TEST_TYPES[body.type]} (${got.length ? got.join(", ") : "aucun plugin"}).`);
       return sendJson(res, { type: body.type, plugins: got });
     } catch (err) {

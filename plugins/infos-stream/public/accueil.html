@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Infos du stream</title>
+<!-- Boîte « Infos du stream » de l'accueil : une mini-carte par pré-réglage. Le formulaire complet est dans infos.html. -->
+<link rel="stylesheet" href="/core/forms.css">
+<link rel="stylesheet" href="accueil.css">
+</head>
+<body>
+<main id="app" aria-busy="true">
+  <a class="btn small add" id="add" target="_top" data-icon="plus">Ajouter un pré-réglage</a>
+  <p class="note" id="notice" role="status">Chargement…</p>
+  <ul class="presets" id="presets" hidden></ul>
+  <span class="hark-status" id="status" role="status" aria-live="polite"></span>
+</main>
+<script src="/core/client.js"></script>
+<script src="commun.js"></script>
+<script src="accueil.js"></script>
+</body>
+</html>

@@ -101,15 +101,6 @@ module.exports = {
       else if (state === "error" || state === "refused") hark.log(service().label + " :", detail);
       // Le flux des pages est lisible par tous les sites : seulement l'état, le panel relit le reste (/etat).
       hark.broadcast("status", { state });
-      card();
-    }
-
-    function card() {
-      const labels = { connected: "connecté", connecting: "connexion…", refused: "clé refusée", error: "injoignable", idle: "adresse du widget à coller" };
-      hark.home.set([{
-        icon: "💸", label: service().label, value: labels[status.state] || status.state,
-        sub: status.last ? `dernier : ${status.last.name}${status.last.amount ? " · " + status.last.amount : ""}` : "tips en alertes",
-      }]);
     }
 
     function send(alert) {
@@ -149,7 +140,6 @@ module.exports = {
         alert.amount = Number(p.viewers) || 0;
       }
       status.last = { type, name, amount: alert.amount ?? "", at: new Date().toISOString() };
-      card();
       send(alert);
     }
 
@@ -318,7 +308,6 @@ module.exports = {
       return { json: alert };
     });
 
-    card();
     connect();
 
     stopFn = () => { stopped = true; disconnect(); };

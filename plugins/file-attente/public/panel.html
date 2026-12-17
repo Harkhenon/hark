@@ -24,7 +24,7 @@
     <section class="preview">
       <h2><span>La file en direct</span></h2>
       <div class="q-tools">
-        <button type="button" class="btn primary" id="next">▶ Joueur suivant</button>
+        <button type="button" class="btn primary" id="next" data-icon="play">Joueur suivant</button>
         <button type="button" class="btn" id="done">Terminer la partie en cours</button>
         <label><input type="checkbox" id="open"> File ouverte</label>
         <button type="button" class="btn" id="clear">Vider</button>
@@ -53,7 +53,8 @@ function show(q) {
     const name = document.createElement("span");
     name.textContent = `${i + 1}. ${x.name}${x.sub ? " ⭐" : ""}`;
     const up = Object.assign(document.createElement("button"), { type: "button", className: "btn icon", textContent: "↑", title: "Monter" });
-    const rm = Object.assign(document.createElement("button"), { type: "button", className: "btn icon danger", textContent: "✕", title: "Retirer" });
+    const rm = Object.assign(document.createElement("button"), { type: "button", className: "btn icon danger", title: "Retirer" });
+    rm.dataset.icon = "x";
     up.addEventListener("click", () => act({ action: "up", id: x.id }));
     rm.addEventListener("click", () => act({ action: "remove", id: x.id }));
     li.append(name, up, rm);

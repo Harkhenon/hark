@@ -13,9 +13,15 @@
   const light = matchMedia("(prefers-color-scheme: light)");
   const coreOrigin = location.protocol + "//localhost:" + location.port;
   const isCore = location.origin === coreOrigin && root.hasAttribute("data-appearance");
-  // Menu principal réduit aux icônes (bouton en haut du menu, retenu pour l'accueil et le panel) : posé avant
-  // l'affichage pour éviter un saut de mise en page.
-  if (isCore) try { if (localStorage.getItem("hark-side") === "mini") root.classList.add("side-mini"); } catch {}
+  // Menu principal réduit aux icônes : choisi par le bouton en haut du menu (retenu pour l'accueil et le panel), ou
+  // d'office quand la fenêtre fait la moitié d'un écran. Posé avant l'affichage pour éviter un saut de mise en page.
+  const half = matchMedia("(max-width: 1280px)");
+  function sideMode() {
+    let mini = half.matches;
+    try { mini = mini || localStorage.getItem("hark-side") === "mini"; } catch {}
+    root.classList.toggle("side-mini", mini);
+  }
+  if (isCore) { sideMode(); half.addEventListener("change", sideMode); }
   let look = null;
 
   const read = (text) => { try { return JSON.parse(text); } catch { return null; } };

@@ -8,6 +8,8 @@ const os = require("os");
 
 const EVERY = 5000;
 const HISTORY = 60; // 5 minutes de relevés
+const LATEST = 12; // derniers événements gardés pour l'accueil (hors chat)
+const CHAT = "channel.chat.message";
 const CPU_COUNT = Math.max(1, os.cpus().length);
 const round1 = (n) => Math.round(n * 10) / 10;
 
@@ -20,14 +22,31 @@ const cpuTotals = () => os.cpus().reduce((a, c) => {
 
 // pluginStats() : consommation de chaque plugin ({ cpu, memory… }).
 function createStats({ pluginStats }) {
-  const eventStats = { total: 0, byType: {}, recent: [] }; // recent : horodatages de la dernière minute
+  const eventStats = { total: 0, byType: {}, recent: [], chat: [], latest: [] }; // recent, chat : horodatages de la dernière minute
 
-  function countEvent(type) {
+  function countEvent(type, e) {
     eventStats.total++;
     eventStats.byType[type] = (eventStats.byType[type] || 0) + 1;
-    eventStats.recent.push(Date.now());
-    if (eventStats.recent.length > 5000) eventStats.recent.shift();
+    for (const list of type === CHAT ? [eventStats.recent, eventStats.chat] : [eventStats.recent]) {
+      list.push(Date.now());
+      if (list.length > 5000) list.shift();
+    }
+    remember(type, e);
   }
+
+  // « Derniers événements » de l'accueil : le plus récent d'abord, réduit à ce qui s'affiche. Les tests y sont marqués.
+  function remember(type, e) {
+    if (type === CHAT || !e) return;
+    eventStats.latest.unshift({
+      type, at: Date.now(), test: !!e._test,
+      name: e.is_anonymous ? "Anonyme" : e.user_name || e.from_broadcaster_user_name || "",
+      amount: e.bits || e.viewers || e.total || e.cumulative_months || 0,
+      gift: !!e.is_gift,
+      reward: (e.reward && e.reward.title) || "",
+    });
+    eventStats.latest.length = Math.min(LATEST, eventStats.latest.length);
+  }
+  const lastMinute = (list) => { while (list.length && Date.now() - list[0] > 60000) list.shift(); return list.length; };
 
   const sampler = { at: Date.now(), cpus: cpuTotals(), core: process.cpuUsage(), last: null, history: [] };
 
@@ -42,7 +61,7 @@ function createStats({ pluginStats }) {
     const plugins = pluginStats();
     const pluginsCpu = plugins.reduce((n, p) => n + p.cpu, 0);
     const pluginsMem = plugins.reduce((n, p) => n + p.memory, 0);
-    while (eventStats.recent.length && now - eventStats.recent[0] > 60000) eventStats.recent.shift();
+    lastMinute(eventStats.recent);
     sampler.last = {
       time: now,
       uptime: Math.round(process.uptime()),
@@ -62,7 +81,10 @@ function createStats({ pluginStats }) {
     return { ...sampler.last, every: EVERY, history: sampler.history };
   }
 
-  return { countEvent, state };
+  // Avec des pseudos : pour l'accueil seulement (/api/channel), pas pour les pages des plugins.
+  const live = () => ({ chatPerMinute: lastMinute(eventStats.chat), latest: eventStats.latest });
+
+  return { countEvent, remember, state, live };
 }
 
 module.exports = { createStats };

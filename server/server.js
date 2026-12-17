@@ -26,6 +26,7 @@ const { createUpdater } = require("./core/updater");
 const { createCrashGuard } = require("./core/crash");
 const { createHarkScenes } = require("./core/hark-scenes");
 const { createStats } = require("./core/stats");
+const { createChannelStats } = require("./core/channel-stats");
 const { createHttp } = require("./core/http");
 const { createAddresses, pluginIdOfPath, LEGACY_ROUTES } = require("./core/addresses");
 const { createPages } = require("./core/pages");
@@ -139,7 +140,7 @@ const twitch = createTwitch({
   onConnected: (user) => pluginManager.setBroadcaster(user),
   onEvent: (type, e) => {
     if (type === "channel.chat.message" && chat.isOwn(e)) return;
-    stats.countEvent(type);
+    stats.countEvent(type, e);
     pluginManager.dispatchEvent(type, e);
   },
 });
@@ -147,6 +148,9 @@ const chat = createChat({
   dataDir: DATA_DIR, clientId: CLIENT_ID, clientSecret: CLIENT_SECRET, twitch, log,
   onChange: (state) => broadcast("bot", state),
 });
+
+// Spectateurs, followers et abonnés de la chaîne, pour l'accueil (core/channel-stats.js).
+const channelStats = createChannelStats({ twitch });
 
 // Tipeurs (« À propos ») : liste publique de Tipeee relue au lancement, dernière liste connue sinon.
 const supporters = createSupporters({ file: path.join(DATA_DIR, "supporters.json"), log });
@@ -206,7 +210,6 @@ const pluginManager = createPluginManager({
   helix: twitch.helix,
   sendChat: chat.send,
   obs,
-  onQuickChanged: () => broadcast("quick", null),
   onPluginsChanged: () => {
     clearTimeout(pluginsChangedTimer);
     pluginsChangedTimer = setTimeout(() => {
@@ -230,7 +233,7 @@ const themeManager = createThemeManager({
 
 // Accueil et panel (core/pages.js).
 const pages = createPages({
-  assetsDir: ASSETS_DIR, rootDir: ROOT_DIR, port: PORT, version: APP_VERSION, pluginManager, themeManager, supporters,
+  assetsDir: ASSETS_DIR, port: PORT, version: APP_VERSION, pluginManager, themeManager, supporters,
   session: () => {
     const { connected, login, missing, eventSub } = twitch.state();
     return { login: connected ? login : null, missing: connected ? missing : [], eventSub };
@@ -258,7 +261,7 @@ function liveEvents(req, res) {
 const shared = {
   http: web, home: HOME, port: PORT, version: APP_VERSION, rootDir: ROOT_DIR, serverDir: DIR, dataDir: DATA_DIR, assetsDir: ASSETS_DIR,
   logFile: LOG_FILE, previousLogFile: PREVIOUS_LOG_FILE, launcher: LAUNCHER, matchHarkUrl: addresses.matchHarkUrl,
-  log, broadcast, crashGuard, stats, twitch, chat, obs, updates, updater, updateState, pluginManager, themeManager, harkScenes,
+  log, broadcast, crashGuard, stats, channelStats, twitch, chat, obs, updates, updater, updateState, pluginManager, themeManager, harkScenes,
 };
 const themeRoutes = require("./routes/themes")(shared);
 const routes = [
@@ -279,7 +282,7 @@ const pluginUrl = (p) => pluginManager.originOf(pluginIdOfPath(p)) + p;
 // Outils communs du cœur pour les pages des plugins : /core/client.js (et son relais /core/events-worker.js), /core/forms.js…
 const JS = "application/javascript";
 const CORE_ASSETS = {
-  "client.js": JS, "events-worker.js": JS, "forms.js": JS, "forms.css": "text/css", "appearance.js": JS, "details.js": JS,
+  "client.js": JS, "events-worker.js": JS, "forms.js": JS, "forms.css": "text/css", "oat.css": "text/css", "icons.css": "text/css", "appearance.js": JS, "details.js": JS,
   "alerts.js": JS, "alerts.css": "text/css", "alerts-panel.js": JS,
 };
 

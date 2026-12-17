@@ -92,13 +92,13 @@ function validateManifest(raw, dir) {
 function describeContents(m) {
   const out = [];
   const css = STYLE_TARGETS.flatMap((t) => m.styles[t]).length;
-  if (css) out.push({ icon: "🎨", text: "Styles CSS : " + [m.styles.all.length && "partout", m.styles.home.length && "accueil",
+  if (css) out.push({ icon: "palette", text: "Styles CSS : " + [m.styles.all.length && "partout", m.styles.home.length && "accueil",
     m.styles.panel.length && "panel", m.styles.plugins.length && "onglets des plugins"].filter(Boolean).join(", ") });
   const slots = Object.keys(m.templates);
-  if (slots.length) out.push({ icon: "🧱", text: "Gabarits HTML (nettoyés, sans script) : " + slots.map((s) => SLOTS[s].label.toLowerCase()).join(", ") });
-  if (m.script) out.push({ icon: "✨", text: "Script de style, isolé : sans réseau ni accès à tes données, il ne peut que changer des couleurs et des classes" });
-  out.push({ icon: "🌗", text: m.modes.length === 2 ? "Modes clair et sombre" : m.modes[0] === "dark" ? "Mode sombre uniquement" : "Mode clair uniquement" });
-  if (!css && !slots.length && !m.script) out.push({ icon: "ℹ️", text: "Ce thème ne contient aucun style" });
+  if (slots.length) out.push({ icon: "layout-template", text: "Gabarits HTML (nettoyés, sans script) : " + slots.map((s) => SLOTS[s].label.toLowerCase()).join(", ") });
+  if (m.script) out.push({ icon: "sparkles", text: "Script de style, isolé : sans réseau ni accès à tes données, il ne peut que changer des couleurs et des classes" });
+  out.push({ icon: "sun-moon", text: m.modes.length === 2 ? "Modes clair et sombre" : m.modes[0] === "dark" ? "Mode sombre uniquement" : "Mode clair uniquement" });
+  if (!css && !slots.length && !m.script) out.push({ icon: "info", text: "Ce thème ne contient aucun style" });
   return out;
 }
 

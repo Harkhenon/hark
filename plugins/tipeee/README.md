@@ -34,7 +34,7 @@ OBS » sur l'accueil, page Dans OBS).
 - **Style** : police, tailles, couleurs (unies ou en dégradé), fond, arrondi (commun ou coin par coin), CSS personnalisé
   (`.alert`, `.media`, `.caption`, `.text`, `.accent`, `.message`).
 
-« ▶ Aperçu » joue une alerte d'exemple dans le panel ; « Tester dans OBS » l'envoie à la source.
+« Aperçu » joue une alerte d'exemple dans le panel ; « Tester dans OBS » l'envoie à la source.
 
 ## Fonctionnement
 

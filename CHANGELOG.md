@@ -1,5 +1,42 @@
 # Journal des versions
 
+## 0.7.6 — nouvelle interface (en cours)
+
+- Panel : nouvelle présentation, pensée pour un écran entier ou une moitié d'écran. Fond sombre adouci, menu plus
+  simple, barre du haut compacte avec l'état de Twitch, d'OBS et du live.
+- Panel : les réglages d'un outil s'affichent une partie à la fois (liste à gauche), avec l'aperçu toujours visible à côté.
+  Sur une moitié d'écran, le menu se réduit aux icônes et l'aperçu passe au-dessus des réglages.
+- Panel : interrupteurs à la place des cases à cocher, textes d'aide plus lisibles, une seule barre de défilement.
+- Menu : « Pilotage » et « Raccourcis » restent en haut, « Paramètres » et « À propos » sont en bas, toujours visibles.
+- **Paramètres** : Connexions, Sauvegarde, Apparence et Serveur sont réunis sur une page, en onglets.
+- La version de Hark! est dans la barre du haut, sur toutes les pages. Un clic ouvre « À propos ».
+- Accueil : trois cartes de même taille en haut. **Infos du stream** (une mini-carte par pré-réglage, avec la jaquette du jeu :
+  « Régler » l'envoie sur Twitch, le crayon le modifie), **Ta chaîne** (chiffres et derniers événements) et **Infos des
+  outils** (sondage avec ses résultats, file d'attente, compteurs). Juste dessous, les **détails techniques**, dont le titre
+  résume le débit et les images perdues pendant un live.
+- Accueil : plus de bloc « Actions rapides », et les outils n'y affichent plus que ce qui sert pendant un live.
+- Infos de stream : les « profils » s'appellent maintenant « pré-réglages ». Le formulaire complet est dans la page de l'outil.
+- Accueil : le message de bienvenue est masqué ; il se réaffiche dans Apparence. La mise en route tient en une ligne.
+- Mes outils : une ligne par outil, avec sa place dans OBS, « Régler » et l'interrupteur. Version, autorisations et
+  désinstallation sont derrière « ⋯ ».
+- Scène Hark! : l'éditeur prend toute la page, en trois colonnes : éditeur et mise en page à gauche, aperçu au milieu,
+  overlays et leurs réglages à droite. Sur une moitié d'écran, les deux panneaux passent sous l'aperçu,
+  qui reste visible pendant les réglages.
+- Scène Hark! : le fond tiré d'OBS est une **image figée** (« Actualiser l'image » la reprend), et peut montrer **une seule
+  source** de la scène : plus d'overlays en double pendant qu'on les place.
+- Accueil : mêmes champs et interrupteurs que le panel sur toutes les pages, éditeur de la scène Hark! compris.
+- Correction : l'aperçu des alertes restait sur fond blanc en mode sombre.
+- Correction : dans l'éditeur de la scène Hark!, choisir un overlay qui dépasse du bas décalait l'aperçu.
+- Chat : l'aperçu tient en entier dans la colonne, au lieu de dépasser de l'écran.
+- Thèmes : nouvelles variables `--field`, `--active`, `--on-active`, `--live`, `--side`. Les thèmes existants restent compatibles.
+- Plugins : `data-section="Titre"` et `HarkForms.sections` pour ranger une page de réglages en parties (DOC-PLUGINS.md, § 10).
+- Accueil et panel : des icônes au trait, de la couleur du thème, remplacent les emojis des boutons, des événements et des
+  états. Les outils gardent leur emoji.
+- Plugins : `hark.home.set` accepte des barres (`bars`) ; `hark.home.actions` n'a plus d'effet (DOC-PLUGINS.md).
+- Plugins : `data-icon="save"` ajoute une de ces icônes à un bouton (DOC-PLUGINS.md).
+- Développement : icônes de Lucide (licence ISC, voir NOTICE) dans `/core/icons.css`, fabriqué par `tools/icons.js`.
+- Développement : les champs de formulaire viennent d'Oat (licence MIT, voir NOTICE), dans `/core/oat.css`.
+
 ## 0.7.5 — cœur allégé (16 décembre 2026)
 
 - Développement : la page d'accueil sort de `server.js` (`assets/home/home.html`, `assets/home/home.js`), assemblée

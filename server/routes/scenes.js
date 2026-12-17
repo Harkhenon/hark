@@ -65,10 +65,10 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, broadcast, log }
         harkScenes.setImage(id, m ? Buffer.from(m[1], "base64") : null);
         return sendJson(res, { ok: true, image: harkScenes.hasImage(id) });
       }
-      // Fond de l'aperçu : image de la scène d'OBS choisie (jamais enregistrée).
+      // Fond de l'aperçu : image de la scène d'OBS choisie, ou d'une seule de ses sources (jamais enregistrée).
       if (rest === "capture") {
         if (!obs.status().connected) throw new Error("OBS n'est pas connecté.");
-        return sendJson(res, { image: await obs.screenshot(String(body.scene || "")) });
+        return sendJson(res, await obs.sceneImage(String(body.scene || ""), String(body.source || "")));
       }
       if (rest === "save") {
         const r = harkScenes.save(body.layout);
