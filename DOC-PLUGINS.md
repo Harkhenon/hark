@@ -596,6 +596,19 @@ Champs (`fields[]`) :
 Options communes : `key` (clé du réglage), `label`, `help`, `wide` (pleine largeur), `showIf: (réglages) => booléen`.
 `helpInput: { key, min, max, step }` : un petit champ nombre pour un autre réglage, placé dans le texte d'aide à la place de `{}` (ex : `help: "… s'affiche à {} %"`).
 
+Type `lines` : un encadré de phrases réglables, une par ligne, pour regrouper des réglages simples sans les étaler.
+`lines: [{ text, inputs, toggle }]` : `text` contient `{clé}` à la place de chaque petit champ nombre, `inputs` donne
+leurs bornes (`{ clé: { min, max, step } }`), `toggle` ajoute un levier en début de ligne : `"clé"` (réglage oui/non)
+ou `{ key, off, on }` pour un réglage nombre dont la valeur `off` veut dire « désactivé ». Levier coupé : les champs
+de la ligne sont grisés et la dernière valeur revient au rallumage.
+
+```js
+{ key: "affichage", type: "lines", lines: [
+  { toggle: { key: "fade", off: 0, on: 30 }, text: "Les messages disparaissent au bout de {fade} secondes", inputs: { fade: { min: 1, max: 300 } } },
+  { text: "Afficher {max} messages", inputs: { max: { min: 1, max: 50 } } },
+] }
+```
+
 **Mode Simple / Avancé** : au-dessus du formulaire, l'utilisateur choisit « Simple » (l'essentiel) ou « Avancé » (tout) ;
 le choix vaut pour tous les outils. `advanced: true` sur un champ (ou sur un groupe) le réserve au mode Avancé, `advanced: false`
 le garde toujours visible. Sans précision, sont avancés : les champs `font`, `googleFont`, le CSS personnalisé (clé finissant

@@ -23,11 +23,12 @@ HarkForms.mount({
   schema: [
     { legend: "Général", open: true, fields: [
       { key: "channel", label: "Chaîne", type: "text", help: "Vide = la chaîne du compte Twitch connecté" },
-      { key: "max", label: "Messages affichés", type: "range", min: 1, max: 50 },
-      { key: "fade", label: "Disparition (s)", type: "range", min: 0, max: 300, help: "0 = les messages restent affichés" },
-      { key: "fadeOldest", label: "Estomper le plus ancien message", type: "checkbox",
-        help: "Quand la liste est pleine, le prochain message à partir s'affiche à {} %",
-        helpInput: { key: "fadeOldestOpacity", min: 0, max: 100 } },
+      { key: "affichage", type: "lines", lines: [
+        { toggle: { key: "fade", off: 0, on: 30 }, text: "Les messages disparaissent au bout de {fade} secondes", inputs: { fade: { min: 1, max: 300 } } },
+        { text: "Afficher {max} messages dans le chat", inputs: { max: { min: 1, max: 50 } } },
+        { toggle: "fadeOldest", text: "Quand la liste est pleine, le prochain message s'affiche à {fadeOldestOpacity} % d'opacité",
+          inputs: { fadeOldestOpacity: { min: 0, max: 100 } } },
+      ] },
       { key: "hide", label: "Pseudos masqués", type: "text", help: "Séparés par des virgules : nightbot, streamelements" },
       { key: "hideCmd", label: "Masquer les commandes !xxx", type: "checkbox" },
     ]},

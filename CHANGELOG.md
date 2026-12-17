@@ -8,8 +8,9 @@
 - Moitié d'écran : reconnue d'après la largeur de ton écran (fenêtre de 62 % de l'écran au plus), et non plus à un
   nombre de pixels fixe : la bonne mise en page sur un écran 1080p, 1440p ou 4K.
 - Chat : en moitié d'écran, l'aperçu ne rétrécit plus jusqu'à devenir minuscule ; il prend la moitié de la hauteur.
-- Chat : nouvelle option « Estomper le plus ancien message » (Général). Quand la liste est pleine, le prochain message
-  à partir s'affiche à l'opacité choisie (50 % par défaut).
+- Chat, partie Général plus légère : un encadré de trois phrases réglables (disparition des messages, nombre de
+  messages affichés, et nouveau : le prochain message à partir s'affiche estompé, à l'opacité choisie).
+- Chat : la chaîne lue peut changer d'une version à l'autre.
 
 ## 0.7.7 — cœur plus solide (en cours)
 

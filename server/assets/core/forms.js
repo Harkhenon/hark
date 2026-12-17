@@ -16,6 +16,11 @@
 // Options d'un champ : label, help, wide, showIf: (réglages) => booléen.
 // helpInput: { key, min, max, step } : un petit champ nombre pour le réglage <key>, placé dans le texte d'aide à la
 // place de « {} » (ex : help: "… s'affiche à {} %").
+// Type lines : encadré de phrases réglables, une par ligne. lines: [{ text, inputs, toggle }] :
+//   text   : la phrase, avec {clé} à la place de chaque petit champ nombre (ex : "Afficher {max} messages") ;
+//   inputs : { clé: { min, max, step } } pour ces champs ;
+//   toggle : levier en début de ligne, "clé" (réglage oui/non) ou { key, off, on } pour un réglage nombre dont la
+//            valeur off vaut « désactivé » (ex : { key: "fade", off: 0, on: 30 }) ; levier coupé = champs grisés.
 // Champ color avec gradient: true : choix « Uni » ou « Dégradé » (2e couleur et direction), enregistrés dans
 // <clé>Mode ("solid" | "gradient"), <clé>2 et <clé>Angle ; l'overlay les applique avec Hark.fill().
 // gradient: { mode, second, angle } : mêmes choix, enregistrés sous ces clés (à déclarer dans le manifeste).
@@ -288,8 +293,70 @@
       saveTimer = setTimeout(save, 350);
     }
 
+    // Petit champ nombre dans une phrase (helpInput, type lines) : valeur bornée, enregistrée à la frappe.
+    function inlineNumber(key, spec = {}, label = key) {
+      const num = el("input", { type: "number", class: "help-num", id: "f-" + key, min: spec.min, max: spec.max, step: spec.step || 1, "aria-label": label });
+      num.value = settings[key];
+      num.addEventListener("input", () => {
+        if (num.value === "" || !Number.isFinite(Number(num.value))) return;
+        let v = Number(num.value);
+        if (spec.min !== undefined) v = Math.max(spec.min, v);
+        if (spec.max !== undefined) v = Math.min(spec.max, v);
+        onChange(key, v);
+      });
+      num.addEventListener("change", () => { num.value = settings[key]; });
+      return num;
+    }
+    const toggleOf = (t) => (typeof t === "string" ? { key: t } : t);
+    const linesKeys = (f) => [...new Set(f.lines.flatMap((l) => [
+      ...(l.toggle ? [toggleOf(l.toggle).key] : []), ...[...l.text.matchAll(/\{(\w+)\}/g)].map((m) => m[1])]))];
+
+    // Encadré de phrases réglables (type lines).
+    function buildLines(f) {
+      const box = el("div", { class: "hark-lines" });
+      for (const line of f.lines) {
+        const t = line.toggle ? toggleOf(line.toggle) : null;
+        const parts = [];
+        const nums = [];
+        line.text.split(/(\{\w+\})/).forEach((p) => {
+          const m = /^\{(\w+)\}$/.exec(p);
+          if (!m) { if (p) parts.push(p); return; }
+          const num = inlineNumber(m[1], line.inputs?.[m[1]], line.text.replace(/\{\w+\}/g, "…"));
+          nums.push(num);
+          parts.push(num);
+        });
+        const row = el("div", { class: "hark-line" });
+        if (!t) {
+          row.append(el("span", { class: "hark-line-gap" }), el("span", { class: "hark-line-text" }, parts));
+          box.append(row);
+          continue;
+        }
+        const numeric = "off" in t;
+        let last = numeric && settings[t.key] !== t.off ? settings[t.key] : t.on; // valeur reprise au rallumage
+        const sw = el("input", { type: "checkbox", role: "switch", "aria-label": line.text.replace(/\{\w+\}/g, "…") });
+        const sync = () => { for (const n of nums) n.disabled = !sw.checked || sw.disabled; row.classList.toggle("off", !sw.checked); };
+        sw.checked = numeric ? settings[t.key] !== t.off : !!settings[t.key];
+        sw.addEventListener("change", () => {
+          if (!numeric) onChange(t.key, sw.checked);
+          else {
+            if (!sw.checked && settings[t.key] !== t.off) last = settings[t.key];
+            onChange(t.key, sw.checked ? last : t.off);
+            for (const n of nums) if (n.id === "f-" + t.key) n.value = settings[t.key] === t.off ? last : settings[t.key];
+          }
+          sync();
+        });
+        // Champ du même réglage que le levier : levier coupé, il garde la dernière valeur affichée.
+        for (const n of nums) if (numeric && n.id === "f-" + t.key && settings[t.key] === t.off) n.value = last;
+        row.append(sw, el("span", { class: "hark-line-text" }, parts));
+        box.append(row);
+        sync();
+      }
+      return box;
+    }
+
     function buildField(f) {
       if (f.type === "info") return el("div", { class: "row wide", "data-key": f.key }, [el("div", { class: "help info", text: f.help })]);
+      if (f.type === "lines") f.wide = true;
       const id = "f-" + f.key;
       const value = settings[f.key];
       let control;
@@ -334,6 +401,7 @@
 
       // Champ média : URL libre + bouton pour envoyer un fichier du PC + bouton pour vider.
       let wrapper = control;
+      if (f.type === "lines") wrapper = buildLines(f);
       if (f.type === "media" && media) {
         const input = control;
         const picker = el("input", { type: "file", accept: f.accept || "", hidden: true });
@@ -370,23 +438,13 @@
       if (f.label) row.append(el("label", { for: id, text: f.label }));
       row.append(wrapper);
       if (f.help && f.helpInput && f.help.includes("{}")) {
-        const h = f.helpInput;
-        const num = el("input", { type: "number", class: "help-num", id: "f-" + h.key, min: h.min, max: h.max, step: h.step || 1, "aria-label": f.label });
-        num.value = settings[h.key];
-        num.addEventListener("input", () => {
-          if (num.value === "" || !Number.isFinite(Number(num.value))) return;
-          let v = Number(num.value);
-          if (h.min !== undefined) v = Math.max(h.min, v);
-          if (h.max !== undefined) v = Math.min(h.max, v);
-          onChange(h.key, v);
-        });
-        num.addEventListener("change", () => { num.value = settings[h.key]; });
         const [before, after] = f.help.split("{}");
-        row.append(el("div", { class: "help" }, [before, num, after]));
+        row.append(el("div", { class: "help" }, [before, inlineNumber(f.helpInput.key, f.helpInput, f.label), after]));
       } else if (f.help) row.append(el("div", { class: "help", text: f.help }));
       if (current) {
         // Réglage et ses réglages liés (dégradé) : pastille s'ils diffèrent de la Principale.
-        const keys = [f.key, ...(f.helpInput ? [f.helpInput.key] : []), ...(f.gradient ? Object.values(gradientKeys(f)) : []),
+        const keys = [f.key, ...(f.helpInput ? [f.helpInput.key] : []), ...(f.lines ? linesKeys(f) : []),
+          ...(f.gradient ? Object.values(gradientKeys(f)) : []),
           ...(f.corners ? ["Corners", "TL", "TR", "BR", "BL"].map((c) => f.key + c) : [])];
         row.dataset.keys = JSON.stringify(keys);
         if (isShared(f.key)) {
@@ -705,7 +763,7 @@
         const legend = norm(box.querySelector(":scope > summary, :scope > legend")?.textContent);
         let hits = 0;
         for (const row of box.querySelectorAll(".row")) {
-          const text = norm([row.querySelector(":scope > label")?.textContent, ...[...row.querySelectorAll(":scope > .help")].map((h) => h.textContent)].join(" "));
+          const text = norm([row.querySelector(":scope > label")?.textContent, ...[...row.querySelectorAll(":scope > .help, .hark-line")].map((h) => h.textContent)].join(" "));
           const hit = !q || legend.includes(q) || text.includes(q);
           row.classList.toggle("search-miss", !hit);
           if (hit && !row.hidden) hits++; // (un réglage masqué par sa condition ne compte pas)

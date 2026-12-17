@@ -106,6 +106,14 @@
   .range { display: flex; gap: 10px; align-items: center; }
   .range input[type=range] { flex: 1; min-width: 0; }
   .range input[type=number] { width: 78px; flex: none; }
+  /* Encadré de phrases réglables (type lines). */
+  .hark-lines { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+  .hark-line { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .hark-line > input[type=checkbox] { flex: none; margin: 0; }
+  .hark-line-gap { flex: none; width: calc(var(--oat-bar-height, 6px) * 6); } /* largeur d'un levier */
+  .hark-line-text { line-height: 1.9; }
+  .hark-line.off .hark-line-text { color: var(--muted); }
+  .hark-line input.help-num { width: 64px; padding: 1px 6px; margin: 0 4px; font-size: 13px; height: auto; display: inline-block; vertical-align: baseline; }
   .help input.help-num { width: 58px; padding: 1px 6px; margin: 0 3px; font-size: 12px; height: auto; display: inline-block; vertical-align: baseline; }
   .color { display: flex; gap: 8px; align-items: center; }
   .color input[type=color] { width: 44px; height: 36px; padding: 0; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; background: none; cursor: pointer; flex: none; }
