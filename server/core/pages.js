@@ -134,13 +134,6 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
     const connected = !!login;
     const chip = (ok, label) => `<span class="chip ${ok ? "ok" : "ko"}"><i></i>${label}</span>`;
     const pluginList = pluginManager.list();
-    const homeCard = (c) => `
-  <div class="card pcard${c.highlight ? " highlight" : ""}">
-    <div class="big-icon">${escapeHtml(c.icon)}</div>
-    <div class="label">${escapeHtml(c.label)}</div>
-    <div class="value">${escapeHtml(c.value || "—")}${c.tag ? '<span class="tag">' + escapeHtml(c.tag) + "</span>" : ""}</div>
-    <div class="sub">${escapeHtml(c.sub) || "&nbsp;"}</div>
-  </div>`;
 
     // Blocs du cœur qu'un thème peut placer dans ses gabarits ({{logo}}, {{actions}}…).
     const heroParts = {
@@ -182,8 +175,6 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
       "slot:home.hero": themeManager.slot("home.hero", heroParts, HOME_HERO),
       "slot:home.before-tabs": themeManager.slot("home.before-tabs", {}, ""),
       "slot:home.footer": themeManager.slot("home.footer", footerParts, HOME_FOOTER),
-      "cards:hidden": pluginList.some((p) => p.home.length) ? "" : " hidden",
-      cards: pluginList.flatMap((p) => p.home).sort((x, y) => y.highlight - x.highlight).map(homeCard).join(""),
       "dir:plugins": escapeHtml(pluginManager.PLUGINS_DIR),
       "dir:themes": escapeHtml(themeManager.THEMES_DIR),
       about: aboutPane(),

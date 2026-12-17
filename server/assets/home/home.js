@@ -158,6 +158,7 @@ function render() {
   if (focused && focused[0]) box.querySelector('.tool[data-id="' + CSS.escape(focused[0]) + '"] [data-act="' + CSS.escape(focused[1] || "") + '"]')?.focus();
 }
 render();
+renderCards();
 
 // Plugins officiels désinstallés : réinstallables en un clic (avec la même vérification qu'un .zip).
 if (bundled.length) {
@@ -176,16 +177,19 @@ if (bundled.length) {
   });
 }
 
-// Cartes de l'accueil fournies par les plugins (dernier follower…), mises à jour en direct.
+// Infos des outils (hark.home.set), mises à jour en direct : une ligne par info, qui mène à la page de l'outil.
 function renderCards() {
-  const grid = document.getElementById("home-cards");
-  grid.querySelectorAll(".pcard").forEach((c) => c.remove());
-  const html = plugins.flatMap((p) => p.home).sort((x, y) => y.highlight - x.highlight).map((c) =>
-    '<div class="card pcard' + (c.highlight ? " highlight" : "") + '"><div class="big-icon">' + esc(c.icon) + '</div>' +
-    '<div class="label">' + esc(c.label) + '</div><div class="value">' + esc(c.value || "—") +
-    (c.tag ? '<span class="tag">' + esc(c.tag) + "</span>" : "") + '</div><div class="sub">' + (esc(c.sub) || "&nbsp;") + "</div></div>").join("");
-  grid.insertAdjacentHTML("afterbegin", html);
-  document.getElementById("home-cards-section").hidden = !html;
+  const { el } = HarkDom;
+  const rows = plugins.flatMap((p) => p.home.map((c) => ({ ...c, p }))).sort((x, y) => y.highlight - x.highlight).map(({ p, ...c }) =>
+    el("a", { class: "info" + (c.highlight ? " highlight" : ""), href: p.panel.length ? "/panel#" + encodeURIComponent("plugin:" + p.id + ":" + p.panel[0].id) : "#plugins", title: "Ouvrir " + p.name }, [
+      el("span", { class: "info-icon", text: c.icon || p.icon }),
+      el("span", { class: "info-label", text: c.label }),
+      el("b", { class: "info-value" }, [c.value || "—", ...(c.tag ? [el("span", { class: "tag", text: c.tag })] : [])]),
+      ...(c.sub ? [el("span", { class: "info-sub", text: c.sub })] : []),
+      ...c.bars.map((b) => el("span", { class: "info-bar", style: `--part:${b.value}%` }, [el("span", { text: b.label }), el("b", { text: b.value + " %" })])),
+    ]));
+  document.getElementById("home-cards").replaceChildren(...(rows.length ? rows
+    : [el("p", { class: "info-none", text: "Le résultat d'un sondage, la file d'attente et tes compteurs s'affichent ici dès que tu t'en sers." })]));
 }
 
 const action = (name, body) => post("/api/plugins/" + name, body);

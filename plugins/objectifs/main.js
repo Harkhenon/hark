@@ -60,12 +60,6 @@ module.exports = {
         const on = snap.goals.filter((g) => g.enabled);
         hark.output.write("objectifs.txt", on.map((g) => `${g.label} : ${g.current} / ${g.target}`).join("\n"))
           .catch((err) => hark.log("objectifs.txt :", err.message));
-        hark.home.set(on.slice(0, 4).map((g) => ({
-          icon: { follows: "💜", subs: "⭐", bits: "💎", custom: "🎯" }[g.id],
-          label: g.label, value: `${g.current} / ${g.target}`,
-          sub: g.current >= g.target ? "atteint 🎉" : g.mode === "total" ? "total de la chaîne" : g.mode === "manuel" ? "à la main" : "depuis le début du live",
-          tag: g.test ? "test" : "", highlight: g.current >= g.target,
-        })));
       }, 100);
     }
 

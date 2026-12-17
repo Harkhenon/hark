@@ -7,15 +7,17 @@
 - Panel : les réglages d'un outil s'affichent une partie à la fois (liste à gauche), avec l'aperçu toujours visible à côté.
   Sur une moitié d'écran, le menu se réduit aux icônes et l'aperçu passe au-dessus des réglages.
 - Panel : interrupteurs à la place des cases à cocher, textes d'aide plus lisibles, une seule barre de défilement.
-- Accueil : une carte par sujet. Les infos du stream, les chiffres du live et les actions rapides à gauche, les **derniers
-  événements** (follows, abonnements, bits, raids, points de chaîne) et la santé du live à droite. Les graphiques
-  d'OBS et de Hark! sont en bas, dans « Détails techniques ». Une seule colonne sur une moitié d'écran.
+- Accueil : trois cartes de même taille en haut. **Infos du stream** (une mini-carte par pré-réglage, avec la jaquette du jeu :
+  « Régler » l'envoie sur Twitch, le crayon le modifie), **Ta chaîne** (chiffres et derniers événements) et **Infos des
+  outils** (sondage avec ses résultats, file d'attente, compteurs). Juste dessous, les **détails techniques**, dont le titre
+  résume le débit et les images perdues pendant un live.
+- Accueil : plus de bloc « Actions rapides », et les outils n'y affichent plus que ce qui sert pendant un live.
+- Infos de stream : les « profils » s'appellent maintenant « pré-réglages ». Le formulaire complet est dans la page de l'outil.
 - Accueil : le message de bienvenue est masqué ; il se réaffiche dans Apparence. La mise en route tient en une ligne.
 - Mes outils : une ligne par outil, avec sa place dans OBS, « Régler » et l'interrupteur. Version, autorisations et
   désinstallation sont derrière « ⋯ ».
 - Scène Hark! : l'éditeur prend toute la page, avec les overlays et leurs réglages dans un panneau à droite (dessous sur
   une moitié d'écran).
-- Infos de stream : sur l'accueil, classification et contenu promotionnel sont repliés sous « Plus de réglages ».
 - Accueil : mêmes champs et interrupteurs que le panel sur toutes les pages, éditeur de la scène Hark! compris.
 - Correction : l'aperçu des alertes restait sur fond blanc en mode sombre.
 - Correction : dans l'éditeur de la scène Hark!, choisir un overlay qui dépasse du bas décalait l'aperçu.
@@ -24,6 +26,7 @@
 - Plugins : `data-section="Titre"` et `HarkForms.sections` pour ranger une page de réglages en parties (DOC-PLUGINS.md, § 10).
 - Accueil et panel : des icônes au trait, de la couleur du thème, remplacent les emojis des boutons, des événements et des
   états. Les outils gardent leur emoji.
+- Plugins : `hark.home.set` accepte des barres (`bars`) ; `hark.home.actions` n'a plus d'effet (DOC-PLUGINS.md).
 - Plugins : `data-icon="save"` ajoute une de ces icônes à un bouton (DOC-PLUGINS.md).
 - Développement : icônes de Lucide (licence ISC, voir NOTICE) dans `/core/icons.css`, fabriqué par `tools/icons.js`.
 - Développement : les champs de formulaire viennent d'Oat (licence MIT, voir NOTICE), dans `/core/oat.css`.

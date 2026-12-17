@@ -1,8 +1,8 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Accueil : « Mise en route » (la prochaine étape en une ligne, masquée une fois finie ou à la demande), actions rapides,
-// et page « Connexions » (Twitch, OBS, bot du chat : état et lien vers leurs réglages).
+// Accueil : « Mise en route » (la prochaine étape en une ligne, masquée une fois finie ou à la demande), boîtes
+// des outils, et page « Connexions » (Twitch, OBS, bot du chat : état et lien vers leurs réglages).
 (() => {
   const { $, el, get, post, toast } = HarkDom;
   // Volet de l'accueil affiché (le bloc lui-même peut être masqué : c'est le volet qui compte).
@@ -25,7 +25,7 @@
   // Le premier passage sur « Mes outils » compte comme l'étape « Choisir tes outils ».
   window.addEventListener("hark-tab", () => {
     if (location.hash === "#plugins") store.set("hark-setup-tools", "1");
-    if (shown("quick")) renderQuick(); // un outil a pu être activé ou mis en pause entre-temps
+    if (shown("plugin-boxes")) refreshBoxes(); // un outil a pu être activé ou mis en pause entre-temps
     if (shown("setup")) refreshSetup();
     if (shown("connexions-list")) refreshConnexions();
   });
@@ -65,7 +65,6 @@
     box.hidden = false;
   }
 
-  // --- Actions rapides --------------------------------------------------------------------
   // --- Boîtes des plugins sur l'accueil (homePanel) : une par plugin actif qui en déclare une, ajoutées ou retirées
   // dès qu'un outil est activé ou mis en pause (sans recharger les pages déjà ouvertes).
   function syncPluginBoxes(list) {
@@ -88,41 +87,9 @@
     });
   }
 
-  async function renderQuick() {
-    const box = $("quick-row");
-    if (!box) return;
-    let list = [];
-    try { list = await get("/api/plugins"); } catch {}
-    syncPluginBoxes(list);
-    const on = (id) => list.find((p) => p.id === id && p.status === "active");
-    const acts = [];
-    // Boutons proposés par les outils actifs (hark.home.actions), par exemple les profils d'Infos de stream.
-    for (const p of list) for (const a of p.status === "active" ? p.quick || [] : []) {
-      const b = el("button", { type: "button", class: "btn", title: a.title || `${p.name} : ${a.label}`, text: `${a.icon || p.icon} ${a.label}` });
-      b.addEventListener("click", async () => {
-        b.disabled = true;
-        try {
-          await post("/api/plugins/quick", { plugin: p.id, action: a.id });
-        } catch (err) { toast("triangle-exclamation-point", p.name, err.message); }
-        finally { setTimeout(() => { b.disabled = false; }, 800); }
-      });
-      acts.push(b);
-    }
-    const alerts = on("alertes");
-    if (alerts && window.HarkTest) {
-      const b = el("button", { type: "button", class: "btn", "data-icon": "flask-conical", text: "Tester une alerte" });
-      b.addEventListener("click", () => HarkTest.open({ plugin: "alertes", name: alerts.name, icon: alerts.icon }));
-      acts.push(b);
-    }
-    if (alerts) acts.push(el("a", { class: "btn", href: "/panel#" + encodeURIComponent("plugin:alertes:" + alerts.panel[0].id), "data-icon": "party-popper", text: "Régler les alertes" }));
-    acts.push(el("a", { class: "btn", href: "#sources", "data-icon": "clapperboard", text: "Ajouter dans OBS" }));
-    acts.push(el("a", { class: "btn", href: "#plugins", "data-icon": "puzzle", text: "Mes outils" }));
-    acts.push(el("a", { class: "btn", href: "#backup", "data-icon": "save", text: "Sauvegarder mes réglages" }));
-    box.replaceChildren(...acts);
+  async function refreshBoxes() {
+    try { syncPluginBoxes(await get("/api/plugins")); } catch {}
   }
-
-  // Un outil change ses boutons (profil ajouté, renommé…) : le bloc se redessine.
-  try { window.HarkShell?.events?.().addEventListener("quick", () => { if (shown("quick")) renderQuick(); }); } catch {}
 
   // --- Connexions -------------------------------------------------------------------------
   async function refreshConnexions() {
@@ -192,7 +159,7 @@
 
   window.addEventListener("load", () => {
     refreshSetup();
-    renderQuick();
+    refreshBoxes();
     if (shown("connexions-list")) refreshConnexions();
   });
   // OBS et Twitch peuvent changer pendant que l'accueil est ouvert.

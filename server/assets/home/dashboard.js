@@ -171,19 +171,17 @@
   const obsRow = h("div", "charts obs-row");
   obsRow.append(obsLive, rate, health.card);
   // Boîtes dépliables de l'accueil (ouvertes ou fermées au choix, retenu par assets/home/start.js).
-  const box = (id, title, small, open, ...children) => {
+  const box = (id, title, open, ...children) => {
     const d = h("details", "home-box");
     d.dataset.box = id;
     d.open = open;
     const sum = h("summary");
-    const t = h("h2", null, title);
-    if (small) t.append(" ", h("small", null, small));
-    sum.append(t);
+    sum.append(h("h2", null, title));
     d.append(sum, ...children);
     return d;
   };
-  // Colonne de gauche : « Ce live » ; à droite : derniers événements et santé du live. Le détail (graphiques d'OBS, de
-  // l'activité et de Hark!) est en bas de l'accueil, fermé par défaut.
+  // « Ta chaîne » : les chiffres, puis ce qui vient de se passer. « Détails techniques » : graphiques d'OBS, de l'activité et
+  // de Hark!, fermés par défaut ; l'essentiel (OBS, débit, images perdues) se lit dans le titre.
   const figures = h("div", "figures");
   const figure = (label) => {
     const f = h("div", "figure"), value = h("b", null, "—");
@@ -192,14 +190,14 @@
     return value;
   };
   const fig = { viewers: figure("spectateurs"), followers: figure("followers"), subscribers: figure("abonnés"), chat: figure("messages / min") };
-  const liveBox = box("live", "Ce live", "", true, figures);
-  document.getElementById("home-live").append(liveBox);
-
   const latest = h("ul", "latest");
-  const healthRows = h("div", "health");
-  root.append(box("evenements", "Derniers événements", "", true, latest), box("sante", "Santé du live", "", true, healthRows));
+  root.append(box("live", "Ta chaîne", true, figures, latest));
   obsRow.hidden = true;
-  document.getElementById("home-tech").append(box("tech", "Détails techniques", "OBS, activité, processeur et mémoire", false, obsRow, row2, kpis, row1));
+  const obsHelp = h("div", "obs-help");
+  const techBox = box("tech", "Détails techniques", false, obsHelp, obsRow, row2, kpis, row1);
+  const techSum = h("span", "tech-sum");
+  techBox.querySelector("summary").append(techSum);
+  document.getElementById("home-tech").append(techBox);
 
   // Phrase d'un événement : [icône, pseudo en gras, suite].
   const s = (n) => (n > 1 ? "s" : "");
@@ -220,13 +218,12 @@
   };
   function renderChannel(c) {
     const n = (v) => (v == null ? "—" : nf(v, 0));
-    liveBox.querySelector("h2").textContent = c.online ? "Ce live" : "Ta chaîne";
     fig.viewers.textContent = c.online ? n(c.viewers) : "—";
     fig.viewers.title = c.online ? "" : "Pas de live en cours";
     fig.followers.textContent = n(c.followers);
     fig.subscribers.textContent = n(c.subscribers);
     fig.chat.textContent = nf(c.chatPerMinute, 0);
-    const list = c.latest.filter((e) => SAY[e.type]).slice(0, 6);
+    const list = c.latest.filter((e) => SAY[e.type]).slice(0, 5);
     latest.replaceChildren(...(list.length ? list.map((e) => {
       const [icon, text] = SAY[e.type](e);
       const li = h("li"), body = h("span"), who = !e.type.startsWith("stream.") && e.name;
@@ -238,34 +235,23 @@
     }) : [h("li", "none", "Rien depuis le démarrage de Hark!. Les follows, abonnements, raids et bits s'affichent ici.")]));
   }
 
-  // Santé du live, en lignes ; level (0 à 100) ajoute une jauge dessous.
-  function healthLine(label, value, level, tone) {
-    const row = h("div", "health-row");
-    row.append(h("span", null, label), h("b", tone || null, value));
-    if (level != null) {
-      const track = h("div", "gauge"), bar = h("i");
-      bar.style.width = Math.max(0, Math.min(100, level)) + "%";
-      track.append(bar);
-      row.append(track);
-    }
-    return row;
+  // Résumé dans le titre des détails techniques : ce qu'il faut savoir sans l'ouvrir.
+  function renderSummary(o) {
+    const parts = [];
+    let bad = false;
+    if (o && o.state === "connected" && o.stream) {
+      const perf = o.perf || {}, st = o.stream;
+      if (st.active) { // hors live, le compte des images perdues d'OBS ne dit rien d'utile
+        const lost = (st.skipped || 0) + (perf.encoderSkipped || 0) + (perf.renderSkipped || 0);
+        bad = pct(st.skipped, st.total) + pct(perf.encoderSkipped, perf.encoderTotal) + pct(perf.renderSkipped, perf.renderTotal) >= 1;
+        parts.push(kbps(o.bitrate.now), nf(lost, 0) + (lost > 1 ? " images perdues" : " image perdue"));
+      }
+      parts.push("OBS : " + nf(perf.cpu, 1) + " % du processeur");
+      if ((o.record || {}).active) parts.push("enregistrement en cours");
+    } else if (o && o.enabled) parts.push("OBS non connecté");
+    techSum.textContent = parts.join(" · ");
+    techSum.classList.toggle("ko", bad);
   }
-  function renderHealth(s) {
-    const o = s.obs, on = o && o.state === "connected" && o.stream, rows = [];
-    if (on) {
-      const perf = o.perf || {}, st = o.stream, rec = o.record || {};
-      rows.push(healthLine("Processeur d'OBS", nf(perf.cpu, 1) + " %", perf.cpu));
-      rows.push(st.active ? healthLine("Débit vidéo", kbps(o.bitrate.now), pct(o.bitrate.now, o.bitrate.max)) : healthLine("Débit vidéo", "hors live"));
-      const lost = (st.skipped || 0) + (perf.encoderSkipped || 0) + (perf.renderSkipped || 0);
-      const part = pct(st.skipped, st.total) + pct(perf.encoderSkipped, perf.encoderTotal) + pct(perf.renderSkipped, perf.renderTotal);
-      rows.push(healthLine("Images perdues", nf(lost, 0) + (lost ? " (" + nf(part, 2) + " %)" : ""), null, part >= 1 ? "ko" : ""));
-      if (rec.active) rows.push(healthLine("Enregistrement", rec.paused ? "en pause" : clock(rec.duration)));
-      rows.push(healthLine("Scène", o.scene || "—"));
-    }
-    rows.push(healthLine("Mémoire de Hark!", bytes(s.memory.core + s.memory.plugins)));
-    healthRows.replaceChildren(...(on ? [] : [obsHelp]), ...rows);
-  }
-  const obsHelp = h("div", "obs-help");
 
   const clock = (ms) => {
     const t = Math.floor(ms / 1000);
@@ -285,12 +271,13 @@
     obsLiveTag.classList.toggle("off", !connected);
 
     if (!connected) {
-      // Pas d'OBS : on explique quoi faire, dans « Santé du live » (reconstruit seulement si l'état change).
+      // Pas d'OBS : on explique quoi faire, dans les détails techniques (reconstruit seulement si l'état change).
       const key = o ? o.state + ":" + o.enabled : "none";
       if (helpKey === key) return;
       helpKey = key;
       const st = S[o ? o.state : "unreachable"] || { icon: "unplug", title: "OBS injoignable", help: "" };
       obsRow.hidden = true;
+      obsHelp.hidden = false;
       const title = h("div", "obs-help-title");
       title.append(ico("obs-help-ico", st.icon), h("b", null, st.title));
       const actions = h("div", "obs-help-actions");
@@ -311,6 +298,7 @@
 
     helpKey = null;
     obsRow.hidden = false;
+    obsHelp.hidden = true;
     const st = o.stream, rec = o.record || {}, perf = o.perf || {};
     // Toasts : début du live, et un succès après une heure sans image perdue.
     if (obsWasLive === false && st.active && window.HarkShell) HarkShell.toast("radio", "C'est parti !", "Le live est lancé. Bon stream !");
@@ -381,7 +369,7 @@
     ev.replaceChildren(nf(s.events.total, 0) + " ", h("small", null, nf(s.events.perMinute, 0) + "/min"));
     document.getElementById("kpi-live").textContent = s.twitch.eventSub;
     renderObs(s.obs);
-    renderHealth(s);
+    renderSummary(s.obs);
 
     // Processeur : Hark!, autres programmes, libre
     const other = Math.max(0, s.cpu.system - s.cpu.hark);

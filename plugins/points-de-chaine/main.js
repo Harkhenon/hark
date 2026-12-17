@@ -39,9 +39,8 @@ function sanitize(input) {
 module.exports = {
   start(hark) {
     let rewards = sanitize(hark.storage.read("rewards.json", { list: [] }));
-    const save = () => { hark.storage.write("rewards.json", rewards); homeCard(); };
+    const save = () => hark.storage.write("rewards.json", rewards);
     const reverts = new Map(); // action OBS en cours de retour arrière -> minuterie
-    let lastUse = null;
 
     const fill = (text, e) => text
       .replace(/\{user\}/g, e.user_name || "")
@@ -95,17 +94,9 @@ module.exports = {
       const r = rewards.list.find((x) => x.enabled && key(x.reward) === title)
         || (e._test && e.reward?.id === "test-reward" ? rewards.list.find((x) => x.enabled) : null);
       if (!r) return;
-      lastUse = { reward: r.reward, user: e.user_name, at: Date.now(), test: !!e._test };
       hark.log(`Récompense « ${r.reward} » par ${e.user_name}${e._test ? " (test)" : ""}`);
       await run(r, e);
-      homeCard();
     });
-
-    function homeCard() {
-      const on = rewards.list.filter((r) => r.enabled && r.reward).length;
-      hark.home.set([{ icon: "🏆", label: "Points de chaîne", value: on + " récompense" + (on > 1 ? "s" : ""),
-        sub: lastUse ? `dernière : ${lastUse.reward} (${lastUse.user})` : "avec des actions", tag: lastUse?.test ? "test" : "" }]);
-    }
 
     hark.http.get("/rewards", () => ({ json: rewards }));
     hark.http.post("/rewards", (req) => { rewards = sanitize(req.json); save(); return { json: rewards }; });
@@ -138,6 +129,5 @@ module.exports = {
       await run(r, { _test: true, user_name: "Testeur", user_input: "texte du viewer", reward: { title: r.reward, cost: 500 } });
       return { json: { ok: true } };
     });
-    homeCard();
   },
 };

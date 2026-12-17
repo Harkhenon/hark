@@ -32,7 +32,7 @@ function write(base, id, manifest, files = {}) {
 }
 
 const logs = [], calls = [], dump = {};
-let changes = 0, quickChanges = 0, uncaught = null, scene = "Jeu";
+let changes = 0, uncaught = null, scene = "Jeu";
 process.on("uncaughtException", (err) => { uncaught = err; });
 
 const ECHO = `exports.start = (hark) => {
@@ -104,7 +104,7 @@ fs.mkdirSync(path.join(PLUGINS, ".install-reste"), { recursive: true });
     rootDir, dataDir, outputDir, port, log: (...a) => logs.push(a.join(" ")),
     helix: async (...a) => { calls.push(["helix", ...a]); return { data: [1] }; }, sendChat: async (...a) => { calls.push(["chat", ...a]); return true; },
     obs: { status: () => ({ connected: true, scene }), control: async (...a) => { calls.push(["obs", ...a]); return { fait: true }; } },
-    onPluginsChanged: () => changes++, onQuickChanged: () => quickChanges++,
+    onPluginsChanged: () => changes++,
   });
   const agent = new http.Agent({ keepAlive: false });
   function ask(method, p, { type = "application/json", body, headers = {}, until: stop = null, hold = null } = {}) {

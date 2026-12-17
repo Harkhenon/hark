@@ -5,7 +5,8 @@
 // dépendance) : l'accueil et chacun de ses onglets, le panel, les pages des outils, l'éditeur de la scène Hark! et la
 // page de la scène. Échoue sur toute erreur JavaScript, et vérifie quelques gestes (cartes qui se replient, ajout d'un
 // overlay, alignement, annuler).
-//   node tools/test-ui.js [http://localhost:3000]
+//   node tools/test-ui.js http://localhost:3198
+// L'adresse est obligatoire : sans elle, le test écrirait dans le Hark! de tous les jours (port 3000).
 // Hark! doit déjà tourner à cette adresse (données de test : la mise en page créée est supprimée à la fin).
 // CHROME=<chemin> pour choisir le navigateur.
 
@@ -15,7 +16,8 @@ const os = require("os");
 const path = require("path");
 const { check, finish, wait, interrupted } = require("./test-lib");
 
-const BASE = (process.argv[2] || "http://localhost:3000").replace(/\/$/, "");
+if (!/^https?:\/\/./.test(process.argv[2] || "")) { console.error("Adresse du Hark! de test à donner : node tools/test-ui.js http://localhost:3198"); process.exit(2); }
+const BASE = process.argv[2].replace(/\/$/, "");
 const PORT = new URL(BASE).port || "80";
 
 function findBrowser() {
@@ -150,6 +152,11 @@ class Cdp {
     s.click(); await new Promise((r) => setTimeout(r, 400));
     return { h0, mid, end, closed, back: d.open };`);
   check("accueil : une carte se replie en douceur puis se rouvre", fold && fold.closed && fold.back && fold.mid < fold.h0 && fold.mid > fold.end, JSON.stringify(fold));
+
+  // Accueil : les trois cartes du haut ont la même taille, et la boîte des pré-réglages est dans la première.
+  const top = await evaluate(`const d = [...document.querySelectorAll(".home-top details")].map((x) => x.getBoundingClientRect());
+    return { n: d.length, sizes: [...new Set(d.map((r) => Math.round(r.width) + "x" + Math.round(r.height)))], tech: !!document.querySelector("#home-tech details"), quick: !!document.getElementById("quick") };`);
+  check("accueil : cartes du haut de même taille, détails techniques dessous", top.n >= 2 && top.sizes.length === 1 && top.tech && !top.quick, JSON.stringify(top));
 
   // --- Panel -----------------------------------------------------------------------------------
   await open(BASE + "/panel", 2500);

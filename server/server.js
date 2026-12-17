@@ -210,7 +210,6 @@ const pluginManager = createPluginManager({
   helix: twitch.helix,
   sendChat: chat.send,
   obs,
-  onQuickChanged: () => broadcast("quick", null),
   onPluginsChanged: () => {
     clearTimeout(pluginsChangedTimer);
     pluginsChangedTimer = setTimeout(() => {

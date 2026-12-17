@@ -27,7 +27,7 @@ const { createRpc } = require("./plugin-rpc");
 const { createProcesses } = require("./plugin-process");
 
 function createPluginManager(deps) {
-  const { rootDir, dataDir, outputDir, port, log, helix, sendChat, obs, onPluginsChanged, onQuickChanged } = deps;
+  const { rootDir, dataDir, outputDir, port, log, helix, sendChat, obs, onPluginsChanged } = deps;
   const PLUGINS_DIR = path.join(rootDir, "plugins");
   // Copies des plugins officiels livrées avec Hark! : réinstallables depuis l'accueil après une désinstallation.
   const BUNDLED_DIR = path.join(rootDir, "server", "plugins-officiels");
@@ -68,7 +68,7 @@ function createPluginManager(deps) {
   });
   const pages = createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl });
   const processes = createProcesses({
-    dataDirOf, log, pages, onPluginsChanged, onQuickChanged,
+    dataDirOf, log, pages, onPluginsChanged,
     rpc: createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings }),
     getBroadcaster: () => broadcaster,
     isWanted: (p) => plugins.get(p.id) === p && !!state.plugins[p.id]?.enabled,
@@ -278,14 +278,6 @@ function createPluginManager(deps) {
     return summary(plugins.get(id));
   }
 
-  // Clic sur un bouton « Actions rapides » d'un plugin (accueil).
-  function quickAction(id, actionId) {
-    const p = plugins.get(String(id));
-    if (!p || !p.child || p.status !== "active") throw new Error("Outil inactif.");
-    if (!(p.quick || []).some((a) => a.id === actionId)) throw new Error("Action inconnue.");
-    p.child.send({ type: "home-action", id: actionId });
-  }
-
   // --- Résumés pour l'accueil et le panel ------------------------------------------------
 
   function summary(p) {
@@ -306,7 +298,6 @@ function createPluginManager(deps) {
       memory: p.memory || 0,
       hasCode: !!m.main,
       home: p.status === "active" ? p.home || [] : [],
-      quick: p.status === "active" ? p.quick || [] : [],
       homePanel: p.status === "active" && m.homePanel ? { ...m.homePanel, url: pageUrl(m.id, m.homePanel.page) } : null,
       permissions: describePermissions(m),
       origin: originOf(m.id),
@@ -364,7 +355,6 @@ function createPluginManager(deps) {
     setBroadcaster,
     sceneChanged,
     setVersionScenes,
-    quickAction,
   };
 }
 

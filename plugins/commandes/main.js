@@ -132,7 +132,6 @@ module.exports = {
     let commands = sanitizeCommands(stored, stored);
     const save = () => {
       hark.storage.write("commands.json", commands);
-      homeCard();
     };
 
     const cooldowns = new Map(); // "id" ou "id:user" -> horodatage de fin
@@ -323,12 +322,6 @@ module.exports = {
 
     // --- Accueil et pages du panel ----------------------------------------------------------
 
-    function homeCard() {
-      const cmdsOn = commands.enabled ? commands.list.filter((c) => c.enabled && c.name).length : 0;
-      const timersOn = commands.timersEnabled ? commands.timers.filter((t) => t.enabled && t.message.trim()).length : 0;
-      hark.home.set([{ icon: "🤖", label: "Commandes · messages auto", value: `${cmdsOn} · ${timersOn}`, sub: "actifs en ce moment" }]);
-    }
-
     hark.on("twitch:channel.chat.message", onChatMessage);
 
     hark.http.get("/commands", () => ({ json: { ...commands, defaults: DEFAULT_COMMANDS } }));
@@ -385,6 +378,5 @@ module.exports = {
       return { json: { ok: true } };
     });
 
-    homeCard();
   },
 };

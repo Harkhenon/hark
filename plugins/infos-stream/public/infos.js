@@ -1,11 +1,10 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Page « Infos de stream » (onglet du panel et boîte de l'accueil) : formulaire relié à /api/state, /api/search,
+// Page « Infos de stream » (onglet du panel ; la boîte de l'accueil est dans accueil.js) : formulaire relié à /api/state, /api/search,
 // /api/tags et /api/save du plugin. Rien n'est envoyé à Twitch avant « Enregistrer ».
 (() => {
   const $ = (id) => document.getElementById(id);
-  const HOME = new URLSearchParams(location.search).get("home") === "1";
   const CORE = location.protocol + "//localhost:" + location.port;
   const TAG_RE = /^[\p{L}\p{N}]{1,25}$/u;
   // Langues proposées par Twitch (codes ISO 639-1), noms en français.
@@ -21,21 +20,12 @@
   // Spectateurs estimés (somme des 100 plus gros lives) : « plus de » quand la catégorie en a davantage.
   const viewersText = (g) => (g.viewers == null ? "" : !g.viewers ? "Personne en live" : (g.capped ? "plus de " : "") + fmt.format(g.viewers) + " spectateur" + (g.viewers > 1 ? "s" : ""));
 
-  if (HOME) document.documentElement.classList.add("home");
-  else $("more").open = true;
   let base = null; // infos telles que sur Twitch
   let edit = null; // infos en cours de modification
   let labels = [];
   let login = "";
   let busy = false;
   let canEdit = false;
-
-  // --- Hauteur pour l'accueil ---------------------------------------------------------------
-  const postHeight = () => {
-    // Hauteur du contenu (pas celle du cadre, qui ne ferait que grandir).
-    if (HOME && parent !== window) parent.postMessage({ type: "hark:height", height: Math.ceil($("app").getBoundingClientRect().bottom) + 4 }, CORE);
-  };
-  if (HOME && "ResizeObserver" in window) new ResizeObserver(postHeight).observe($("app"));
 
   // --- Affichage ----------------------------------------------------------------------------
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -182,7 +172,6 @@
       const a = document.createElement("a");
       a.className = "btn primary small"; a.href = CORE + "/auth"; a.target = "_top"; a.textContent = "Connecter Twitch";
       notice("Connecte ton compte Twitch pour régler les infos de ton live.", true, a);
-      postHeight();
       return;
     }
     if (!s.info) { notice("Infos de la chaîne introuvables sur Twitch. Réessaie dans un instant.", true); return; }
@@ -244,7 +233,6 @@
   function closeTags() {
     tagList.hidden = true; tagResults = []; tagActive = -1;
     tagInput.setAttribute("aria-expanded", "false"); tagInput.removeAttribute("aria-activedescendant");
-    postHeight();
   }
   function renderTagList() {
     const typed = tagInput.value.trim().replace(/^#/, "");
@@ -257,7 +245,6 @@
       tagList.replaceChildren(li);
       tagList.hidden = false;
       tagInput.setAttribute("aria-expanded", "false");
-      postHeight();
       return;
     }
     tagList.replaceChildren(...tagResults.map((t, i) => {
@@ -278,7 +265,6 @@
     tagList.hidden = false;
     tagInput.setAttribute("aria-expanded", "true");
     if (tagActive >= 0) tagInput.setAttribute("aria-activedescendant", "tag-opt-" + tagActive); else tagInput.removeAttribute("aria-activedescendant");
-    postHeight();
   }
   tagInput.addEventListener("input", () => {
     clearTimeout(tagTimer);
@@ -319,7 +305,6 @@
 
   function closeList() {
     list.hidden = true; input.setAttribute("aria-expanded", "false"); input.removeAttribute("aria-activedescendant"); active = -1;
-    postHeight();
   }
   function renderList(message) {
     list.replaceChildren();
@@ -343,7 +328,6 @@
     list.hidden = false;
     input.setAttribute("aria-expanded", "true");
     if (active >= 0) input.setAttribute("aria-activedescendant", "game-opt-" + active); else input.removeAttribute("aria-activedescendant");
-    postHeight();
   }
   function pick(g) {
     edit.game = { id: g.id, name: g.name, boxArt: g.boxArt };
@@ -401,16 +385,14 @@
     }
   });
 
-  // --- Profils ------------------------------------------------------------------------------------
+  // --- Pré-réglages ------------------------------------------------------------------------------------
   let profiles = [];
   let obsInfo = { connected: false, scenes: [], current: null };
   const LIVE = { online: "▶ Au début du live", offline: "⏹ À la fin du live" };
-  // Profil qui correspond exactement aux infos de Twitch (pastille en surbrillance).
-  const matches = (p) => !!base && p.title === base.title && (p.game?.id || null) === (base.game?.id || null)
-    && same(p.tags, base.tags) && (!p.language || p.language === base.language) && same(p.labels.filter((l) => l !== "MatureGame"), base.labels.filter((l) => l !== "MatureGame"))
-    && p.branded === base.branded;
+  // Pré-réglage qui correspond aux infos de Twitch : pastille en surbrillance.
+  const matches = (p) => InfosStream.matches(p, base);
   const fromEdit = (name, id, scene) => ({ id, name, title: edit.title.trim(), game: edit.game, tags: edit.tags, language: edit.language,
-    labels: edit.labels.filter((l) => l !== "MatureGame"), branded: edit.branded, scene: scene || "", live: "", quick: false });
+    labels: edit.labels.filter((l) => l !== "MatureGame"), branded: edit.branded, scene: scene || "", live: "" });
   const summary = (p) => [p.game ? p.game.name : "Sans catégorie", p.tags.length ? p.tags.length + " tag" + (p.tags.length > 1 ? "s" : "") : "", p.scene ? "🎬 " + p.scene : "", LIVE[p.live] || ""].filter(Boolean).join(" · ");
 
   function renderProfiles() {
@@ -418,14 +400,14 @@
     if (!profiles.length) {
       const e = document.createElement("span");
       e.className = "si-empty";
-      e.textContent = "Aucun profil pour l'instant.";
+      e.textContent = "Aucun pré-réglage pour l'instant.";
       box.replaceChildren(e);
     } else box.replaceChildren(...profiles.map((p) => {
       const b = document.createElement("button");
       b.type = "button";
       b.className = "si-profile" + (matches(p) ? " on" : "");
       b.disabled = busy || !canEdit;
-      b.title = p.title + "\n" + summary(p) + "\n\nClic : envoyer ce profil sur Twitch";
+      b.title = p.title + "\n" + summary(p) + "\n\nClic : envoyer ce pré-réglage sur Twitch";
       b.append(p.name);
       if (p.scene) { const s = document.createElement("small"); s.dataset.icon = "clapperboard"; s.setAttribute("aria-label", "lié à la scène " + p.scene); b.append(s); }
       if (p.live) { const s = document.createElement("small"); s.dataset.icon = p.live === "online" ? "play" : "square"; s.setAttribute("aria-label", LIVE[p.live].slice(2).toLowerCase()); b.append(s); }
@@ -434,7 +416,6 @@
     }));
     $("profiles-help").hidden = !!profiles.length;
     renderRows();
-    postHeight();
   }
 
   function renderRows() {
@@ -448,7 +429,7 @@
       // Envoi automatique : au début ou à la fin du live, ou au passage sur une scène d'OBS (la liste d'OBS, plus la
       // scène déjà choisie si OBS est fermé ou l'a renommée).
       const sel = document.createElement("select");
-      sel.setAttribute("aria-label", "Envoi automatique du profil " + p.name);
+      sel.setAttribute("aria-label", "Envoi automatique du pré-réglage " + p.name);
       const names = [...new Set([...(obsInfo.scenes || []), ...(p.scene ? [p.scene] : [])])];
       sel.append(new Option("Pas d'envoi automatique", ""), new Option(LIVE.online, "live:online"), new Option(LIVE.offline, "live:offline"),
         ...names.map((n) => new Option("🎬 " + n + (obsInfo.connected && !obsInfo.scenes.includes(n) ? " (introuvable)" : ""), "scene:" + n)));
@@ -464,22 +445,15 @@
       const act = document.createElement("div");
       act.className = "si-row-actions";
       const btn = (label, title, fn, cls) => { const x = document.createElement("button"); x.type = "button"; x.className = "btn small" + (cls ? " " + cls : ""); x.textContent = label; x.title = title; x.addEventListener("click", fn); return x; };
-      const pin = btn("", p.quick ? "Retirer des actions rapides de l'accueil" : "Ajouter aux actions rapides de l'accueil (un bouton qui envoie ce profil)",
-        () => saveProfile({ ...p, quick: !p.quick }, p.quick ? `« ${p.name} » retiré des actions rapides.` : `« ${p.name} » ajouté aux actions rapides de l'accueil.`),
-        p.quick ? "primary" : "");
-      pin.dataset.icon = "zap";
-      pin.setAttribute("aria-pressed", String(!!p.quick));
-      pin.setAttribute("aria-label", (p.quick ? "Retirer des" : "Ajouter aux") + " actions rapides : " + p.name);
       act.append(
-        pin,
-        btn("Charger", "Mettre ce profil dans le formulaire, sans l'envoyer", () => loadProfile(p)),
-        btn("Remplacer", "Remplacer ce profil par le contenu du formulaire", () => {
+        btn("Charger", "Mettre ce pré-réglage dans le formulaire, sans l'envoyer", () => loadProfile(p)),
+        btn("Remplacer", "Remplacer ce pré-réglage par le contenu du formulaire", () => {
           if (!edit.title.trim()) { setStatus("Le titre ne peut pas être vide.", "err"); return; }
-          saveProfile({ ...fromEdit(p.name, p.id, p.scene), live: p.live, quick: p.quick }, `Profil « ${p.name} » remplacé par le formulaire.`);
+          saveProfile({ ...fromEdit(p.name, p.id, p.scene), live: p.live }, `Pré-réglage « ${p.name} » remplacé par le formulaire.`);
         }),
-        btn("Supprimer", "Supprimer ce profil", async () => {
-          if (!confirm(`Supprimer le profil « ${p.name} » ?`)) return;
-          try { profiles = (await Hark.api("profiles/delete", { id: p.id })).profiles || []; renderProfiles(); setStatus(`Profil « ${p.name} » supprimé.`, "ok"); }
+        btn("Supprimer", "Supprimer ce pré-réglage", async () => {
+          if (!confirm(`Supprimer le pré-réglage « ${p.name} » ?`)) return;
+          try { profiles = (await Hark.api("profiles/delete", { id: p.id })).profiles || []; renderProfiles(); setStatus(`Pré-réglage « ${p.name} » supprimé.`, "ok"); }
           catch (err) { setStatus(String(err.message || err), "err"); }
         }, "danger"),
       );
@@ -487,8 +461,8 @@
       return li;
     }));
     $("profiles-obs").textContent = obsInfo.connected
-      ? "Une scène liée envoie son profil sur Twitch quand tu passes dessus dans OBS (pas au démarrage)."
-      : "Connecte OBS (accueil → Connexions → OBS) pour lier un profil à une scène.";
+      ? "Une scène liée envoie son pré-réglage sur Twitch quand tu passes dessus dans OBS (pas au démarrage)."
+      : "Connecte OBS (Connexions → OBS) pour lier un pré-réglage à une scène.";
   }
 
   async function saveProfile(p, done) {
@@ -506,18 +480,18 @@
       labels: [...new Set([...p.labels, ...(base.labels.includes("MatureGame") ? ["MatureGame"] : [])])].sort(), branded: p.branded };
     setStatus("");
     renderAll();
-    setStatus(`Profil « ${p.name} » chargé : vérifie, puis « Enregistrer sur Twitch ».`);
+    setStatus(`Pré-réglage « ${p.name} » chargé : vérifie, puis « Enregistrer sur Twitch ».`);
   }
 
   async function applyProfile(p) {
     if (busy) return;
     busy = true; refreshButtons(); renderProfiles();
-    setStatus(`Envoi du profil « ${p.name} » à Twitch…`);
+    setStatus(`Envoi du pré-réglage « ${p.name} » à Twitch…`);
     try {
       const r = await Hark.api("profiles/apply", { id: p.id });
       busy = false;
       apply(r);
-      setStatus(r.changed ? `✓ Profil « ${p.name} » envoyé sur Twitch.` : `Tes infos correspondent déjà au profil « ${p.name} ».`, "ok");
+      setStatus(r.changed ? `✓ Pré-réglage « ${p.name} » envoyé sur Twitch.` : `Tes infos correspondent déjà au pré-réglage « ${p.name} ».`, "ok");
     } catch (err) {
       busy = false; refreshButtons();
       setStatus(String(err.message || err), "err");
@@ -525,19 +499,31 @@
     renderProfiles();
   }
 
-  $("profiles-manage").addEventListener("click", () => {
-    const open = $("profiles-panel").hidden;
+  function showManage(open) {
     $("profiles-panel").hidden = !open;
     $("profiles-manage").setAttribute("aria-expanded", String(open));
     $("profiles-manage").textContent = open ? "Fermer" : "Gérer";
     if (open) loadProfiles();
-    postHeight();
-  });
+  }
+  $("profiles-manage").addEventListener("click", () => showManage($("profiles-panel").hidden));
+  // Arrivée depuis l'accueil : « Ajouter un pré-réglage » ou le crayon d'une carte (accueil.js).
+  function openAsked() {
+    let what = null;
+    try { what = localStorage.getItem("infos-stream:ouvrir"); localStorage.removeItem("infos-stream:ouvrir"); } catch {}
+    if (!what || !base) return;
+    showManage(true);
+    const p = profiles.find((x) => x.id === what);
+    if (p) { loadProfile(p); setStatus(`Pré-réglage « ${p.name} » chargé : modifie-le, puis « Remplacer » sur sa ligne.`); }
+    else if (what === "nouveau") {
+      $("profile-name").focus();
+      setStatus("Règle le formulaire, donne un nom, puis « Enregistrer le formulaire comme pré-réglage ».");
+    }
+  }
   async function addProfile() {
     const name = $("profile-name").value.replace(/\s+/g, " ").trim();
-    if (!name) { setStatus("Donne un nom au profil.", "err"); $("profile-name").focus(); return; }
+    if (!name) { setStatus("Donne un nom au pré-réglage.", "err"); $("profile-name").focus(); return; }
     if (!edit.title.trim()) { setStatus("Le titre ne peut pas être vide.", "err"); return; }
-    if (await saveProfile(fromEdit(name, "", ""), `Profil « ${name} » enregistré.`)) $("profile-name").value = "";
+    if (await saveProfile(fromEdit(name, "", ""), `Pré-réglage « ${name} » enregistré.`)) $("profile-name").value = "";
   }
   $("profile-add").addEventListener("click", addProfile);
   $("profile-name").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); addProfile(); } });
@@ -554,9 +540,9 @@
   Hark.on("profile-applied", (e) => {
     if (!e) return;
     const where = e.when ? e.when[0].toUpperCase() + e.when.slice(1) : `Scène « ${e.scene} »`;
-    if (!e.ok) setStatus(`${where} : le profil « ${e.name} » n'a pas pu être envoyé. ${e.error}`, "err");
-    else if (e.changed) setStatus(`${e.when ? "" : "🎬 "}${where} : profil « ${e.name} » envoyé sur Twitch.`, "ok");
+    if (!e.ok) setStatus(`${where} : le pré-réglage « ${e.name} » n'a pas pu être envoyé. ${e.error}`, "err");
+    else if (e.changed) setStatus(`${e.when ? "" : "🎬 "}${where} : pré-réglage « ${e.name} » envoyé sur Twitch.`, "ok");
   });
 
-  load().then(loadProfiles);
+  load().then(loadProfiles).then(openAsked);
 })();

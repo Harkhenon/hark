@@ -56,20 +56,14 @@
 {{slot:home.hero}}
 {{slot:home.before-tabs}}
 <div class="setup" id="setup" role="status" hidden></div>
-<div class="home-grid">
-<div class="home-main">
-  <div id="plugin-boxes"></div>
-  <div id="home-live"></div>
-  <details class="home-box quick" id="quick" data-box="quick" open><summary><h2>Actions rapides</h2></summary><div class="quick-row" id="quick-row"></div></details>
-</div>
-<div class="home-side" id="dashboard-cards"></div>
-</div>
-<details class="home-box" data-box="plugins-info" id="home-cards-section" open{{cards:hidden}}>
+<div class="home-top">
+<div id="plugin-boxes"></div>
+<div id="dashboard-cards"></div>
+<details class="home-box" data-box="plugins-info" id="home-cards-section" open>
   <summary><h2>Infos des outils</h2></summary>
-  <div class="grid" id="home-cards">
-    {{cards}}
-  </div>
+  <div id="home-cards"></div>
 </details>
+</div>
 <div id="home-tech"></div>
 </section>
 

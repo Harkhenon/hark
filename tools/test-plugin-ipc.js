@@ -20,13 +20,13 @@ const dir = path.join(rootDir, "plugins", "essai");
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, "plugin.json"), JSON.stringify({ id: "essai", name: "Essai", main: "main.js" }));
 fs.writeFileSync(path.join(dir, "main.js"), "exports.start = () => {};\n");
-// Plugin qui propose des boutons « Actions rapides » et note les clics.
-const quickDir = path.join(rootDir, "plugins", "rapide");
-fs.mkdirSync(quickDir, { recursive: true });
-fs.writeFileSync(path.join(quickDir, "plugin.json"), JSON.stringify({ id: "rapide", name: "Rapide", main: "main.js" }));
-fs.writeFileSync(path.join(quickDir, "main.js"), `exports.start = (hark) => {
-  hark.home.actions([{ id: "go", icon: "⚡", label: "Go" }, { id: "mauvais id!", label: "x" }, { id: "sans-nom" }]);
-  hark.on("home:action", (id) => hark.log("clic : " + id));
+// Plugin qui affiche des infos sur l'accueil, et appelle encore les anciennes « Actions rapides ».
+const homeDir = path.join(rootDir, "plugins", "infos");
+fs.mkdirSync(homeDir, { recursive: true });
+fs.writeFileSync(path.join(homeDir, "plugin.json"), JSON.stringify({ id: "infos", name: "Infos", main: "main.js" }));
+fs.writeFileSync(path.join(homeDir, "main.js"), `exports.start = (hark) => {
+  hark.home.actions([{ id: "go", label: "Go" }]);
+  hark.home.set([{ label: "Sondage", value: 3, bars: [{ label: "Oui", value: 66.6 }, { label: "Non", value: 900 }, null] }, { label: "Sans barres" }]);
 };\n`);
 // Plugin qui demande un plantage d'essai du cœur (tools/test-plugins/plantage-hark), sur commande.
 const crashDir = path.join(rootDir, "plugins", "crash");
@@ -91,18 +91,12 @@ process.on("uncaughtException", (err) => { uncaught = err; });
   check("désinstallation d'un plugin qui tourne : Hark! continue", !threw && !uncaught, (threw || uncaught)?.message);
   check("plugin retiré", !pm.get("essai") && !fs.existsSync(dir));
 
-  // Actions rapides : boutons publiés (nettoyés), clic transmis, action inconnue refusée.
-  if (!pm.get("rapide").child) pm.enable("rapide");
+  // Infos de l'accueil : cartes nettoyées, barres ramenées entre 0 et 100.
+  if (!pm.get("infos").child) pm.enable("infos");
   await wait(1500);
-  const q = pm.list().find((x) => x.id === "rapide").quick;
-  check("actions rapides : boutons valides seulement", q.length === 1 && q[0].id === "go" && q[0].label === "Go", JSON.stringify(q));
-  pm.quickAction("rapide", "go");
-  await wait(500);
-  check("actions rapides : clic reçu par le plugin", logs.some((l) => l.includes("clic : go")), logs.slice(-3).join(" | "));
-  let refusedQuick = null;
-  try { pm.quickAction("rapide", "autre"); } catch (e) { refusedQuick = e.message; }
-  check("actions rapides : action inconnue refusée", /inconnue/.test(refusedQuick || ""));
-  pm.disable("rapide");
+  const cards = pm.list().find((x) => x.id === "infos").home;
+  check("infos de l'accueil : barres nettoyées", cards.length === 2 && cards[0].bars.map((b) => b.value).join() === "67,100,0" && cards[1].bars.length === 0, JSON.stringify(cards));
+  pm.disable("infos");
 
   // Plantage d'essai du cœur : refusé sans le fichier « autoriser-test-plantage », accepté avec.
   uncaught = null;

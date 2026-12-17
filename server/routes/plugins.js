@@ -21,7 +21,6 @@ module.exports = ({ http, pluginManager, twitch, stats, log }) => {
       if (action === "bundled") return sendJson(res, pluginManager.prepareBundled(body.id));
       switch (action) {
         case "scan": pluginManager.scan(); break;
-        case "quick": pluginManager.quickAction(body.plugin, String(body.action || "")); break;
         case "confirm": pluginManager.confirmInstall(body.token); break;
         case "cancel": pluginManager.cancelInstall(body.token); break;
         case "enable": pluginManager.enable(body.id); break;

@@ -63,32 +63,7 @@ module.exports = {
       now: new Date().toISOString(),
     });
 
-    const ago = (date) => {
-      if (!date) return "";
-      const min = Math.floor((Date.now() - new Date(date)) / 60000);
-      if (min < 1) return "à l'instant";
-      if (min < 60) return `il y a ${min} min`;
-      if (min < 1440) return `il y a ${Math.floor(min / 60)} h`;
-      const d = Math.floor(min / 1440);
-      return d < 60 ? `il y a ${d} jour${d > 1 ? "s" : ""}` : "le " + new Date(date).toLocaleDateString("fr-FR");
-    };
-    const nf = (n) => (n == null ? "—" : Number(n).toLocaleString("fr-FR"));
-
-    function homeCards() {
-      const f = current("follower");
-      const s = current("subscriber");
-      hark.home.set([
-        { icon: "💜", label: "Dernier follower", value: f?.name || "—", sub: ago(f?.date), tag: testOverride.follower ? "test" : "", highlight: true },
-        { icon: "⭐", label: "Dernier abonné", value: s?.name || "—", tag: testOverride.subscriber ? "test" : "", highlight: true,
-          sub: s ? [s.tier, ago(s.date)].filter(Boolean).join(" · ") : "Pas encore… ça viendra !" },
-        { icon: live.online ? "🔴" : "⚫", label: live.online ? "En live" : "Hors live", value: live.online ? nf(live.viewers) + " spectateurs" : "—",
-          sub: channel.game || "" },
-        { icon: "📈", label: "Followers · abonnés", value: nf(counts.followers) + " · " + nf(counts.subscribers),
-          sub: counts.newFollowers != null ? "+" + nf(counts.newFollowers) + " depuis le dernier live" : "" },
-      ]);
-    }
-
-    // Pages, fichiers texte et cartes de l'accueil.
+    // Pages et fichiers texte.
     let publishTimer = null;
     function publish() {
       clearTimeout(publishTimer);
@@ -99,7 +74,6 @@ module.exports = {
         hark.output.write("subscriber.txt", s?.name || "").catch((err) => hark.log("subscriber.txt :", err.message));
         hark.broadcast("latest", latest()); // anciennes pages
         hark.broadcast("state", state());
-        homeCards();
       }, 50);
     }
 
@@ -383,6 +357,5 @@ module.exports = {
     setInterval(() => pollChannel().catch(quiet("Infos du stream")), CHANNEL_POLL_MS);
     // Filet de sécurité en plus d'EventSub (unfollow, coupure réseau…), et nouveaux followers.
     setInterval(() => pollCounts().catch(quiet("Followers")), COUNTS_POLL_MS);
-    setInterval(homeCards, 60000);
   },
 };

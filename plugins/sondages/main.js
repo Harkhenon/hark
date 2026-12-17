@@ -41,8 +41,10 @@ module.exports = {
       hark.storage.write("poll.json", poll);
       hark.broadcast("poll", view());
       const v = view().poll;
-      hark.home.set([{ icon: "📊", label: v ? (v.ended ? "Dernier sondage" : "Sondage en cours") : "Sondages", value: v ? v.question : "aucun",
-        sub: v ? `${v.total} vote${v.total > 1 ? "s" : ""}` : "lance-en un depuis le panel", highlight: !!(v && !v.ended) }]);
+      // Accueil : le résultat en direct (rien tant qu'aucun sondage n'a été lancé).
+      const part = (i) => (v.total ? Math.round((100 * v.counts[i]) / v.total) : 0);
+      hark.home.set(v ? [{ icon: "📊", label: v.ended ? "Dernier sondage" : "Sondage en cours", value: `${v.total} vote${v.total > 1 ? "s" : ""}`, sub: v.question,
+        highlight: !v.ended, bars: v.options.map((label, i) => ({ label, value: part(i) })) }] : []);
     }
 
     function schedule() {

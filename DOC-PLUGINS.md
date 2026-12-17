@@ -150,7 +150,7 @@ l'utilisateur le souhaite, lors d'une désinstallation. Selon l'installation, le
 | `permissions` | objet | non | voir § 4. Tout ce qui n'est pas déclaré est refusé. |
 | `panel` | tableau | non | **6 onglets max** : `{ id (30 car.), label (30 car.), page }`. `page` est relatif à `public/`. |
 | `sources` | tableau | non | **12 max** : `{ label (40), description (160), icon, page, width, height }`. La page « Dans OBS » de l'accueil et le bouton « Ajouter dans OBS » des pages de réglages les créent dans OBS à cette taille (ou donnent le lien). Défauts : 800 × 600. |
-| `homePanel` | objet | non | boîte dépliable sur l'**accueil** de Hark!, qui affiche une page du plugin (réglages à portée de main) : `{ title (40), icon, page, height }`. `page` est relatif à `public/` ; elle est ouverte avec `?home=1`. `height` (80 à 1200, défaut 300) est la hauteur de départ : la page peut l'ajuster en envoyant `parent.postMessage({ type: "hark:height", height }, "http://localhost:" + location.port)` (hauteur de son contenu, 40 à 3000 px). Mets un fond transparent quand `?home=1`. |
+| `homePanel` | objet | non | boîte dépliable sur l'**accueil** de Hark!, qui affiche une page du plugin (de quoi agir sans ouvrir l'outil, pas tous ses réglages) : `{ title (40), icon, page, height }`. `page` est relatif à `public/` ; elle est ouverte avec `?home=1`. `height` (80 à 1200, défaut 300) est la hauteur de départ : la page peut l'ajuster en envoyant `parent.postMessage({ type: "hark:height", height }, "http://localhost:" + location.port)` (hauteur de son contenu, 40 à 3000 px). Mets un fond transparent quand `?home=1`. |
 | `settings` | objet | non | réglages et **valeurs par défaut** (voir § 5). |
 | `sharedSettings` | tableau de clés de `settings` | non | réglages **communs à toutes les versions** d'affichage (voir « Versions d'affichage ») : ce que lit le code du plugin (commandes, objectifs, minuteurs…). Les autres réglages peuvent changer d'une version à l'autre. |
 
@@ -264,7 +264,6 @@ module.exports = {
 | `hark.http.get(route, fn)` | | `undefined` | déclare `GET /plugins/<id>/api<route>`. |
 | `hark.http.post(route, fn)` | | `undefined` | déclare `POST /plugins/<id>/api<route>` (corps JSON). |
 | `hark.home.set(cartes)` | tableau | `undefined` | cartes de l'accueil (4 max), remplacent les précédentes. |
-| `hark.home.actions(boutons)` | tableau | `undefined` | boutons du bloc « Actions rapides » de l'accueil (6 max), remplacent les précédents. Un clic envoie l'événement `home:action` (id du bouton). |
 | `hark.obs.status()` | | `Promise<{ connected, control, scene, streaming, recording }>` | état d'OBS. `control` = le streamer autorise le pilotage. Permission `obs` (n'importe laquelle). |
 | `hark.obs.scenes()` | | `Promise<{ current, scenes }>` | noms des scènes. Permission `obs: ["scene"]` ou `["watch"]`. |
 | `hark.obs.setScene(nom)` | chaîne | `Promise<{ scene }>` | passe sur la scène. Permission `scene` + pilotage autorisé. |
@@ -331,38 +330,22 @@ Les routes correspondent **exactement** (pas de paramètres dans le chemin : uti
 
 ```js
 hark.home.set([
-  { icon: "💜", label: "Dernier follower", value: "Pseudo", sub: "il y a 5 min", tag: "nouveau", highlight: true },
+  { icon: "🙋", label: "File d'attente", value: "3 en attente", sub: "prochain : Pseudo", tag: "nouveau", highlight: true },
 ]);
 ```
 
 | Champ | Max | Rôle |
 |---|---|---|
-| `icon` | 8 | emoji en haut à droite |
-| `label` | 40 | titre (petites capitales) |
-| `value` | 60 | valeur principale (vide → « — ») |
+| `icon` | 8 | emoji à gauche (icône du plugin par défaut) |
+| `label` | 40 | nom de l'info |
+| `value` | 60 | valeur, à droite (vide → « — ») |
 | `sub` | 80 | ligne secondaire |
 | `tag` | 20 | petite étiquette orange après la valeur |
 | `highlight` | booléen | carte mise en avant (affichée en premier) |
+| `bars` | 6 | barres sous la carte, par exemple les réponses d'un sondage : `[{ label (40), value }]`, `value` de 0 à 100 |
 
-### Actions rapides de l'accueil (`hark.home.actions`)
-
-Des boutons dans le bloc « Actions rapides » de l'accueil, à côté de ceux de Hark!. Aucune permission : seul le
-streamer peut cliquer (l'accueil de Hark!, jamais une page de plugin). Reste léger : ne propose que ce qui sert pendant
-un live (Infos de stream n'y met que les profils épinglés).
-
-```js
-hark.home.actions([{ id: "pause", icon: "⏸", label: "Pause", title: "Envoyer le profil Pause sur Twitch" }]);
-hark.on("home:action", (id) => { if (id === "pause") { /* … */ } });
-```
-
-| Champ | Max | Rôle |
-|---|---|---|
-| `id` | 40, lettres, chiffres, `_ . -` | reçu par `home:action` ; un bouton sans `id` valide ou sans `label` est ignoré |
-| `icon` | 8 | emoji avant le texte (icône du plugin par défaut) |
-| `label` | 40 | texte du bouton |
-| `title` | 120 | bulle d'aide |
-
-Le plugin n'a pas de réponse à donner : pour un retour, prévenir ses pages avec `hark.broadcast`.
+N'affiche que ce qui se regarde **pendant un live** (un résultat, une file, un compteur), et `hark.home.set([])` quand il n'y a
+rien à dire. Un clic sur la carte ouvre la page de l'outil.
 
 Texte seulement (le HTML est échappé). Les cartes disparaissent quand le plugin est désactivé ou s'arrête :
 appelle `home.set` dans `start`, puis à chaque changement.

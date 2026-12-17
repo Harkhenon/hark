@@ -1,0 +1,25 @@
+/* Hark! — Copyright (c) 2026 Harkhenon
+   Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. */
+
+/* Boîte de l'accueil : fond transparent, la carte est dessinée par Hark!. */
+html, body { background: transparent; overflow: hidden; } /* la hauteur du cadre suit le contenu */
+#app { display: flex; flex-direction: column; gap: 14px; }
+.add { width: 100%; justify-content: center; text-align: center; }
+.note { margin: 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+.note .btn { margin-left: 8px; }
+#status:empty { display: none; }
+#status { margin: 0; }
+
+/* Deux rangées visibles au plus, le reste en faisant défiler : la boîte garde la taille de ses voisines. */
+.presets { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 12px; max-height: 480px; overflow-y: auto; scrollbar-width: thin; }
+.presets[hidden] { display: none; }
+.preset { display: flex; flex-direction: column; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.preset.on { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.cover { position: relative; aspect-ratio: 3 / 4; display: grid; place-items: center; color: var(--muted); font-size: 28px; }
+.cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.auto { position: absolute; left: 6px; bottom: 6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 6px; background: rgb(0 0 0 / .65); color: #fff; font-size: 13px; }
+.edit { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 6px; background: rgb(0 0 0 / .65); color: #fff; font-size: 14px; text-decoration: none; opacity: 0; transition: opacity .15s; }
+.preset:hover .edit, .edit:focus-visible { opacity: 1; }
+.preset b { margin: 8px 8px 7px; font-size: 13px; font-weight: 600; line-height: 1.3; text-align: center; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.preset .btn { margin: auto 8px 8px; padding: 4px 6px; font-size: 13px; justify-content: center; }
+.preset.on .btn { opacity: 1; border-color: transparent; background: none; color: var(--accent-2); }
