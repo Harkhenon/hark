@@ -125,7 +125,8 @@
     .side-mini .side-label { height: 1px; margin: 8px 10px; font-size: 0; background: var(--line); }
     .side-mini .side-label:first-child { display: none; }
     .side-mini .nav-item, .side-mini .tab { justify-content: center; padding: 0; }
-    .side-mini .nav-text, .side-mini .count { display: none; }
+    .side-mini .count { display: none; }
+    .side-mini .nav-text { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); } /* gardé pour les lecteurs d'écran */
     .side-mini .alert-dot { position: absolute; top: 6px; right: 8px; }
     .side-mini .side-foot { display: none; }
   }
@@ -144,7 +145,7 @@
   .topbar > div:first-child { display: flex; align-items: baseline; gap: 12px; min-width: 0; flex: 1 1 200px; }
   .crumb { display: none; } /* repris par un thème s'il le veut : le menu dit déjà où l'on est */
   .topbar h1 { margin: 0; font-size: 20px; font-weight: 650; white-space: nowrap; }
-  .topbar-sub { color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .topbar-sub { display: none; } /* idem : le titre suffit */
   .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
   .top-states { display: flex; align-items: center; gap: 16px; }
   .top-states:empty { display: none; }
@@ -155,7 +156,6 @@
   .top-state.on-air { color: var(--text); font-weight: 650; font-variant-numeric: tabular-nums; }
   .top-state.on-air::before { background: var(--live); }
   a.top-state:hover { color: var(--text); }
-  @media (max-width: 1280px) { .topbar-sub { display: none; } }
   /* Soutien Tipeee : discret, à côté de l'heure. */
   .tipeee-btn { display: inline-flex; align-items: center; gap: 8px; padding: 5px 10px; border: 1px solid var(--line); border-radius: 8px;
     background: var(--card); color: var(--muted); font-size: 12.5px; text-decoration: none; transition: border-color .15s, color .15s; }
@@ -178,6 +178,8 @@
   .btn:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
   .btn.primary { background: var(--accent); border-color: transparent; color: var(--on-accent); }
   .btn.primary:hover { background: color-mix(in srgb, var(--accent), var(--text) 14%); }
+  .btn.outline { background: none; border-color: var(--line-strong); }
+  .btn.outline:hover { background: var(--card2); }
   .btn.small { padding: 5px 11px; font-size: 13px; }
   .btn.danger:hover { border-color: var(--ko); color: var(--state-ko); }
   .warn, .warning { background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-text); padding: 12px 16px; border-radius: 10px; margin-bottom: 18px; }
@@ -191,13 +193,11 @@
   .hark-add-field { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px; margin: 10px 0; font-size: 14px; }
   .hark-add-field[hidden] { display: none; }
   .hark-add-field > span { color: var(--muted); }
-  .hark-add select { font: inherit; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--card2); color: var(--text); }
   .hark-add-where, .hark-add-status, .hark-add-off { color: var(--muted); font-size: 13.5px; line-height: 1.5; margin: 8px 0 0; overflow-wrap: anywhere; }
   .hark-add-status:empty, .hark-add-where:empty { display: none; }
   .hark-add .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
   .hark-add .btn:disabled { opacity: .55; cursor: default; transform: none; }
   .hark-add-check { display: flex; gap: 10px; align-items: center; font-weight: 700; margin: 4px 0; }
-  .hark-add-check input, .hark-scene input { width: 18px; height: 18px; accent-color: var(--accent); }
   .hark-test-buttons { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 4px; }
   .hark-test .hark-add-status { min-height: 1.4em; }
   .hark-scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 6px 14px; margin: 8px 0 0; }
@@ -213,7 +213,7 @@
     animation: toast-in .35s cubic-bezier(.2, 1.4, .4, 1), toast-out .3s ease-in 3.2s forwards;
   }
   .toast b { display: block; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent2); }
-  .toast-ico { font-size: 24px; }
+  .toast-ico { font-size: 24px; color: var(--accent2); }
   @keyframes toast-in { from { transform: translateX(40px) scale(.9); opacity: 0; } }
   @keyframes toast-out { to { transform: translateX(40px); opacity: 0; } }
 

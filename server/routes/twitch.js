@@ -35,7 +35,7 @@ module.exports = ({ http, twitch, chat, log }) => {
       return sendPage(res, (nonce) => devicePage(auth, nonce, {
         title: "Compte bot du chat",
         intro: `<p>Connecte ici le <b>second compte Twitch</b> qui écrira dans ton chat à la place de <b>${escapeHtml(user.login)}</b>.</p>
-<p class="tip">⚠️ Ton navigateur est sûrement connecté à Twitch avec ton compte principal. <b>Copie le lien</b>, ouvre-le dans une
+<p class="tip">Ton navigateur est sûrement connecté à Twitch avec ton compte principal. <b>Copie le lien</b>, ouvre-le dans une
 <b>fenêtre de navigation privée</b> (Ctrl + Maj + N), connecte-toi avec le compte du bot, puis valide ce code :</p>`,
         copyLink: true,
         statusUrl: "/api/bot/auth-status",

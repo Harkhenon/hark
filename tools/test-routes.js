@@ -102,7 +102,7 @@ globalThis.WebSocket = class {
     const r = await get(p); check(`introuvable : ${p}`, r.status === 404, r.status);
   }
   check("scène : page servie", (await get("/scene/jeu")).text.includes('data-scene="jeu"'));
-  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/obs", "/api/bot", "/api/themes", "/api/update", "/api/test/types", "/api/test/types?plugin=alertes", "/api/auth/status", "/api/bot/auth-status", "/api/sources", "/api/hark-scenes"]) {
+  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/channel", "/api/obs", "/api/bot", "/api/themes", "/api/update", "/api/test/types", "/api/test/types?plugin=alertes", "/api/auth/status", "/api/bot/auth-status", "/api/sources", "/api/hark-scenes"]) {
     const r = await get(p); check(`lecture ${p}`, r.status === 200 && r.json !== null, r.status);
   }
   const types = (await get("/api/test/types?plugin=alertes")).json;
@@ -116,7 +116,7 @@ globalThis.WebSocket = class {
   check("autre site : réponse illisible", !r.headers["access-control-allow-origin"]);
   r = await get("/api/status", { origin: plug });
   check("page d'un plugin : lecture permise", r.headers["access-control-allow-origin"] === plug);
-  for (const p of ["/api/sources", "/api/hark-scenes"]) check(`${p} : fermé aux pages des plugins`, (await get(p, { origin: plug })).status === 403);
+  for (const p of ["/api/sources", "/api/hark-scenes", "/api/channel"]) check(`${p} : fermé aux pages des plugins`, (await get(p, { origin: plug })).status === 403);
 
   // Toutes les actions : accueil seulement, en POST, en JSON, et action inconnue refusée.
   const actions = {

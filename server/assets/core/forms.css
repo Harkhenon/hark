@@ -4,6 +4,7 @@
 @layer fw, hark;
 /* Contrôles (champs, interrupteurs, curseurs) : Oat, dans la couche « fw ». */
 @import url("/core/oat.css");
+@import url("/core/icons.css");
 /* Styles du thème actif pour les onglets des plugins (vide sans thème). Hors couche : ils passent devant. */
 @import url("/theme/@plugins.css");
 

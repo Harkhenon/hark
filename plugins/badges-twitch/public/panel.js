@@ -64,8 +64,8 @@ function countdownControls(api) {
   const time = el("strong", { text: "—" });
   const label = el("span", { text: "" });
   let cd = { status: "idle" };
-  const btn = (text, action, extra = {}, cls = "btn") => {
-    const b = el("button", { type: "button", class: cls, text });
+  const btn = (text, action, extra = {}, cls = "btn", icon = null) => {
+    const b = el("button", { type: "button", class: cls, "data-icon": icon, text });
     b.addEventListener("click", async () => {
       try {
         if (action === "start") await api.save(); // la durée ou l'heure choisie juste avant
@@ -78,10 +78,10 @@ function countdownControls(api) {
     });
     return b;
   };
-  const start = btn("▶ Lancer", "start", {}, "btn primary");
-  const pause = btn("⏸ Pause", "pause");
-  const resume = btn("▶ Reprendre", "resume");
-  const stop = btn("⏹ Arrêter", "stop", {}, "btn danger");
+  const start = btn("Lancer", "start", {}, "btn primary", "play");
+  const pause = btn("Pause", "pause", {}, "btn", "pause");
+  const resume = btn("Reprendre", "resume", {}, "btn", "play");
+  const stop = btn("Arrêter", "stop", {}, "btn danger", "square");
   const plus = btn("+1 min", "add", { minutes: 1 });
   const minus = btn("−1 min", "add", { minutes: -1 });
 
@@ -95,7 +95,8 @@ function countdownControls(api) {
     const s = cd.status;
     label.textContent = { idle: "Arrêté", running: "En cours", paused: "En pause", done: "Terminé" }[s] || s;
     time.textContent = s === "running" ? fmt(Date.parse(cd.endsAt) - Date.now()) : s === "paused" ? fmt(cd.remaining) : s === "done" ? "00:00" : "—";
-    start.textContent = s === "idle" ? "▶ Lancer" : "↺ Relancer";
+    start.textContent = s === "idle" ? "Lancer" : "Relancer";
+    start.dataset.icon = s === "idle" ? "play" : "rotate-ccw";
     pause.hidden = s !== "running";
     resume.hidden = s !== "paused";
     plus.disabled = minus.disabled = !(s === "running" || s === "paused");
@@ -136,7 +137,7 @@ function socialsEditor(api) {
         b.addEventListener("click", () => { items.splice(i + dir, 0, items.splice(i, 1)[0]); draw(); commit(); });
         return b;
       };
-      const del = el("button", { type: "button", class: "btn icon danger", text: "✕", title: "Retirer" });
+      const del = el("button", { type: "button", class: "btn icon danger", "data-icon": "x", title: "Retirer" });
       del.addEventListener("click", () => { items.splice(i, 1); draw(); commit(); });
       return el("div", { class: "social-row" }, [select, input, move(-1, "↑"), move(1, "↓"), del]);
     }));

@@ -49,7 +49,7 @@ function mediaInput(r, key, accept, placeholder) {
   const input = el("input", { type: "text", value: r[key], placeholder, spellcheck: "false" });
   input.addEventListener("input", () => { r[key] = input.value; saveSoon(); });
   const file = el("input", { type: "file", accept, hidden: true });
-  const pick = el("button", { type: "button", class: "btn icon", title: "Choisir un fichier sur le PC", text: "📁" });
+  const pick = el("button", { type: "button", class: "btn icon", title: "Choisir un fichier sur le PC", "data-icon": "folder-open" });
   pick.addEventListener("click", () => file.click());
   file.addEventListener("change", async () => {
     if (!file.files[0]) return;
@@ -88,7 +88,7 @@ function card(r, i) {
     const titles = (twitch || []).map((x) => x.title);
     for (const t of titles) opts.push(el("option", { value: t, text: t }));
     if (r.reward && !titles.some((t) => norm(t) === norm(r.reward))) opts.push(el("option", { value: r.reward, text: r.reward + " (pas sur ta chaîne)" }));
-    opts.push(el("option", { value: OTHER, text: "✏️ Autre : taper le titre…" }));
+    opts.push(el("option", { value: OTHER, text: "Autre : taper le titre…" }));
     pickReward.replaceChildren(...opts);
     const match = titles.find((t) => norm(t) === norm(r.reward));
     pickReward.value = match ?? r.reward;
@@ -107,14 +107,14 @@ function card(r, i) {
   c._fill = () => { fillPick(); syncState(); };
   fillPick();
   syncState();
-  const tryBtn = el("button", { type: "button", class: "btn", text: "▶ Essayer" });
+  const tryBtn = el("button", { type: "button", class: "btn", "data-icon": "play", text: "Essayer" });
   tryBtn.addEventListener("click", async () => {
     clearTimeout(saveTimer);
     await Hark.api("rewards", data);
     try { await Hark.api("try", { id: r.id }); setStatus("✓ Essai lancé (sans message dans le chat)", "ok"); }
     catch (err) { setStatus("Essai impossible : " + err.message, "err"); }
   });
-  const del = el("button", { type: "button", class: "btn icon danger", title: "Supprimer", text: "🗑" });
+  const del = el("button", { type: "button", class: "btn icon danger", title: "Supprimer", "data-icon": "trash" });
   del.addEventListener("click", () => { if (confirm("Supprimer « " + (r.reward || "cette récompense") + " » ?")) { data.list.splice(i, 1); render(); saveSoon(); } });
 
   const chat = el("textarea", { maxlength: 500, placeholder: "Message dans le chat (facultatif) : Merci {user} pour « {reward} » !" });

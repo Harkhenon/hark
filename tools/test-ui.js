@@ -178,10 +178,10 @@ class Cdp {
     $("hs-new").click(); await w(800);
     if ($("hs-add").disabled) return { skipped: true };
     $("hs-add").click(); await w(500);
-    const li = () => document.querySelector("#hs-items li.on");
-    const x = () => +[...li().querySelectorAll(".hs-num input")].find((n) => n.getAttribute("aria-label") === "X").value;
+    const sel = () => document.querySelector("#hs-items li.on") && $("hs-sel");
+    const x = () => +[...sel().querySelectorAll(".hs-num input")].find((n) => n.getAttribute("aria-label") === "X").value;
     const x0 = x();
-    li().querySelector('[title="Aligner à gauche"]').click(); await w(300);
+    sel().querySelector('[title="Aligner à gauche"]').click(); await w(300);
     const x1 = x();
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true })); await w(300);
     const x2 = x();

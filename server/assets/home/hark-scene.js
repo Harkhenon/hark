@@ -30,20 +30,26 @@
 
   // --- Chargement -------------------------------------------------------------------------
   async function load(keep) {
-    try { data = await api(""); } catch (err) { $("hs-empty").hidden = false; $("hs-main").hidden = true; $("hs-empty").textContent = "Impossible de lire les scènes Hark! : " + err.message; return; }
+    try { data = await api(""); } catch (err) { showEditor(false); $("hs-empty").textContent = "Impossible de lire les scènes Hark! : " + err.message; return; }
     const want = keep || cur?.id || location.hash.split("/")[1] || data.layouts[0]?.id;
     open(data.layouts.find((l) => l.id === want) || data.layouts[0] || null);
+  }
+
+  // Sans mise en page : seulement le message et « Nouvelle ».
+  function showEditor(on) {
+    $("hs").classList.toggle("vide", !on);
+    $("hs-empty").hidden = on;
+    $("hs-main").hidden = !on;
   }
 
   function open(layout) {
     cur = layout ? JSON.parse(JSON.stringify(layout)) : null;
     if (cur && !cur.items.some((it) => it.id === selected)) selected = null;
     renderTabs();
-    $("hs-empty").hidden = !!cur;
-    $("hs-main").hidden = !cur;
+    showEditor(!!cur);
     if (!cur) {
       $("hs-empty").textContent = data.catalog.length
-        ? "Aucune mise en page pour l'instant : « Nouvelle mise en page » pour commencer."
+        ? "Aucune mise en page pour l'instant : clique sur « Nouvelle » pour commencer."
         : "Aucune mise en page. Active d'abord un outil qui s'affiche dans OBS (Mes outils), puis crée une mise en page.";
       return;
     }
@@ -64,12 +70,11 @@
   }
 
   function renderTabs() {
-    $("hs-layouts").replaceChildren(...data.layouts.map((l) => {
-      const b = el("button", { type: "button", role: "tab", class: "hs-tab", "aria-selected": String(cur?.id === l.id), text: l.name });
-      b.addEventListener("click", () => flush().then(() => open(data.layouts.find((x) => x.id === l.id))));
-      return b;
-    }));
+    $("hs-layouts").replaceChildren(...data.layouts.map((l) => el("option", { value: l.id, text: l.name })));
+    $("hs-layouts").value = cur?.id || "";
+    $("hs-layouts").hidden = !data.layouts.length;
   }
+  $("hs-layouts").addEventListener("change", () => { const id = $("hs-layouts").value; flush().then(() => open(data.layouts.find((x) => x.id === id))); });
 
   function renderObs() {
     const o = data.obs;
@@ -77,9 +82,10 @@
     sel.replaceChildren(...o.scenes.map((s) => el("option", { value: s, text: s + (s === o.current ? " (en cours)" : "") })));
     if (o.current) sel.value = o.current;
     sel.disabled = $("hs-obs-add").disabled = !o.connected || !o.scenes.length;
-    $("hs-obs-help").textContent = o.connected
-      ? `Crée une source navigateur ${W}×${H} avec cette adresse dans la scène d'OBS choisie (une seule par scène).`
-      : `OBS n'est pas connecté : copie l'adresse dans une source navigateur de ${W}×${H}, ou connecte OBS (Connexions).`;
+    $("hs-obs-add").title = `Crée une source navigateur ${W}×${H} dans la scène d'OBS choisie (une seule par scène)`;
+    $("hs-obs-scene").hidden = !o.connected;
+    $("hs-obs-help").hidden = o.connected;
+    $("hs-obs-help").textContent = `OBS n'est pas connecté : copie l'adresse dans une source navigateur de ${W}×${H}, ou connecte OBS (Connexions).`;
   }
 
   function renderAddList() {
@@ -101,10 +107,12 @@
     return `${s.icon || p.icon || ""} ${p.sources.length > 1 ? p.name + " · " + s.label : p.name}${v ? " · " + v.name : ""}`.trim();
   };
 
-  // Taille de l'aperçu : toute la largeur, sans dépasser 70 % de la hauteur de la fenêtre (format vertical).
+  // Taille de l'aperçu : toute la largeur, sans dépasser la hauteur de la fenêtre (sur une moitié d'écran, le panneau est
+  // dessous : l'aperçu lui laisse de la place).
+  const half = matchMedia("(max-width: 1280px)");
   function sizeStage() {
     const avail = $("hs-stage").parentElement.clientWidth || 600;
-    const k = Math.min(avail / W, (innerHeight * 0.7) / H);
+    const k = Math.min(avail / W, Math.max(290, innerHeight - (half.matches ? 560 : 260)) / H);
     Object.assign($("hs-stage").style, { width: Math.round(W * k) + "px", height: Math.round(H * k) + "px" });
     Object.assign($("hs-preview").style, { width: W + "px", height: H + "px" });
   }
@@ -132,24 +140,25 @@
   // Liste des overlays : le premier de la liste est dessus (l'inverse de l'ordre d'empilement).
   function renderList() {
     const list = $("hs-items");
+    $("hs-sel").hidden = !cur.items.length;
+    $("hs-sel").replaceChildren(el("h2", { text: "Réglages" }), el("p", { class: "sub", text: "Choisis un overlay, ici ou dans l'aperçu, pour le régler." }));
     const rows = [...cur.items].reverse().map((it) => {
       const p = data.catalog.find((x) => x.id === it.plugin);
       const li = el("li", { class: it.id === selected ? "on" : "" });
       const name = el("button", { type: "button", class: "hs-item-name", text: labelOf(it) + (it.missing ? " — outil désactivé" : "") });
-      name.addEventListener("click", () => { selected = it.id; markSelected(); renderList(); $("hs-boxes").querySelector(`[data-id="${it.id}"]`)?.focus(); });
-      const vis = el("input", { type: "checkbox", role: "switch", class: "hs-switch", title: "Visible", "aria-label": "Visible : " + labelOf(it) });
+      name.addEventListener("click", () => { selected = it.id; markSelected(); renderList(); $("hs-boxes").querySelector(`[data-id="${it.id}"]`)?.focus({ preventScroll: true }); });
+      const vis = el("input", { type: "checkbox", role: "switch", title: "Visible", "aria-label": "Visible : " + labelOf(it) });
       vis.checked = !it.hidden;
       vis.addEventListener("change", () => { it.hidden = !vis.checked; changed(); });
-      const btn = (text, title, fn, cls = "") => { const b = el("button", { type: "button", class: "btn icon small " + cls, title, "aria-label": title + " : " + labelOf(it), text }); b.addEventListener("click", fn); return b; };
-      const i = cur.items.indexOf(it);
-      const up = btn("▲", "Monter (passer devant)", () => { cur.items.splice(i, 1); cur.items.splice(i + 1, 0, it); changed(); });
-      up.disabled = i === cur.items.length - 1;
-      const down = btn("▼", "Descendre (passer derrière)", () => { cur.items.splice(i, 1); cur.items.splice(i - 1, 0, it); changed(); });
-      down.disabled = i === 0;
-      const del = btn("✕", "Retirer de la scène", () => { cur.items.splice(i, 1); if (selected === it.id) selected = null; changed(); }, "danger");
-      const head = el("div", { class: "hs-item-head" }, [vis, name, up, down, del]);
-      li.append(head);
+      const btn = (icon, title, fn, cls = "") => { const b = el("button", { type: "button", class: "btn icon small " + cls, title, "aria-label": title + " : " + labelOf(it), "data-icon": icon }); b.addEventListener("click", fn); return b; };
+      li.append(name, vis);
       if (it.id === selected) {
+        const i = cur.items.indexOf(it);
+        const up = btn("chevron-up", "Monter (passer devant)", () => { cur.items.splice(i, 1); cur.items.splice(i + 1, 0, it); changed(); });
+        up.disabled = i === cur.items.length - 1;
+        const down = btn("chevron-down", "Descendre (passer derrière)", () => { cur.items.splice(i, 1); cur.items.splice(i - 1, 0, it); changed(); });
+        down.disabled = i === 0;
+        const del = btn("x", "Retirer de la scène", () => { cur.items.splice(i, 1); selected = null; changed(); }, "danger");
         const versions = p ? p.versions : [];
         const vsel = el("select", { "aria-label": "Version d'affichage" }, [el("option", { value: "", text: p?.follow ? "Principale (ou selon la scène d'OBS)" : "Principale" }),
           ...versions.map((v) => el("option", { value: v.id, text: v.name }))]);
@@ -161,41 +170,40 @@
           n.addEventListener("change", () => { it[key] = clampNum(n.value, min, max, it[key]); changed(); });
           return el("label", { class: "hs-num" }, [label, n]);
         };
-        const fit = btn("⤢", "Plein écran", () => { Object.assign(it, { x: 0, y: 0, w: W, h: H }); changed(); });
+        const fit = btn("maximize", "Plein écran", () => { Object.assign(it, { x: 0, y: 0, w: W, h: H }); changed(); });
         // « Adapter le contenu » : la page garde la taille prévue ci-dessous et elle est agrandie ou réduite pour
         // remplir le cadre. Au premier choix, la taille prévue est celle du cadre (ce qui s'affiche ne change pas).
-        const adapt = el("input", { type: "checkbox", role: "switch", class: "hs-switch" });
+        const adapt = el("input", { type: "checkbox", role: "switch" });
         adapt.checked = !!it.fit;
         adapt.addEventListener("change", () => {
           it.fit = adapt.checked;
           if (it.fit) { it.bw = it.w; it.bh = it.h; }
           changed();
         });
-        const base = it.fit ? el("div", { class: "hs-nums" }, [el("span", { class: "sub", text: "Taille prévue de la page" }),
-          num("bw", "Largeur", 100, 3840), num("bh", "Hauteur", 100, 2160)]) : null;
+        const base = it.fit ? el("div", { class: "hs-nums hs-base" }, [num("bw", "Largeur prévue", 100, 3840), num("bh", "Hauteur prévue", 100, 2160)]) : null;
         // Alignement sur les bords et le centre de la scène.
-        const align = (text, title, fn) => btn(text, title, () => { fn(); changed(); });
+        const align = (icon, title, fn) => btn(icon, title, () => { fn(); changed(); });
         const aligns = el("div", { class: "hs-align", role: "group", "aria-label": "Aligner dans la scène" }, [
-          align("⇤", "Aligner à gauche", () => { it.x = 0; }),
-          align("↔", "Centrer horizontalement", () => { it.x = Math.round((W - it.w) / 2); }),
-          align("⇥", "Aligner à droite", () => { it.x = W - it.w; }),
-          align("⤒", "Aligner en haut", () => { it.y = 0; }),
-          align("↕", "Centrer verticalement", () => { it.y = Math.round((H - it.h) / 2); }),
-          align("⤓", "Aligner en bas", () => { it.y = H - it.h; }),
-          btn("⧉", "Dupliquer (Ctrl+D)", () => duplicate(it)),
+          align("align-start-vertical", "Aligner à gauche", () => { it.x = 0; }),
+          align("align-center-vertical", "Centrer horizontalement", () => { it.x = Math.round((W - it.w) / 2); }),
+          align("align-end-vertical", "Aligner à droite", () => { it.x = W - it.w; }),
+          align("align-start-horizontal", "Aligner en haut", () => { it.y = 0; }),
+          align("align-center-horizontal", "Centrer verticalement", () => { it.y = Math.round((H - it.h) / 2); }),
+          align("align-end-horizontal", "Aligner en bas", () => { it.y = H - it.h; }),
+          fit,
         ]);
-        li.append(el("div", { class: "hs-item-body" }, [
+        $("hs-sel").replaceChildren(
+          el("div", { class: "hs-sel-head" }, [el("h2", { text: labelOf(it) }), up, down, btn("copy", "Dupliquer (Ctrl+D)", () => duplicate(it)), del]),
+          el("div", { class: "hs-nums" }, [num("x", "X", -W, W), num("y", "Y", -H, H), num("w", "Largeur", 20, W * 2), num("h", "Hauteur", 20, H * 2)]),
           aligns,
-          el("label", { class: "hs-field" }, [el("span", { text: "Version" }), vsel]),
-          el("div", { class: "hs-nums" }, [num("x", "X", -W, W), num("y", "Y", -H, H), num("w", "Largeur", 20, W * 2), num("h", "Hauteur", 20, H * 2), fit]),
-          el("label", { class: "hs-check", title: "Agrandit ou réduit tout le contenu de l'overlay pour remplir le cadre, sans le déformer (comme une source redimensionnée dans OBS)." },
-            [adapt, " Adapter le contenu à la taille du cadre"]),
-          base,
-        ]));
+          el("label", { class: "hs-field" }, [el("span", { text: "Version affichée" }), vsel]),
+          el("label", { class: "hs-switch" }, [el("span", {}, ["Adapter au cadre", el("small", { text: "Agrandit ou réduit le contenu sans le déformer." })]), adapt]),
+          ...(base ? [base] : []),
+        );
       }
       return li;
     });
-    list.replaceChildren(...(rows.length ? rows : [el("li", { class: "sub", text: "Aucun overlay : choisis-en un ci-dessus, puis « Ajouter »." })]));
+    list.replaceChildren(...(rows.length ? rows : [el("li", { class: "sub", text: "Aucun overlay : choisis-en un, puis « Ajouter »." })]));
   }
   const clampNum = (v, min, max, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
 
@@ -211,7 +219,7 @@
     e.preventDefault();
     selected = it.id;
     const box = e.currentTarget;
-    box.focus();
+    box.focus({ preventScroll: true });
     markSelected();
     const k = scale();
     const start = { x: e.clientX, y: e.clientY, it: { ...it } };
@@ -352,7 +360,7 @@
       open(r.layout);
       $("hs-name").focus();
       $("hs-name").select();
-    } catch (err) { toast("⚠️", "Scène Hark!", err.message); }
+    } catch (err) { toast("triangle-exclamation-point", "Scène Hark!", err.message); }
   }
   $("hs-new").addEventListener("click", () => create(null));
   $("hs-dup").addEventListener("click", () => create(cur));
@@ -377,7 +385,7 @@
     try {
       const r = await api("/obs", { id: cur.id, scene: $("hs-obs-scene").value });
       status(r.already ? `Déjà dans « ${r.scene} »` : `✓ Ajoutée dans « ${r.scene} »`, "ok");
-      toast("🎬", "Scène Hark!", r.already ? `« ${cur.name} » est déjà dans la scène « ${r.scene} ».` : `« ${r.source} » ajoutée dans la scène « ${r.scene} ».`);
+      toast("clapperboard", "Scène Hark!", r.already ? `« ${cur.name} » est déjà dans la scène « ${r.scene} ».` : `« ${r.source} » ajoutée dans la scène « ${r.scene} ».`);
     } catch (err) { status(err.message, "err"); }
   });
 
@@ -483,7 +491,7 @@
   function undo() { if (!undoStack.length) return status("Rien à annuler"); redoStack.push(lastState); restore(undoStack.pop()); }
   function redo() { if (!redoStack.length) return status("Rien à refaire"); undoStack.push(lastState); restore(redoStack.pop()); }
   function duplicate(it) {
-    if (cur.items.length >= 30) return toast("⚠️", "Scène Hark!", "30 overlays au maximum par mise en page.");
+    if (cur.items.length >= 30) return toast("triangle-exclamation-point", "Scène Hark!", "30 overlays au maximum par mise en page.");
     const copy = { ...it, id: "i" + Math.random().toString(36).slice(2, 8), x: Math.min(W - 40, it.x + 40), y: Math.min(H - 40, it.y + 40) };
     cur.items.splice(cur.items.indexOf(it) + 1, 0, copy);
     selected = copy.id;
@@ -518,7 +526,7 @@
     cur.width = W = f.width; cur.height = H = f.height;
     renderObs();
     changed();
-    toast("📐", "Scène Hark!", `Format ${f.label}. Pense à donner cette taille à la source navigateur dans OBS (« Ajouter à OBS » la règle pour une nouvelle source).`);
+    toast("layout-template", "Scène Hark!", `Format ${f.label}. Pense à donner cette taille à la source navigateur dans OBS (« Ajouter à OBS » la règle pour une nouvelle source).`);
   });
 
   // Ouvert à l'onglet ; les outils activés / désactivés relisent la liste.

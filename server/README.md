@@ -99,7 +99,7 @@ seconde, processeur et mémoire d'OBS, scène affichée. Tout apparaît sur le t
 ## Pilotage d'OBS par les plugins (facultatif)
 
 Page **Connexions → OBS** de l'accueil, case « Autoriser les plugins à piloter OBS » (décochée par défaut). Seuls les plugins
-qui ont la permission `obs` (affichée « 🎬 Pilote OBS » et acceptée sur la page Mes outils) peuvent alors :
+qui ont la permission `obs` (affichée « Pilote OBS » et acceptée sur la page Mes outils) peuvent alors :
 changer de scène, afficher / cacher une source, couper / rétablir un son. Rien d'autre : ni lancer ou couper le live
 ou l'enregistrement, ni modifier les réglages d'OBS. Chaque action est notée dans `server.log`
 (« Plugin X → OBS : … »). Plugins officiels qui s'en servent : Commandes (action OBS d'une commande, `!cam`…) et
@@ -107,7 +107,7 @@ Points de chaîne (action pour une récompense, avec retour en arrière après u
 
 ## Tester les overlays
 
-Bouton **🧪 Tester** en haut des réglages d'un plugin (panel) : un bouton par événement que ce plugin écoute (follow, sub,
+Bouton **Tester** en haut des réglages d'un plugin (panel) : un bouton par événement que ce plugin écoute (follow, sub,
 resub, subs offerts, bits, raid, points de chaîne, message du chat, début / fin du live), avec pseudo, nombre et message
 modifiables. Le cœur fabrique un faux événement de la forme d'EventSub, marqué `_test: true`, et l'envoie à ce plugin seulement. Rien ne part vers
 Twitch : les plugins officiels n'écrivent jamais dans le chat pour un test, et un faux follow, sub ou don n'est pas
@@ -191,8 +191,8 @@ ce que cela implique (compte public, double authentification conseillée, respon
 | 💬 Chat | `http://localhost:3000/chat` | `plugins/chat/README.md` |
 | 🎉 Alertes | `http://localhost:3000/overlay/alerts` | `plugins/alertes/README.md` |
 | 🤖 Commandes | aucune (répond dans le chat) | `plugins/commandes/README.md` |
-| 🏷️ Badges Twitch | `http://localhost:3000/overlay/follower`, `/overlay/subscriber` (les autres badges : « 🎬 Sources OBS » sur l'accueil) | `plugins/badges-twitch/README.md` |
-| 🎧 Chillhop | aucune ancienne adresse (lecteur et titre en cours : « 🎬 Sources OBS » sur l'accueil) | `plugins/chillhop/README.md` |
+| 🏷️ Badges Twitch | `http://localhost:3000/overlay/follower`, `/overlay/subscriber` (les autres badges : « Sources OBS » sur l'accueil) | `plugins/badges-twitch/README.md` |
+| 🎧 Chillhop | aucune ancienne adresse (lecteur et titre en cours : « Sources OBS » sur l'accueil) | `plugins/chillhop/README.md` |
 | 🎯 Objectifs, 🏆 Points de chaîne, 🚀 Raids, 🔢 Compteurs, 🎬 Fin de live, 📊 Sondages, 🙋 File d'attente | fournis sans être installés : page Mes outils → « Fournis avec Hark!, pas installés » | `plugins/<plugin>/README.md` |
 
 Les adresses complètes (ex. `http://chat.localhost:3000/plugins/chat/chat.html`) sont affichées sur l'accueil : chaque plugin a sa

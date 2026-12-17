@@ -1,14 +1,36 @@
 /* Hark! — Copyright (c) 2026 Harkhenon
    Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. */
 .si { padding: 20px 24px; max-width: 1100px; }
+.si-more > summary { display: none; }
+.si-more { border: 0; padding: 0; background: none; }
+.si-more-body { display: flex; flex-direction: column; gap: 16px; }
+
+/* Accueil : titre, puis catégorie et langue côte à côte, tags, le reste replié ; profils et envoi sur une même ligne. */
 html.home body { background: transparent; }
 html.home .si { padding: 0; max-width: none; }
-/* Sur l'accueil : intitulés comme les titres des cartes (petites capitales), contrôles sur le fond de la carte. */
-html.home .si-label { font-size: 12px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; color: var(--muted); }
-html.home .si-label .si-count { letter-spacing: 0; text-transform: none; font-weight: 400; }
-html.home .si-ccl { background: transparent; }
-html.home .si-ccl > summary .si-sub { text-transform: none; letter-spacing: 0; }
-html.home .si-actions { margin-top: 16px; padding-top: 14px; }
+html.home #form:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; }
+html.home .si-grid { grid-column: 1 / -1; order: 1; gap: 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html.home .si-col { display: contents; }
+html.home .si-col:first-child > .si-field:not(:nth-child(2)) { grid-column: 1 / -1; }
+html.home .si-field:has(> #game-label), html.home .si-field:has(> #language) { order: 1; }
+html.home .si-field:has(> #tags-label) { order: 2; }
+html.home .si-more { order: 3; grid-column: 1 / -1; }
+html.home .si-more > summary { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
+html.home .si-more > summary::before { content: ""; flex: none; align-self: center; width: 6px; height: 6px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+html.home .si-more[open] > summary::before { transform: rotate(45deg); }
+html.home .si-more[open] > summary { margin-bottom: 12px; }
+html.home .si-more-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+html.home .si-ccl { background: transparent; grid-row: span 2; }
+html.home .si-art { width: 29px; height: 40px; align-self: flex-start; }
+html.home #tag-help, html.home #profiles-help { display: none; }
+html.home .si-profiles { order: 2; margin: 0; padding: 0; border: 0; align-self: center; }
+html.home .si-profiles:has(#profiles-panel:not([hidden])) { grid-column: 1 / -1; }
+html.home .si-actions { order: 3; margin: 0; padding: 0; border: 0; justify-content: flex-end; flex-direction: row-reverse; grid-column: -2 / -1; }
+html.home #reset:disabled { display: none; }
+@media (max-width: 620px) {
+  html.home #form:not([hidden]), html.home .si-more-body { grid-template-columns: minmax(0, 1fr); }
+  html.home .si-actions { justify-content: flex-start; grid-column: 1; }
+}
 .si-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px 28px; }
 @media (max-width: 760px) { .si-grid { grid-template-columns: 1fr; } }
 .si-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }

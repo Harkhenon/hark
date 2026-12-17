@@ -24,7 +24,7 @@
       <div class="si-profiles-panel" id="profiles-panel" hidden>
         <div class="si-profile-new">
           <input type="text" id="profile-name" maxlength="40" autocomplete="off" placeholder="Nom du profil (ex. Minecraft, Discussion…)" aria-label="Nom du nouveau profil">
-          <button type="button" class="btn small" id="profile-add">＋ Enregistrer le formulaire comme profil</button>
+          <button type="button" class="btn small" id="profile-add" data-icon="plus">Enregistrer le formulaire comme profil</button>
         </div>
         <ul class="si-profile-rows" id="profile-rows"></ul>
         <small class="si-sub" id="profiles-obs"></small>
@@ -69,6 +69,10 @@
           <select id="language"></select>
         </label>
 
+        <!-- Accueil : replié sous « Plus de réglages ». Panel : toujours ouvert, sans en-tête (voir infos.js et infos.css). -->
+        <details class="si-more" id="more">
+        <summary><span class="si-label">Plus de réglages</span> <small class="si-sub">classification, contenu promotionnel…</small></summary>
+        <div class="si-more-body">
         <details class="si-ccl" id="ccl-box">
           <summary><span class="si-label">Classification du contenu</span> <small class="si-sub" id="ccl-sum"></small></summary>
           <p class="si-sub">Indique si ton live contient ces thèmes : les spectateurs sont prévenus avant de l'ouvrir.</p>
@@ -79,9 +83,11 @@
           <span>Contenu promotionnel<small class="si-sub">Placement de produit, sponsor, partenariat rémunéré…</small></span></label>
 
         <div class="si-twitch">
-          <button type="button" class="btn" id="open-twitch">↗ Autres réglages sur Twitch</button>
+          <button type="button" class="btn" id="open-twitch" data-icon="external-link">Autres réglages sur Twitch</button>
           <small class="si-sub">Notification de live, rediffusion, live réservé aux abonnés : Twitch ne les ouvre pas aux autres applis.</small>
         </div>
+        </div>
+        </details>
       </div>
     </div>
 

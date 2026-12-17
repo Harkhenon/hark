@@ -79,7 +79,7 @@ function renderAdjust(snap) {
     }
     adjustBox.append(row);
   }
-  const reset = el("button", { type: "button", class: "btn", text: "↺ Remettre le live à zéro" });
+  const reset = el("button", { type: "button", class: "btn", "data-icon": "rotate-ccw", text: "Remettre le live à zéro" });
   reset.addEventListener("click", () => { if (confirm("Remettre à zéro les followers, abonnés et bits du live ?")) adjust({ reset: true }); });
   adjustBox.append(el("div", { class: "adjust-row" }, [reset,
     el("span", { class: "help", text: "Compté depuis le " + new Date(snap.sessionStart).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) })]));

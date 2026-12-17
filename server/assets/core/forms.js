@@ -316,7 +316,7 @@
         control.addEventListener("input", () => { if (control.value !== "") onChange(f.key, Number(control.value)); });
       } else {
         const list = { font: "hark-fonts", media: "hark-media" }[f.type] || null;
-        control = el("input", { type: "text", id, list, placeholder: f.placeholder || (f.type === "media" ? "https://… ou fichier choisi avec 📁" : null) });
+        control = el("input", { type: "text", id, list, placeholder: f.placeholder || (f.type === "media" ? "https://… ou fichier du PC (bouton dossier)" : null) });
         control.value = value;
       }
 
@@ -325,8 +325,8 @@
       if (f.type === "media" && media) {
         const input = control;
         const picker = el("input", { type: "file", accept: f.accept || "", hidden: true });
-        const browse = el("button", { type: "button", class: "btn icon", title: "Choisir un fichier sur le PC", text: "📁" });
-        const clear = el("button", { type: "button", class: "btn icon", title: "Retirer", text: "✕" });
+        const browse = el("button", { type: "button", class: "btn icon", title: "Choisir un fichier sur le PC", "data-icon": "folder-open" });
+        const clear = el("button", { type: "button", class: "btn icon", title: "Retirer", "data-icon": "x" });
         browse.addEventListener("click", () => picker.click());
         clear.addEventListener("click", () => { input.value = ""; onChange(f.key, ""); });
         picker.addEventListener("change", async () => {
@@ -368,7 +368,7 @@
           for (const c of row.querySelectorAll("input, select, textarea, button")) c.disabled = true;
           row.append(el("div", { class: "help", text: "Commun à toutes les versions : se règle dans la Principale." }));
         } else {
-          const back = el("button", { type: "button", class: "version-back", title: "Reprendre le réglage de la Principale", text: "↺ Principale" });
+          const back = el("button", { type: "button", class: "version-back", title: "Reprendre le réglage de la Principale", "data-icon": "rotate-ccw", text: "Principale" });
           back.addEventListener("click", () => {
             for (const k of keys) {
               if (base[k] === undefined) delete settings[k];
@@ -403,7 +403,7 @@
       const show = () => {
         const on = settings[k + "Corners"] === true;
         box.hidden = !on;
-        toggle.textContent = on ? "▴" : "▾";
+        toggle.dataset.icon = on ? "chevron-up" : "chevron-down";
         toggle.title = on ? "Revenir à un arrondi commun aux quatre coins" : "Régler chaque coin séparément";
         toggle.setAttribute("aria-expanded", String(on));
         toggle.classList.toggle("on", on);
@@ -709,18 +709,18 @@
         await selectVersion(r.version.id);
       }));
 
-      const more = el("button", { type: "button", class: "btn", title: "Liens, renommer, supprimer", text: "⋯" });
+      const more = el("button", { type: "button", class: "btn", title: "Liens, renommer, supprimer", "data-icon": "ellipsis" });
       more.addEventListener("click", () => { menuOpen = !menuOpen; renderBar(); });
 
       const children = [el("span", { class: "hark-versions-label", text: "Version" }), select, add, more];
       // Dans le panel : le cœur affiche la fenêtre « Ajouter dans OBS » (choix du widget et de la scène).
       if (window.parent !== window) {
-        const obs = el("button", { type: "button", class: "btn primary hark-add-obs", title: "Créer la source navigateur dans OBS, avec la bonne taille", text: "🎬 Ajouter dans OBS" });
+        const obs = el("button", { type: "button", class: "btn primary hark-add-obs", title: "Créer la source navigateur dans OBS, avec la bonne taille", "data-icon": "clapperboard", text: "Ajouter dans OBS" });
         obs.addEventListener("click", () => window.parent.postMessage({ type: "hark:add-source", version: current }, "http://localhost:" + location.port));
         children.push(obs);
         // « Tester » : seulement si le plugin réagit à des événements Twitch (le cœur répond à hark:test-hello).
         if (testable) {
-          const test = el("button", { type: "button", class: "btn hark-test-btn", title: "Envoyer un faux follow, raid, message… à ce plugin (rien n'est envoyé sur Twitch)", text: "🧪 Tester" });
+          const test = el("button", { type: "button", class: "btn hark-test-btn", title: "Envoyer un faux follow, raid, message… à ce plugin (rien n'est envoyé sur Twitch)", "data-icon": "flask-conical", text: "Tester" });
           test.addEventListener("click", () => window.parent.postMessage({ type: "hark:test" }, "http://localhost:" + location.port));
           children.push(test);
         }
@@ -729,13 +729,13 @@
         const menu = el("div", { class: "hark-vmenu" });
         // Dans le panel : règles « version selon la scène » (fenêtre du cœur, qui connaît les scènes d'OBS).
         if (window.parent !== window) {
-          const sc = el("button", { type: "button", class: "btn", text: "🔀 Selon la scène" + (vinfo.follow ? " (activé)" : "…") });
+          const sc = el("button", { type: "button", class: "btn", "data-icon": "shuffle", text: "Selon la scène" + (vinfo.follow ? " (activé)" : "…") });
           sc.addEventListener("click", () => window.parent.postMessage({ type: "hark:version-scenes", version: current }, "http://localhost:" + location.port));
           menu.append(sc);
         }
         for (const s of vinfo.sources) {
           const url = linkOf(s, current);
-          const copy = el("button", { type: "button", class: "btn", title: url, text: "🔗 Copier le lien" + (vinfo.sources.length > 1 ? " · " + s.label : "") });
+          const copy = el("button", { type: "button", class: "btn", title: url, "data-icon": "link", text: "Copier le lien" + (vinfo.sources.length > 1 ? " · " + s.label : "") });
           copy.addEventListener("click", async () => {
             try { await navigator.clipboard.writeText(url); setStatus("✓ Lien copié : " + url, "ok"); }
             catch { setStatus("Lien : " + url); }
@@ -744,12 +744,12 @@
         }
         if (current) {
           const v = versionOf(current);
-          const rename = el("button", { type: "button", class: "btn", text: "✏️ Renommer" });
+          const rename = el("button", { type: "button", class: "btn", "data-icon": "pencil", text: "Renommer" });
           rename.addEventListener("click", () => askName("Renommer", v.name, async (name) => {
             await window.Hark.versionAction({ action: "rename", id: v.id, name });
             await selectVersion(v.id);
           }));
-          const del = el("button", { type: "button", class: "btn danger", text: "🗑️ Supprimer" });
+          const del = el("button", { type: "button", class: "btn danger", "data-icon": "trash", text: "Supprimer" });
           del.addEventListener("click", async () => {
             if (!confirm(`Supprimer la version « ${v.name} » ?\n\nLes sources OBS qui l'utilisent afficheront la Principale.`)) return;
             try {

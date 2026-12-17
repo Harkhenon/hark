@@ -139,21 +139,21 @@ function describePermissions(m) {
   const out = [];
   if (m.main) {
     const offline = typeof Deno !== "undefined" && !m.permissions.network;
-    out.push({ icon: "⚙️", text: "Exécute du code, isolé : il ne peut écrire que dans son propre dossier de données" + (offline ? ", sans accès à Internet" : "") });
+    out.push({ icon: "settings", text: "Exécute du code, isolé : il ne peut écrire que dans son propre dossier de données" + (offline ? ", sans accès à Internet" : "") });
   }
-  if (m.permissions.events.length) out.push({ icon: "📡", text: "Reçoit " + m.permissions.events.map((e) => EVENT_TYPES[e].label).join(", ") });
-  if (m.permissions.chat.includes("send")) out.push({ icon: "💬", text: "Écrit dans le chat avec ton compte Twitch (ou ton compte bot)", warn: true });
-  for (const h of m.permissions.helix) out.push({ icon: "🔌", text: "API Twitch : " + h, warn: !h.startsWith("GET ") });
-  if (m.permissions.output.length) out.push({ icon: "📄", text: "Écrit dans output/ : " + m.permissions.output.join(", ") });
-  if (m.permissions.media) out.push({ icon: "🖼️", text: "Enregistre des images et des sons que tu choisis" });
+  if (m.permissions.events.length) out.push({ icon: "satellite-dish", text: "Reçoit " + m.permissions.events.map((e) => EVENT_TYPES[e].label).join(", ") });
+  if (m.permissions.chat.includes("send")) out.push({ icon: "message-circle", text: "Écrit dans le chat avec ton compte Twitch (ou ton compte bot)", warn: true });
+  for (const h of m.permissions.helix) out.push({ icon: "plug", text: "API Twitch : " + h, warn: !h.startsWith("GET ") });
+  if (m.permissions.output.length) out.push({ icon: "file-text", text: "Écrit dans output/ : " + m.permissions.output.join(", ") });
+  if (m.permissions.media) out.push({ icon: "image", text: "Enregistre des images et des sons que tu choisis" });
   if (m.permissions.obs) {
     // « watch » ne fait que lire la scène affichée : pas d'avertissement pour lui seul.
     const drive = m.permissions.obs.filter((o) => o !== "watch");
-    if (drive.length) out.push({ icon: "🎬", text: "Pilote OBS, si tu l'autorises dans « Connexion OBS » : " + drive.map((o) => OBS_PERMS[o]).join(", "), warn: true });
-    else out.push({ icon: "🎬", text: "Sait quelle scène d'OBS est affichée" });
+    if (drive.length) out.push({ icon: "clapperboard", text: "Pilote OBS, si tu l'autorises dans « Connexion OBS » : " + drive.map((o) => OBS_PERMS[o]).join(", "), warn: true });
+    else out.push({ icon: "clapperboard", text: "Sait quelle scène d'OBS est affichée" });
   }
-  if (m.permissions.network) out.push({ icon: "🌐", text: "Contacte ces sites Internet (HTTPS) : " + m.permissions.network.join(", "), warn: true });
-  if (!out.length) out.push({ icon: "✅", text: "Aucune autorisation particulière (pages seulement)" });
+  if (m.permissions.network) out.push({ icon: "globe", text: "Contacte ces sites Internet (HTTPS) : " + m.permissions.network.join(", "), warn: true });
+  if (!out.length) out.push({ icon: "circle-check", text: "Aucune autorisation particulière (pages seulement)" });
   return out;
 }
 

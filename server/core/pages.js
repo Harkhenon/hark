@@ -63,7 +63,7 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
   // Bouton « Redémarrer » de la barre du haut (accueil et panel) : seulement quand un lanceur (script OBS,
   // Lancer Hark.bat, lancer-hark.sh) relance Hark! ; sans lanceur, Hark! resterait arrêté. Voir /api/restart.
   const restartButton = () => (process.env.HARK_LAUNCHER
-    ? `<button type="button" class="btn small icon" id="hark-restart" title="Redémarrer Hark! (les overlays se coupent quelques secondes)" aria-label="Redémarrer Hark!">↻</button>`
+    ? `<button type="button" class="btn small icon" id="hark-restart" title="Redémarrer Hark! (les overlays se coupent quelques secondes)" aria-label="Redémarrer Hark!" data-icon="refresh-cw"></button>`
     : "");
 
   // Crédit du thème actif, affiché avec ceux de Hark!.
@@ -112,14 +112,14 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
     <h2>Hark! <span class="sub">v${escapeHtml(version)}</span></h2>
     <p>Outil gratuit pour streamer sur Twitch avec OBS, créé par <b>Harkhenon</b>.</p>
     <ul class="about-links">
-      <li>🎮 Twitch : ${link("https://twitch.tv/harkhenon", "twitch.tv/harkhenon")}</li>
-      <li>💻 Code, suggestions et bugs : ${link("https://github.com/Harkhenon/hark", "github.com/Harkhenon/hark")} (${link("https://github.com/Harkhenon/hark/issues", "signaler un problème")})</li>
-      <li>💜 Soutenir le projet : ${link(TIPEEE_PAGE, "tipeee.com/harkhenon")}</li>
+      <li data-icon="gamepad-2">Twitch : ${link("https://twitch.tv/harkhenon", "twitch.tv/harkhenon")}</li>
+      <li data-icon="code">Code, suggestions et bugs : ${link("https://github.com/Harkhenon/hark", "github.com/Harkhenon/hark")} (${link("https://github.com/Harkhenon/hark/issues", "signaler un problème")})</li>
+      <li data-icon="heart">Soutenir le projet : ${link(TIPEEE_PAGE, "tipeee.com/harkhenon")}</li>
     </ul>
     <p class="sub">Licence CC BY-NC-SA 4.0, avec autorisation pour les lives monétisés (fichiers LICENSE et NOTICE).</p>
   </div>
   <div class="about-card">
-    <h3>💜 Merci aux tipeurs</h3>
+    <h3 data-icon="heart">Merci aux tipeurs</h3>
     ${names.length
       ? `<p class="about-tippers">${names.map(escapeHtml).join(" - ")}</p>`
       : `<p class="sub">Pas encore de tipeur : ${link(TIPEEE_PAGE, "sois le premier ou la première")} !</p>`}
@@ -156,7 +156,7 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
     // « Connecter / Reconnecter Twitch » seulement s'il le faut (pas connecté, ou autorisations manquantes).
     const needAuth = !connected || missing.length > 0;
     const topActions = `<div class="actions top-actions"><a class="chip" id="hero-version" href="#about" title="À propos de Hark! et mises à jour"><i></i>Hark! v${escapeHtml(version)}</a>`
-      + (needAuth ? `<a class="btn small${connected ? "" : " primary"}" id="top-auth" href="/auth">🔑 ${connected ? "Reconnecter" : "Connecter"} Twitch</a>` : "")
+      + (needAuth ? `<a class="btn small${connected ? "" : " primary"}" id="top-auth" href="/auth" data-icon="key-round">${connected ? "Reconnecter" : "Connecter"} Twitch</a>` : "")
       + "</div>";
     const footerParts = {
       credits: CREDITS,
@@ -177,8 +177,8 @@ function createPages({ assetsDir, rootDir, port, version, session, pluginManager
       version: escapeHtml(installedVersion()),
       "version:url": encodeURIComponent(version),
       port: String(port),
-      "warn:twitch": !connected ? `<div class="warn" id="twitch-warn">⚠️ Connecte ton compte Twitch pour que les plugins reçoivent les follows, subs, messages du chat… <a href="/auth">Connecter mon compte</a></div>` : "",
-      "warn:scopes": missing.length ? `<div class="warn">⚠️ Des autorisations manquent (${escapeHtml(missing.join(", "))}). <a href="/auth">Reconnecte ton compte Twitch</a> une fois pour les accorder.</div>` : "",
+      "warn:twitch": !connected ? `<div class="warn" id="twitch-warn" data-icon="triangle-exclamation-point">Connecte ton compte Twitch pour que les plugins reçoivent les follows, subs, messages du chat… <a href="/auth">Connecter mon compte</a></div>` : "",
+      "warn:scopes": missing.length ? `<div class="warn" data-icon="triangle-exclamation-point">Des autorisations manquent (${escapeHtml(missing.join(", "))}). <a href="/auth">Reconnecte ton compte Twitch</a> une fois pour les accorder.</div>` : "",
       "slot:home.hero": themeManager.slot("home.hero", heroParts, HOME_HERO),
       "slot:home.before-tabs": themeManager.slot("home.before-tabs", {}, ""),
       "slot:home.footer": themeManager.slot("home.footer", footerParts, HOME_FOOTER),
@@ -242,7 +242,7 @@ function devicePage(auth, nonce, opts = {}) {
 ${opts.intro || "<p>Clique sur le bouton, connecte-toi à Twitch si besoin, puis vérifie que ce code s'affiche et valide :</p>"}
 <div class="code">${code}</div>
 <a class="btn" href="${link}" target="_blank" rel="noopener">Ouvrir Twitch pour valider</a>${opts.copyLink ? `<button class="copy" id="copy-link" data-link="${link}">Copier le lien</button>` : ""}
-<p id="state">⏳ En attente de ta validation sur Twitch…</p>
+<p id="state">En attente de ta validation sur Twitch…</p>
 </div>
 <script nonce="${nonce}">
 const state = document.getElementById("state");

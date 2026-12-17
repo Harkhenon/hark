@@ -138,7 +138,7 @@ function buildCommandCard(c, i) {
   const name = el("input", { type: "text", value: c.name, spellcheck: "false", "aria-label": "Nom de la commande" });
   name.addEventListener("input", () => set("name", name.value));
   name.addEventListener("change", () => { name.value = triggerOf(name.value); set("name", name.value); });
-  const del = el("button", { type: "button", class: "btn icon danger", title: "Supprimer", text: "🗑" });
+  const del = el("button", { type: "button", class: "btn icon danger", title: "Supprimer", "data-icon": "trash" });
   del.addEventListener("click", () => {
     if (!confirm(`Supprimer la commande ${c.name} ?`)) return;
     cmds.list.splice(i, 1);
@@ -309,7 +309,7 @@ function buildTimers() {
       }
       refreshTimerStatus();
     });
-    const del = el("button", { type: "button", class: "btn icon danger", title: "Supprimer", text: "🗑" });
+    const del = el("button", { type: "button", class: "btn icon danger", title: "Supprimer", "data-icon": "trash" });
     del.addEventListener("click", () => {
       if (!confirm("Supprimer ce message automatique ?")) return;
       cmds.timers.splice(i, 1);

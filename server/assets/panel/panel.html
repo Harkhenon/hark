@@ -10,6 +10,7 @@
 <title>Hark! — Panel de réglages</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%239147ff'/%3E%3Cg transform='rotate(12 32 32)'%3E%3Cpath d='M32 13v24' stroke='white' stroke-width='9' stroke-linecap='round'/%3E%3Ccircle cx='32' cy='50' r='5.5' fill='white'/%3E%3C/g%3E%3C/svg%3E">
 <link rel="stylesheet" href="/core/oat.css">
+<link rel="stylesheet" href="/core/icons.css">
 <link rel="stylesheet" href="/assets/shell/shell.css">
 <link rel="stylesheet" href="/assets/panel/panel.css">
 <link rel="stylesheet" href="/theme/@panel.css?v={{stamp}}">
@@ -27,7 +28,7 @@
     <div class="side-label">Raccourcis</div>
     <!-- Un onglet par outil actif, ajouté ici en direct : seuls les épinglés (et celui ouvert) sont visibles. -->
     <span class="tab-sep" id="plugin-tabs-sep" hidden></span>
-    <a class="nav-item side-hint" id="pin-hint" href="/#plugins" hidden><span class="nav-ico">📌</span><span class="nav-text">Épingler un outil</span></a>
+    <a class="nav-item side-hint" id="pin-hint" href="/#plugins" hidden><span class="nav-ico" data-icon="pin"></span><span class="nav-text">Épingler un outil</span></a>
     <div class="side-label">Réglages</div>
     {{nav:reglages}}
     <button class="tab core" data-tab="server" data-title="Serveur" data-sub="Le cœur de Hark! : aucun plugin ne peut le modifier"><span class="nav-ico">{{icon:server}}</span><span class="nav-text">Serveur</span></button>

@@ -410,7 +410,7 @@ Particularités :
   le plugin) **ne sont pas** renvoyés aux plugins : pas de boucle infinie possible. Les messages tapés à la
   main par le streamer, eux, arrivent normalement.
 - Pas d'événement tant que le compte Twitch n'est pas connecté.
-- **Événements de test** : le bouton « 🧪 Tester » des réglages (panel) envoie au plugin de faux événements de la même forme, avec
+- **Événements de test** : le bouton « Tester » des réglages (panel) envoie au plugin de faux événements de la même forme, avec
   **`_test: true`**. Pour eux, un plugin doit montrer ce qu'il montrerait (overlay, compteur, action OBS locale…) mais
   **ne jamais agir hors de Hark!** : pas de `hark.chat.send`, pas d'appel Helix qui modifie quelque chose. Un faux
   événement Twitch (follow, sub, bits…) ne doit rien enregistrer pour de bon (il ne devient pas « dernier follower »).
@@ -752,7 +752,11 @@ Toutes sur `http://<id>.localhost:<port>`, préfixe `/plugins/<id>` :
 
 Types de médias acceptés : `.png .jpg .jpeg .gif .webp .svg .webm .mp4 .mp3 .ogg .wav .m4a`.
 
-Outils communs (sur toutes les origines) : `GET /core/client.js`, `/core/forms.js`, `/core/forms.css` (qui charge `/core/oat.css`).
+Outils communs (sur toutes les origines) : `GET /core/client.js`, `/core/forms.js`, `/core/forms.css` (qui charge `/core/oat.css` et `/core/icons.css`).
+
+**Icônes** : avec `forms.css`, un bouton reçoit une icône au trait, de la couleur du texte, avec `data-icon` :
+`<button class="btn" data-icon="save">Enregistrer</button>`. Un bouton sans texte garde un `title`. Les noms disponibles sont
+ceux de `server/assets/core/icons.css` (icônes Lucide, voir NOTICE).
 
 Plugin désactivé : `settings`, `events` et `api/*` → **503** ; les pages → page vide (200).
 
@@ -869,9 +873,9 @@ Bonnes pratiques :
 - Zippe le dossier du plugin : `plugin.json` à la **racine** du .zip, ou dans **un unique** dossier principal.
 - N'inclus **pas** de données personnelles (`settings.json`, fichiers `storage`, médias de l'utilisateur) :
   elles vivent dans le dossier de données, pas dans le dossier du plugin.
-- Installation : accueil → onglet « 🧩 Plugins » → « 📦 Installer un plugin (.zip) ». L'utilisateur voit
+- Installation : accueil → onglet « 🧩 Plugins » → « Installer un plugin (.zip) ». L'utilisateur voit
   les autorisations et confirme. Une installation non confirmée est annulée après 15 minutes.
-- Installation manuelle : copier le dossier dans `plugins/`, puis « 🔍 Rechercher dans le dossier plugins ».
+- Installation manuelle : copier le dossier dans `plugins/`, puis « Rechercher dans le dossier plugins ».
 - Numérote tes versions (`version`) : l'accueil l'affiche et l'utilise pour « Mettre à jour ».
 
 ---

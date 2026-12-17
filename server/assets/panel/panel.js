@@ -54,7 +54,7 @@ function renderPluginTabs(list) {
     .flatMap((p) => p.panel.map((t) => ({ key: "plugin:" + p.id + ":" + t.id, id: p.id, icon: p.icon, label: t.label, name: p.name, url: t.url })));
   sep.hidden = !tabs.length;
   for (const t of tabs) {
-    const b = el("button", { class: "tab plugin", "data-tab": t.key, "data-url": t.url, "data-title": t.label, "data-name": t.name, "data-icon": t.icon, "data-plugin": t.id, "data-sub": "Réglages de l'outil " + t.name },
+    const b = el("button", { class: "tab plugin", "data-tab": t.key, "data-url": t.url, "data-title": t.label, "data-name": t.name, "data-emoji": t.icon, "data-plugin": t.id, "data-sub": "Réglages de l'outil " + t.name },
       [el("span", { class: "nav-ico", text: t.icon }), el("span", { class: "nav-text", text: t.label })]);
     nav.insertBefore(b, sep);
   }
@@ -122,10 +122,12 @@ async function checkScopes() {
     const status = await get("/api/status");
     const box = document.getElementById("scope-warning");
     if (!status.connected) {
-      box.replaceChildren("⚠️ Compte Twitch non connecté : les plugins ne reçoivent ni follows, ni subs, ni messages du chat. ",
+      box.dataset.icon = "triangle-exclamation-point";
+      box.replaceChildren("Compte Twitch non connecté : les plugins ne reçoivent ni follows, ni subs, ni messages du chat. ",
         el("a", { href: "/auth" }, ["Connecter mon compte"]));
     } else if (status.missingScopes.length) {
-      box.replaceChildren("⚠️ Certaines fonctionnalités ont besoin de nouvelles autorisations Twitch (" + status.missingScopes.join(", ") + "). ",
+      box.dataset.icon = "triangle-exclamation-point";
+      box.replaceChildren("Certaines fonctionnalités ont besoin de nouvelles autorisations Twitch (" + status.missingScopes.join(", ") + "). ",
         el("a", { href: "/auth" }, ["Reconnecter mon compte Twitch"]), " (une seule fois).");
     } else return;
     box.hidden = false;

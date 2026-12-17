@@ -54,9 +54,9 @@
 
   function card(t) {
     if (t.invalid) {
-      return '<div class="theme invalid" data-id="' + esc(t.id) + '"><div class="theme-preview">⚠️</div><div class="theme-body">' +
+      return '<div class="theme invalid" data-id="' + esc(t.id) + '"><div class="theme-preview" data-icon="triangle-exclamation-point"></div><div class="theme-body">' +
         "<b>" + esc(t.name) + '</b><p class="plugin-msg">' + esc(t.error) + "</p>" +
-        '<div class="theme-actions"><button class="btn small danger" data-act="uninstall">🗑 Supprimer</button></div></div></div>';
+        '<div class="theme-actions"><button class="btn small danger" data-act="uninstall" data-icon="trash">Supprimer</button></div></div></div>';
     }
     const preview = t.preview ? '<img src="' + esc(t.preview) + '" alt="">' : esc(t.icon);
     return '<div class="theme' + (t.active ? " active" : "") + '" data-id="' + esc(t.id) + '">' +
@@ -65,17 +65,17 @@
       '<span class="theme-meta">v' + esc(t.version) + (t.author ? " · par " + esc(t.author) : "") + license(t) + "</span>" +
       (t.description ? "<p>" + esc(t.description) + "</p>" : "") +
       "<details><summary>Contenu du thème</summary><ul class=\"perms\">" +
-      t.contents.map((c) => "<li>" + esc(c.icon) + " " + esc(c.text) + "</li>").join("") + "</ul></details>" +
+      t.contents.map((c) => "<li>" + HarkDom.iconHtml(c.icon) + " " + esc(c.text) + "</li>").join("") + "</ul></details>" +
       '<div class="theme-actions">' +
-      (t.active ? '<span class="badge-active">✓ Thème actif</span>' : '<button class="btn small primary" data-act="activate">Activer</button>') +
-      '<button class="btn small danger" data-act="uninstall">🗑 Désinstaller</button></div></div></div>';
+      (t.active ? '<span class="badge-active" data-icon="check">Thème actif</span>' : '<button class="btn small primary" data-act="activate">Activer</button>') +
+      '<button class="btn small danger" data-act="uninstall" data-icon="trash">Désinstaller</button></div></div></div>';
   }
 
   function render() {
     const defaultCard = '<div class="theme' + (data.active ? "" : " active") + '" data-id="">' +
-      '<div class="theme-preview">💜</div><div class="theme-body"><b>Hark! (par défaut)</b>' +
+      '<div class="theme-preview" data-icon="palette"></div><div class="theme-body"><b>Hark! (par défaut)</b>' +
       '<span class="theme-meta">fourni avec Hark! · par Harkhenon</span><p>L\'aspect d\'origine, en clair et en sombre.</p>' +
-      '<div class="theme-actions">' + (data.active ? '<button class="btn small primary" data-act="activate">Activer</button>' : '<span class="badge-active">✓ Thème actif</span>') +
+      '<div class="theme-actions">' + (data.active ? '<button class="btn small primary" data-act="activate">Activer</button>' : '<span class="badge-active" data-icon="check">Thème actif</span>') +
       "</div></div></div>";
     $("themes").innerHTML = defaultCard + data.themes.map(card).join("");
     $("themes-bundled").innerHTML = data.bundled.length
@@ -108,7 +108,7 @@
     $("th-title").textContent = t.name + " v" + t.version;
     $("th-meta").innerHTML = (t.author ? "Par " + esc(t.author) : "Auteur non indiqué") + license(t);
     $("th-desc").textContent = t.description || "";
-    $("th-contents").innerHTML = t.contents.map((c) => "<li>" + esc(c.icon) + " " + esc(c.text) + "</li>").join("");
+    $("th-contents").innerHTML = t.contents.map((c) => "<li>" + HarkDom.iconHtml(c.icon) + " " + esc(c.text) + "</li>").join("");
     $("th-activate").checked = true;
     $("th-ok").textContent = r.update ? "Mettre à jour" : "Installer";
     dialog.showModal();

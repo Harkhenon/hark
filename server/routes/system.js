@@ -9,7 +9,7 @@ const { createBackup, restoreBackup, checkBackup } = require("../core/backup");
 const { buildReport } = require("../core/report");
 const { readJson } = require("../core/files");
 
-module.exports = ({ http, port, version, serverDir, rootDir, dataDir, logFile, previousLogFile, launcher, crashGuard, stats, twitch, chat, obs, updates, updater, updateState, pluginManager, log }) => {
+module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logFile, previousLogFile, launcher, crashGuard, stats, channelStats, twitch, chat, obs, updates, updater, updateState, pluginManager, log }) => {
   const { send, sendJson, readJsonBody, readBuffer, fromHome } = http;
 
   // Sauvegarde des réglages. La réponse n'a pas d'en-tête CORS : une autre page ne peut pas la lire.
@@ -104,10 +104,17 @@ module.exports = ({ http, port, version, serverDir, rootDir, dataDir, logFile, p
     return sendJson(res, { ...stats.state(), twitch: { connected, login, eventSub }, obs: obs.snapshot() });
   }
 
+  // « Ce live » et « Derniers événements » de l'accueil : pseudos des viewers, donc fermé aux pages des plugins.
+  async function channel(req, res) {
+    if (req.headers.origin && req.headers.origin !== home) return send(res, 403, "text/plain", "Réservé aux pages de Hark!");
+    return sendJson(res, { ...(await channelStats.state()), ...stats.live() });
+  }
+
   return {
     exact: {
       "/api/status": status,
       "/api/stats": dashboard,
+      "/api/channel": channel,
       "/api/server": (req, res) => sendJson(res, {
         version: readJson(path.join(rootDir, "package.json"), {}).version || "?",
         port,

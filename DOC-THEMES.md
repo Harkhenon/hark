@@ -38,7 +38,7 @@ Tout se fait sur l'accueil (`http://localhost:3000`), section **Apparence** du m
   l'ordinateur ; si le navigateur ne le donne pas (cas de certains docks OBS), il se base sur l'heure : clair de 7 h à 19 h,
   sombre le reste du temps. Le changement s'applique tout de suite à toutes les pages ouvertes.
 - **📦 Installer un thème (.zip)** : Hark! affiche ce que contient le thème (styles, gabarits, script) avant d'installer.
-- **🔍 Rechercher dans le dossier themes** : pour un dossier déposé à la main dans `themes/`.
+- **Rechercher dans le dossier themes** : pour un dossier déposé à la main dans `themes/`.
 - **Activer** / **Désinstaller** sur chaque carte. « Hark! (par défaut) » revient à l'aspect d'origine.
   Un thème fourni avec Hark! se réinstalle en un clic après une désinstallation.
 
@@ -160,11 +160,11 @@ Tout le reste se style normalement. Quelques repères (inspecte les pages avec F
   `.side-label` (titres de groupes), `.nav-item` / `.nav-item.active` (liens du menu ; `.tab` dans le panel), `.nav-ico`,
   `.side-foot` (version), `.content`, `.topbar` (titre de la page, `#page-title`, `.top-state` (Twitch, OBS, live ; + `.ok`, `.off`, `.on-air`), `.tipeee-btn`, `.clock`), `.btn`,
   `.btn.primary`, `.chip`, `.toast`.
-- **Accueil** : `.home-pane` (une par section), `.hero`, `.logo`, `.hello`, `.tagline`, `.actions` ; tableau de bord :
-  `#dashboard-cards` (avant la 0.4.1 : `#dashboard`), `.kpis` / `.kpi` (chiffres clés), `.charts`, `.panel-card` (cartes à coins de viseur), `.chart-card`,
+- **Accueil** : `.home-pane` (une par section), `.home-grid` (deux colonnes : `.home-main` et `.home-side` ; une seule sous 1280 px), `.hero` (celui de Hark! est masqué par défaut depuis la 0.7.6, celui d'un thème reste affiché), `.logo`, `.hello`, `.tagline`, `.actions` ; tableau de bord :
+  `#dashboard-cards` (avant la 0.4.1 : `#dashboard`), `.kpis` / `.kpi` (chiffres clés), `.charts`, `.panel-card` (cartes), `.chart-card`,
   `.donut` (graphique rond : `.track`, `.seg`, `.donut-value`), `.legend`, `.spark` (courbe), `.hype` (Hype-mètre,
   `.hype.legendary` au niveau maximum), cartes OBS : `.obs-live` (`.on-air` pendant le live, `.on-air-time`,
-  `.obs-facts`, `.obs-help` si OBS n'est pas connecté), `.obs-rate` (`.rate-now`, `.congestion`) ; `.grid` et `.card` (cartes des plugins), `.url` (sources OBS), `.setup` (mise en route : `.setup-steps`, `.setup-dot`), `details.home-box` (boîtes dépliables de l'accueil : `[data-box="setup|quick|obs|activite|plugins-info|tech"]`), `.quick-row` (actions rapides), `.conn-card` (page Connexions), `.tool` (cartes de « Mes outils » : `.tool-head`, `.tool-desc`, `.tool-foot`, `.switch`, `.tool-pin`), `.plugin`
+  `.obs-facts`, `.obs-help` si OBS n'est pas connecté), `.obs-rate` (`.rate-now`, `.congestion`) ; `.grid` et `.card` (infos des outils, en liste depuis la 0.7.6), `.url` (sources OBS), `.setup` (mise en route, en une ligne), `details.home-box` (cartes dépliables de l'accueil : `[data-box="live|quick|evenements|sante|plugins-info|tech"]`), `.figures` / `.figure` (chiffres du live), `.latest` (derniers événements), `.health-row` et `.gauge` (santé du live), `.quick-row` (actions rapides), `.conn-card` (page Connexions), `.tool` (lignes de « Mes outils » : `.tool-icon`, `.tool-text`, `.tool-head`, `.tool-desc`, `.tool-obs`, `.tool-actions`, `.tool-more`, `.switch`, `.tool-pin`), `.hs-left` et `.hs-side` (éditeur de la scène Hark! : plan et panneau), `.plugin`
   (section Plugins), `.settings-block`, `footer`.
 - **Panel** : `.brand`, `.tab.plugin` (onglets des plugins), `.tab.core` (Serveur), `#plugin-view` (cadre des onglets des
   plugins), `#server-view`, `#form-server`.
@@ -340,7 +340,7 @@ N'utilise que des images et des polices que tu as le droit de redistribuer, et c
 ## 10. Débogage
 
 - **Thème marqué invalide** : la raison s'affiche sur sa carte (fichier introuvable, `id` différent du nom du dossier…).
-- **Après une modification** de fichier : clique sur « 🔍 Rechercher dans le dossier themes » puis recharge la page. Les CSS
+- **Après une modification** de fichier : clique sur « Rechercher dans le dossier themes » puis recharge la page. Les CSS
   sont relus à chaque chargement.
 - **Le CSS ne s'applique pas** : vérifie la cible (`home`, `panel`, `plugins`) et regarde dans F12 → Réseau la feuille
   `/theme/@home.css` (ou `@panel.css`, `@plugins.css`) : c'est la concaténation de tes fichiers.

@@ -19,6 +19,16 @@
   // Texte placé dans du HTML.
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
+  // Icône d'une notification ou d'un état : un nom de /core/icons.css (« save »), sinon l'emoji choisi par un outil.
+  const isIconName = (i) => /^[a-z][a-z0-9-]+$/.test(i);
+  function setIcon(node, icon) {
+    const named = isIconName(icon);
+    node.textContent = named ? "" : icon;
+    if (named) node.dataset.icon = icon; else delete node.dataset.icon;
+    return node;
+  }
+  const iconHtml = (icon) => (isIconName(icon) ? '<span data-icon="' + icon + '"></span>' : "<span>" + esc(icon) + "</span>");
+
   // Demandes au serveur de Hark! : la réponse JSON, ou une erreur avec le texte du serveur.
   async function request(url, options) {
     const res = await fetch(url, options);
@@ -36,5 +46,5 @@
   // Notification (shell.js, chargé après ce fichier).
   const toast = (icon, title, text) => window.HarkShell?.toast?.(icon, title, text);
 
-  window.HarkDom = Object.freeze({ $, el, esc, get, post, toast });
+  window.HarkDom = Object.freeze({ $, el, esc, get, post, toast, setIcon, iconHtml });
 })();

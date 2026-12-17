@@ -20,9 +20,10 @@
 
   function render(data) {
     const o = data.obs;
-    obsLine.textContent = o.connected ? `🟢 OBS connecté · ${o.scenes.length} scène${o.scenes.length > 1 ? "s" : ""}`
-      : o.error ? "🟠 OBS : " + o.error
-      : "⚪ OBS n'est pas connecté : les liens restent disponibles, mais Hark! ne voit pas où sont tes sources.";
+    obsLine.textContent = o.connected ? `OBS connecté · ${o.scenes.length} scène${o.scenes.length > 1 ? "s" : ""}`
+      : o.error ? "OBS : " + o.error
+      : "OBS n'est pas connecté : les liens restent disponibles, mais Hark! ne voit pas où sont tes sources.";
+    obsLine.dataset.icon = o.connected ? "circle-check" : o.error ? "triangle-exclamation-point" : "unplug";
     if (!data.plugins.length) {
       return list.replaceChildren(el("div", { class: "empty", text: "Aucune source : active un outil dans « Mes outils »." }));
     }
@@ -77,13 +78,13 @@
     // Plusieurs widgets (badges, objectifs…) : choix du widget dans la fenêtre. Un seul : boutons des lignes.
     let add = null;
     if (multi) {
-      add = el("button", { type: "button", class: "btn small primary", text: "+ Ajouter un widget" });
+      add = el("button", { type: "button", class: "btn small", text: "+ Ajouter un widget" });
       add.addEventListener("click", () => HarkSources.add({ plugin: p.id, onDone: load }));
     }
     const settings = p.tab ? el("a", { class: "btn small", href: "/panel#" + p.tab, text: "Réglages" }) : null;
     let follow = null;
     if (p.versions.length) {
-      follow = el("button", { type: "button", class: "btn small" + (p.follow ? " on" : ""), title: "Changer de version selon la scène d'OBS", text: "🔀 Selon la scène" + (p.follow ? " ✓" : "") });
+      follow = el("button", { type: "button", class: "btn small" + (p.follow ? " on" : ""), title: "Changer de version selon la scène d'OBS", "data-icon": "shuffle", text: "Selon la scène" + (p.follow ? " ✓" : "") });
       follow.addEventListener("click", () => HarkSources.scenes({ plugin: p.id, onDone: load }));
     }
     return el("div", { class: "src-card" }, [

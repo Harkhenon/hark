@@ -20,7 +20,7 @@
       if (!p) throw new Error("Outil introuvable ou désactivé.");
       return { data, p };
     } catch (err) {
-      toast("⚠️", "Dans OBS", err.message);
+      toast("triangle-exclamation-point", "Dans OBS", err.message);
       return null;
     }
   }
@@ -46,7 +46,7 @@
     const where = el("p", { class: "hark-add-where" });
     const status = el("p", { class: "hark-add-status" });
     const ok = el("button", { type: "button", class: "btn primary", text: "Ajouter dans OBS" });
-    const copy = el("button", { type: "button", class: "btn", text: "🔗 Copier le lien" });
+    const copy = el("button", { type: "button", class: "btn", "data-icon": "link", text: "Copier le lien" });
     const cancel = el("button", { type: "button", class: "btn", text: title ? "Plus tard" : "Fermer" });
 
     const current = () => ({ s: p.sources.find((x) => x.page === sourceSel.value), v: versionSel.value || null });
@@ -88,10 +88,10 @@
       try {
         const r = await post("/api/sources/add", { plugin: p.id, page: s.page, version: v, scene: sceneSel.value });
         dialog.close();
-        toast("🎬", "Ajouté dans OBS", r.created ? `« ${r.source} » créée dans « ${r.scene} ».` : `« ${r.source} » ajoutée à « ${r.scene} ».`);
+        toast("clapperboard", "Ajouté dans OBS", r.created ? `« ${r.source} » créée dans « ${r.scene} ».` : `« ${r.source} » ajoutée à « ${r.scene} ».`);
         if (onDone) onDone(r);
       } catch (err) {
-        status.textContent = "⚠️ " + err.message;
+        status.textContent = "Erreur : " + err.message;
         ok.disabled = false;
       }
     });
@@ -133,7 +133,7 @@
       return dialog.showModal();
     }
 
-    const follow = el("input", { type: "checkbox" });
+    const follow = el("input", { type: "checkbox", role: "switch" });
     follow.checked = !!p.follow;
     const versionSel = el("select", {}, p.versions.map((v) => el("option", { value: v.id, text: v.name })));
     versionSel.value = p.versions.some((v) => v.id === version) ? version : p.versions[0].id;
@@ -169,7 +169,7 @@
         for (const v of p.versions) v.scenes = r.versions.find((x) => x.id === v.id)?.scenes || [];
         status.textContent = "✓ Enregistré";
       } catch (err) {
-        status.textContent = "⚠️ " + err.message;
+        status.textContent = "Erreur : " + err.message;
       }
       drawScenes();
     }

@@ -12,7 +12,7 @@
     if (!box) { box = document.createElement("div"); box.className = "toasts"; box.setAttribute("role", "status"); document.body.append(box); }
     const t = document.createElement("div");
     t.className = "toast";
-    const i = document.createElement("span"); i.className = "toast-ico"; i.textContent = icon;
+    const i = document.createElement("span"); i.className = "toast-ico"; HarkDom.setIcon(i, icon);
     const body = document.createElement("div");
     const b = document.createElement("b"); b.textContent = title;
     body.append(b, text);
@@ -172,9 +172,9 @@
       if (!r.ok) throw new Error(await r.text());
     } catch (err) {
       restartBtn.disabled = false;
-      return toast("⚠️", "Redémarrage impossible", err.message);
+      return toast("triangle-exclamation-point", "Redémarrage impossible", err.message);
     }
-    toast("↻", "Redémarrage de Hark!", "La page se recharge dès que Hark! répond de nouveau.");
+    toast("refresh-cw", "Redémarrage de Hark!", "La page se recharge dès que Hark! répond de nouveau.");
     const started = Date.now();
     let down = false;
     const tick = async () => {
@@ -184,7 +184,7 @@
       } catch { down = true; }
       if (Date.now() - started > 60000) {
         restartBtn.disabled = false;
-        return toast("⚠️", "Hark! ne répond pas", "Si rien ne bouge, relance-le à la main (ou redémarre OBS).");
+        return toast("triangle-exclamation-point", "Hark! ne répond pas", "Si rien ne bouge, relance-le à la main (ou redémarre OBS).");
       }
       setTimeout(tick, 700);
     };

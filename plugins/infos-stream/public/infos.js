@@ -22,6 +22,7 @@
   const viewersText = (g) => (g.viewers == null ? "" : !g.viewers ? "Personne en live" : (g.capped ? "plus de " : "") + fmt.format(g.viewers) + " spectateur" + (g.viewers > 1 ? "s" : ""));
 
   if (HOME) document.documentElement.classList.add("home");
+  else $("more").open = true;
   let base = null; // infos telles que sur Twitch
   let edit = null; // infos en cours de modification
   let labels = [];
@@ -426,8 +427,8 @@
       b.disabled = busy || !canEdit;
       b.title = p.title + "\n" + summary(p) + "\n\nClic : envoyer ce profil sur Twitch";
       b.append(p.name);
-      if (p.scene) { const s = document.createElement("small"); s.textContent = "🎬"; s.setAttribute("aria-label", "lié à la scène " + p.scene); b.append(s); }
-      if (p.live) { const s = document.createElement("small"); s.textContent = p.live === "online" ? "▶" : "⏹"; s.setAttribute("aria-label", LIVE[p.live].slice(2).toLowerCase()); b.append(s); }
+      if (p.scene) { const s = document.createElement("small"); s.dataset.icon = "clapperboard"; s.setAttribute("aria-label", "lié à la scène " + p.scene); b.append(s); }
+      if (p.live) { const s = document.createElement("small"); s.dataset.icon = p.live === "online" ? "play" : "square"; s.setAttribute("aria-label", LIVE[p.live].slice(2).toLowerCase()); b.append(s); }
       b.addEventListener("click", () => applyProfile(p));
       return b;
     }));
@@ -463,9 +464,10 @@
       const act = document.createElement("div");
       act.className = "si-row-actions";
       const btn = (label, title, fn, cls) => { const x = document.createElement("button"); x.type = "button"; x.className = "btn small" + (cls ? " " + cls : ""); x.textContent = label; x.title = title; x.addEventListener("click", fn); return x; };
-      const pin = btn("⚡", p.quick ? "Retirer des actions rapides de l'accueil" : "Ajouter aux actions rapides de l'accueil (un bouton qui envoie ce profil)",
+      const pin = btn("", p.quick ? "Retirer des actions rapides de l'accueil" : "Ajouter aux actions rapides de l'accueil (un bouton qui envoie ce profil)",
         () => saveProfile({ ...p, quick: !p.quick }, p.quick ? `« ${p.name} » retiré des actions rapides.` : `« ${p.name} » ajouté aux actions rapides de l'accueil.`),
         p.quick ? "primary" : "");
+      pin.dataset.icon = "zap";
       pin.setAttribute("aria-pressed", String(!!p.quick));
       pin.setAttribute("aria-label", (p.quick ? "Retirer des" : "Ajouter aux") + " actions rapides : " + p.name);
       act.append(

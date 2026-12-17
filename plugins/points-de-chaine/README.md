@@ -20,5 +20,5 @@ Pour chaque récompense, au choix :
 - **Son, image / GIF / vidéo et texte à l'écran**, joués par la source OBS du plugin :
   `http://points-de-chaine.localhost:3000/plugins/points-de-chaine/overlay.html` (800 × 600, cocher « Contrôler l'audio via OBS »).
 
-« ▶ Essayer » fait tout comme une vraie récompense, sauf le message dans le chat (de même pour le test de l'accueil).
+« Essayer » fait tout comme une vraie récompense, sauf le message dans le chat (de même pour le test de l'accueil).
 Le plugin ne valide ni ne rembourse les récompenses : elles restent gérées par Twitch.

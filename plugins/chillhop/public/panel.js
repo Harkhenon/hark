@@ -21,8 +21,8 @@ function deck(api) {
   const artist = el("div", { class: "a", text: "" });
   const next = el("div", { class: "n", text: "" });
   const bar = el("progress", { max: "1", value: "0" });
-  const toggle = el("button", { type: "button", class: "btn primary", text: "⏸ Pause" });
-  const listen = el("button", { type: "button", class: "btn", text: "🎧 Écouter ici" });
+  const toggle = el("button", { type: "button", class: "btn primary", "data-icon": "pause", text: "Pause" });
+  const listen = el("button", { type: "button", class: "btn", "data-icon": "headphones", text: "Écouter ici" });
   const monitor = el("iframe", { class: "monitor", title: "Pré-écoute", src: "player.html?monitor=1" });
 
   toggle.addEventListener("click", async () => {
@@ -36,7 +36,8 @@ function deck(api) {
   const sendMonitor = () => monitor.contentWindow && monitor.contentWindow.postMessage({ type: "monitor", on: monitorOn, volume: (Number(api.settings.volume) || 0) / 100 }, location.origin);
   listen.addEventListener("click", () => {
     monitorOn = !monitorOn;
-    listen.textContent = monitorOn ? "🔇 Couper la pré-écoute" : "🎧 Écouter ici";
+    listen.textContent = monitorOn ? "Couper la pré-écoute" : "Écouter ici";
+    listen.dataset.icon = monitorOn ? "volume-x" : "headphones";
     monitor.classList.toggle("on", monitorOn);
     sendMonitor();
   });
@@ -45,7 +46,8 @@ function deck(api) {
 
   function draw() {
     const t = state && state.track;
-    toggle.textContent = state && state.playing ? "⏸ Pause" : "▶ Lecture";
+    toggle.textContent = state && state.playing ? "Pause" : "Lecture";
+    toggle.dataset.icon = state && state.playing ? "pause" : "play";
     if (!state) return;
     if (t) {
       title.textContent = t.title;

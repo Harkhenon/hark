@@ -141,7 +141,8 @@
     $("update-progress").hidden = !working;
     $("update-bar").style.width = Math.round((up.progress || 0) * 100) + "%";
     $("update-install").hidden = !(up.canInstall && !working && up.phase !== "manual");
-    $("update-install").textContent = up.phase === "error" ? "🔁 Réessayer" : "⬇️ Mettre à jour";
+    $("update-install").textContent = up.phase === "error" ? "Réessayer" : "Mettre à jour";
+    $("update-install").dataset.icon = up.phase === "error" ? "refresh-cw" : "download";
     $("update-link").hidden = !(u.latest && u.latest.url) || working;
     if (u.latest && u.latest.url) $("update-link").href = u.latest.url;
     const notes = u.latest && u.latest.notes && !working ? u.latest.notes : "";
