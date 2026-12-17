@@ -511,6 +511,7 @@ Détecte tout seul l'id du plugin d'après l'adresse (`/plugins/<id>/…`).
 | `Hark.media.upload(fichier)` | `Promise<{ url, name }>` | envoie un `File` (input type=file) dans `media/` |
 | `Hark.fill(réglages, clé, nom)` | | couleur de texte unie ou en dégradé (champ `color` avec `gradient: true`), voir ci-dessous |
 | `Hark.paint(réglages, clé, nom, opacité)` | | couleur de fond unie ou en dégradé : `--nom` (1re couleur) et `--nom-bg`, voir ci-dessous |
+| `Hark.gradient({ from, to, angle, anim, speed })` | | image CSS d'un dégradé, animé ou non, pour un dégradé fait à la main (voir ci-dessous) |
 | `Hark.overlay(fn)` | `Promise` | `fn(réglages)` au chargement, à chaque modification et pendant les essais dans le panel |
 | `Hark.look(réglages, "400;700")` | | police Google Fonts (`fontFamily`, `googleFont`, graisses voulues) et CSS personnalisé (`customCss`, dans `<style id="custom-css">`) |
 | `Hark.fromPanel(type, fn)` | | messages `{ type, … }` de la page de réglages qui affiche l'overlay en aperçu (même plugin seulement) |
@@ -602,8 +603,8 @@ par `Css`) et les réglages fins courants (`bgColor`, `bgOpacity`, `cardOpacity`
 « + N réglages en mode Avancé ». Un groupe dont tous les champs sont avancés n'apparaît qu'en mode Avancé.
 Au-delà de 8 réglages, une recherche filtre les champs par nom et par aide, dans les deux modes.
 
-**Texte en dégradé.** Un champ `color` avec `gradient: true` propose « Uni » ou « Dégradé » sur une ligne ; en dégradé,
-un aperçu cliquable ouvre une petite fenêtre pour la deuxième couleur et la direction. Il enregistre `<clé>Mode` (`"solid"` ou `"gradient"`), `<clé>2` et `<clé>Angle` : inutile de les
+**Texte en dégradé.** Un champ `color` avec `gradient: true` s'affiche comme un aperçu cliquable (la couleur, ou le
+dégradé). Il ouvre une fenêtre : « Uni » ou « Dégradé », les couleurs, et en dégradé la direction et une animation. Il enregistre `<clé>Mode` (`"solid"` ou `"gradient"`), `<clé>2` et `<clé>Angle` : inutile de les
 déclarer dans le manifeste, Hark! les accepte pour toute couleur. Dans l'overlay, `Hark.fill(réglages, "textColor", "text")`
 pose `--text` (1re couleur), et pendant un dégradé `--text-ink`, `--text-fill`, `--text-shadow`, `--text-drop` et la
 classe `fill-text` sur `<html>`. Le CSS du texte :
@@ -625,6 +626,13 @@ classe `grad-card` sur `<html>` pendant un dégradé. CSS : `background: var(--c
 
 Pour le texte, posez-le sur l'élément qui contient le texte, pas sur la page : le fond d'une carte cacherait le dégradé. Pendant un
 dégradé, les emoji de la page sont placés dans un `<span class="hark-emoji">` pour garder leurs couleurs.
+
+**Dégradé animé.** La même fenêtre propose une animation : « Défilement » (les couleurs glissent), « Reflet » (un reflet
+brillant passe de temps en temps) ou « Rotation » (la direction tourne), avec la durée d'un tour (1 à 20 s). Elle est
+enregistrée dans `<clé>Anim` (`"none"`, `"flow"`, `"shine"` ou `"spin"`) et `<clé>Speed` ; avec `gradient: { mode: "bgMode", … }`,
+dans `bgAnim` et `bgSpeed` (le nom du mode sans « Mode »). `Hark.fill` et `Hark.paint` l'appliquent d'eux-mêmes, sans CSS à
+ajouter. Pour un dégradé fait à la main : `Hark.gradient({ from, to, angle, anim: s.bgAnim, speed: s.bgSpeed })` renvoie
+l'image CSS (à mettre dans `background` ou `background-image`).
 
 Enregistrement automatique 350 ms après la dernière modification. `mount` renvoie
 `{ settings, setStatus(texte, "ok"|"err"), save(), rebuild(), pushPreviews(), el }`.

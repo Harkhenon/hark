@@ -39,7 +39,8 @@
     root.setProperty("--image-size", s.imageSize + "px");
     // Fond de la boîte : couleur unie, ou dégradé entre deux couleurs (même opacité).
     root.setProperty("--bg", s.bgMode === "gradient"
-      ? `linear-gradient(${(Math.round(Number(s.bgAngle)) || 0) % 360}deg, ${Hark.rgba(safeHex(s.bgColor, "#0f0f14"), s.bgOpacity)}, ${Hark.rgba(safeHex(s.bgColor2, "#9147ff"), s.bgOpacity)})`
+      ? Hark.gradient({ from: Hark.rgba(safeHex(s.bgColor, "#0f0f14"), s.bgOpacity), to: Hark.rgba(safeHex(s.bgColor2, "#9147ff"), s.bgOpacity),
+        angle: Number(s.bgAngle) || 0, anim: s.bgAnim, speed: s.bgSpeed, shine: s.bgOpacity / 100 })
       : Hark.rgba(s.bgColor, s.bgOpacity));
     Hark.radius(s); // --radius et --radius-box (coin par coin)
     root.setProperty("--text-offset", (Number(s.textOffset) || 0) + "px");

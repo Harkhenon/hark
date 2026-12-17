@@ -20,8 +20,8 @@
     root.setProperty("--bar", S.barColor || "#9147ff");
     root.setProperty("--bar2", S.barColor2 || S.barColor || "#bf94ff");
     // Barre : dégradé (réglage par défaut) ou couleur unie.
-    const angle = Number.isFinite(Number(S.barAngle)) ? Math.round(Number(S.barAngle)) : 90;
-    root.setProperty("--bar-bg", S.barMode === "solid" ? "var(--bar)" : `linear-gradient(${angle}deg, var(--bar), var(--bar2))`);
+    root.setProperty("--bar-bg", S.barMode === "solid" ? "var(--bar)"
+      : Hark.gradient({ from: "var(--bar)", to: "var(--bar2)", angle: Number.isFinite(Number(S.barAngle)) ? S.barAngle : 90, anim: S.barAnim, speed: S.barSpeed }));
     Hark.fill({ ...S, textColor: S.textColor || "#ffffff" }, "textColor", "text"); // uni ou dégradé
     root.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
     root.setProperty("--size", (Number(S.textSize) || 22) + "px");

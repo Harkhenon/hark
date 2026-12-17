@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.7.8 — plus fluide (en cours)
+
+- Couleurs : un seul aperçu cliquable par couleur (la couleur, ou le dégradé). Il ouvre une fenêtre avec Uni ou
+  Dégradé, les deux couleurs (et un bouton pour les inverser), la direction, et une animation du dégradé :
+  défilement, reflet brillant ou rotation, avec sa vitesse. Valable pour tous les outils.
+
 ## 0.7.7 — cœur plus solide (en cours)
 
 - Twitch : si la connexion échoue au lancement (réseau pas encore prêt quand OBS démarre Hark!, panne de Twitch),

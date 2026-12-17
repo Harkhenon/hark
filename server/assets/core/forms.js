@@ -17,6 +17,8 @@
 // Champ color avec gradient: true : choix « Uni » ou « Dégradé » (2e couleur et direction), enregistrés dans
 // <clé>Mode ("solid" | "gradient"), <clé>2 et <clé>Angle ; l'overlay les applique avec Hark.fill().
 // gradient: { mode, second, angle } : mêmes choix, enregistrés sous ces clés (à déclarer dans le manifeste).
+// La même fenêtre règle l'animation du dégradé : <base>Anim ("none" | "flow" | "shine" | "spin") et <base>Speed
+// (secondes par tour), base = la clé de la couleur, ou celle du mode sans « Mode » (bgMode -> bgAnim, bgSpeed).
 // Options d'un groupe : legend, fields, footer: (api) => élément ajouté en bas du groupe,
 // collapsible (menu déroulant), open (ouvert par défaut quand il est repliable).
 // Option de mount : collapsible: true rend tous les groupes repliables (un groupe peut mettre collapsible: false).
@@ -73,6 +75,14 @@
   ];
 
   const pageUrl = (page) => location.origin + window.Hark.base + "/" + page;
+
+  // Clés d'un réglage couleur avec dégradé : <clé>Mode, <clé>2, <clé>Angle, <clé>Anim, <clé>Speed, ou celles données
+  // (gradient: { mode, second, angle } ; l'animation suit le nom du mode : bgMode -> bgAnim, bgSpeed).
+  function gradientKeys(f) {
+    const g = typeof f.gradient === "object" ? f.gradient : { mode: f.key + "Mode", second: f.key + "2", angle: f.key + "Angle" };
+    const base = g.mode.replace(/Mode$/, "");
+    return { mode: g.mode, second: g.second, angle: g.angle, anim: g.anim || base + "Anim", speed: g.speed || base + "Speed" };
+  }
 
   function el(tag, attrs = {}, children = []) {
     const e = document.createElement(tag);
@@ -360,7 +370,7 @@
       if (f.help) row.append(el("div", { class: "help", text: f.help }));
       if (current) {
         // Réglage et ses réglages liés (dégradé) : pastille s'ils diffèrent de la Principale.
-        const keys = [f.key, ...(f.gradient ? (typeof f.gradient === "object" ? Object.values(f.gradient) : [f.key + "Mode", f.key + "2", f.key + "Angle"]) : []),
+        const keys = [f.key, ...(f.gradient ? Object.values(gradientKeys(f)) : []),
           ...(f.corners ? ["Corners", "TL", "TR", "BR", "BL"].map((c) => f.key + c) : [])];
         row.dataset.keys = JSON.stringify(keys);
         if (isShared(f.key)) {
@@ -428,33 +438,61 @@
       return el("div", { class: "corners" }, [line, box]);
     }
 
-    // Couleur unie ou dégradé, sur une ligne : menu Uni / Dégradé, 1re couleur, et en dégradé un aperçu cliquable
-    // qui ouvre une petite fenêtre (2e couleur, direction).
+    // Couleur unie ou dégradé : un seul aperçu cliquable, qui ouvre la fenêtre de la couleur (Uni ou Dégradé ; en dégradé,
+    // 2e couleur, direction, animation et vitesse).
     function gradientControl(f, first) {
       const k = f.key;
-      // Clés enregistrées : <clé>Mode, <clé>2, <clé>Angle, ou celles données (gradient: { mode, second, angle }).
-      const K = typeof f.gradient === "object" ? f.gradient : { mode: k + "Mode", second: k + "2", angle: k + "Angle" };
+      const K = gradientKeys(f);
       const HEX = /^#[0-9a-f]{6}$/i;
-      const mode = el("select", { class: "grad-mode", title: "Couleur unie ou dégradé", "aria-label": (f.label || k) + " : unie ou en dégradé" }, [el("option", { value: "solid", text: "Uni" }), el("option", { value: "gradient", text: "Dégradé" })]);
-      mode.value = settings[K.mode] === "gradient" ? "gradient" : "solid";
+      const ANIMS = [["none", "Aucune", "Dégradé immobile"], ["flow", "Défilement", "Les couleurs glissent en continu"],
+        ["shine", "Reflet", "Un reflet brillant passe de temps en temps"], ["spin", "Rotation", "La direction du dégradé tourne"]];
+      const isGrad = () => settings[K.mode] === "gradient";
+      const c1 = () => (HEX.test(settings[k]) ? settings[k] : "#000000");
       const second = () => (HEX.test(settings[K.second]) ? settings[K.second] : "#9147ff");
       const angle = () => (settings[K.angle] !== undefined && Number.isFinite(Number(settings[K.angle])) ? Number(settings[K.angle]) : 90);
-      const swatch = el("button", { type: "button", class: "grad-swatch", title: "Régler le dégradé (2e couleur, direction)", "aria-haspopup": "dialog" });
-      const paint = () => {
-        const c1 = HEX.test(settings[k]) ? settings[k] : "#000000";
-        swatch.style.background = `linear-gradient(${angle()}deg, ${c1}, ${second()})`;
-        bar.style.background = swatch.style.background;
-      };
+      const anim = () => (ANIMS.some((a) => a[0] === settings[K.anim]) ? settings[K.anim] : "none");
+      const speed = () => (settings[K.speed] !== undefined && Number.isFinite(Number(settings[K.speed])) ? Number(settings[K.speed]) : 4);
+      const image = () => (!isGrad() ? c1() : window.Hark?.gradient
+        ? Hark.gradient({ from: c1(), to: second(), angle: angle(), anim: anim(), speed: speed() })
+        : `linear-gradient(${angle()}deg, ${c1()}, ${second()})`);
 
-      // Fenêtre du dégradé.
-      const picker = el("input", { type: "color", title: "Deuxième couleur" });
-      const hex = el("input", { type: "text", spellcheck: "false", title: "Deuxième couleur" });
+      // Aperçu cliquable : la couleur ou le dégradé (animé), et ce qu'il représente.
+      const chip = el("span", { class: "grad-chip" });
+      const text = el("span", { class: "grad-text" });
+      const swatch = el("button", { type: "button", class: "grad-swatch", id: "f-" + k, "aria-haspopup": "dialog", "aria-expanded": "false" }, [chip, text]);
+
+      // Uni / Dégradé.
+      const seg = el("div", { class: "grad-seg", role: "radiogroup", "aria-label": "Couleur unie ou dégradé" });
+      const segBtn = (value, label) => {
+        const b = el("button", { type: "button", role: "radio", text: label });
+        b.addEventListener("click", () => setMode(value));
+        seg.append(b);
+        return b;
+      };
+      const solidBtn = segBtn("solid", "Uni"), gradBtn = segBtn("gradient", "Dégradé");
+
+      // 2e couleur, avec un bouton pour inverser les deux.
+      const picker = el("input", { type: "color", "aria-label": "Deuxième couleur" });
+      const hex = el("input", { type: "text", spellcheck: "false", "aria-label": "Deuxième couleur (code)" });
       picker.value = hex.value = second();
+      const setSecond = (v) => { onChange(K.second, v); paint(); };
+      picker.addEventListener("input", () => { hex.value = picker.value; setSecond(picker.value); });
+      hex.addEventListener("input", () => { if (HEX.test(hex.value)) { picker.value = hex.value; setSecond(hex.value); } });
+      const [p1, h1] = first.querySelectorAll("input");
+      const swap = el("button", { type: "button", class: "btn grad-swap", title: "Inverser les deux couleurs", "aria-label": "Inverser les deux couleurs", text: "⇅" });
+      swap.addEventListener("click", () => {
+        const a = c1(), b = second();
+        p1.value = h1.value = b;
+        onChange(k, b);
+        picker.value = hex.value = a;
+        setSecond(a);
+      });
+
+      // Direction : rose des vents (la flèche indique vers où va le dégradé) et degrés.
       const range = el("input", { type: "range", min: 0, max: 360, step: 5, "aria-label": "Direction" });
       const num = el("input", { type: "number", min: 0, max: 360, step: 5, "aria-label": "Direction (degrés)" });
       range.value = num.value = angle();
       const setAngle = (a) => { range.value = num.value = a; onChange(K.angle, Number(a)); paint(); };
-      // Rose des vents : la flèche indique vers où va le dégradé (de la 1re vers la 2e couleur).
       const ARROWS = [[315, "↖"], [0, "↑"], [45, "↗"], [270, "←"], null, [90, "→"], [225, "↙"], [180, "↓"], [135, "↘"]];
       const arrows = el("div", { class: "grad-arrows" }, ARROWS.map((x) => {
         if (!x) return el("span");
@@ -462,44 +500,90 @@
         b.addEventListener("click", () => setAngle(x[0]));
         return b;
       }));
-      const bar = el("div", { class: "grad-bar" });
-      picker.addEventListener("input", () => { hex.value = picker.value; onChange(K.second, picker.value); paint(); });
-      hex.addEventListener("input", () => { if (HEX.test(hex.value)) { picker.value = hex.value; onChange(K.second, hex.value); paint(); } });
       range.addEventListener("input", () => setAngle(range.value));
       num.addEventListener("input", () => { if (num.value !== "") setAngle(num.value); });
-      const pop = el("div", { class: "grad-pop", role: "dialog", "aria-label": "Dégradé : " + (f.label || k), hidden: true }, [
-        bar,
-        el("div", { class: "grad-line" }, [el("span", { text: "2e couleur" }), el("div", { class: "color" }, [picker, hex])]),
+
+      // Animation, et durée d'un tour (secondes).
+      const animBox = el("div", { class: "grad-anims", role: "radiogroup", "aria-label": "Animation du dégradé" });
+      const animBtns = ANIMS.map(([value, label, title]) => {
+        const b = el("button", { type: "button", role: "radio", class: "btn", title, text: label });
+        b.addEventListener("click", () => {
+          if (value !== "none" && settings[K.speed] === undefined) settings[K.speed] = speed();
+          onChange(K.anim, value);
+          paint();
+        });
+        animBox.append(b);
+        return b;
+      });
+      const sRange = el("input", { type: "range", min: 1, max: 20, step: 0.5, "aria-label": "Durée d'un tour (secondes)" });
+      const sNum = el("input", { type: "number", min: 1, max: 20, step: 0.5, "aria-label": "Durée d'un tour (secondes)" });
+      sRange.value = sNum.value = speed();
+      const setSpeed = (v) => { sRange.value = sNum.value = v; onChange(K.speed, Math.min(20, Math.max(1, Number(v)))); paint(); };
+      sRange.addEventListener("input", () => setSpeed(sRange.value));
+      sNum.addEventListener("input", () => { if (sNum.value !== "") setSpeed(sNum.value); });
+      const speedLine = el("div", { class: "grad-line" }, [el("span", { text: "Un tour en" }),
+        el("div", { class: "range" }, [sRange, sNum, el("span", { class: "grad-unit", text: "s" })])]);
+
+      const bar = el("div", { class: "grad-bar" });
+      const firstLabel = el("span", { text: "Couleur" });
+      const gradPart = el("div", { class: "grad-part" }, [
+        el("div", { class: "grad-line" }, [el("span", { text: "2e couleur" }), el("div", { class: "color" }, [picker, hex, swap])]),
         el("div", { class: "grad-line" }, [el("span", { text: "Direction" }), arrows]),
         el("div", { class: "range" }, [range, num, el("span", { class: "grad-unit", text: "°" })]),
+        el("div", { class: "grad-stack" }, [el("span", { text: "Animation" }), animBox]),
+        speedLine,
       ]);
-      const close = () => { pop.hidden = true; document.removeEventListener("pointerdown", outside, true); document.removeEventListener("keydown", esc, true); };
-      const outside = (e) => { if (!pop.contains(e.target) && e.target !== swatch) close(); };
+      const pop = el("div", { class: "grad-pop", role: "dialog", "aria-label": (f.label || k) + " : couleur", hidden: true }, [
+        bar, seg,
+        el("div", { class: "grad-line" }, [firstLabel, first]),
+        gradPart,
+      ]);
+
+      function setMode(value) {
+        // Premier passage en dégradé : la 2e couleur et la direction sont enregistrées aussi.
+        if (value === "gradient") {
+          if (settings[K.second] === undefined) settings[K.second] = second();
+          if (settings[K.angle] === undefined) settings[K.angle] = angle();
+        }
+        onChange(K.mode, value);
+        paint();
+      }
+      function paint() {
+        const g = isGrad(), a = anim();
+        chip.style.background = bar.style.background = image();
+        text.textContent = g ? "Dégradé" + (a !== "none" ? " · " + ANIMS.find((x) => x[0] === a)[1].toLowerCase() : "") : c1().toUpperCase();
+        swatch.title = (g ? `Dégradé de ${c1()} à ${second()}` : "Couleur " + c1()) + " : cliquer pour la régler";
+        solidBtn.setAttribute("aria-checked", String(!g));
+        gradBtn.setAttribute("aria-checked", String(g));
+        gradPart.hidden = !g;
+        firstLabel.textContent = g ? "1re couleur" : "Couleur";
+        animBtns.forEach((b, i) => b.setAttribute("aria-checked", String(ANIMS[i][0] === a)));
+        speedLine.hidden = a === "none";
+      }
+
+      const close = () => {
+        pop.hidden = true;
+        swatch.setAttribute("aria-expanded", "false");
+        document.removeEventListener("pointerdown", outside, true);
+        document.removeEventListener("keydown", esc, true);
+      };
+      const outside = (e) => { if (!pop.contains(e.target) && !swatch.contains(e.target)) close(); };
       const esc = (e) => { if (e.key === "Escape") { close(); swatch.focus(); } };
       swatch.addEventListener("click", () => {
         if (!pop.hidden) return close();
         pop.hidden = false;
+        swatch.setAttribute("aria-expanded", "true");
         document.addEventListener("pointerdown", outside, true);
         document.addEventListener("keydown", esc, true);
       });
-
-      // La 1re couleur met aussi l'aperçu à jour.
-      for (const input of first.querySelectorAll("input")) input.addEventListener("input", () => setTimeout(paint));
-      const sync = () => { swatch.hidden = mode.value !== "gradient"; if (swatch.hidden) close(); };
-      mode.addEventListener("change", () => {
-        // Premier passage en dégradé : la 2e couleur et la direction sont enregistrées aussi.
-        if (mode.value === "gradient") {
-          if (settings[K.second] === undefined) settings[K.second] = second();
-          if (settings[K.angle] === undefined) settings[K.angle] = angle();
-        }
-        onChange(K.mode, mode.value);
-        sync();
-        paint();
-        if (mode.value === "gradient") swatch.click(); // ouvre la fenêtre pour choisir tout de suite
-      });
+      // La 1re couleur se règle dans la fenêtre ; l'aperçu suit.
+      for (const input of first.querySelectorAll("input")) {
+        input.removeAttribute("id");
+        input.setAttribute("aria-label", "Première couleur" + (input.type === "text" ? " (code)" : ""));
+        input.addEventListener("input", () => setTimeout(paint));
+      }
       paint();
-      sync();
-      return el("div", { class: "color color-grad" }, [mode, ...first.children, swatch, pop]);
+      return el("div", { class: "color color-grad" }, [swatch, pop]);
     }
 
     function updateVisibility() {

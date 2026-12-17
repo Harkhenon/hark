@@ -27,6 +27,17 @@ function sanitizeSettings(input, defaults) {
       if (!(key + "Angle" in defaults) && input[key + "Angle"] !== undefined && Number.isFinite(angle)) out[key + "Angle"] = Math.min(360, Math.max(0, angle));
     }
   }
+  // Animation d'un dégradé (fenêtre du dégradé) : <base>Anim et <base>Speed, base = la clé de la couleur, ou celle
+  // du mode sans « Mode » (bgMode -> bgAnim). Gardés s'ils sont valables et pas déjà des réglages du plugin.
+  if (input && typeof input === "object") {
+    const bases = Object.entries(defaults).flatMap(([key, def]) =>
+      typeof def === "string" && /^#[0-9a-f]{6}$/i.test(def) ? [key] : /Mode$/.test(key) && (def === "solid" || def === "gradient") ? [key.slice(0, -4)] : []);
+    for (const base of bases) {
+      const anim = input[base + "Anim"], speed = Number(input[base + "Speed"]);
+      if (!(base + "Anim" in defaults) && ["none", "flow", "shine", "spin"].includes(anim)) out[base + "Anim"] = anim;
+      if (!(base + "Speed" in defaults) && input[base + "Speed"] !== undefined && input[base + "Speed"] !== null && Number.isFinite(speed)) out[base + "Speed"] = Math.min(20, Math.max(1, speed));
+    }
+  }
   // Arrondi réglable coin par coin (formulaires : corners: true) : <clé>Corners et <clé>TL, TR, BR, BL.
   if (input && typeof input === "object") {
     for (const [key, def] of Object.entries(defaults)) {

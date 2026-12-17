@@ -111,14 +111,31 @@
   .color input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
   .color input[type=color]::-webkit-color-swatch { border: 0; }
   .color input[type=text] { width: 110px; font-family: Consolas, monospace; }
-  /* Couleur unie ou dégradé : une ligne, et une petite fenêtre pour la 2e couleur et la direction. */
+  /* Couleur unie ou dégradé : un aperçu cliquable (couleur ou dégradé animé, et son nom), qui ouvre la fenêtre de la couleur. */
   .color-grad { position: relative; flex-wrap: nowrap; }
-  .color-grad .grad-mode { width: auto; flex: none; }
   .color-grad input[type=text] { width: 92px; }
-  .grad-swatch { flex: none; width: 52px; height: 36px; border: 1px solid var(--line-strong); border-radius: 8px; cursor: pointer; padding: 0; }
+  .grad-swatch {
+    display: flex; align-items: center; gap: 10px; width: 100%; max-width: 260px; height: 36px; padding: 3px 12px 3px 3px;
+    font: inherit; font-size: 13px; color: var(--text); text-align: left; cursor: pointer;
+    background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: 8px;
+  }
+  .grad-swatch:hover, .grad-swatch[aria-expanded=true] { border-color: var(--accent); }
   .grad-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .grad-chip { flex: none; width: 64px; height: 28px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+  .grad-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .grad-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+  .grad-seg button { padding: 5px 0; font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; border-radius: 6px; cursor: pointer; }
+  .grad-seg button[aria-checked=true] { color: var(--on-accent, #fff); background: var(--accent); font-weight: 600; }
+  .grad-part { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .grad-part[hidden] { display: none; }
+  .grad-swap { padding: 2px 8px; min-width: 0; line-height: 28px; }
+  .grad-stack { display: flex; flex-direction: column; gap: 6px; }
+  .grad-stack > span { color: var(--muted); font-size: 13px; }
+  .grad-anims { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .grad-anims .btn { padding: 4px 0; min-width: 0; font-size: 12px; }
+  .grad-anims .btn[aria-checked=true] { border-color: var(--accent); color: var(--accent-2); font-weight: 600; }
   .grad-pop {
-    position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: 280px; display: flex; flex-direction: column; gap: 10px;
+    position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: 320px; display: flex; flex-direction: column; gap: 10px;
     padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
   }
   /* Versions d'affichage : barre au-dessus du formulaire, pastille sur les réglages propres à la version. */
@@ -141,7 +158,7 @@
   .row.wide .version-back { grid-column: 1; }
   .row.overridden .version-back { display: inline-block; }
   .row.shared { opacity: .55; }
-  .grad-bar { height: 26px; border-radius: 6px; border: 1px solid var(--line); }
+  .grad-bar { height: 34px; border-radius: 6px; border: 1px solid var(--line); }
   .grad-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .grad-line > span { color: var(--muted); font-size: 13px; }
   .grad-arrows { display: grid; grid-template-columns: repeat(3, 30px); gap: 4px; }

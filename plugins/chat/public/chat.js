@@ -181,7 +181,8 @@
     if (!S.textShadow) { root.removeProperty("--text-drop"); root.removeProperty("--event-drop"); }
     // Fond des bulles : couleur unie, ou dégradé entre deux couleurs (même opacité).
     root.setProperty("--bg", S.bgMode === "gradient"
-      ? `linear-gradient(${(Math.round(Number(S.bgAngle)) || 0) % 360}deg, ${hexToRgba(safeHex(S.bgColor, "#0f0f14"), S.bgOpacity)}, ${hexToRgba(safeHex(S.bgColor2, "#9147ff"), S.bgOpacity)})`
+      ? Hark.gradient({ from: hexToRgba(safeHex(S.bgColor, "#0f0f14"), S.bgOpacity), to: hexToRgba(safeHex(S.bgColor2, "#9147ff"), S.bgOpacity),
+        angle: Number(S.bgAngle) || 0, anim: S.bgAnim, speed: S.bgSpeed, shine: S.bgOpacity / 100 })
       : hexToRgba(S.bgColor, S.bgOpacity));
     Hark.radius(S); // --radius et --radius-box (coin par coin)
     root.setProperty("--gap", S.gap + "px");
@@ -258,8 +259,8 @@
   // Dégradé d'un réglage couleur (<clé>Mode/<clé>2/<clé>Angle), ou null s'il est uni.
   function gradientOf(key, opacity) {
     if (!key || S[key + "Mode"] !== "gradient" || !/^#[0-9a-f]{6}$/i.test(String(S[key])) || !/^#[0-9a-f]{6}$/i.test(String(S[key + "2"]))) return null;
-    const angle = Number.isFinite(Number(S[key + "Angle"])) ? Math.round(Number(S[key + "Angle"])) : 90;
-    return `linear-gradient(${angle}deg, ${hexToRgba(S[key], opacity)}, ${hexToRgba(S[key + "2"], opacity)})`;
+    return Hark.gradient({ from: hexToRgba(S[key], opacity), to: hexToRgba(S[key + "2"], opacity), angle: S[key + "Angle"],
+      anim: S[key + "Anim"], speed: S[key + "Speed"], shine: opacity / 100 });
   }
 
   function roleColor(el, fallback) {
