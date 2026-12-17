@@ -30,6 +30,7 @@ const { createChannelStats } = require("./core/channel-stats");
 const { createHttp } = require("./core/http");
 const { createAddresses, pluginIdOfPath, LEGACY_ROUTES } = require("./core/addresses");
 const { createPages } = require("./core/pages");
+const { createLog } = require("./core/log");
 
 const DIR = __dirname; // fichiers de l'application (pages, scripts)
 
@@ -69,16 +70,11 @@ const ASSET_TYPES = { ".css": "text/css", ".js": "application/javascript", ".svg
 
 const APP_VERSION = readJson(path.join(ROOT_DIR, "package.json"), {}).version || "?";
 
-// Écrit dans la console et dans server.log (utile quand le serveur est lancé par OBS, sans fenêtre).
+// Journal : console et server.log, avec rotation (core/log.js).
 const LOG_FILE = path.join(DATA_DIR, "server.log");
 const PREVIOUS_LOG_FILE = path.join(DATA_DIR, "server-precedent.log");
-
-function log(...args) {
-  const line = `[${new Date().toLocaleTimeString("fr-FR")}] ` +
-    args.map((a) => (typeof a === "string" ? a : JSON.stringify(a))).join(" ");
-  console.log(line);
-  fs.appendFileSync(LOG_FILE, line + "\n");
-}
+const journal = createLog({ file: LOG_FILE, previousFile: PREVIOUS_LOG_FILE });
+const log = journal.log;
 
 // Lancé par le script OBS : le serveur s'arrête tout seul quand OBS se ferme (même en cas de plantage).
 const PARENT_PID = Number(process.env.HARK_PARENT_PID) || 0;
@@ -375,8 +371,7 @@ server6.on("error", (err) => {
 server.listen(PORT, "127.0.0.1", () => {
   server6.listen(PORT, "::1");
   // Nouveau journal à chaque lancement ; celui d'avant est gardé (utile après un plantage, pour le signalement).
-  try { fs.renameSync(LOG_FILE, PREVIOUS_LOG_FILE); } catch { /* premier lancement */ }
-  fs.writeFileSync(LOG_FILE, "");
+  journal.start();
   crashGuard.start();
   log(`API démarrée sur http://localhost:${PORT}`);
   migrate(DATA_DIR, log); // données d'avant les plugins -> dossiers des plugins (une seule fois)

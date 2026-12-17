@@ -5,6 +5,7 @@
 
 const path = require("path");
 const { fork, spawn } = require("child_process");
+const { limiter } = require("./log");
 
 const HOST_FILE = path.join(__dirname, "plugin-host.js");
 // package.json de Hark! (« type: commonjs ») : Deno le lit pour charger les plugins en CommonJS.
@@ -74,7 +75,10 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
     p.child = child;
     p.stopping = false;
     const prefix = `[${id}]`;
-    const pipeLog = (stream) => stream.on("data", (d) => String(d).split(/\r?\n/).filter(Boolean).forEach((l) => log(prefix, l)));
+    // Un plugin bavard ne remplit pas le journal : 120 lignes par minute au plus (console, erreurs et hark.log).
+    p.logAllowed ??= limiter({ onDropped: (n) => log(prefix, `${n} ligne(s) de plus ignorée(s) en une minute (plugin trop bavard).`) });
+    p.log = (...a) => { if (p.logAllowed()) log(prefix, ...a); };
+    const pipeLog = (stream) => stream.on("data", (d) => String(d).split(/\r?\n/).filter(Boolean).forEach((l) => p.log(l.slice(0, 2000))));
     pipeLog(child.stdout);
     pipeLog(child.stderr);
 
@@ -140,7 +144,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
         onPluginsChanged();
         break;
       case "log":
-        log(`[${p.id}]`, String(msg.text).slice(0, 2000));
+        p.log(String(msg.text).slice(0, 2000));
         break;
       case "stats": {
         // Part du processeur : temps de calcul depuis le dernier relevé, rapporté au temps écoulé et aux cœurs.

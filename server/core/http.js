@@ -113,31 +113,20 @@ function createHttp({ port, home, log }) {
     res.end();
   }
 
-  function readBody(req, limit = 200000) {
-    return new Promise((resolve, reject) => {
-      let body = "";
-      req.on("data", (chunk) => {
-        body += chunk;
-        if (body.length > limit) {
-          reject(new Error("Requête trop volumineuse"));
-          req.destroy();
-        }
-      });
-      req.on("end", () => resolve(body));
-      req.on("error", reject);
-    });
-  }
+  // Texte de la requête, décodé à la fin : un caractère accentué ou un emoji coupé entre deux morceaux reste intact.
+  // limit : en octets (un caractère accentué en compte deux, un emoji quatre).
+  const readBody = async (req, limit = 1024 * 1024) => (await readBuffer(req, limit, "Requête trop volumineuse")).toString("utf8");
 
   const readJsonBody = async (req, limit) => JSON.parse((await readBody(req, limit)) || "{}");
 
-  function readBuffer(req, limit) {
+  function readBuffer(req, limit, tooBig = `Fichier trop volumineux (${Math.round(limit / 1048576)} Mo max)`) {
     return new Promise((resolve, reject) => {
       const chunks = [];
       let size = 0;
       req.on("data", (c) => {
         size += c.length;
         if (size > limit) {
-          reject(new Error(`Fichier trop volumineux (${Math.round(limit / 1048576)} Mo max)`));
+          reject(new Error(tooBig));
           req.destroy();
         } else chunks.push(c);
       });

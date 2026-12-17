@@ -60,6 +60,8 @@ jobs:
         run: node tools/test-twitch.js
       - name: Tests des adresses du serveur
         run: node tools/test-routes.js
+      - name: Tests des briques du cœur (journal, requêtes)
+        run: node tools/test-core.js
       - name: Fabriquer toutes les archives
         run: node tools/build.js
       - uses: actions/upload-artifact@v7

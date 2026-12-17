@@ -3,6 +3,8 @@
 server/*.json
 server/*.json.tmp
 server/server.log
+server/server.*.log
+server/server-precedent.log
 server/plugins/
 server/media/
 server/sauvegardes/

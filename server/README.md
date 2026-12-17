@@ -63,6 +63,7 @@ Ne partage jamais `tokens.json`, `bot.json` ni `config.json`.
 Dans OBS : **Outils → Scripts → +** et choisis `hark.lua` (à laisser dans ce dossier).
 Le serveur démarre alors sans fenêtre à l'ouverture d'OBS et s'arrête à sa fermeture ; `start.bat` n'est plus nécessaire.
 Les messages du serveur sont écrits dans `server.log` (celui du lancement précédent est gardé dans `server-precedent.log`).
+Au-delà de 5 Mo, `server.log` passe dans `server.1.log`, puis `server.2.log` : le journal ne dépasse jamais 20 Mo en tout.
 
 **Après une erreur fatale**, le script relance Hark! tout seul (comme `Lancer Hark.bat` et `lancer-hark.sh`), 3 fois en
 5 minutes au plus pour ne pas tourner en boucle. Chaque plantage est détaillé dans `plantages.log`, et l'accueil affiche

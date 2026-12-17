@@ -10,9 +10,28 @@ function single(fn) {
   return () => (running ??= fn().finally(() => { running = null; }));
 }
 
+const TIMEOUT = Number(process.env.HARK_TEST_TWITCH_TIMEOUT) || 15000; // appel sans réponse abandonné au bout de 15 s (tests : plus court)
+const MAX_RATE_WAIT = 10000; // « trop de requêtes » : attente maximale avant le nouvel essai
+
+// fetch avec délai maximum, et une erreur lisible si Twitch ne répond pas.
+async function twitchFetch(url, opts) {
+  try {
+    return await fetch(url, { ...opts, signal: AbortSignal.timeout(TIMEOUT) });
+  } catch (err) {
+    if (err && (err.name === "TimeoutError" || err.name === "AbortError")) throw new Error(`Twitch ne répond pas (plus de ${TIMEOUT / 1000} s)`);
+    throw err;
+  }
+}
+
+// Attente demandée par Twitch après un « trop de requêtes » (en-tête Ratelimit-Reset, en secondes depuis 1970).
+function rateWait(res, now = Date.now()) {
+  const reset = Number(res.headers.get("ratelimit-reset")) * 1000;
+  return Math.min(MAX_RATE_WAIT, Math.max(1000, Number.isFinite(reset) && reset > 0 ? reset - now : 1000));
+}
+
 function createTwitchAuth({ clientId, clientSecret }) {
   // Application publique (connexion par code) : pas de clé secrète.
-  const post = (endpoint, params) => fetch("https://id.twitch.tv/oauth2/" + endpoint, {
+  const post = (endpoint, params) => twitchFetch("https://id.twitch.tv/oauth2/" + endpoint, {
     method: "POST",
     body: new URLSearchParams({ client_id: clientId, ...params }),
   });
@@ -35,13 +54,18 @@ function createTwitchAuth({ clientId, clientSecret }) {
   const revoke = (token) => { post("revoke", { token }).catch(() => {}); };
 
   // Appel à l'API Helix. getToken() : jeton actuel ; renew() : appelé une fois si Twitch le dit expiré, puis nouvel essai.
+  // « Trop de requêtes » (429) : un seul nouvel essai, après l'attente demandée par Twitch (10 s au plus).
   async function helix(method, endpoint, body, getToken, renew = null) {
-    const call = () => fetch("https://api.twitch.tv/helix" + endpoint, {
+    const call = () => twitchFetch("https://api.twitch.tv/helix" + endpoint, {
       method,
       headers: { "Client-Id": clientId, Authorization: "Bearer " + getToken(), ...(body ? { "Content-Type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
     let res = await call();
+    if (res.status === 429) {
+      await new Promise((r) => setTimeout(r, rateWait(res)));
+      res = await call();
+    }
     if (res.status === 401 && renew) {
       await renew();
       res = await call();

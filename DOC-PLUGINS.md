@@ -250,7 +250,7 @@ module.exports = {
 | `hark.id` | chaîne | | identifiant du plugin |
 | `hark.manifest` | objet | | manifeste **nettoyé** (après validation) |
 | `hark.dataDir` | chaîne | | chemin absolu du dossier de données (lecture/écriture) |
-| `hark.log(...args)` | | `undefined` | écrit dans `server.log`, préfixé `[<id>]`. Objets → JSON. 2 000 caractères max par ligne. |
+| `hark.log(...args)` | | `undefined` | écrit dans `server.log`, préfixé `[<id>]`. Objets → JSON. 2 000 caractères max par ligne, 120 lignes par minute (§ 14). |
 | `hark.on(nom, fn)` | | `undefined` | abonne `fn` à un événement (voir ci-dessous). `fn` peut être `async` ; ses erreurs sont journalisées, pas fatales. |
 | `hark.settings.get()` | | objet | réglages actuels (synchrone, toujours à jour) |
 | `hark.settings.set(partiel)` | objet | `Promise<objet>` | modifie seulement les clés données ; renvoie les réglages complets après nettoyage. Prévient aussi les pages. |
@@ -840,6 +840,7 @@ Bonnes pratiques :
 | fichier output | 10 000 car., nom `^[\w.-]{1,60}\.txt$` |
 | nom d'événement `broadcast` | 60 car. |
 | ligne de journal | 2 000 car. |
+| lignes de journal (`hark.log` et `console.*` ensemble) | 120 par minute ; au-delà, ignorées et comptées dans une seule ligne |
 | corps POST d'une route `api` | 1 Mo |
 | fichier média envoyé | 100 Mo |
 | .zip d'un plugin | 100 Mo |
