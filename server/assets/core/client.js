@@ -257,14 +257,14 @@
     const op = Number.isFinite(Number(opacity)) ? Number(opacity) : 100;
     const c1 = rgba(first, op);
     st.setProperty("--" + name, c1);
-    const gradient = s[key + "Mode"] === "gradient" && HEX.test(first);
-    if (gradient) {
+    const isGradient = s[key + "Mode"] === "gradient" && HEX.test(first);
+    if (isGradient) {
       const second = HEX.test(String(s[key + "2"])) ? s[key + "2"] : first;
       st.setProperty("--" + name + "-bg", gradient({ from: c1, to: rgba(second, op), angle: s[key + "Angle"], ...animOf(s, key), shine: op / 100 }));
     } else {
       st.setProperty("--" + name + "-bg", c1);
     }
-    el.classList.toggle("grad-" + name, gradient);
+    el.classList.toggle("grad-" + name, isGradient);
   }
 
   // Arrondi commun ou coin par coin (réglage <clé>Corners). Pose --nom (valeur commune, pour les calculs) et
