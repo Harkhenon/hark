@@ -11,6 +11,11 @@
 - Chat, partie Général plus légère : un encadré de trois phrases réglables (disparition des messages, nombre de
   messages affichés, et nouveau : le prochain message à partir s'affiche estompé, à l'opacité choisie).
 - Chat : la chaîne lue peut changer d'une version à l'autre.
+- Chat : dans chaque partie des réglages, les réglages sont rangés par catégorie dans des encadrés (Disposition,
+  Police, Fond…). « Masquer les commandes !xxx » rejoint l'encadré des messages du Général.
+- Chat : plus de noir sur noir. Une couleur de texte, d'événement ou de pseudo trop proche du fond des bulles passe
+  d'elle-même en noir ou en blanc (fond opaque à 50 % ou plus ; les dégradés choisis restent tels quels). Idem sur
+  la teinte d'un message mis en avant ; les messages animés (bits) s'écrivent en blanc ombré, comme sur Twitch.
 
 ## 0.7.7 — cœur plus solide (en cours)
 

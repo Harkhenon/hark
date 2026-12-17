@@ -178,6 +178,12 @@
     // Couleurs de texte unies ou en dégradé (Hark.fill) ; sans « Ombre du texte », pas d'ombre non plus en dégradé.
     Hark.fill(S, "textColor", "text");
     Hark.fill(S, "eventColor", "event");
+    // Couleur unie trop proche du fond des bulles (noir sur noir…) : noir ou blanc à la place.
+    if (S.textColorMode !== "gradient") root.setProperty("--text", readable(S.textColor));
+    // Message mis en avant : son fond teinté (45 %) remplace celui de la bulle, l'image du live passe à travers.
+    if (S.textColorMode !== "gradient") root.setProperty("--highlight-text", readableOver(S.textColor, S.highlightColor, S.highlightColorMode === "gradient" ? S.highlightColor2 : null, 0.45));
+    else root.removeProperty("--highlight-text");
+    if (S.eventColorMode !== "gradient") root.setProperty("--event", readable(S.eventColor));
     if (!S.textShadow) { root.removeProperty("--text-drop"); root.removeProperty("--event-drop"); }
     // Fond des bulles : couleur unie, ou dégradé entre deux couleurs (même opacité).
     root.setProperty("--bg", S.bgMode === "gradient"
@@ -224,7 +230,8 @@
     el.style.setProperty("--user-color", color); // utilisé par le thème Néon
     // Fond du pseudo : couleur choisie, ou couleur du viewer (le pseudo passe alors dans la couleur de texte réglée).
     // Fond du pseudo : couleur choisie, couleur du viewer, ou couleur de son rang (streamer, modo, VIP, sub).
-    let nameText = color;
+    // Pseudo dans la bulle (même ligne ou au-dessus) : lisible sur son fond. Dehors, il est sur l'image du live.
+    let nameText = S.nameLayout === "inline" || S.nameLayout === "above" ? readable(color) : color;
     if (S.nameBg) {
       const bg = S.nameBgMode === "user" ? color : S.nameBgMode === "role" ? roleColor(el, color) : S.nameBgColor;
       // Dégradé : couleur choisie en dégradé, ou couleur du rang quand ce rang est réglé en dégradé.
@@ -247,7 +254,7 @@
       n.style.textShadow = grad ? "none" : "";
       n.style.filter = grad && S.textShadow ? "drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8))" : "";
     });
-    el.querySelectorAll(".action .text").forEach(n => { n.style.color = color; });
+    el.querySelectorAll(".action .text").forEach(n => { n.style.color = readable(color); });
   }
 
   // Rang le plus élevé d'après les badges : streamer > modo > VIP > sub.
@@ -268,6 +275,50 @@
   function roleColor(el, fallback) {
     const colors = { broadcaster: S.badgeBroadcaster, moderator: S.badgeModerator, vip: S.badgeVip, subscriber: S.badgeSubscriber };
     return colors[el.dataset.role] || fallback;
+  }
+
+  // Luminance relative WCAG d'une couleur #rgb / #rrggbb (null si ce n'en est pas une).
+  function luminance(hex) {
+    const m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(hex || "").trim());
+    if (!m) return null;
+    let h = m[1];
+    if (h.length === 3) h = h.split("").map(c => c + c).join("");
+    const [r, g, b] = [0, 2, 4].map(i => {
+      const c = parseInt(h.slice(i, i + 2), 16) / 255;
+      return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  const contrast = (a, b) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+
+  // Couleur de texte lisible sur le fond des bulles : gardée si elle contraste assez avec lui (les deux couleurs d'un
+  // fond en dégradé), sinon noir ou blanc, le plus lisible des deux. Fond surtout transparent (moins de 50 %) : c'est
+  // l'image du live derrière, inconnue, la couleur reste celle choisie.
+  const READABLE = 2.2;
+  function readable(color) {
+    const L = luminance(color);
+    if (L === null || Number(S.bgOpacity) < 50) return color;
+    const fonds = [S.bgColor, ...(S.bgMode === "gradient" ? [S.bgColor2] : [])].map(luminance).filter(v => v !== null);
+    if (!fonds.length || Math.min(...fonds.map(f => contrast(L, f))) >= READABLE) return color;
+    const score = (l) => Math.min(...fonds.map(f => contrast(l, f)));
+    return score(0) >= score(1) ? "#000000" : "#ffffff";
+  }
+
+  // Même chose sur un fond coloré en partie transparent (message mis en avant) : le live derrière peut être sombre
+  // ou clair, la couleur doit rester lisible dans les deux cas (fond mélangé au noir, puis au blanc).
+  function readableOver(color, bg, bg2, alpha) {
+    const L = luminance(color);
+    const hexes = [bg, bg2].filter(h => luminance(h) !== null);
+    if (L === null || !hexes.length) return color;
+    const mix = (h, under) => {
+      const n = parseInt(h.replace("#", "").replace(/^(.)(.)(.)$/, "$1$1$2$2$3$3"), 16);
+      const c = [n >> 16, (n >> 8) & 255, n & 255].map(v => Math.round(v * alpha + under * (1 - alpha)));
+      return luminance("#" + c.map(v => v.toString(16).padStart(2, "0")).join(""));
+    };
+    const fonds = hexes.flatMap(h => [mix(h, 0), mix(h, 255)]);
+    const score = (l) => Math.min(...fonds.map(f => contrast(l, f)));
+    if (score(L) >= READABLE) return color;
+    return score(0) >= score(1) ? "#000000" : "#ffffff";
   }
 
   // Noir ou blanc : celui qui contraste le plus avec la couleur de fond (luminance relative WCAG).

@@ -26,6 +26,7 @@
 // gradient: { mode, second, angle } : mêmes choix, enregistrés sous ces clés (à déclarer dans le manifeste).
 // La même fenêtre règle l'animation du dégradé : <base>Anim ("none" | "flow" | "shine" | "spin") et <base>Speed
 // (secondes par tour), base = la clé de la couleur, ou celle du mode sans « Mode » (bgMode -> bgAnim, bgSpeed).
+// Encadré dans un groupe : { box: "Titre", fields: [...] } à la place d'un réglage (une catégorie de réglages).
 // Options d'un groupe : legend, fields, footer: (api) => élément ajouté en bas du groupe,
 // collapsible (menu déroulant), open (ouvert par défaut quand il est repliable).
 // Option de mount : collapsible: true rend tous les groupes repliables (un groupe peut mettre collapsible: false).
@@ -71,8 +72,10 @@
   ]);
   const isAdvanced = (f) => (typeof f.advanced === "boolean" ? f.advanced
     : f.type === "font" || f.key === "googleFont" || /Css$/.test(f.key || "") || FINE.has(f.key) || /^nameBg./.test(f.key || ""));
+  // Réglages d'un groupe, encadrés compris ({ box: "Titre", fields: [...] }).
+  const fieldsOf = (g) => g.fields.flatMap((f) => (Array.isArray(f.fields) ? fieldsOf(f) : [f]));
   const groupAdvanced = (g) => (typeof g.advanced === "boolean" ? g.advanced
-    : g.fields.some((f) => f.type !== "info") && g.fields.every((f) => f.type === "info" || isAdvanced(f)));
+    : fieldsOf(g).some((f) => f.type !== "info") && fieldsOf(g).every((f) => f.type === "info" || isAdvanced(f)));
   const norm = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 
   const FONTS = [
@@ -251,7 +254,7 @@
     };
 
     // Liste des médias seulement si le formulaire a un champ « media » (autorisation media du plugin).
-    const hasMediaField = opts.schema.some((g) => g.fields.some((f) => f.type === "media"));
+    const hasMediaField = opts.schema.some((g) => fieldsOf(g).some((f) => f.type === "media"));
     async function loadMediaList() {
       if (!media || !hasMediaField) return;
       try { ensureDatalist("hark-media", await media.list()); } catch {}
@@ -661,7 +664,7 @@
     }
 
     function updateVisibility() {
-      for (const g of opts.schema) for (const f of g.fields) {
+      for (const g of opts.schema) for (const f of fieldsOf(g)) {
         if (!f.showIf) continue;
         const row = form.querySelector('.row[data-key="' + CSS.escape(f.key) + '"]');
         if (row) row.hidden = !f.showIf(settings);
@@ -673,13 +676,20 @@
       let collapsibles = 0;
       for (const g of opts.schema) {
         const gAdv = groupAdvanced(g);
-        const rows = g.fields.map((f) => {
+        const fieldRow = (f) => {
           const row = buildField(f);
           if (!gAdv && isAdvanced(f)) row.classList.add("adv");
           return row;
-        });
+        };
+        // Encadré : une catégorie de réglages, avec son petit titre.
+        const rows = g.fields.map((f) => (Array.isArray(f.fields)
+          ? el("div", { class: "hark-box", "data-box": f.box || "" }, [
+            f.box ? el("div", { class: "hark-box-title", text: f.box }) : null,
+            el("div", { class: "hark-box-body" }, f.fields.map(fieldRow)),
+          ])
+          : fieldRow(f)));
         // Mode Simple : « + 3 réglages en mode Avancé » en bas du groupe.
-        const extra = gAdv ? 0 : g.fields.filter((f) => f.type !== "info" && isAdvanced(f)).length;
+        const extra = gAdv ? 0 : fieldsOf(g).filter((f) => f.type !== "info" && isAdvanced(f)).length;
         let more = null;
         if (extra) {
           more = el("button", { type: "button", class: "hark-more", text: `+ ${extra} réglage${extra > 1 ? "s" : ""} en mode Avancé` });
@@ -724,8 +734,8 @@
     }
 
     // --- Barre « Simple / Avancé » et recherche, au-dessus du formulaire (créée une fois) ---
-    const anyAdvanced = opts.schema.some((g) => groupAdvanced(g) || g.fields.some((f) => f.type !== "info" && isAdvanced(f)));
-    const fieldCount = opts.schema.reduce((n, g) => n + g.fields.filter((f) => f.type !== "info").length, 0);
+    const anyAdvanced = opts.schema.some((g) => groupAdvanced(g) || fieldsOf(g).some((f) => f.type !== "info" && isAdvanced(f)));
+    const fieldCount = opts.schema.reduce((n, g) => n + fieldsOf(g).filter((f) => f.type !== "info").length, 0);
     let modeBtns = null;
     let searchInput = null;
     const toolbar = anyAdvanced || fieldCount > 8 ? el("div", { class: "hark-toolbar" }) : null;

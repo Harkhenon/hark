@@ -106,6 +106,15 @@
   .range { display: flex; gap: 10px; align-items: center; }
   .range input[type=range] { flex: 1; min-width: 0; }
   .range input[type=number] { width: 78px; flex: none; }
+  /* Encadré : une catégorie de réglages ({ box, fields }), fond un peu plus clair. Caché s'il n'a rien à montrer
+     (réglages masqués par leur condition, mode Simple, recherche). */
+  .hark-box { padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+  .hark-box-title { margin: 0 0 10px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .hark-box-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 24px; }
+  .hark-box-body > * { margin: 0; }
+  .hark-box:not(:has(.row:not([hidden]):not(.search-miss))) { display: none; }
+  .hark-simple:not(.hark-searching) .hark-box:not(:has(.row:not([hidden]):not(.adv))) { display: none; }
+  .hark-box .hark-lines { padding: 0; border: 0; background: none; }
   /* Encadré de phrases réglables (type lines). */
   .hark-lines { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
   .hark-line { display: flex; align-items: center; gap: 10px; font-size: 14px; }
@@ -345,6 +354,8 @@
   :root.half-screen .hark-main { padding: 18px; }
   :root.half-screen .hark-full form .hark-group-body, :root.half-screen .hark-full form > fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   :root.half-screen .hark-full form .hark-group-body > :is(.wide, .buttons, .sources, .hark-more, :not(.row)), :root.half-screen .hark-full form > fieldset > :is(.wide, :not(.row)) { grid-column: 1 / -1; }
+  :root.half-screen .hark-full .hark-box-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root.half-screen .hark-full .hark-box-body > :is(.wide, .buttons, .sources, :not(.row)) { grid-column: 1 / -1; }
   @media (max-width: 640px) {
     .hark-full form .hark-group-body, .hark-full form > fieldset { grid-template-columns: minmax(0, 1fr); }
     .hark-head .hark-versions, .hark-head .hark-toolbar { flex-wrap: wrap; }

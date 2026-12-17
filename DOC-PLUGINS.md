@@ -596,6 +596,17 @@ Champs (`fields[]`) :
 Options communes : `key` (clé du réglage), `label`, `help`, `wide` (pleine largeur), `showIf: (réglages) => booléen`.
 `helpInput: { key, min, max, step }` : un petit champ nombre pour un autre réglage, placé dans le texte d'aide à la place de `{}` (ex : `help: "… s'affiche à {} %"`).
 
+Encadrés : dans `fields`, `{ box: "Titre", fields: [...] }` regroupe une catégorie de réglages dans un encadré au
+fond un peu plus clair, avec un petit titre. L'encadré disparaît quand il n'a rien à montrer (conditions `showIf`,
+mode Simple, recherche).
+
+```js
+{ legend: "Pseudos", fields: [
+  { box: "Texte du pseudo", fields: [{ key: "nameSize", label: "Taille", type: "range", min: 10, max: 96 }] },
+  { box: "Fond", fields: [{ key: "nameBg", label: "Fond derrière le pseudo", type: "checkbox" }] },
+] }
+```
+
 Type `lines` : un encadré de phrases réglables, une par ligne, pour regrouper des réglages simples sans les étaler.
 `lines: [{ text, inputs, toggle }]` : `text` contient `{clé}` à la place de chaque petit champ nombre, `inputs` donne
 leurs bornes (`{ clé: { min, max, step } }`), `toggle` ajoute un levier en début de ligne : `"clé"` (réglage oui/non)
