@@ -38,6 +38,8 @@
     "channel": "",
     "max": 20,
     "fade": 0,
+    "fadeOldest": false,
+    "fadeOldestOpacity": 50,
     "hide": "",
     "hideCmd": false,
     "fontFamily": "Segoe UI",

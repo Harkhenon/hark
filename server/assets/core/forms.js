@@ -14,6 +14,8 @@
 // Types de champs : text, number, range (min, max, step), color, checkbox, select (options: [[valeur, texte]]),
 // textarea, font (liste de polices), media (fichier du PC ou URL), info (texte d'aide seul).
 // Options d'un champ : label, help, wide, showIf: (réglages) => booléen.
+// helpInput: { key, min, max, step } : un petit champ nombre pour le réglage <key>, placé dans le texte d'aide à la
+// place de « {} » (ex : help: "… s'affiche à {} %").
 // Champ color avec gradient: true : choix « Uni » ou « Dégradé » (2e couleur et direction), enregistrés dans
 // <clé>Mode ("solid" | "gradient"), <clé>2 et <clé>Angle ; l'overlay les applique avec Hark.fill().
 // gradient: { mode, second, angle } : mêmes choix, enregistrés sous ces clés (à déclarer dans le manifeste).
@@ -367,10 +369,24 @@
       const row = el("div", { class: "row" + (f.wide ? " wide" : ""), "data-key": f.key });
       if (f.label) row.append(el("label", { for: id, text: f.label }));
       row.append(wrapper);
-      if (f.help) row.append(el("div", { class: "help", text: f.help }));
+      if (f.help && f.helpInput && f.help.includes("{}")) {
+        const h = f.helpInput;
+        const num = el("input", { type: "number", class: "help-num", id: "f-" + h.key, min: h.min, max: h.max, step: h.step || 1, "aria-label": f.label });
+        num.value = settings[h.key];
+        num.addEventListener("input", () => {
+          if (num.value === "" || !Number.isFinite(Number(num.value))) return;
+          let v = Number(num.value);
+          if (h.min !== undefined) v = Math.max(h.min, v);
+          if (h.max !== undefined) v = Math.min(h.max, v);
+          onChange(h.key, v);
+        });
+        num.addEventListener("change", () => { num.value = settings[h.key]; });
+        const [before, after] = f.help.split("{}");
+        row.append(el("div", { class: "help" }, [before, num, after]));
+      } else if (f.help) row.append(el("div", { class: "help", text: f.help }));
       if (current) {
         // Réglage et ses réglages liés (dégradé) : pastille s'ils diffèrent de la Principale.
-        const keys = [f.key, ...(f.gradient ? Object.values(gradientKeys(f)) : []),
+        const keys = [f.key, ...(f.helpInput ? [f.helpInput.key] : []), ...(f.gradient ? Object.values(gradientKeys(f)) : []),
           ...(f.corners ? ["Corners", "TL", "TR", "BR", "BL"].map((c) => f.key + c) : [])];
         row.dataset.keys = JSON.stringify(keys);
         if (isShared(f.key)) {

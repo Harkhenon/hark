@@ -106,6 +106,7 @@
   .range { display: flex; gap: 10px; align-items: center; }
   .range input[type=range] { flex: 1; min-width: 0; }
   .range input[type=number] { width: 78px; flex: none; }
+  .help input.help-num { width: 58px; padding: 1px 6px; margin: 0 3px; font-size: 12px; height: auto; display: inline-block; vertical-align: baseline; }
   .color { display: flex; gap: 8px; align-items: center; }
   .color input[type=color] { width: 44px; height: 36px; padding: 0; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; background: none; cursor: pointer; flex: none; }
   .color input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }

@@ -594,6 +594,7 @@ Champs (`fields[]`) :
 | `info` | — | `help` : texte d'aide seul |
 
 Options communes : `key` (clé du réglage), `label`, `help`, `wide` (pleine largeur), `showIf: (réglages) => booléen`.
+`helpInput: { key, min, max, step }` : un petit champ nombre pour un autre réglage, placé dans le texte d'aide à la place de `{}` (ex : `help: "… s'affiche à {} %"`).
 
 **Mode Simple / Avancé** : au-dessus du formulaire, l'utilisateur choisit « Simple » (l'essentiel) ou « Avancé » (tout) ;
 le choix vaut pour tous les outils. `advanced: true` sur un champ (ou sur un groupe) le réserve au mode Avancé, `advanced: false`

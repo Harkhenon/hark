@@ -6,7 +6,7 @@
   const DEMO = params.get("demo") === "1";
   // Réglages par défaut (identiques à ceux du serveur), remplacés par ceux du panel dès réception.
   let S = {
-    channel: "", max: 20, fade: 0, hide: "", hideCmd: false,
+    channel: "", max: 20, fade: 0, fadeOldest: false, fadeOldestOpacity: 50, hide: "", hideCmd: false,
     fontFamily: "Segoe UI", googleFont: false, fontSize: 48, textColor: "#f2f2f2", textShadow: true,
     nameSize: 38, nameBold: true, twitchColors: true, nameColor: "#bf94ff",
     bgMode: "solid", bgColor: "#0f0f14", bgColor2: "#9147ff", bgAngle: 135, bgOpacity: 55, radius: 8, gap: 6, animation: true, showBadges: true,
@@ -207,6 +207,8 @@
       "width-" + S.bubbleWidth, "name-" + S.nameLayout,
     );
     document.body.classList.toggle("name-bg", !!S.nameBg);
+    root.setProperty("--oldest-opacity", Math.min(100, Math.max(0, Number.isFinite(Number(S.fadeOldestOpacity)) ? Number(S.fadeOldestOpacity) : 50)) / 100);
+    queueOldest();
     root.setProperty("--name-x", S.nameOffsetX + "px");
     root.setProperty("--name-y", S.nameOffsetY + "px");
     root.setProperty("--name-radius", S.nameBgRadius + "px");
@@ -288,6 +290,27 @@
     const max = Math.max(1, S.max || 20);
     while (chatEl.children.length > max) chatEl.firstElementChild.remove();
   }
+
+  // « Estomper le plus ancien message » : quand la liste est pleine (nombre de messages atteint, ou les plus anciens
+  // déjà sortis du cadre), le plus ancien message encore visible, prochain à partir, passe à l'opacité choisie.
+  let oldestFrame = 0;
+  function markOldest() {
+    oldestFrame = 0;
+    const msgs = [...chatEl.children].filter((e) => !e.classList.contains("fading"));
+    let oldest = null;
+    if (S.fadeOldest) {
+      const inside = (e) => {
+        const r = e.getBoundingClientRect();
+        return r.height > 0 && r.top >= -1 && r.left >= -1 && r.bottom <= innerHeight + 1 && r.right <= innerWidth + 1;
+      };
+      const i = msgs.findIndex(inside);
+      if (i > 0 || (i === 0 && msgs.length >= Math.max(1, S.max || 20))) oldest = msgs[i];
+    }
+    for (const e of chatEl.children) e.classList.toggle("oldest", e === oldest);
+  }
+  const queueOldest = () => { if (!oldestFrame) oldestFrame = requestAnimationFrame(markOldest); };
+  new MutationObserver(queueOldest).observe(chatEl, { childList: true });
+  addEventListener("resize", queueOldest);
 
   // Couleur par défaut stable pour les utilisateurs sans couleur définie.
   function colorFor(name) {
