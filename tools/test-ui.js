@@ -192,13 +192,17 @@ class Cdp {
     const x1 = x();
     document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true })); await w(300);
     const x2 = x();
+    const box = (s) => document.querySelector(s).getBoundingClientRect();
+    const [a, b, c] = [box(".hs-edit"), box(".hs-plan"), box(".hs-overlays")];
+    const columns = innerWidth > 1500 ? a.right <= b.left + 1 && b.right <= c.left + 1 : b.bottom <= a.top + 1 && b.bottom <= c.top + 1 && a.right <= c.left + 1;
     await w(800);
     const frame = $("hs-preview").contentDocument;
-    return { x0, x1, x2, boxes: document.querySelectorAll(".hs-box").length, frames: frame.querySelectorAll("#stage iframe").length, url: $("hs-url").value };`);
+    return { x0, x1, x2, columns, boxes: document.querySelectorAll(".hs-box").length, frames: frame.querySelectorAll("#stage iframe").length, url: $("hs-url").value };`);
   if (edit && edit.skipped) check("éditeur : aucun outil à placer (rien à vérifier)", true);
   else {
     check("éditeur : nouvelle mise en page, overlay ajouté et affiché dans l'aperçu", edit.boxes === 1 && edit.frames === 1, JSON.stringify(edit));
     check("éditeur : aligner à gauche puis Ctrl+Z", edit.x1 === 0 && edit.x2 === edit.x0 && edit.x0 !== 0, JSON.stringify(edit));
+    check("éditeur : panneaux de part et d'autre de l'aperçu (ou dessous), sans chevauchement", edit.columns === true);
     noErrors("éditeur, gestes");
     await open(edit.url.replace(/^https?:\/\/[^/]+/, BASE), 1500);
     noErrors("page de la scène");

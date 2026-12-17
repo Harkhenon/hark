@@ -201,6 +201,8 @@ globalThis.WebSocket = class {
   r = await post("/api/hark-scenes/obs", { id: "jeu", scene: "Jeu" });
   check("scène Hark! : ajoutée à OBS au bon format", r.json?.created && obs.inputs[r.json.source].height === 1920, r.text);
   check("scène Hark! : image de la scène d'OBS", (await post("/api/hark-scenes/capture", { scene: "Jeu" })).json?.image === "data:image/jpg;base64,AAAA");
+  r = await post("/api/hark-scenes/capture", { scene: "Jeu", source: "Partie" });
+  check("scène Hark! : source absente, toute la scène et la liste des sources", r.json?.source === "" && r.json.place === null && Array.isArray(r.json.sources), r.text);
   const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString("base64");
   check("scène Hark! : fond enregistré et relu", (await post("/api/hark-scenes/background", { id: "jeu", image: "data:image/jpeg;base64," + jpg })).json?.image === true && (await get("/api/hark-scenes/jeu/fond")).headers["content-type"] === "image/jpeg");
   check("scène Hark! : fond qui n'est pas une image refusé", (await post("/api/hark-scenes/background", { id: "jeu", image: "data:text/html;base64,AAAA" })).status === 400);

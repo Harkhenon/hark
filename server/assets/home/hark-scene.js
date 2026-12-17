@@ -107,12 +107,12 @@
     return `${s.icon || p.icon || ""} ${p.sources.length > 1 ? p.name + " · " + s.label : p.name}${v ? " · " + v.name : ""}`.trim();
   };
 
-  // Taille de l'aperçu : toute la largeur, sans dépasser la hauteur de la fenêtre (sur une moitié d'écran, le panneau est
-  // dessous : l'aperçu lui laisse de la place).
-  const half = matchMedia("(max-width: 1280px)");
+  // Taille de l'aperçu : toute la largeur, sans dépasser la hauteur de la fenêtre (sur une moitié d'écran, les panneaux sont
+  // dessous : l'aperçu leur laisse de la place).
+  const half = matchMedia("(max-width: 1500px)");
   function sizeStage() {
     const avail = $("hs-stage").parentElement.clientWidth || 600;
-    const k = Math.min(avail / W, Math.max(290, innerHeight - (half.matches ? 560 : 260)) / H);
+    const k = Math.min(avail / W, Math.max(290, innerHeight - (half.matches ? 600 : 260)) / H);
     Object.assign($("hs-stage").style, { width: Math.round(W * k) + "px", height: Math.round(H * k) + "px" });
     Object.assign($("hs-preview").style, { width: W + "px", height: H + "px" });
   }
@@ -251,6 +251,10 @@
       box.removeEventListener("pointercancel", up);
       if (it.x !== start.it.x || it.y !== start.it.y || it.w !== start.it.w || it.h !== start.it.h) changed();
       else renderList();
+      // Panneau qui défile tout seul (moitié d'écran) : les réglages de l'overlay choisi viennent à l'écran.
+      const side = $("hs-sel").parentElement;
+      const below = $("hs-sel").getBoundingClientRect().top - side.getBoundingClientRect().top;
+      if (half.matches && side.scrollHeight > side.clientHeight) side.scrollTo({ top: side.scrollTop + below, behavior: "smooth" });
     };
     box.addEventListener("pointermove", move);
     box.addEventListener("pointerup", up);
@@ -390,49 +394,74 @@
   });
 
   // --- Fond de l'aperçu ---------------------------------------------------------------------------
-  // Capture de la scène d'OBS (reprise toutes les 3 s tant que l'onglet est affiché) ou image du PC. Seulement dans
-  // l'éditeur : la page de la scène (et donc le stream) ne l'affiche jamais.
-  let bgTimer = 0;
-  let bgBusy = false;
+  // Image figée de la scène d'OBS, ou d'une seule de ses sources (à sa place dans la scène), ou image du PC. Reprise à
+  // l'ouverture et avec « Actualiser » seulement : un fond qui bouge tout seul laisse un double des overlays que l'on
+  // déplace. Seulement dans l'éditeur : la page de la scène (et donc le stream) ne l'affiche jamais.
+  let bgAsk = 0; // numéro de la dernière image demandée (une réponse en retard est ignorée)
+  function fillSources(sources) {
+    const bg = cur.bg;
+    const list = sources || (bg.source ? [{ name: bg.source, visible: true }] : []);
+    $("hs-bg-source").replaceChildren(el("option", { value: "", text: "Toute la scène" }),
+      ...list.map((s) => el("option", { value: s.name, text: s.name + (s.visible ? "" : " (masquée)") })));
+    $("hs-bg-source").value = bg.source || "";
+  }
   function renderBg() {
-    const bg = cur.bg || (cur.bg = { mode: "none", scene: "", opacity: 60 });
+    const bg = cur.bg || (cur.bg = { mode: "none", scene: "", source: "", opacity: 60 });
     const o = data.obs;
     $("hs-bg-mode").value = bg.mode;
     const sc = $("hs-bg-scene");
     sc.replaceChildren(...o.scenes.map((s) => el("option", { value: s, text: s })));
-    if (!o.scenes.includes(bg.scene)) bg.scene = o.current || o.scenes[0] || "";
+    if (o.connected && !o.scenes.includes(bg.scene)) { bg.scene = o.current || o.scenes[0] || ""; bg.source = ""; }
     sc.value = bg.scene;
-    sc.hidden = $("hs-bg-refresh").hidden = bg.mode !== "obs";
-    sc.disabled = $("hs-bg-refresh").disabled = !o.connected;
+    fillSources(null);
+    $("hs-bg-from").hidden = bg.mode !== "obs";
+    sc.disabled = $("hs-bg-source").disabled = $("hs-bg-refresh").disabled = !o.connected;
     $("hs-bg-pick").hidden = bg.mode !== "image";
     $("hs-bg-clear").hidden = bg.mode !== "image" || !bg.image;
     $("hs-bg-op-label").hidden = bg.mode === "none";
     $("hs-bg-op").value = bg.opacity;
     $("hs-bg").style.opacity = bg.opacity / 100;
-    clearInterval(bgTimer);
-    bgTimer = 0;
+    bgAsk++;
     if (bg.mode === "image" && bg.image) showBg(`/api/hark-scenes/${encodeURIComponent(cur.id)}/fond?t=${Date.now()}`);
-    else if (bg.mode === "obs" && o.connected && bg.scene) { capture(); bgTimer = setInterval(() => { if (!pane.hidden && !document.hidden) capture(); }, 3000); }
+    else if (bg.mode === "obs" && o.connected && bg.scene) capture();
     else showBg(null);
     if (bg.mode === "obs" && !o.connected) status("OBS n'est pas connecté : pas de fond.");
   }
-  function showBg(src) {
+  // place : où poser l'image (source seule) ; sans elle, l'image remplit l'aperçu.
+  function showBg(src, place) {
     $("hs-bg").hidden = !src;
-    if (src) $("hs-bg").src = src; else $("hs-bg").removeAttribute("src");
+    if (!src) return $("hs-bg-img").removeAttribute("src");
+    const pc = (v) => v * 100 + "%";
+    const p = place || { x: 0, y: 0, w: 1, h: 1, ox: 0, oy: 0, rotation: 0, crop: { left: 0, top: 0, w: 1, h: 1 } };
+    const flip = `scale(${p.flipX ? -1 : 1}, ${p.flipY ? -1 : 1})`;
+    Object.assign($("hs-bg-box").style, { left: pc(p.x), top: pc(p.y), width: pc(p.w), height: pc(p.h), transformOrigin: `${pc(p.ox)} ${pc(p.oy)}`, transform: p.rotation ? `rotate(${p.rotation}deg)` : "" });
+    // Miroir autour du centre de la partie visible (rognage compris).
+    const c = p.crop;
+    Object.assign($("hs-bg-img").style, { left: pc(-c.left / c.w), top: pc(-c.top / c.h), width: pc(1 / c.w), height: pc(1 / c.h),
+      transformOrigin: `${pc(c.left + c.w / 2)} ${pc(c.top + c.h / 2)}`, transform: p.flipX || p.flipY ? flip : "" });
+    $("hs-bg-img").src = src;
   }
   async function capture() {
-    if (bgBusy || !cur || cur.bg.mode !== "obs") return;
-    bgBusy = true;
-    const want = cur.id;
+    if (!cur || cur.bg.mode !== "obs") return;
+    const n = ++bgAsk;
+    const btn = $("hs-bg-refresh");
+    btn.disabled = true;
     try {
-      const r = await api("/capture", { scene: cur.bg.scene });
-      if (cur && cur.id === want && cur.bg.mode === "obs") showBg(r.image);
-    } catch (err) { status(err.message, "err"); clearInterval(bgTimer); bgTimer = 0; }
-    finally { bgBusy = false; }
+      const r = await api("/capture", { scene: cur.bg.scene, source: cur.bg.source || "" });
+      if (n !== bgAsk) return;
+      const gone = cur.bg.source && !r.source && cur.bg.source;
+      cur.bg.source = r.source;
+      fillSources(r.sources);
+      showBg(r.image, r.place);
+      if (gone) status(`« ${gone} » n'est plus dans cette scène : toute la scène est affichée.`);
+      else if (!r.image) status(`« ${r.source} » n'affiche rien pour l'instant.`);
+    } catch (err) { if (n === bgAsk) { showBg(null); status(err.message, "err"); } }
+    finally { if (n === bgAsk) btn.disabled = !data.obs.connected; }
   }
   const bgChanged = () => { renderBg(); changed(false); };
   $("hs-bg-mode").addEventListener("change", () => { cur.bg.mode = $("hs-bg-mode").value; bgChanged(); });
-  $("hs-bg-scene").addEventListener("change", () => { cur.bg.scene = $("hs-bg-scene").value; bgChanged(); });
+  $("hs-bg-scene").addEventListener("change", () => { cur.bg.scene = $("hs-bg-scene").value; cur.bg.source = ""; bgChanged(); });
+  $("hs-bg-source").addEventListener("change", () => { cur.bg.source = $("hs-bg-source").value; bgChanged(); });
   $("hs-bg-refresh").addEventListener("click", capture);
   $("hs-bg-op").addEventListener("input", () => { cur.bg.opacity = Number($("hs-bg-op").value); $("hs-bg").style.opacity = cur.bg.opacity / 100; });
   $("hs-bg-op").addEventListener("change", () => changed(false));

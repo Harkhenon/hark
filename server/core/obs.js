@@ -401,13 +401,59 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
     if (ws) { try { ws.onclose = null; ws.close(); } catch {} ws = null; }
   }
 
-  // Image d'une scène (fond de l'aperçu de l'éditeur de la scène Hark!) : data URL JPEG, largeur 960 px.
-  async function screenshot(sourceName) {
-    const r = await request("GetSourceScreenshot", { sourceName: String(sourceName), imageFormat: "jpg", imageWidth: 960, imageCompressionQuality: 70 });
-    return r.imageData;
+  // Fond de l'aperçu de l'éditeur de la scène Hark! : image de toute la scène, ou d'une seule de ses sources (avec sa place
+  // dans la scène : voir placeOf). Renvoie aussi les sources de la scène, la plus haute en premier.
+  async function sceneImage(sceneName, sourceName = "") {
+    sceneName = name(sceneName, "Nom de scène");
+    const items = ((await request("GetSceneItemList", { sceneName })).sceneItems || []).reverse();
+    // Les sources sans image (audio) ne sont pas proposées, sauf celle qui est demandée.
+    const seen = items.filter((i) => !(i.sceneItemTransform && !(i.sceneItemTransform.sourceWidth > 0)) || i.sourceName === sourceName);
+    const sources = [...new Map(seen.map((i) => [i.sourceName, { name: i.sourceName, visible: i.sceneItemEnabled !== false }])).values()];
+    const item = sourceName && items.find((i) => i.sourceName === sourceName);
+    const shot = async (req) => (await request("GetSourceScreenshot", req)).imageData;
+    // Source retirée de la scène depuis : toute la scène (source vide dans la réponse).
+    if (!item) return { image: await shot({ sourceName: sceneName, imageFormat: "jpg", imageWidth: 1920, imageCompressionQuality: 80 }), source: "", place: null, sources };
+    const video = await request("GetVideoSettings");
+    const place = placeOf(item.sceneItemTransform || {}, video.baseWidth || 1920, video.baseHeight || 1080);
+    if (!place) return { image: null, source: item.sourceName, place: null, sources };
+    // PNG : la transparence de la source est gardée.
+    const image = await shot({ sourceName: item.sourceName, imageFormat: "png", imageWidth: Math.max(8, Math.min(1920, Math.round(item.sceneItemTransform.sourceWidth))) });
+    return { image, source: item.sourceName, place, sources };
   }
 
-  return { connect, snapshot, update, reconnect, stop, status, control, browserSources, addBrowserSource, refreshBrowserSources, screenshot };
+  return { connect, snapshot, update, reconnect, stop, status, control, browserSources, addBrowserSource, refreshBrowserSources, sceneImage };
 }
 
-module.exports = { createObsClient };
+// Place d'une source dans une scène d'OBS de W×H, en fractions de la scène : { x, y, w, h, rotation, ox, oy (centre de la
+// rotation, en fractions du cadre), flipX, flipY, crop: { left, top, w, h } (en fractions de l'image) }. null si elle n'a pas de taille.
+function placeOf(t, W, H) {
+  const n = (v, d = 0) => (Number.isFinite(Number(v)) ? Number(v) : d);
+  const sw = n(t.sourceWidth), sh = n(t.sourceHeight);
+  const cw = sw - n(t.cropLeft) - n(t.cropRight), ch = sh - n(t.cropTop) - n(t.cropBottom);
+  if (!(sw > 0 && sh > 0 && cw > 0 && ch > 0)) return null;
+  // Alignement d'OBS : 1 gauche, 2 droite, 4 haut, 8 bas, sinon centré.
+  const anchor = (a) => [a & 1 ? 0 : a & 2 ? 1 : 0.5, a & 4 ? 0 : a & 8 ? 1 : 0.5];
+  const flipX = n(t.scaleX, 1) < 0, flipY = n(t.scaleY, 1) < 0;
+  let [ax, ay] = anchor(n(t.alignment, 5));
+  const px = n(t.positionX), py = n(t.positionY);
+  let x, y, w, h;
+  const type = String(t.boundsType || "OBS_BOUNDS_NONE").replace("OBS_BOUNDS_", "");
+  if (type === "NONE") {
+    w = cw * Math.abs(n(t.scaleX, 1)); h = ch * Math.abs(n(t.scaleY, 1));
+    if (flipX) ax = 1 - ax;
+    if (flipY) ay = 1 - ay;
+    x = px - ax * w; y = py - ay * h;
+  } else {
+    const bw = n(t.boundsWidth), bh = n(t.boundsHeight);
+    const kx = bw / cw, ky = bh / ch;
+    const k = { SCALE_OUTER: Math.max(kx, ky), SCALE_TO_WIDTH: kx, SCALE_TO_HEIGHT: ky, MAX_ONLY: Math.min(1, kx, ky) }[type] ?? Math.min(kx, ky);
+    w = type === "STRETCH" ? bw : cw * k; h = type === "STRETCH" ? bh : ch * k;
+    const [bx, by] = anchor(n(t.boundsAlignment));
+    x = px - ax * bw + bx * (bw - w); y = py - ay * bh + by * (bh - h);
+  }
+  if (!(w > 0 && h > 0)) return null;
+  return { x: x / W, y: y / H, w: w / W, h: h / H, rotation: n(t.rotation), ox: (px - x) / w, oy: (py - y) / h, flipX, flipY,
+    crop: { left: n(t.cropLeft) / sw, top: n(t.cropTop) / sh, w: cw / sw, h: ch / sh } };
+}
+
+module.exports = { createObsClient, placeOf };

@@ -39,13 +39,18 @@ class FakeWebSocket {
     else if (d.requestType === "GetInputSettings") data = { inputSettings: INPUTS[d.requestData.inputName] };
     else if (d.requestType === "PressInputPropertiesButton") pressed.push(d.requestData);
     else if (d.requestType === "GetSourceScreenshot") data = { imageData: "data:image/jpg;base64,AAAA", asked: d.requestData };
+    else if (d.requestType === "GetVideoSettings") data = { baseWidth: 1920, baseHeight: 1080 };
+    else if (d.requestType === "GetSceneItemList") data = { sceneItems: [
+      { sourceName: "Décor", sceneItemEnabled: true, sceneItemTransform: { sourceWidth: 960, sourceHeight: 540, scaleX: 2, scaleY: 2, alignment: 5, positionX: 0, positionY: 0, boundsType: "OBS_BOUNDS_NONE" } },
+      { sourceName: "Logo", sceneItemEnabled: false },
+      { sourceName: "Cam", sceneItemEnabled: false, sceneItemTransform: { sourceWidth: 0, sourceHeight: 0 } }] };
     this.emit({ op: 7, d: { requestType: d.requestType, requestId: d.requestId, requestStatus: { result: true, code: 100 }, responseData: data } });
   }
   close() { this.readyState = 3; }
 }
 globalThis.WebSocket = FakeWebSocket;
 
-const { createObsClient } = require("../server/core/obs");
+const { createObsClient, placeOf } = require("../server/core/obs");
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "hark-obs-"));
 const ours = new RegExp("^https?://([a-z0-9-]+\\.)?(localhost|127\\.0\\.0\\.1):3000(/|$)", "i");
 
@@ -84,12 +89,29 @@ function connectOnce(version) {
   const n3 = await connectOnce("0.4.3");
   check("de nouveau à la version suivante", n3 === 2);
 
-  // Fond de l'aperçu de la scène Hark! : image de la scène d'OBS (JPEG, 960 px).
-  const shot = await new Promise((resolve) => {
-    const o = createObsClient({ file: path.join(tmp, "obs.json"), log: () => {}, onConnected: async () => { const img = await o.screenshot("Jeu").catch((e) => e.message); o.stop(); resolve(img); } });
+  // Fond de l'aperçu de la scène Hark! : image de la scène d'OBS, ou d'une seule de ses sources.
+  const ask = (...args) => new Promise((resolve) => {
+    const o = createObsClient({ file: path.join(tmp, "obs.json"), log: () => {}, onConnected: async () => { const img = await o.sceneImage(...args).catch((e) => ({ error: e.message })); o.stop(); resolve(img); } });
     o.connect();
   });
-  check("capture d'une scène (fond de l'éditeur)", shot === "data:image/jpg;base64,AAAA", shot);
+  const all = await ask("Jeu");
+  check("fond : toute la scène, avec la liste de ses sources (sans l'audio)", all.image && all.place === null && all.sources.map((s) => s.name + s.visible).join() === "Logofalse,Décortrue", JSON.stringify(all));
+  const one = await ask("Jeu", "Décor");
+  check("fond : une seule source, à sa place", one.source === "Décor" && one.place.x === 0 && one.place.w === 1 && one.place.h === 1, JSON.stringify(one));
+  const empty = await ask("Jeu", "Cam");
+  check("fond : source sans image signalée", empty.source === "Cam" && empty.image === null, JSON.stringify(empty));
+  const gone = await ask("Jeu", "Partie");
+  check("fond : source absente, toute la scène", gone.source === "" && !!gone.image, JSON.stringify(gone));
+
+  // Place d'une source dans la scène (fractions d'une scène de 1000×1000).
+  const at = (t) => { const p = placeOf({ sourceWidth: 200, sourceHeight: 100, scaleX: 1, scaleY: 1, alignment: 5, positionX: 100, positionY: 100, ...t }, 1000, 1000); return p && [p.x, p.y, p.w, p.h].map((v) => Math.round(v * 1000)).join(); };
+  check("place : position et échelle", at({ scaleX: 2, scaleY: 2 }) === "100,100,400,200", at({ scaleX: 2, scaleY: 2 }));
+  check("place : rognage", at({ cropLeft: 50, cropTop: 20 }) === "100,100,150,80", at({ cropLeft: 50, cropTop: 20 }));
+  check("place : ancrage au centre, en bas à droite", at({ alignment: 0 }) === "0,50,200,100" && at({ alignment: 10 }) === "-100,0,200,100", at({ alignment: 10 }));
+  check("place : miroir (la source part de l'autre côté)", at({ scaleX: -1 }) === "-100,100,200,100", at({ scaleX: -1 }));
+  const box = { boundsWidth: 400, boundsHeight: 400, boundsAlignment: 0 };
+  check("place : cadre, ajusté / rempli / étiré", at({ ...box, boundsType: "OBS_BOUNDS_SCALE_INNER" }) === "100,200,400,200" && at({ ...box, boundsType: "OBS_BOUNDS_SCALE_OUTER" }) === "-100,100,800,400" && at({ ...box, boundsType: "OBS_BOUNDS_STRETCH" }) === "100,100,400,400");
+  check("place : source sans taille", at({ sourceWidth: 0 }) === null);
 
   fs.rmSync(tmp, { recursive: true, force: true });
   finish();

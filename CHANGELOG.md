@@ -16,8 +16,11 @@
 - Accueil : le message de bienvenue est masqué ; il se réaffiche dans Apparence. La mise en route tient en une ligne.
 - Mes outils : une ligne par outil, avec sa place dans OBS, « Régler » et l'interrupteur. Version, autorisations et
   désinstallation sont derrière « ⋯ ».
-- Scène Hark! : l'éditeur prend toute la page, avec les overlays et leurs réglages dans un panneau à droite (dessous sur
-  une moitié d'écran).
+- Scène Hark! : l'éditeur prend toute la page, en trois colonnes : éditeur et mise en page à gauche, aperçu au milieu,
+  overlays et leurs réglages à droite. Sur une moitié d'écran, les deux panneaux passent sous l'aperçu,
+  qui reste visible pendant les réglages.
+- Scène Hark! : le fond tiré d'OBS est une **image figée** (« Actualiser l'image » la reprend), et peut montrer **une seule
+  source** de la scène : plus d'overlays en double pendant qu'on les place.
 - Accueil : mêmes champs et interrupteurs que le panel sur toutes les pages, éditeur de la scène Hark! compris.
 - Correction : l'aperçu des alertes restait sur fond blanc en mode sombre.
 - Correction : dans l'éditeur de la scène Hark!, choisir un overlay qui dépasse du bas décalait l'aperçu.

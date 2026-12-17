@@ -75,43 +75,19 @@
 
 <section class="home-pane" data-pane="scene" hidden>
 <div class="hs" id="hs">
-  <div class="hs-left">
-    <div class="hs-bar">
-      <select id="hs-layouts" aria-label="Mise en page"></select>
-      <button type="button" class="btn outline" id="hs-new">Nouvelle</button>
-      <span class="hark-status" id="hs-status" role="status"></span>
-      <select id="hs-obs-scene" aria-label="Scène d'OBS"></select>
-      <button type="button" class="btn primary" id="hs-obs-add">Ajouter à OBS</button>
-    </div>
-    <div class="empty" id="hs-empty" hidden></div>
-    <div class="hs-work" id="hs-main" hidden>
-      <div class="hs-stage" id="hs-stage">
-        <img class="hs-bg" id="hs-bg" alt="" hidden>
-        <iframe id="hs-preview" title="Aperçu de la scène Hark!" tabindex="-1"></iframe>
-        <div class="hs-boxes" id="hs-boxes"></div>
-      </div>
-      <p class="sub hs-help" id="hs-obs-help" hidden></p>
-      <p class="sub hs-help">Glisse un overlay pour le placer, son coin pour le redimensionner. Flèches : 1 px, Maj + flèches : 10 px.</p>
-      <details class="hs-keys"><summary>Tous les raccourcis</summary>
-        <p class="sub">Maj en redimensionnant : garder les proportions. Ctrl pendant le geste : aimanter (ou l'inverse si l'aimant est mis). Ctrl+Z / Ctrl+Y : annuler / refaire. Ctrl+D : dupliquer. Suppr : retirer. Échap : désélectionner.</p></details>
-    </div>
-  </div>
-  <aside class="hs-side" aria-label="Réglages de la scène">
-    <section>
-      <h2>Overlays</h2>
-      <div class="hs-row"><select id="hs-add-src" aria-label="Overlay à ajouter"></select><button type="button" class="btn small" id="hs-add" data-icon="plus">Ajouter</button></div>
-      <ul class="hs-items" id="hs-items" aria-label="Overlays de la scène (le premier est dessus)"></ul>
-    </section>
-    <section id="hs-sel" class="hs-sel"></section>
+  <aside class="hs-side hs-edit" aria-label="Éditeur et mise en page">
     <section class="hs-sel">
       <h2>Éditeur</h2>
       <label class="hs-switch"><span>Aimanter<small>Bords, centre et grille de 20 px.</small></span><input type="checkbox" role="switch" id="hs-snap"></label>
       <label class="hs-switch"><span>Aperçu des overlays<small>Leur vrai contenu dans l'éditeur.</small></span><input type="checkbox" role="switch" id="hs-live" checked></label>
       <label class="hs-field"><span>Fond de l'aperçu</span><select id="hs-bg-mode">
         <option value="none">Aucun</option><option value="obs">Scène d'OBS</option><option value="image">Image du PC</option></select></label>
-      <div class="hs-row"><select id="hs-bg-scene" aria-label="Scène d'OBS affichée en fond" hidden></select>
-        <button type="button" class="btn small" id="hs-bg-refresh" hidden title="Reprendre l'image de la scène d'OBS" data-icon="refresh-cw">Actualiser</button>
-        <button type="button" class="btn small" id="hs-bg-pick" hidden>Choisir une image…</button>
+      <div class="hs-from" id="hs-bg-from" hidden>
+        <label class="hs-field"><span>Scène d'OBS</span><select id="hs-bg-scene"></select></label>
+        <label class="hs-field"><span>Source affichée</span><select id="hs-bg-source"></select></label>
+        <p class="sub">Image figée. Choisis une source seule pour n'avoir que ton décor, sans les overlays déjà dans OBS.</p>
+        <div class="hs-row"><button type="button" class="btn small" id="hs-bg-refresh" data-icon="refresh-cw">Actualiser l'image</button></div></div>
+      <div class="hs-row"><button type="button" class="btn small" id="hs-bg-pick" hidden>Choisir une image…</button>
         <input type="file" id="hs-bg-file" accept="image/*" hidden>
         <button type="button" class="btn small" id="hs-bg-clear" hidden>Retirer l'image</button></div>
       <label class="hs-field" id="hs-bg-op-label" hidden><span>Opacité du fond</span><input type="range" id="hs-bg-op" min="10" max="100" step="5"></label>
@@ -124,6 +100,35 @@
       <div class="hs-row"><input type="text" id="hs-url" readonly aria-label="Adresse de la scène"><button type="button" class="btn small" id="hs-copy">Copier</button></div>
       <div class="hs-row"><button type="button" class="btn small" id="hs-dup">Dupliquer</button><button type="button" class="btn small danger" id="hs-del">Supprimer</button></div>
     </section>
+  </aside>
+  <div class="hs-plan">
+    <div class="hs-bar">
+      <select id="hs-layouts" aria-label="Mise en page"></select>
+      <button type="button" class="btn outline" id="hs-new">Nouvelle</button>
+      <span class="hark-status" id="hs-status" role="status"></span>
+      <select id="hs-obs-scene" aria-label="Scène d'OBS"></select>
+      <button type="button" class="btn primary" id="hs-obs-add">Ajouter à OBS</button>
+    </div>
+    <div class="empty" id="hs-empty" hidden></div>
+    <div class="hs-work" id="hs-main" hidden>
+      <div class="hs-stage" id="hs-stage">
+        <div class="hs-bg" id="hs-bg" hidden><div id="hs-bg-box"><img id="hs-bg-img" alt=""></div></div>
+        <iframe id="hs-preview" title="Aperçu de la scène Hark!" tabindex="-1"></iframe>
+        <div class="hs-boxes" id="hs-boxes"></div>
+      </div>
+      <p class="sub hs-help" id="hs-obs-help" hidden></p>
+      <p class="sub hs-help">Glisse un overlay pour le placer, son coin pour le redimensionner. Flèches : 1 px, Maj + flèches : 10 px.</p>
+      <details class="hs-keys"><summary>Tous les raccourcis</summary>
+        <p class="sub">Maj en redimensionnant : garder les proportions. Ctrl pendant le geste : aimanter (ou l'inverse si l'aimant est mis). Ctrl+Z / Ctrl+Y : annuler / refaire. Ctrl+D : dupliquer. Suppr : retirer. Échap : désélectionner.</p></details>
+    </div>
+  </div>
+  <aside class="hs-side hs-overlays" aria-label="Overlays et leurs réglages">
+    <section>
+      <h2>Overlays</h2>
+      <div class="hs-row"><select id="hs-add-src" aria-label="Overlay à ajouter"></select><button type="button" class="btn small" id="hs-add" data-icon="plus">Ajouter</button></div>
+      <ul class="hs-items" id="hs-items" aria-label="Overlays de la scène (le premier est dessus)"></ul>
+    </section>
+    <section id="hs-sel" class="hs-sel"></section>
   </aside>
 </div>
 </section>

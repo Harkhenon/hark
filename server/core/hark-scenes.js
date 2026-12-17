@@ -8,7 +8,7 @@
 // x, y, w, h en pixels de la scène 1920×1080 ; l'ordre des items est l'ordre d'empilement (le dernier dessus).
 // fit : « Adapter le contenu » : la page est affichée à sa taille prévue (bw×bh) puis agrandie ou réduite pour
 // remplir le cadre, sans déformer (comme une source mise à l'échelle dans OBS).
-// bg : fond de l'aperçu dans l'éditeur seulement (jamais dans le stream) : { mode: none|obs|image, scene, opacity }.
+// bg : fond de l'aperçu dans l'éditeur seulement (jamais dans le stream) : { mode: none|obs|image, scene, source (vide : toute la scène), opacity }.
 // L'image de fond est dans scenes-hark/<id>.jpg.
 
 const fs = require("fs");
@@ -79,7 +79,7 @@ function cleanLayout(l, taken) {
   const bg = l.bg && typeof l.bg === "object" ? l.bg : {};
   return {
     id, name, format, items,
-    bg: { mode: ["obs", "image"].includes(bg.mode) ? bg.mode : "none", scene: String(bg.scene || "").slice(0, 200), opacity: int(bg.opacity, 10, 100, 60) },
+    bg: { mode: ["obs", "image"].includes(bg.mode) ? bg.mode : "none", scene: String(bg.scene || "").slice(0, 200), source: String(bg.source || "").slice(0, 200), opacity: int(bg.opacity, 10, 100, 60) },
   };
 }
 
