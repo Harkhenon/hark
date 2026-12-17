@@ -13,15 +13,24 @@
   const light = matchMedia("(prefers-color-scheme: light)");
   const coreOrigin = location.protocol + "//localhost:" + location.port;
   const isCore = location.origin === coreOrigin && root.hasAttribute("data-appearance");
+  // Moitié d'écran : la fenêtre fait au plus 62 % de la largeur de l'écran (quelle que soit sa définition), ou moins de
+  // 900 px. Classe « half-screen » sur <html>, utilisée par le CSS de l'accueil, du panel et des réglages des outils.
+  const halfScreen = () => {
+    const avail = (window.screen && screen.availWidth) || 0;
+    const half = innerWidth < 900 || (avail > 0 && Math.max(outerWidth || 0, innerWidth) <= avail * 0.62);
+    document.documentElement.classList.toggle("half-screen", half);
+    return half;
+  };
+  halfScreen();
+  addEventListener("resize", halfScreen);
   // Menu principal réduit aux icônes : choisi par le bouton en haut du menu (retenu pour l'accueil et le panel), ou
   // d'office quand la fenêtre fait la moitié d'un écran. Posé avant l'affichage pour éviter un saut de mise en page.
-  const half = matchMedia("(max-width: 1280px)");
   function sideMode() {
-    let mini = half.matches;
+    let mini = halfScreen();
     try { mini = mini || localStorage.getItem("hark-side") === "mini"; } catch {}
     root.classList.toggle("side-mini", mini);
   }
-  if (isCore) { sideMode(); half.addEventListener("change", sideMode); }
+  if (isCore) { sideMode(); addEventListener("resize", sideMode); }
   let look = null;
 
   const read = (text) => { try { return JSON.parse(text); } catch { return null; } };

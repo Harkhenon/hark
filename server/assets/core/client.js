@@ -36,6 +36,9 @@
   // Pages de réglages (celles qui chargent /core/forms.css) : mode clair / sombre et thème de Hark!.
   // Les overlays affichés dans OBS n'en chargent jamais.
   if (document.querySelector('link[href*="/core/forms.css"]') && !document.querySelector('script[src*="/core/appearance.js"]')) {
+    // Moitié d'écran (comme /core/appearance.js), posée tout de suite pour éviter un saut de mise en page.
+    const avail = (window.screen && screen.availWidth) || 0;
+    if (innerWidth < 900 || (avail > 0 && Math.max(outerWidth || 0, innerWidth) <= avail * 0.62)) document.documentElement.classList.add("half-screen");
     const script = document.createElement("script");
     script.src = "/core/appearance.js";
     document.head.append(script);

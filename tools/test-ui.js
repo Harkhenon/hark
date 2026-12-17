@@ -201,7 +201,7 @@ class Cdp {
     const x2 = x();
     const box = (s) => document.querySelector(s).getBoundingClientRect();
     const [a, b, c] = [box(".hs-edit"), box(".hs-plan"), box(".hs-overlays")];
-    const columns = innerWidth > 1500 ? a.right <= b.left + 1 && b.right <= c.left + 1 : b.bottom <= a.top + 1 && b.bottom <= c.top + 1 && a.right <= c.left + 1;
+    const columns = !document.documentElement.classList.contains("half-screen") ? a.right <= b.left + 1 && b.right <= c.left + 1 : b.bottom <= a.top + 1 && b.bottom <= c.top + 1 && a.right <= c.left + 1;
     await w(800);
     const frame = $("hs-preview").contentDocument;
     return { x0, x1, x2, columns, boxes: document.querySelectorAll(".hs-box").length, frames: frame.querySelectorAll("#stage iframe").length, url: $("hs-url").value };`);

@@ -109,7 +109,7 @@
 
   // Taille de l'aperçu : toute la largeur, sans dépasser la hauteur de la fenêtre (sur une moitié d'écran, les panneaux sont
   // dessous : l'aperçu leur laisse de la place).
-  const half = matchMedia("(max-width: 1500px)");
+  const half = { get matches() { return document.documentElement.classList.contains("half-screen"); } }; // /core/appearance.js
   function sizeStage() {
     const avail = $("hs-stage").parentElement.clientWidth || 600;
     const k = Math.min(avail / W, Math.max(290, innerHeight - (half.matches ? 600 : 260)) / H);

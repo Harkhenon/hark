@@ -112,7 +112,7 @@
     border: 1px solid var(--line); border-radius: 7px; background: var(--card); color: var(--muted); font: 700 14px/1 var(--mono); cursor: pointer;
   }
   .side-toggle:hover { color: var(--text); border-color: var(--line-strong); }
-  @media (max-width: 1280px) { .side-toggle { display: none; } }
+  .half-screen .side-toggle { display: none; } /* moitié d'écran : menu réduit d'office */
   @media (min-width: 701px) {
     .side-mini { --sidebar-w: 64px; }
     .side-mini .sidebar { padding: 12px 8px; }
@@ -166,7 +166,7 @@
     background: var(--card); color: var(--muted); font-size: 12.5px; text-decoration: none; transition: border-color .15s, color .15s; }
   .tipeee-btn img { height: 15px; width: auto; display: block; }
   .tipeee-btn:hover { border-color: #d64758; color: var(--text); }
-  @media (max-width: 1280px) { .tipeee-btn span { display: none; } }
+  .half-screen .tipeee-btn span { display: none; }
   .clock { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 
   /* --- Éléments communs --- */

@@ -326,10 +326,8 @@
   .home-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; margin-bottom: 16px; }
   #plugin-boxes, #dashboard-cards { display: contents; }
   .home-top > details:not([open]), .home-top > div > details:not([open]) { align-self: start; }
-  @media (max-width: 1280px) {
-    .home-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    #plugin-boxes > * { grid-column: 1 / -1; }
-  }
+  .half-screen .home-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .half-screen #plugin-boxes > * { grid-column: 1 / -1; }
   @media (max-width: 760px) {
     .home-top, .charts.obs-row { grid-template-columns: minmax(0, 1fr); }
   }
@@ -430,15 +428,14 @@
 .hs-side section + section { padding-top: 22px; border-top: 1px solid var(--line); }
 .hs.vide { grid-template-columns: minmax(0, 1fr); }
 .hs.vide :is(.hs-side, #hs-obs-scene, #hs-obs-add) { display: none; }
-@media (max-width: 1500px) {
-  .hs { grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; min-height: calc(100dvh - 60px); grid-template-rows: auto 1fr; }
-  .hs-plan { order: -1; grid-column: 1 / -1; overflow: visible; }
-  .hs-side { overflow: visible; border-top: 1px solid var(--line); }
-}
+/* Moitié d'écran : l'aperçu au-dessus, les deux panneaux dessous. */
+.half-screen .hs { grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; min-height: calc(100dvh - 60px); grid-template-rows: auto 1fr; }
+.half-screen .hs-plan { order: -1; grid-column: 1 / -1; overflow: visible; }
+.half-screen .hs-side { overflow: visible; border-top: 1px solid var(--line); }
 /* Fenêtre assez haute : l'aperçu reste en place, chaque panneau défile de son côté. */
-@media (min-width: 701px) and (max-width: 1500px) and (min-height: 820px) {
-  .hs { height: calc(100dvh - 60px); min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
-  .hs-side { overflow-y: auto; }
+@media (min-width: 701px) and (min-height: 820px) {
+  .half-screen .hs { height: calc(100dvh - 60px); min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
+  .half-screen .hs-side { overflow-y: auto; }
 }
 @media (max-width: 700px) {
   .hs, .hs.vide { margin: 0 -16px; grid-template-columns: minmax(0, 1fr); }

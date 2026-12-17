@@ -149,9 +149,12 @@ const srcH = document.getElementById("src-h");
 function fitChat() {
   const w = Math.max(100, Number(srcW.value) || 800);
   const h = Math.max(100, Number(srcH.value) || 1000);
-  // Aperçu entier dans la colonne : réduit en largeur et en hauteur, jamais agrandi.
+  // Aperçu entier dans la colonne : réduit en largeur et en hauteur, jamais agrandi. Sur une moitié d'écran, la colonne
+  // prend la taille de son contenu : la hauteur permise est sa hauteur maximale (sinon l'aperçu rétrécirait sans fin).
   const column = stage.closest(".previews");
-  const room = Math.max(220, column.clientHeight - stage.previousElementSibling.offsetHeight - 110);
+  const cs = getComputedStyle(column);
+  const height = cs.maxHeight !== "none" ? parseFloat(cs.maxHeight) - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom) : column.clientHeight;
+  const room = Math.max(220, height - stage.previousElementSibling.offsetHeight - (stage.nextElementSibling?.offsetHeight || 0) - 12);
   const scale = Math.min(stage.clientWidth / w, room / h, 1);
   frame.style.width = w + "px";
   frame.style.height = h + "px";

@@ -5,6 +5,9 @@
 - Couleurs : un seul aperçu cliquable par couleur (la couleur, ou le dégradé). Il ouvre une fenêtre avec Uni ou
   Dégradé, les deux couleurs (et un bouton pour les inverser), la direction, et une animation du dégradé :
   défilement, reflet brillant ou rotation, avec sa vitesse. Valable pour tous les outils.
+- Moitié d'écran : reconnue d'après la largeur de ton écran (fenêtre de 62 % de l'écran au plus), et non plus à un
+  nombre de pixels fixe : la bonne mise en page sur un écran 1080p, 1440p ou 4K.
+- Chat : en moitié d'écran, l'aperçu ne rétrécit plus jusqu'à devenir minuscule ; il prend la moitié de la hauteur.
 
 ## 0.7.7 — cœur plus solide (en cours)
 

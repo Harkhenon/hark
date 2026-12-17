@@ -320,24 +320,22 @@
   .hark-full .hark-more { justify-self: start; }
   .hark-full form > .reset { margin-top: 4px; }
 
-  /* Moitié d'écran : l'aperçu au-dessus, les parties en ligne, les réglages sur deux colonnes. */
-  @media (max-width: 1100px) {
-    .hark-full, .hark-full.hark-one {
-      grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr);
-      grid-template-areas: "barre" "apercus" "parties" "champs";
-    }
-    .hark-head { padding: 10px 18px; }
-    .hark-full > .previews { max-height: 40dvh; border-left: 0; border-bottom: 1px solid var(--line); padding: 14px 18px; }
-    .hark-full .stage iframe { max-height: 31dvh; }
-    /* Rien à regarder (explications seulement) : après les réglages. */
-    .hark-full.hark-notes { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "barre" "parties" "champs" "apercus"; }
-    .hark-full.hark-notes > .previews { max-height: 26dvh; border-bottom: 0; border-top: 1px solid var(--line); }
-    .hark-sections { flex-direction: row; flex-wrap: wrap; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
-    .hark-sections button { padding: 6px 11px; }
-    .hark-main { padding: 18px; }
-    .hark-full form .hark-group-body, .hark-full form > fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .hark-full form .hark-group-body > :is(.wide, .buttons, .sources, .hark-more, :not(.row)), .hark-full form > fieldset > :is(.wide, :not(.row)) { grid-column: 1 / -1; }
+  /* Moitié d'écran (classe posée par /core/appearance.js) : l'aperçu au-dessus, les parties en ligne, les réglages sur deux colonnes. */
+  :root.half-screen .hark-full, :root.half-screen .hark-full.hark-one {
+    grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template-areas: "barre" "apercus" "parties" "champs";
   }
+  :root.half-screen .hark-head { padding: 10px 18px; }
+  :root.half-screen .hark-full > .previews { max-height: 40dvh; border-left: 0; border-bottom: 1px solid var(--line); padding: 14px 18px; }
+  :root.half-screen .hark-full .stage iframe { max-height: 31dvh; }
+  /* Rien à regarder (explications seulement) : après les réglages. */
+  :root.half-screen .hark-full.hark-notes { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "barre" "parties" "champs" "apercus"; }
+  :root.half-screen .hark-full.hark-notes > .previews { max-height: 26dvh; border-bottom: 0; border-top: 1px solid var(--line); }
+  :root.half-screen .hark-sections { flex-direction: row; flex-wrap: wrap; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+  :root.half-screen .hark-sections button { padding: 6px 11px; }
+  :root.half-screen .hark-main { padding: 18px; }
+  :root.half-screen .hark-full form .hark-group-body, :root.half-screen .hark-full form > fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root.half-screen .hark-full form .hark-group-body > :is(.wide, .buttons, .sources, .hark-more, :not(.row)), :root.half-screen .hark-full form > fieldset > :is(.wide, :not(.row)) { grid-column: 1 / -1; }
   @media (max-width: 640px) {
     .hark-full form .hark-group-body, .hark-full form > fieldset { grid-template-columns: minmax(0, 1fr); }
     .hark-head .hark-versions, .hark-head .hark-toolbar { flex-wrap: wrap; }
