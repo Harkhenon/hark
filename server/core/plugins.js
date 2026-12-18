@@ -66,10 +66,10 @@ function createPluginManager(deps) {
     currentScene: () => obs?.status?.().scene,
     broadcast: (...args) => pages.broadcast(...args),
   });
-  const pages = createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl });
+  const pages = createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, dependenciesOf });
   const processes = createProcesses({
-    dataDirOf, log, pages, onPluginsChanged,
-    rpc: createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings }),
+    dataDirOf, log, pages, onPluginsChanged: changed, dependenciesOf,
+    rpc: pluginRpc(createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings })),
     getBroadcaster: () => broadcaster,
     isWanted: (p) => plugins.get(p.id) === p && !!state.plugins[p.id]?.enabled,
   });
@@ -91,6 +91,58 @@ function createPluginManager(deps) {
     if (p.child) p.child.send({ type: "settings", settings: p.settings });
     pages.broadcast(p.id, "settings", p.settings);
     return p.settings;
+  }
+
+  // --- Dépendances entre plugins ------------------------------------------------------------
+  // État de chaque plugin dont p se sert : « ok » (actif), « paused » (installé mais en pause ou arrêté), « missing ».
+  function dependenciesOf(p) {
+    return (p.manifest.dependencies || []).map((d) => {
+      const q = plugins.get(d.plugin);
+      const st = !q || q.status === "invalid" ? "missing" : q.status === "active" || q.status === "starting" ? "ok" : "paused";
+      return { id: d.plugin, name: q && q.status !== "invalid" ? q.manifest.name : d.name, icon: q?.manifest.icon || "🧩", features: d.features, required: d.required, state: st, ok: st === "ok" };
+    });
+  }
+  // Demandes d'un plugin aux autres : lire une route partagée d'une dépendance déclarée, connaître les commandes
+  // du chat des autres. Le reste va au cœur (plugin-rpc.js).
+  function pluginRpc(core) {
+    return async (p, action, args) => {
+      if (action === "plugins.commands") {
+        return [...plugins.values()].filter((q) => q !== p && q.status === "active" && q.chatCommands?.length)
+          .flatMap((q) => q.chatCommands.map((c) => ({ plugin: q.id, pluginName: q.manifest.name, icon: q.manifest.icon || "🧩", ...c })));
+      }
+      if (action !== "plugins.read") return core(p, action, args);
+      const id = String(args.id || "");
+      if (!(p.manifest.dependencies || []).some((d) => d.plugin === id)) throw new Error("« " + id + " » n'est pas dans les dépendances de ce plugin");
+      const q = plugins.get(id);
+      if (!q || q.status !== "active") throw new Error("Plugin " + id + " indisponible");
+      const route = String(args.route || "").replace(/^\/+/, "");
+      if (!/^[\w./-]{1,100}$/.test(route) || route.includes("..")) throw new Error("Route invalide : " + route);
+      const query = Object.fromEntries(Object.entries(args.query || {}).slice(0, 20).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 200)]));
+      const r = await pages.ask(q, { route, query, from: p.id });
+      if (r.status >= 400) throw new Error(id + " : " + r.text.slice(0, 200));
+      if (!/json/.test(r.type)) return r.text;
+      try { return JSON.parse(r.text); } catch { return null; }
+    };
+  }
+  // Plugins activés qui se servent de p (prévenir avant de le mettre en pause ou de le désinstaller).
+  const dependentsOf = (p) => [...plugins.values()]
+    .filter((q) => q !== p && state.plugins[q.id]?.enabled && (q.manifest.dependencies || []).some((d) => d.plugin === p.id))
+    .map((q) => { const d = q.manifest.dependencies.find((x) => x.plugin === p.id); return { id: q.id, name: q.manifest.name, icon: q.manifest.icon, features: d.features, required: d.required }; });
+  // Un plugin change d'état : ceux qui en dépendent sont prévenus (code et pages), seulement si leur état change.
+  function notifyDependencies() {
+    for (const p of plugins.values()) {
+      if (!p.manifest.dependencies?.length) continue;
+      const deps = dependenciesOf(p);
+      const sig = JSON.stringify(deps);
+      if (p.depSig === sig) continue;
+      p.depSig = sig;
+      if (p.child) try { p.child.send({ type: "dependencies", dependencies: deps }); } catch {}
+      pages.broadcast(p.id, "dependencies", deps);
+    }
+  }
+  function changed() {
+    notifyDependencies();
+    onPluginsChanged();
   }
 
   // --- Découverte -----------------------------------------------------------------------
@@ -159,7 +211,7 @@ function createPluginManager(deps) {
     }
     autoApprove = false;
     saveState();
-    onPluginsChanged();
+    changed();
   }
 
   const start = (id) => processes.start(mustGet(id));
@@ -242,7 +294,16 @@ function createPluginManager(deps) {
     p.crashes = [];
     if (p.status === "pending" || p.status === "error") p.status = "disabled";
     start(id);
-    onPluginsChanged();
+    changed();
+  }
+
+  // Bouton d'une carte de l'accueil (hark.home.set, « buttons ») : seulement une action que le plugin a lui-même proposée.
+  function homeAction(id, action) {
+    const p = mustGet(id);
+    if (p.status !== "active" || !p.child) throw new Error("Ce plugin n'est pas actif");
+    action = String(action || "");
+    if (!(p.home || []).some((c) => (c.buttons || []).some((b) => b.action === action))) throw new Error("Action inconnue");
+    p.child.send({ type: "home-action", action });
   }
 
   function disable(id) {
@@ -250,7 +311,7 @@ function createPluginManager(deps) {
     state.plugins[id] = { ...state.plugins[id], enabled: false };
     saveState();
     stop(id);
-    onPluginsChanged();
+    changed();
   }
 
   function uninstall(id, keepData) {
@@ -262,7 +323,7 @@ function createPluginManager(deps) {
     plugins.delete(id);
     saveState();
     log(`Plugin désinstallé : ${p.manifest.name}${keepData ? " (réglages et données gardés)" : " (données supprimées)"}.`);
-    onPluginsChanged();
+    changed();
   }
 
   // Installation confirmée (core/packages.js) : l'ancien code part, les données restent.
@@ -298,11 +359,14 @@ function createPluginManager(deps) {
       memory: p.memory || 0,
       hasCode: !!m.main,
       home: p.status === "active" ? p.home || [] : [],
+      chatCommands: p.status === "active" ? p.chatCommands || [] : [],
       homePanel: p.status === "active" && m.homePanel ? { ...m.homePanel, url: pageUrl(m.id, m.homePanel.page) } : null,
       permissions: describePermissions(m),
       origin: originOf(m.id),
       panel: m.panel.map((t) => ({ ...t, url: pageUrl(m.id, t.page) })),
       sources: m.sources.map((s) => ({ ...s, url: pageUrl(m.id, s.page) })),
+      dependencies: plugins.get(m.id) === p ? dependenciesOf(p) : (m.dependencies || []).map((d) => ({ id: d.plugin, name: plugins.get(d.plugin)?.manifest.name || d.name, features: d.features, required: d.required })),
+      dependents: plugins.get(m.id) === p ? dependentsOf(p) : [],
     };
   }
 
@@ -342,6 +406,7 @@ function createPluginManager(deps) {
     get: (id) => plugins.get(id),
     enable,
     disable,
+    homeAction,
     uninstall,
     stopAll,
     prepareInstall: packages.prepare,

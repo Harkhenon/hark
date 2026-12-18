@@ -96,6 +96,10 @@
     padding: 6px 0;
   }
   .row > label { color: var(--muted); }
+  /* Partie qui a besoin d'un autre plugin, absent ou en pause : grisée, inactive, avec la raison. */
+  .hark-needs-off > :not(.hark-needs-note, summary, legend, .hark-box-title) { opacity: .45; filter: grayscale(.6); }
+  .hark-needs-off.row > .hark-needs-note { grid-column: 1 / -1; }
+  .hark-needs-note { margin: 4px 0 8px; padding: 6px 10px; border-left: 3px solid var(--warn-line); border-radius: 6px; background: var(--warn-bg); color: var(--warn-text); font-size: 12.5px; }
   .row.wide { grid-template-columns: 1fr; }
   .help { grid-column: 2; color: var(--faint2); font-size: 12px; margin-top: -4px; }
   .row.wide .help { grid-column: 1; }
@@ -106,19 +110,54 @@
   .range { display: flex; gap: 10px; align-items: center; }
   .range input[type=range] { flex: 1; min-width: 0; }
   .range input[type=number] { width: 78px; flex: none; }
+  /* Encadré : une catégorie de réglages ({ box, fields }), fond un peu plus clair. Caché s'il n'a rien à montrer
+     (réglages masqués par leur condition, mode Simple, recherche). */
+  .hark-box { padding: 12px 14px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+  .hark-box-title { margin: 0 0 10px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .hark-box-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px 24px; }
+  .hark-box-body > * { margin: 0; }
+  .hark-box:not(:has(.row:not([hidden]):not(.search-miss))) { display: none; }
+  .hark-simple:not(.hark-searching) .hark-box:not(:has(.row:not([hidden]):not(.adv))) { display: none; }
+  .hark-box .hark-lines { padding: 0; border: 0; background: none; }
+  /* Encadré de phrases réglables (type lines). */
+  .hark-lines { display: grid; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+  .hark-line { display: flex; align-items: center; gap: 10px; font-size: 14px; }
+  .hark-line > input[type=checkbox] { flex: none; margin: 0; }
+  .hark-line-gap { flex: none; width: calc(var(--oat-bar-height, 6px) * 6); } /* largeur d'un levier */
+  .hark-line-text { line-height: 1.9; }
+  .hark-line.off .hark-line-text { color: var(--muted); }
+  .hark-line input.help-num { width: 64px; padding: 1px 6px; margin: 0 4px; font-size: 13px; height: auto; display: inline-block; vertical-align: baseline; }
+  .help input.help-num { width: 58px; padding: 1px 6px; margin: 0 3px; font-size: 12px; height: auto; display: inline-block; vertical-align: baseline; }
   .color { display: flex; gap: 8px; align-items: center; }
   .color input[type=color] { width: 44px; height: 36px; padding: 0; border: 1px solid var(--line-strong); border-radius: 8px; overflow: hidden; background: none; cursor: pointer; flex: none; }
   .color input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
   .color input[type=color]::-webkit-color-swatch { border: 0; }
   .color input[type=text] { width: 110px; font-family: Consolas, monospace; }
-  /* Couleur unie ou dégradé : une ligne, et une petite fenêtre pour la 2e couleur et la direction. */
+  /* Couleur unie ou dégradé : un aperçu cliquable (couleur ou dégradé animé, et son nom), qui ouvre la fenêtre de la couleur. */
   .color-grad { position: relative; flex-wrap: nowrap; }
-  .color-grad .grad-mode { width: auto; flex: none; }
   .color-grad input[type=text] { width: 92px; }
-  .grad-swatch { flex: none; width: 52px; height: 36px; border: 1px solid var(--line-strong); border-radius: 8px; cursor: pointer; padding: 0; }
+  .grad-swatch {
+    display: flex; align-items: center; gap: 10px; width: 100%; max-width: 260px; height: 36px; padding: 3px 12px 3px 3px;
+    font: inherit; font-size: 13px; color: var(--text); text-align: left; cursor: pointer;
+    background: var(--panel-2); border: 1px solid var(--line-strong); border-radius: 8px;
+  }
+  .grad-swatch:hover, .grad-swatch[aria-expanded=true] { border-color: var(--accent); }
   .grad-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  .grad-chip { flex: none; width: 64px; height: 28px; border-radius: 6px; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .12); }
+  .grad-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .grad-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 2px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel-2); }
+  .grad-seg button { padding: 5px 0; font: inherit; font-size: 13px; color: var(--muted); background: none; border: 0; border-radius: 6px; cursor: pointer; }
+  .grad-seg button[aria-checked=true] { color: var(--on-accent, #fff); background: var(--accent); font-weight: 600; }
+  .grad-part { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  .grad-part[hidden] { display: none; }
+  .grad-swap { padding: 2px 8px; min-width: 0; line-height: 28px; }
+  .grad-stack { display: flex; flex-direction: column; gap: 6px; }
+  .grad-stack > span { color: var(--muted); font-size: 13px; }
+  .grad-anims { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .grad-anims .btn { padding: 4px 0; min-width: 0; font-size: 12px; }
+  .grad-anims .btn[aria-checked=true] { border-color: var(--accent); color: var(--accent-2); font-weight: 600; }
   .grad-pop {
-    position: absolute; z-index: 20; top: calc(100% + 6px); right: 0; width: 280px; display: flex; flex-direction: column; gap: 10px;
+    position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: 320px; display: flex; flex-direction: column; gap: 10px;
     padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
   }
   /* Versions d'affichage : barre au-dessus du formulaire, pastille sur les réglages propres à la version. */
@@ -141,7 +180,7 @@
   .row.wide .version-back { grid-column: 1; }
   .row.overridden .version-back { display: inline-block; }
   .row.shared { opacity: .55; }
-  .grad-bar { height: 26px; border-radius: 6px; border: 1px solid var(--line); }
+  .grad-bar { height: 34px; border-radius: 6px; border: 1px solid var(--line); }
   .grad-line { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
   .grad-line > span { color: var(--muted); font-size: 13px; }
   .grad-arrows { display: grid; grid-template-columns: repeat(3, 30px); gap: 4px; }
@@ -303,24 +342,24 @@
   .hark-full .hark-more { justify-self: start; }
   .hark-full form > .reset { margin-top: 4px; }
 
-  /* Moitié d'écran : l'aperçu au-dessus, les parties en ligne, les réglages sur deux colonnes. */
-  @media (max-width: 1100px) {
-    .hark-full, .hark-full.hark-one {
-      grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr);
-      grid-template-areas: "barre" "apercus" "parties" "champs";
-    }
-    .hark-head { padding: 10px 18px; }
-    .hark-full > .previews { max-height: 40dvh; border-left: 0; border-bottom: 1px solid var(--line); padding: 14px 18px; }
-    .hark-full .stage iframe { max-height: 31dvh; }
-    /* Rien à regarder (explications seulement) : après les réglages. */
-    .hark-full.hark-notes { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "barre" "parties" "champs" "apercus"; }
-    .hark-full.hark-notes > .previews { max-height: 26dvh; border-bottom: 0; border-top: 1px solid var(--line); }
-    .hark-sections { flex-direction: row; flex-wrap: wrap; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
-    .hark-sections button { padding: 6px 11px; }
-    .hark-main { padding: 18px; }
-    .hark-full form .hark-group-body, .hark-full form > fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .hark-full form .hark-group-body > :is(.wide, .buttons, .sources, .hark-more, :not(.row)), .hark-full form > fieldset > :is(.wide, :not(.row)) { grid-column: 1 / -1; }
+  /* Moitié d'écran (classe posée par /core/appearance.js) : l'aperçu au-dessus, les parties en ligne, les réglages sur deux colonnes. */
+  :root.half-screen .hark-full, :root.half-screen .hark-full.hark-one {
+    grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr);
+    grid-template-areas: "barre" "apercus" "parties" "champs";
   }
+  :root.half-screen .hark-head { padding: 10px 18px; }
+  :root.half-screen .hark-full > .previews { max-height: 40dvh; border-left: 0; border-bottom: 1px solid var(--line); padding: 14px 18px; }
+  :root.half-screen .hark-full .stage iframe { max-height: 31dvh; }
+  /* Rien à regarder (explications seulement) : après les réglages. */
+  :root.half-screen .hark-full.hark-notes { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); grid-template-areas: "barre" "parties" "champs" "apercus"; }
+  :root.half-screen .hark-full.hark-notes > .previews { max-height: 26dvh; border-bottom: 0; border-top: 1px solid var(--line); }
+  :root.half-screen .hark-sections { flex-direction: row; flex-wrap: wrap; padding: 8px 12px; border-right: 0; border-bottom: 1px solid var(--line); overflow: visible; }
+  :root.half-screen .hark-sections button { padding: 6px 11px; }
+  :root.half-screen .hark-main { padding: 18px; }
+  :root.half-screen .hark-full form .hark-group-body, :root.half-screen .hark-full form > fieldset { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root.half-screen .hark-full form .hark-group-body > :is(.wide, .buttons, .sources, .hark-more, :not(.row)), :root.half-screen .hark-full form > fieldset > :is(.wide, :not(.row)) { grid-column: 1 / -1; }
+  :root.half-screen .hark-full .hark-box-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  :root.half-screen .hark-full .hark-box-body > :is(.wide, .buttons, .sources, :not(.row)) { grid-column: 1 / -1; }
   @media (max-width: 640px) {
     .hark-full form .hark-group-body, .hark-full form > fieldset { grid-template-columns: minmax(0, 1fr); }
     .hark-head .hark-versions, .hark-head .hark-toolbar { flex-wrap: wrap; }

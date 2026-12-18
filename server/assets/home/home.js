@@ -84,7 +84,12 @@ async function loadObsInfo() {
 }
 window.addEventListener("load", loadObsInfo);
 window.addEventListener("hark-tab", () => { if (!document.querySelector('[data-pane="plugins"]').hidden) loadObsInfo(); });
-const needsLook = (p) => ["pending", "error", "invalid"].includes(p.status);
+// Plugins dont un outil activé se sert et qui manquent (pas installés, en pause) : il ne marche qu'en partie.
+const missingDeps = (p) => (p.enabled ? (p.dependencies || []).filter((d) => !d.ok) : []);
+const depNames = (list) => list.map((d) => d.name + (d.state === "paused" ? " (en pause)" : " (pas installé)")).join(", ");
+const needsLook = (p) => ["pending", "error", "invalid"].includes(p.status) || missingDeps(p).some((d) => d.required);
+// Outils activés qui se servent de p : ce qu'ils perdent si p s'arrête.
+const dependentsText = (p) => (p.dependents || []).map((d) => d.name + (d.features ? " (" + d.features + ")" : "") + (d.required ? ", qui ne fonctionnera plus du tout" : "")).join(" ; ");
 
 function renderFilters() {
   const cats = new Set(plugins.map((p) => p.category || "autre"));
@@ -120,10 +125,14 @@ function toolCard(p, pinned) {
   const sw = p.status === "active" || p.status === "starting" || p.status === "disabled"
     ? '<button type="button" class="switch" role="switch" aria-checked="' + on + '" data-act="' + (on ? "disable" : "enable") + '" title="' + (on ? "Mettre en pause" : "Activer") + '" aria-label="' + esc(p.name) + " : " + (on ? "actif" : "en pause") + '"></button>'
     : "";
-  const state = needsLook(p) ? '<span class="state ' + esc(p.status) + '">' + esc(STATES[p.status]) + "</span>" : "";
+  const missing = missingDeps(p);
+  const state = ["pending", "error", "invalid"].includes(p.status) ? '<span class="state ' + esc(p.status) + '">' + esc(STATES[p.status]) + "</span>"
+    : missing.length ? '<span class="state limited">' + (missing.some((d) => d.required) ? "Plugin nécessaire" : "Fonctionnalités limitées") + "</span>" : "";
   const pin = on && p.panel.length ? '<button type="button" class="tool-pin' + (pinned ? " on" : "") + '" data-act="pin" aria-pressed="' + pinned + '" title="' +
     (pinned ? "Retirer du menu" : "Épingler dans le menu") + '" aria-label="' + (pinned ? "Retirer " : "Épingler ") + esc(p.name) + (pinned ? " du menu" : " dans le menu") + '" data-icon="pin"></button>' : "";
-  const msg = p.status === "pending" ? "Nouvel outil, ou ses autorisations ont changé : vérifie-les avant de l'activer." : p.error ? p.error : "";
+  const msg = p.status === "pending" ? "Nouvel outil, ou ses autorisations ont changé : vérifie-les avant de l'activer." : p.error ? p.error
+    : missing.length ? (missing.some((d) => d.required) ? "Ne fonctionne pas sans un autre plugin. " : "Fonctionnalités limitées. ") + "Plugin" + (missing.length > 1 ? "s" : "") + " nécessaire" + (missing.length > 1 ? "s" : "") + " : " + depNames(missing) + "."
+    : "";
   const mem = p.status === "active" && p.hasCode && p.memory ? Math.round(p.memory / 1048576) + " Mo de mémoire" : "";
   const open = openDetails.has(p.id);
   return '<div class="tool ' + (on ? "" : "off ") + esc(p.status) + '" data-id="' + esc(p.id) + '">' +
@@ -132,8 +141,10 @@ function toolCard(p, pinned) {
     '<p class="tool-desc" title="' + esc(p.description || "") + '">' + esc(p.description || "") + "</p></div>" +
     '<span class="tool-actions">' + main + '<button type="button" class="btn small ghost tool-dots" data-act="more" aria-expanded="' + open + '" title="Version, autorisations, désinstaller" aria-label="Détails de ' + esc(p.name) + '" data-icon="ellipsis"></button></span>' +
     '<span class="tool-switch">' + sw + "</span>" +
-    (msg ? '<p class="plugin-msg">' + esc(msg) + "</p>" : "") +
+    (msg ? '<p class="plugin-msg' + (missing.length && !p.error && p.status !== "pending" ? " dep" : "") + '">' + esc(msg) + "</p>" : "") +
     '<div class="tool-more"' + (open ? "" : " hidden") + '><p class="meta">v' + esc(p.version) + (p.author ? " · par " + esc(p.author) : "") + licenseHtml(p) + (mem ? " · " + esc(mem) : "") + "</p>" +
+    ((p.dependencies || []).length ? "<b>Se sert de</b>" + '<ul class="perms deps">' + p.dependencies.map((d) => '<li class="' + (d.ok ? "" : "warn") + '">' + esc(d.name) +
+      (d.ok ? "" : d.state === "paused" ? " (en pause)" : " (pas installé)") + (d.features ? " : " + esc(d.features) : d.required ? " : indispensable" : "") + "</li>").join("") + "</ul>" : "") +
     "<b>Autorisations</b>" +
     '<ul class="perms">' + p.permissions.map((x) => '<li class="' + (x.warn ? "warn" : "") + '">' + HarkDom.iconHtml(x.icon) + " " + esc(x.text) + "</li>").join("") + "</ul>" +
     '<button class="btn small danger" data-act="uninstall" data-icon="trash">Désinstaller</button></div>' +
@@ -183,14 +194,30 @@ if (bundled.length) {
 // Infos des outils (hark.home.set), mises à jour en direct : une ligne par info, qui mène à la page de l'outil.
 function renderCards() {
   const { el } = HarkDom;
-  const rows = plugins.flatMap((p) => p.home.map((c) => ({ ...c, p }))).sort((x, y) => y.highlight - x.highlight).map(({ p, ...c }) =>
-    el("a", { class: "info" + (c.highlight ? " highlight" : ""), href: p.panel.length ? "/panel#" + encodeURIComponent("plugin:" + p.id + ":" + p.panel[0].id) : "#plugins", title: "Ouvrir " + p.name }, [
+  const rows = plugins.flatMap((p) => p.home.map((c) => ({ ...c, p }))).sort((x, y) => y.highlight - x.highlight).map(({ p, ...c }) => {
+    const href = p.panel.length ? "/panel#" + encodeURIComponent("plugin:" + p.id + ":" + p.panel[0].id) : "#plugins";
+    const buttons = c.buttons || [];
+    // Avec des boutons (ex. + / − d'un compteur), la ligne n'est plus un lien : seul le nom mène à la page de l'outil.
+    return el(buttons.length ? "div" : "a", { class: "info" + (c.highlight ? " highlight" : "") + (buttons.length ? " with-buttons" : ""), ...(buttons.length ? {} : { href, title: "Ouvrir " + p.name }) }, [
       el("span", { class: "info-icon", text: c.icon || p.icon }),
-      el("span", { class: "info-label", text: c.label }),
+      buttons.length ? el("a", { class: "info-label", href, title: "Ouvrir " + p.name, text: c.label }) : el("span", { class: "info-label", text: c.label }),
       el("b", { class: "info-value" }, [c.value || "—", ...(c.tag ? [el("span", { class: "tag", text: c.tag })] : [])]),
+      ...(buttons.length ? [el("span", { class: "info-buttons" }, buttons.map((b) => {
+        const btn = el("button", { type: "button", class: "btn small", text: b.label, title: b.title || "" });
+        // Le plugin met sa carte à jour juste après : on la relit tout de suite (sinon, toutes les 10 s).
+        btn.addEventListener("click", () => {
+          btn.disabled = true;
+          action("home-action", { id: p.id, action: b.action })
+            .then(() => new Promise((r) => setTimeout(r, 200)))
+            .then(async () => { plugins = await get("/api/plugins"); renderCards(); })
+            .catch(fail).finally(() => { btn.disabled = false; });
+        });
+        return btn;
+      }))] : []),
       ...(c.sub ? [el("span", { class: "info-sub", text: c.sub })] : []),
       ...c.bars.map((b) => el("span", { class: "info-bar", style: `--part:${b.value}%` }, [el("span", { text: b.label }), el("b", { text: b.value + " %" })])),
-    ]));
+    ]);
+  });
   document.getElementById("home-cards").replaceChildren(...(rows.length ? rows
     : [el("p", { class: "info-none", text: "Le résultat d'un sondage, la file d'attente et tes compteurs s'affichent ici dès que tu t'en sers." })]));
 }
@@ -212,6 +239,13 @@ function showInstall(p, label) {
   document.getElementById("inst-title").textContent = p.name + " v" + p.version + (p.author ? " · par " + p.author : "");
   document.getElementById("inst-desc").textContent = p.description || "";
   document.getElementById("inst-perms").innerHTML = p.permissions.map((x) => '<li class="' + (x.warn ? "warn" : "") + '">' + HarkDom.iconHtml(x.icon) + " " + esc(x.text) + "</li>").join("");
+  // Plugins dont il se sert et qui manquent ici : prévenu avant l'installation.
+  const lacking = (p.dependencies || []).map((d) => ({ ...d, here: plugins.find((x) => x.id === d.id) }))
+    .filter((d) => !d.here || !(d.here.status === "active" || d.here.status === "starting"));
+  const instDeps = document.getElementById("inst-deps");
+  instDeps.hidden = !lacking.length;
+  instDeps.textContent = lacking.length ? (lacking.some((d) => d.required) ? "Ne fonctionnera pas sans : " : "Fonctionnalités limitées sans : ") +
+    lacking.map((d) => (d.here ? d.here.name + " (en pause)" : d.name + " (pas installé)") + (d.features ? " — " + d.features : "")).join(" ; ") + "." : "";
   document.getElementById("inst-ok").textContent = label;
   instDialog.showModal();
 }
@@ -260,13 +294,20 @@ box.addEventListener("click", (e) => {
   }
   if (btn.dataset.act === "obs") { HarkSources.add({ plugin: id, onDone: loadObsInfo }); return; }
   if (btn.dataset.act === "enable") action("enable", { id }).then(enabled(id), fail);
-  if (btn.dataset.act === "disable") action("disable", { id }).then(done, fail);
+  if (btn.dataset.act === "disable") {
+    const uses = dependentsText(p);
+    if (uses && !confirm("Mettre " + p.name + " en pause ?\n\nD'autres outils s'en servent : " + uses + ".\nCes fonctionnalités seront coupées jusqu'à ce que tu le réactives.")) return;
+    action("disable", { id }).then(done, fail);
+  }
   if (btn.dataset.act === "review") { pendingToken = null; pendingReviewId = id; showInstall(p, "Accepter et activer"); }
   if (btn.dataset.act === "uninstall") {
     unId = id;
     document.getElementById("un-icon").textContent = p.icon;
     document.getElementById("un-name").textContent = p.name;
     document.getElementById("un-keep").checked = true;
+    const uses = dependentsText(p), unDeps = document.getElementById("un-deps");
+    unDeps.hidden = !uses;
+    unDeps.textContent = uses ? "D'autres outils s'en servent : " + uses + ". Ces fonctionnalités seront coupées." : "";
     unDialog.showModal();
   }
 });

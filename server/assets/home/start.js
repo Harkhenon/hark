@@ -68,23 +68,23 @@
   // --- Boîtes des plugins sur l'accueil (homePanel) : une par plugin actif qui en déclare une, ajoutées ou retirées
   // dès qu'un outil est activé ou mis en pause (sans recharger les pages déjà ouvertes).
   function syncPluginBoxes(list) {
-    const host = $("plugin-boxes");
+    const host = $("plugin-boxes"); // en attente ; assets/home/layout.js les range dans la grille
     if (!host) return;
     const wanted = list.filter((p) => p.status === "active" && p.homePanel);
-    for (const d of [...host.children]) if (!wanted.some((p) => "plugin-" + p.id === d.dataset.box)) d.remove();
-    wanted.forEach((p, i) => {
+    for (const d of document.querySelectorAll("details.plugin-box")) if (!wanted.some((p) => "plugin-" + p.id === d.dataset.box)) d.remove();
+    for (const p of wanted) {
       const id = "plugin-" + p.id;
-      let d = host.querySelector(`details[data-box="${CSS.escape(id)}"]`);
-      if (!d) {
-        d = el("details", { class: "home-box plugin-box", "data-box": id }, [
+      if (!document.querySelector(`details.plugin-box[data-box="${CSS.escape(id)}"]`)) {
+        const d = el("details", { class: "home-box plugin-box", "data-box": id }, [
           el("summary", {}, [el("h2", { text: p.homePanel.title })]),
           el("iframe", { class: "home-frame", src: p.homePanel.url + "?home=1", title: p.homePanel.title, loading: "lazy", style: `height:${p.homePanel.height}px` }),
         ]);
         const saved = store.get(BOX_KEY(id));
         d.open = saved === null ? true : saved === "1";
+        host.append(d);
       }
-      if (host.children[i] !== d) host.insertBefore(d, host.children[i] || null);
-    });
+    }
+    window.HarkLayout?.render();
   }
 
   async function refreshBoxes() {
@@ -123,22 +123,24 @@
   }
 
   // --- Message de bienvenue (« GG pseudo, tout est prêt ») : se ferme d'une croix, revient depuis Apparence ---
-  // Celui de Hark! est masqué d'office (l'accueil va droit au live) ; celui d'un thème s'affiche, sauf choix contraire.
-  const hero = document.querySelector('[data-pane="dashboard"] .hero');
+  // Masqué d'office, celui d'un thème aussi (depuis la 0.7.8 : la place va aux conteneurs de l'accueil) ; il revient
+  // depuis Paramètres › Apparence. Nouvelle clé : un ancien choix « affiché » ne le fait pas revenir.
+  // Bandeau d'un thème : tout son emplacement (sa classe est libre).
+  const hero = document.querySelector('[data-pane="dashboard"] .theme-slot[data-slot="home.hero"]') || document.querySelector('[data-pane="dashboard"] .hero');
   const heroBox = $("show-hero");
   const showHero = (on) => {
-    store.set("hark-hero-hidden", on ? "0" : "1");
+    store.set("hark-hero-shown", on ? "1" : "0");
     if (hero) hero.hidden = !on;
     if (heroBox) heroBox.checked = on;
   };
-  if (hero) {
+  if (hero?.matches(".hero")) {
     const close = el("button", { type: "button", class: "hero-close", title: "Masquer ce message (il revient depuis Apparence)", "aria-label": "Masquer le message de bienvenue", text: "×" });
     close.addEventListener("click", () => showHero(false));
     hero.append(close);
   }
-  const heroChoice = store.get("hark-hero-hidden");
-  if (hero) hero.hidden = heroChoice ? heroChoice === "1" : !hero.closest(".theme-slot");
-  if (heroBox) heroBox.checked = hero ? !hero.hidden : heroChoice === "0";
+  const heroShown = store.get("hark-hero-shown") === "1";
+  if (hero) hero.hidden = !heroShown;
+  if (heroBox) heroBox.checked = heroShown;
   if (heroBox) heroBox.addEventListener("change", () => showHero(heroBox.checked));
 
   // --- Pages des plugins sur l'accueil (homePanel) : la page donne sa hauteur, pour éviter une barre de défilement ---

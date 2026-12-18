@@ -1,5 +1,83 @@
 # Journal des versions
 
+## 0.7.8 — plus fluide (en cours)
+
+- Couleurs : un seul aperçu cliquable par couleur (la couleur, ou le dégradé). Il ouvre une fenêtre avec Uni ou
+  Dégradé, les deux couleurs (et un bouton pour les inverser), la direction, et une animation du dégradé :
+  défilement, reflet brillant ou rotation, avec sa vitesse. Valable pour tous les outils.
+- Moitié d'écran : reconnue d'après la largeur de ton écran (fenêtre de 62 % de l'écran au plus), et non plus à un
+  nombre de pixels fixe : la bonne mise en page sur un écran 1080p, 1440p ou 4K.
+- Chat : en moitié d'écran, l'aperçu ne rétrécit plus jusqu'à devenir minuscule ; il prend la moitié de la hauteur.
+- Chat, partie Général plus légère : un encadré de trois phrases réglables (disparition des messages, nombre de
+  messages affichés, et nouveau : le prochain message à partir s'affiche estompé, à l'opacité choisie).
+- Chat : la chaîne lue peut changer d'une version à l'autre.
+- Chat : dans chaque partie des réglages, les réglages sont rangés par catégorie dans des encadrés (Disposition,
+  Police, Fond…). « Masquer les commandes !xxx » rejoint l'encadré des messages du Général.
+- Chat : plus de noir sur noir. Une couleur de texte, d'événement ou de pseudo trop proche du fond des bulles passe
+  d'elle-même en noir ou en blanc (fond opaque à 50 % ou plus ; les dégradés choisis restent tels quels). Idem sur
+  la teinte d'un message mis en avant ; les messages animés (bits) s'écrivent en blanc ombré, comme sur Twitch.
+- Alertes et Tipeee : réglages rangés en encadrés comme le chat. Durée, volume, message du viewer et montant minimum
+  deviennent des phrases réglables ; chaque alerte a ses encadrés « Texte et image » et « Son ».
+- Alertes et Tipeee : levier « Garder l'alerte affichée dans l'aperçu » sous chaque type d'alerte. L'alerte reste à
+  l'écran et suit les réglages en direct, le temps de les ajuster (aperçu du panel seulement, jamais dans OBS).
+- Accueil personnalisable : le titre de chaque conteneur est une liste pour y afficher un autre visuel (Ta chaîne,
+  Infos des outils, Détails techniques, la page d'accueil d'un outil) ; en choisir un déjà affiché échange les deux.
+  « Disposer l'accueil » déverrouille la grille, comme les docks d'OBS : on déplace un conteneur par sa poignée
+  (il suit la souris, son emplacement d'arrivée est en surbrillance et les autres glissent en direct), on change
+  sa largeur et sa hauteur par son coin, on en ajoute ou on en retire. La disposition est enregistrée par Hark!
+  (la même dans le dock d'OBS et le navigateur) et fait partie des sauvegardes.
+- Accueil : le bandeau de bienvenue (y compris celui d'un thème) est masqué d'office, la place va aux conteneurs.
+  Il revient depuis Paramètres › Apparence › Accueil.
+- Commandes : conditions dans les réponses ({si count > 10}…{sinon si …}…{sinon}…{fin}, avec =, !=, >, <, contient, et / ou),
+  builder (variables fréquentes en un clic, menu de toutes les variables avec recherche, complétion en tapant « { »,
+  « + Condition… » écrit la condition, les erreurs s'affichent en direct), liste des commandes plus large,
+  commandes repliées sur une ligne de résumé et réglages en encadrés (Réponse, Qui et quand, Action OBS). Nouvelles variables :
+  {role}, {viewers}, {live}, {heure}, {date}, {random:pile|face}, et avec d'autres plugins {compteur:nom} (Compteurs), {file} et
+  {place} (File d'attente), {musique} et {artiste} (Chillhop) : vides et signalées tant que le plugin manque.
+- Commandes : anti-spam commun aux réponses et aux messages auto (écart entre deux messages, plafond par 30 secondes,
+  file limitée : le surplus est ignoré plutôt que d'inonder le chat) et statistiques d'utilisation (utilisations, refus pour
+  délai, dernier usage, messages auto envoyés).
+- Messages auto : mode « Rotation » (à tour de rôle, dans l'ordre de la liste, avec un intervalle commun) et message réservé à
+  une scène OBS.
+- Commandes : nouvelle section « Autres plugins » qui liste les commandes du chat de Compteurs, File d'attente, Sondages et
+  Chillhop ; un doublon avec l'une d'elles est signalé, et celles ouvertes à tous apparaissent dans {commands}.
+- Compteurs, refonte : anti-doublon (deux « !mort » de deux modos à quelques secondes ne comptent qu'une fois, délai réglable),
+  « !mort annule » et bouton Annuler, « !mort +5 » / « !mort -2 », et deux valeurs par compteur : le total et celle du live
+  ({session}, remise à 0 au début de chaque live, au choix). Un compteur peut avancer tout seul sur une récompense de points de
+  chaîne, un follow, un sub (offerts compris), des bits (par tranche) ou un raid, avec son propre message. Les messages acceptent
+  les conditions ({si value >= 100}…{fin}). Boutons + / − sur l'accueil. Panel en cartes (valeur et + / − toujours visibles,
+  réglages en encadrés Valeur, Chat, Automatique, Affichage). Overlay : icône et couleurs par compteur, disposition en grille,
+  valeur du live affichable, et animation au choix (saut, éclat, secousse, chiffres qui défilent).
+  Compteurs demande une nouvelle autorisation après la mise à jour (événements Twitch et liste des récompenses).
+- Objectifs : l'objectif libre peut suivre un compteur de Compteurs (son total ou sa valeur du live) : « !pompes », les boutons
+  de l'accueil ou une récompense font avancer la barre. Sans Compteurs, il reste à la main.
+- Compteurs : limites facultatives (jamais en dessous de 0, jamais au-dessus de 100…) ; à la limite, la commande ne fait rien.
+- Objectifs, refonte : autant d'objectifs que tu veux (12 au plus), chacun avec sa source OBS (?goal=identifiant ; les
+  adresses follows, subs, bits et custom ne changent pas et les réglages sont repris). Sources : followers, abonnés (en
+  nombre, ou en points comme Twitch : niveau 2 = 2, niveau 3 = 6), bits, dons Tipeee (live, mois, depuis une date,
+  total), objectif créé sur Twitch, un compteur, ou à la main. Paliers successifs (100 → 150 → 200, avec une récompense
+  facultative pour chacun, et « puis tous les N » sans fin) : la barre passe au suivant, avec des repères au choix.
+  Palier franchi : célébration (la barre brille, confettis, son) et message facultatif dans le chat. Commande
+  « !objectif » au choix. Accueil : une barre par objectif, + / − pour ceux à la main. Panel en cartes (progression et
+  + / − toujours visibles, réglages en encadrés Source, Paliers, Chat, Affichage). Overlay : texte en modèle ({restant},
+  {pourcent}, {palier}…), animation au choix quand la barre avance (glisse, rebond, nombres qui défilent).
+  Objectifs demande une nouvelle autorisation après la mise à jour (chat, objectifs Twitch).
+- Tipeee : les tips reçus sont gardés 13 mois (date, pseudo, montant), pour les objectifs de dons.
+- Twitch : nouvelle autorisation facultative « lire tes objectifs Twitch » (reconnecte ton compte pour t'en servir).
+- Plugins : le moteur des messages de Commandes (variables et conditions) passe dans le cœur, pour tous les plugins
+  (hark.template côté serveur, /core/template.js côté pages), et les cartes de l'accueil peuvent avoir des boutons
+  (hark.on("home:action")).
+- Plugins : un plugin peut lire les données qu'un plugin dont il dépend partage (hark.dependencies.read, routes GET
+  { shared: true }), et annoncer ses commandes du chat aux autres (hark.chat.commands).
+- Mes outils : une dépendance facultative manquante affiche « Fonctionnalités limitées » sans ranger l'outil dans « À vérifier ».
+- Mes outils : chaque outil est dans sa carte encadrée, un peu plus claire que le fond, pour bien les distinguer.
+- Plugins : dépendances entre plugins (« dependencies » dans plugin.json). Quand un plugin dont un outil se sert
+  n'est pas installé ou est en pause, l'outil est marqué « Fonctionnalités limitées » dans Mes outils (et compte
+  parmi ceux « À vérifier »), son onglet du panel l'annonce avec la liste des plugins nécessaires, et les réglages
+  concernés sont grisés. Hark! prévient aussi avant d'installer un tel outil, et avant de mettre en pause ou de
+  désinstaller un plugin dont un autre se sert. Le code et les pages du plugin sont prévenus de chaque changement
+  (hark.dependencies, Hark.dependencies()) pour couper eux-mêmes la partie concernée.
+
 ## 0.7.7 — cœur plus solide (18 décembre 2026)
 
 - Twitch : si la connexion échoue au lancement (réseau pas encore prêt quand OBS démarre Hark!, panne de Twitch),

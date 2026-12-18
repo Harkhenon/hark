@@ -10,6 +10,8 @@ const { limiter } = require("./log");
 const HOST_FILE = path.join(__dirname, "plugin-host.js");
 // package.json de Hark! (« type: commonjs ») : Deno le lit pour charger les plugins en CommonJS.
 const PACKAGE_FILE = path.join(__dirname, "..", "..", "package.json");
+// Moteur des messages, chargé par plugin-host.js (hark.template).
+const TEMPLATE_FILE = path.join(__dirname, "..", "assets", "core", "template.js");
 const CPU_COUNT = Math.max(1, require("os").cpus().length);
 // Le programme Deno n'est chargé qu'une fois en mémoire pour tous les plugins, mais le système le compte dans chacun :
 // on le retire (il reste compté avec le cœur). Estimation, mesurée sous Windows avec un Deno vide : 48 Mo annoncés,
@@ -18,7 +20,7 @@ const SHARED_MEMORY = 35 * 1048576;
 
 // rpc(p, action, args) : demande d'un plugin ; pages : pages ouvertes des plugins ; getBroadcaster() : compte Twitch ;
 // isWanted(p) : outil toujours installé et activé (relance après un plantage).
-function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted, onPluginsChanged }) {
+function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted, onPluginsChanged, dependenciesOf }) {
   // Lance l'hôte d'un plugin dans un processus séparé, avec le strict nécessaire :
   // lecture de son dossier et de son dossier de données, écriture dans ses données, rien d'autre.
   // Sous Deno : aucun réseau, aucun programme, aucune variable d'environnement, aucun module
@@ -40,7 +42,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
         "--no-remote",
         // Rien n'est téléchargé (paquets npm compris) : « --no-npm » désactiverait aussi le CommonJS.
         "--cached-only",
-        "--allow-read=" + [HOST_FILE, PACKAGE_FILE, p.dir, dataDir].join(","),
+        "--allow-read=" + [HOST_FILE, PACKAGE_FILE, TEMPLATE_FILE, p.dir, dataDir].join(","),
         "--allow-write=" + dataDir,
         // Réseau : seulement les sites déclarés dans plugin.json, et seulement le port HTTPS. Même un
         // domaine qui pointerait vers cet ordinateur ne peut donc pas joindre le serveur de Hark!.
@@ -54,6 +56,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
       execArgv: [
         "--permission",
         "--allow-fs-read=" + HOST_FILE,
+        "--allow-fs-read=" + TEMPLATE_FILE,
         "--allow-fs-read=" + p.dir,
         "--allow-fs-read=" + dataDir,
         "--allow-fs-write=" + dataDir,
@@ -111,7 +114,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
     });
     child.send({
       type: "init",
-      ctx: { id, dir: p.dir, dataDir: dataDirOf(id), manifest: p.manifest, settings: p.settings, broadcaster: getBroadcaster() },
+      ctx: { id, dir: p.dir, dataDir: dataDirOf(id), manifest: p.manifest, settings: p.settings, broadcaster: getBroadcaster(), dependencies: dependenciesOf(p) },
     });
   }
 
@@ -120,6 +123,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
     p.child = null;
     p.memory = 0; p.cpu = 0; p.cpuAt = 0;
     p.home = [];
+    p.chatCommands = [];
     pages.failPending(p, "Le plugin s'est arrêté");
   }
 
@@ -165,7 +169,22 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
           sub: t(c && c.sub, 80), tag: t(c && c.tag, 20), highlight: !!(c && c.highlight),
           bars: (c && Array.isArray(c.bars) ? c.bars : []).slice(0, 6)
             .map((b) => ({ label: t(b && b.label, 40), value: Math.max(0, Math.min(100, Math.round(Number(b && b.value) || 0))) })),
+          // Boutons (4 au plus) : un clic sur l'accueil prévient le plugin (hark.on("home:action", fn)).
+          buttons: (c && Array.isArray(c.buttons) ? c.buttons : []).slice(0, 4)
+            .map((b) => ({ label: t(b && b.label, 12), title: t(b && b.title, 80), action: t(b && b.action, 60) })).filter((b) => b.label && b.action),
         }));
+        break;
+      }
+      case "commands": {
+        // Commandes du chat publiées par le plugin (hark.chat.commands) : affichées par les autres, jamais exécutées.
+        const t = (v, n) => (v == null ? "" : String(v).trim().slice(0, n));
+        const seen = new Set();
+        p.chatCommands = (Array.isArray(msg.list) ? msg.list : []).slice(0, 50).map((c) => {
+          const name = t(c && c.name, 40).toLowerCase().split(/\s+/)[0];
+          return { name: !name || name.startsWith("!") ? name : "!" + name, description: t(c && c.description, 120),
+            permission: ["everyone", "subscriber", "vip", "moderator", "broadcaster"].includes(c && c.permission) ? c.permission : "everyone" };
+        }).filter((c) => c.name.length > 1 && !seen.has(c.name) && seen.add(c.name));
+        onPluginsChanged();
         break;
       }
       case "broadcast":

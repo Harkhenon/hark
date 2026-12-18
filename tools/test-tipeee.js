@@ -54,11 +54,12 @@ const routes = {};
 const broadcasts = [];
 const logs = [];
 const cards = [];
+const shared = [];
 const hark = {
   id: "tipeee",
   log: (...a) => logs.push(a.join(" ")),
   storage: { read: (n, d = null) => (n in files ? JSON.parse(files[n]) : d), write: (n, v) => { files[n] = JSON.stringify(v); } },
-  http: { get: (r, fn) => { routes["GET " + r] = fn; }, post: (r, fn) => { routes["POST " + r] = fn; } },
+  http: { get: (r, fn, opts) => { routes["GET " + r] = fn; if (opts?.shared) shared.push(r); }, post: (r, fn) => { routes["POST " + r] = fn; } },
   broadcast: (e, d) => broadcasts.push({ e, d }),
   home: { set: (c) => cards.push(c) },
   settings: { get: () => ({}) },
@@ -139,6 +140,9 @@ const hark = {
   check("message privé non affiché", tips[1] && tips[1].name === "Discret" && tips[1].message === "");
   check("tip privé ignoré", !tips.some((t) => t.name === "Prive"));
   check("simulation du tableau de bord → alerte de test", tips.some((t) => t.name === "Simu" && t.test === true));
+  const dons = (await routes["GET /donations"]({})).json;
+  check("dons gardés pour Objectifs (sans les tests ni les tips privés)", dons.donations.length === 3 && dons.total === 25 && dons.biggest.amount === 10 && dons.last.name === "Discret", JSON.stringify(dons));
+  check("route /donations partagée, rangée dans dons.json", shared.includes("/donations") && JSON.parse(files["dons.json"]).length === 3);
   server.acceptKey = false;
   const refused = await routes["POST /cle"]({ json: { input: "https://fr.tipeee.com/widgets/AbCdEf123?api_key=" + KEY } });
   check("clé refusée par Tipeee", refused.status === 400 && /refuse/.test(refused.text));

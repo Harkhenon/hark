@@ -7,34 +7,76 @@
 <title>Objectifs — réglages</title>
 <link rel="stylesheet" href="/core/forms.css">
 <style>
-  .adjust { display: grid; gap: 8px; padding: 12px 14px; }
-  .adjust-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-  .adjust-row b { min-width: 150px; }
-  .adjust-row .val { font-variant-numeric: tabular-nums; min-width: 110px; color: var(--muted); }
-  .adjust-row input { width: 90px; }
+  /* Plein écran : les objectifs prennent la place, l'aperçu garde une largeur raisonnable. */
+  :root:not(.half-screen) .hark-full { grid-template-columns: 200px minmax(520px, 1fr) clamp(360px, 30vw, 520px); }
+  :root:not(.half-screen) .hark-full.hark-one { grid-template-columns: 0 minmax(520px, 1fr) clamp(360px, 30vw, 520px); }
+  .og-card { margin-bottom: 10px; padding: 10px 12px; }
+  .og-card.off { opacity: .65; }
+  .og-head { display: flex; gap: 8px; align-items: center; }
+  .og-head input.lbl { flex: 0 1 220px; min-width: 120px; font-weight: 700; }
+  .og-icon { font-size: 20px; width: 26px; text-align: center; }
+  .og-progress { flex: 1; min-width: 120px; display: flex; flex-direction: column; gap: 3px; }
+  .og-progress .bar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.08); overflow: hidden; position: relative; }
+  .og-progress .bar > i { position: absolute; inset: 0 auto 0 0; background: var(--accent, #9147ff); border-radius: inherit; transition: width .5s; }
+  .og-progress .meta { display: flex; gap: 6px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+  .og-progress .meta b { color: var(--text); font-variant-numeric: tabular-nums; }
+  .og-progress .meta .warn { color: var(--warn, #f5b342); }
+  .og-toggle { transition: transform .15s; }
+  .og-card.open .og-toggle { transform: rotate(90deg); }
+  .og-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 10px; margin-top: 10px; }
+  .og-box { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: rgba(255,255,255,.02); min-width: 0; }
+  .og-box-title { font-weight: 700; font-size: 13px; margin-bottom: 8px; }
+  .og-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  .og-row input[type=number] { width: 90px; }
+  .og-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 8px; }
+  .og-grid > * { grid-column: auto; }
+  .og-grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+  .og-grid label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; }
+  .og-grid .wide, .og-box .wide { grid-column: 1 / -1; }
+  .og-box .help { grid-column: auto; margin: 4px 0 0; }
+  .og-steps { display: flex; flex-direction: column; gap: 6px; }
+  .og-step { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .og-step input[type=number] { width: 100px; flex: none; }
+  .og-step input[type=text] { flex: 1 1 140px; min-width: 0; }
+  .og-step .n { width: 22px; color: var(--muted); font-size: 12px; text-align: right; }
+  .og-step.reached .n { color: var(--ok, #4caf50); }
+  .og-url { display: flex; gap: 6px; align-items: center; min-width: 0; }
+  .og-url code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+  .tpl-check { font-size: 12px; }
+  .tpl-err { color: var(--danger, #ff6b6b); }
+  .tpl-warn { color: var(--warn, #f5b342); }
 </style>
 </head>
 <body>
 <div class="hark-page">
   <div>
     <span class="hark-status" id="status">Chargement…</span>
+    <div data-section="Mes objectifs">
+      <div style="margin:0 0 14px; display:flex; gap:8px; flex-wrap:wrap; align-items:center">
+        <button type="button" class="btn primary" id="add">+ Nouvel objectif</button>
+        <button type="button" class="btn" id="reset-session" title="Followers, abonnés, bits et dons « depuis le début du live »">Remettre le live à zéro</button>
+        <span class="help" id="session-start" style="margin:0"></span>
+      </div>
+      <div id="list"></div>
+    </div>
     <form id="form"></form>
   </div>
   <div class="previews">
     <section class="preview">
-      <h2><span>Où en sont les objectifs</span></h2>
-      <div class="adjust" id="adjust"></div>
-    </section>
-    <section class="preview">
       <h2><span>Aperçu — <code class="obs-url" data-page="goal.html?goal=all"></code></span></h2>
       <div class="stage"><iframe id="frame" src="goal.html?goal=all&amp;preview=1" title="Aperçu des objectifs" style="height:330px"></iframe></div>
-      <p class="preview-help">Une source OBS par objectif (page Sources OBS de l'accueil), ou une seule pour tous. Pour voir la barre bouger :
-        bouton « Tester » en haut des réglages (le test s'affiche 15 secondes, sans compter pour de vrai).</p>
+      <p class="preview-help">Une source OBS par objectif (adresse dans l'encadré « Affichage » de chaque objectif), ou une seule pour tous.
+        Pour voir la barre bouger : bouton « Tester » en haut des réglages (le test s'affiche 15 secondes, sans compter pour de vrai).</p>
+      <p class="preview-help">Textes : <code>{label}</code> le titre, <code>{current}</code> où on en est, <code>{target}</code> le palier visé,
+        <code>{restant}</code> ce qu'il manque, <code>{pourcent}</code>, <code>{palier}</code> la récompense du prochain palier,
+        <code>{atteint}</code> celle du palier franchi, <code>{niveau}</code> le nombre de paliers franchis.
+        Conditions : <code>{si restant &lt;= 5}Plus que {restant} !{fin}</code>.</p>
     </section>
   </div>
 </div>
 <script src="/core/client.js"></script>
 <script src="/core/forms.js"></script>
+<script src="/core/template.js"></script>
 <script src="panel.js"></script>
 </body>
 </html>

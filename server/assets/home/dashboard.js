@@ -445,7 +445,8 @@
     document.getElementById("kpi-uptime").textContent = duration(uptimeBase + (Date.now() - uptimeAt) / 1000);
   }, 1000);
 
-  const visible = () => !document.hidden && !root.closest("[hidden]");
+  const pane = root.closest(".home-pane"); // les cartes changent de place (assets/home/layout.js) : c'est le volet qui compte
+  const visible = () => !document.hidden && !(pane || root).closest("[hidden]");
 
   async function refresh() {
     clearTimeout(timer);

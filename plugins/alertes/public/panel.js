@@ -16,7 +16,9 @@ const TYPES = [
 HarkAlertsPanel.mount({
   types: TYPES,
   general: [
-    { key: "showMessage", label: "Afficher le message du viewer", type: "checkbox", help: "Message de resub, de cheer ou texte saisi pour une récompense" },
-    { key: "minBits", label: "Bits minimum", type: "number", help: "Les cheers en dessous de ce montant ne déclenchent pas d'alerte" },
+    { key: "messages", type: "lines", lines: [
+      { toggle: "showMessage", text: "Afficher le message du viewer (resub, cheer, texte d'une récompense)" },
+      { text: "Pas d'alerte pour les cheers de moins de {minBits} bits", inputs: { minBits: { min: 0 } } },
+    ] },
   ],
 });

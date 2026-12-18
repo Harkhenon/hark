@@ -6,6 +6,11 @@
 //  - messages automatiques (timers) : un message part quand son intervalle est écoulé ET que le chat a eu
 //    assez de messages depuis le précédent (pas de spam dans un chat vide). Un écart minimum entre deux
 //    messages évite qu'ils partent tous en même temps.
+//    Mode « rotation » : les messages passent à tour de rôle, un toutes les N minutes. Un message peut être
+//    réservé à une scène OBS.
+//  - file d'envoi anti-spam commune aux commandes et aux messages auto : écart minimum entre deux messages,
+//    plafond par 30 secondes, file limitée (le surplus est ignoré plutôt que d'inonder le chat).
+//  - statistiques d'utilisation (stats.json) : utilisations, refus pour délai, dernier usage.
 //  - action OBS facultative par commande (changer de scène, afficher / cacher une source, couper un son),
 //    seulement si le streamer a autorisé le pilotage d'OBS sur l'accueil de Hark!.
 // Tout est enregistré dans commands.json (dossier de données du plugin).
@@ -30,9 +35,15 @@ const DEFAULT_COMMANDS = {
     { id: "commandes", name: "!commandes", aliases: "!commands", response: "Commandes : {commands}", permission: "everyone", cooldown: 30, userCooldown: 0, reply: false, enabled: true },
     { id: "so", name: "!so", aliases: "", response: "Allez voir {touser} sur https://twitch.tv/{touserlogin} ! Il ou elle jouait à {togame}.", permission: "moderator", cooldown: 0, userCooldown: 0, reply: false, enabled: true },
   ],
+  sendGap: 2,
+  rateMax: 15,
+  queueMax: 5,
   timersEnabled: true,
   timersOffline: false,
   timerGap: 3,
+  timersMode: "interval",
+  rotationInterval: 15,
+  rotationMinLines: 5,
   timers: [
     { id: "follow", message: "Si le live te plaît, pense à follow, ça aide énormément 💜", interval: 20, minLines: 5, enabled: true },
     { id: "cmds", message: "Les commandes du chat : {commands}", interval: 30, minLines: 10, enabled: true },
@@ -74,14 +85,25 @@ function sanitizeCommands(input, previous) {
       message: String(t.message || "").slice(0, 500),
       interval: Math.min(1440, Math.max(1, Math.round(Number(t.interval) || 15))),
       minLines: Math.min(1000, Math.max(0, Math.round(Number(t.minLines) || 0))),
+      scene: String(t.scene || "").trim().slice(0, 100),
       enabled: t.enabled !== false,
     };
   });
+  const range = (v, def, min, max, round = true) => {
+    const n = Number(v ?? def);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, round ? Math.round(n) : n)) : def;
+  };
   return {
     enabled: src.enabled !== false, list, counts,
+    sendGap: range(src.sendGap, DEFAULT_COMMANDS.sendGap, 0, 30, false),
+    rateMax: range(src.rateMax, DEFAULT_COMMANDS.rateMax, 1, 90),
+    queueMax: range(src.queueMax, DEFAULT_COMMANDS.queueMax, 1, 20),
     timersEnabled: src.timersEnabled !== false,
     timersOffline: src.timersOffline === true,
     timerGap: Math.min(120, Math.max(0, Number(src.timerGap ?? 3) || 0)),
+    timersMode: src.timersMode === "rotation" ? "rotation" : "interval",
+    rotationInterval: range(src.rotationInterval, DEFAULT_COMMANDS.rotationInterval, 1, 1440),
+    rotationMinLines: range(src.rotationMinLines, DEFAULT_COMMANDS.rotationMinLines, 0, 1000),
     timers,
   };
 }
@@ -122,7 +144,13 @@ function formatSince(date) {
   return joinFr(parts);
 }
 
+const ROLE_NAMES = { broadcaster: "streamer", moderator: "modo", vip: "vip", subscriber: "abonné", everyone: "viewer" };
+const pad2 = (n) => String(n).padStart(2, "0");
+let flushStats = null; // écrit les statistiques en attente (arrêt du plugin)
+
 module.exports = {
+  // Pour les tests : moteur des modèles de réponse.
+  stop() { flushStats?.(); },
   start(hark) {
     const helix = (endpoint) => hark.twitch.helix("GET", endpoint);
     const stored = hark.storage.read("commands.json", DEFAULT_COMMANDS);
@@ -130,50 +158,138 @@ module.exports = {
       timers: DEFAULT_COMMANDS.timers, timersEnabled: true, timersOffline: false, timerGap: DEFAULT_COMMANDS.timerGap,
     });
     let commands = sanitizeCommands(stored, stored);
+    // Commandes connues des autres plugins aussi.
+    const announce = () => hark.chat.commands(commands.enabled ? commands.list.filter((c) => c.enabled && c.name)
+      .map((c) => ({ name: c.name, description: c.response.slice(0, 120), permission: c.permission })) : []);
     const save = () => {
       hark.storage.write("commands.json", commands);
+      announce();
     };
+    announce();
 
     const cooldowns = new Map(); // "id" ou "id:user" -> horodatage de fin
+
+    // --- File d'envoi anti-spam -------------------------------------------------------------
+    // Tous les messages du plugin (réponses et messages auto) passent par ici, dans l'ordre.
+    const MAX_AGE = 60000; // une réponse qui attend depuis plus d'une minute n'a plus de sens
+    const outbox = [];
+    const sentAt = []; // horodatages des envois des 30 dernières secondes
+    let lastSentAt = 0, sending = false, dropped = 0;
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    function enqueue(text, replyTo, label) {
+      if (outbox.length >= commands.queueMax) {
+        dropped++;
+        hark.log(`File d'envoi pleine (${commands.queueMax}) : ${label} ignoré`);
+        return false;
+      }
+      outbox.push({ text, replyTo, label, at: Date.now() });
+      pump();
+      return true;
+    }
+    async function pump() {
+      if (sending) return;
+      sending = true;
+      try {
+        while (outbox.length) {
+          const now = Date.now();
+          while (sentAt.length && now - sentAt[0] >= 30000) sentAt.shift();
+          let wait = Math.max(0, lastSentAt + commands.sendGap * 1000 - now);
+          if (sentAt.length >= commands.rateMax) wait = Math.max(wait, sentAt[0] + 30000 - now);
+          if (wait > 0) { await sleep(Math.min(wait, 5000)); continue; }
+          const m = outbox.shift();
+          if (now - m.at > MAX_AGE) { dropped++; hark.log(`${m.label} : trop d'attente, non envoyé`); continue; }
+          lastSentAt = now;
+          sentAt.push(now);
+          try {
+            const r = await hark.chat.send(m.text, m.replyTo || null);
+            if (r && r.sent === false) hark.log(`${m.label} refusé par Twitch : ${r.reason || "raison inconnue"}`);
+          } catch (err) {
+            hark.log(`${m.label} non envoyé :`, err.message);
+          }
+        }
+      } finally {
+        sending = false;
+      }
+    }
+
+    // --- Statistiques ---------------------------------------------------------------------------
+    const emptyStats = () => ({ since: new Date().toISOString(), commands: {}, timers: {} });
+    let stats = hark.storage.read("stats.json", null);
+    if (!stats || typeof stats !== "object" || !stats.commands) stats = emptyStats();
+    let statsTimer = null;
+    const saveStats = () => {
+      clearTimeout(statsTimer);
+      statsTimer = setTimeout(() => hark.storage.write("stats.json", stats), 10000);
+    };
+    flushStats = () => { if (statsTimer) { clearTimeout(statsTimer); hark.storage.write("stats.json", stats); } };
+    function countUse(kind, id, user, field = "uses") {
+      const bucket = stats[kind];
+      const st = bucket[id] || (bucket[id] = {});
+      st[field] = (st[field] || 0) + 1;
+      if (field === "uses" || field === "sent") { st.lastAt = new Date().toISOString(); if (user) st.lastUser = user; }
+      saveStats();
+    }
 
     function findCommand(trigger) {
       return commands.list.find((c) => c.enabled && c.name &&
         (c.name === trigger || c.aliases.split(", ").includes(trigger)));
     }
 
-    // Remplace les variables d'une réponse. L'API n'est appelée que si la variable est utilisée.
+    // Variables lues dans d'autres plugins (« dependencies » de plugin.json) : vides s'ils sont absents ou en pause.
+    async function fromPlugin(id, route) {
+      if (!hark.dependencies.has(id)) return null;
+      try { return await hark.dependencies.read(id, route); } catch (err) { hark.log("Lecture de", id, ":", err.message); return null; }
+    }
+    const findCounter = (list, key) => {
+      const k = String(key || "").trim().toLowerCase();
+      return (list || []).find((c) => [c.id, c.label, c.command, String(c.command || "").replace(/^!/, "")].some((x) => String(x || "").toLowerCase() === k));
+    };
+
+    // Liste pour {commands} : les commandes ouvertes à tous, d'ici et des autres plugins.
+    async function commandList() {
+      const own = commands.list.filter((c) => c.enabled && c.name && c.permission === "everyone").map((c) => c.name);
+      const others = await hark.chat.allCommands().catch(() => []);
+      return [...new Set([...own, ...others.filter((c) => c.permission === "everyone").map((c) => c.name)])].join(" ");
+    }
+
+    // Calcule une réponse : variables et conditions (hark.template, moteur du cœur). L'API n'est appelée que si la variable sert.
     async function renderResponse(cmd, ctx) {
       const b = hark.twitch.broadcaster;
       const args = ctx.args;
       const toLogin = (args[0] || "").replace(/^@/, "") || ctx.login;
+      const now = new Date();
       const values = {
         user: ctx.name,
         channel: b?.login || "",
         args: args.join(" "),
         touser: (args[0] || "").replace(/^@/, "") || ctx.name,
         touserlogin: toLogin.toLowerCase(),
+        role: ROLE_NAMES[ctx.role || "everyone"],
+        heure: pad2(now.getHours()) + " h " + pad2(now.getMinutes()),
+        date: now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }),
       };
-      args.slice(0, 9).forEach((a, i) => { values[String(i + 1)] = a; });
+      for (let i = 1; i <= 9; i++) values[String(i)] = args[i - 1] || "";
 
-      const text = cmd.response;
-      const uses = (name) => text.includes("{" + name + "}");
+      const { nodes } = hark.template.parse(cmd.response);
+      const used = new Set(hark.template.vars(nodes).map((v) => v.name));
+      const uses = (...names) => names.some((n) => used.has(n));
       const tasks = [];
+      let counters = null;
 
       if (uses("count")) {
         commands.counts[cmd.id] = (commands.counts[cmd.id] || 0) + (ctx.dryRun ? 0 : 1);
         values.count = commands.counts[cmd.id] || 0;
         if (!ctx.dryRun) save();
       }
-      if (uses("commands")) {
-        values.commands = commands.list
-          .filter((c) => c.enabled && c.name && c.permission === "everyone")
-          .map((c) => c.name).join(" ");
-      }
+      if (uses("commands")) tasks.push(commandList().then((t) => { values.commands = t; }));
       // Variables lues sur Twitch : seulement avec un compte connecté (un message de test peut arriver sans).
-      if (b && uses("uptime")) tasks.push(helix(`/streams?user_id=${b.id}`).then((r) => {
-        values.uptime = r.data[0] ? formatUptime(Date.now() - new Date(r.data[0].started_at)) : "… ah non, hors ligne pour le moment";
+      if (b && uses("uptime", "viewers", "live")) tasks.push(helix(`/streams?user_id=${b.id}`).then((r) => {
+        const s = r.data[0];
+        values.uptime = s ? formatUptime(Date.now() - new Date(s.started_at)) : "… ah non, hors ligne pour le moment";
+        values.viewers = s ? s.viewer_count : 0;
+        values.live = s ? "oui" : "";
       }));
-      if (b && (uses("game") || uses("title"))) tasks.push(helix(`/channels?broadcaster_id=${b.id}`).then((r) => {
+      if (b && uses("game", "title")) tasks.push(helix(`/channels?broadcaster_id=${b.id}`).then((r) => {
         values.game = r.data[0]?.game_name || "rien de précis";
         values.title = r.data[0]?.title || "";
       }));
@@ -190,16 +306,35 @@ module.exports = {
         const r = await helix(`/channels?broadcaster_id=${u.id}`);
         values.togame = r.data[0]?.game_name || "un jeu mystère";
       })());
+      if (uses("compteur")) tasks.push(fromPlugin("compteurs", "/counters").then((r) => { counters = Array.isArray(r) ? r : []; }));
+      if (uses("musique", "artiste")) tasks.push(fromPlugin("chillhop", "/now").then((r) => {
+        const t = r?.playing ? r.track : null;
+        values.musique = t ? t.title : "";
+        values.artiste = t ? t.artists : "";
+      }));
+      if (uses("file", "place")) tasks.push(fromPlugin("file-attente", "/queue").then((q) => {
+        const list = Array.isArray(q?.list) ? q.list : [];
+        values.file = q ? list.length : "";
+        const i = list.findIndex((x) => x.id === ctx.userId);
+        values.place = i >= 0 ? i + 1 : "";
+      }));
       await Promise.all(tasks.map((t) => t.catch((err) => hark.log("Commande", cmd.name, ":", err.message))));
 
-      return text
-        .replace(/\{random:(-?\d+)-(-?\d+)\}/g, (m, a, c) => {
-          const [lo, hi] = [Number(a), Number(c)].sort((x, y) => x - y);
-          return String(lo + Math.floor(Math.random() * (hi - lo + 1)));
-        })
-        .replace(/\{(\w+)\}/g, (m, key) => (key in values ? String(values[key] ?? "") : m))
-        .trim()
-        .slice(0, 500);
+      const value = (name, arg) => {
+        if (name === "random" && arg !== null) {
+          const range = /^(-?\d+)\s*-\s*(-?\d+)$/.exec(arg);
+          if (range) {
+            const [lo, hi] = [Number(range[1]), Number(range[2])].sort((x, y) => x - y);
+            return String(lo + Math.floor(Math.random() * (hi - lo + 1)));
+          }
+          const choices = arg.split("|").map((x) => x.trim()).filter(Boolean);
+          return choices.length ? choices[Math.floor(Math.random() * choices.length)] : "";
+        }
+        if (name === "compteur") return counters ? String(findCounter(counters, arg)?.value ?? "") : "";
+        if (arg !== null) return undefined;
+        return name in values ? values[name] ?? "" : undefined;
+      };
+      return hark.template.render(nodes, value).replace(/[ \t]{2,}/g, " ").trim().slice(0, 500);
     }
 
     async function onChatMessage(e) {
@@ -208,6 +343,7 @@ module.exports = {
       if (!b && !e._test) return;
       if (b && e.source_broadcaster_user_id && e.source_broadcaster_user_id !== b.id) return; // chat partagé
       for (const state of timerState.values()) state.lines++; // activité du chat, pour les timers
+      rotation.lines++;
       if (!commands.enabled) return;
 
       const parts = String(e.message?.text || "").trim().split(/\s+/);
@@ -224,19 +360,23 @@ module.exports = {
       const now = Date.now();
       const privileged = role === "moderator" || role === "broadcaster";
       const userKey = cmd.id + ":" + e.chatter_user_id;
-      if (!privileged && ((cooldowns.get(cmd.id) || 0) > now || (cooldowns.get(userKey) || 0) > now)) return;
+      if (!privileged && ((cooldowns.get(cmd.id) || 0) > now || (cooldowns.get(userKey) || 0) > now)) {
+        if (!e._test) countUse("commands", cmd.id, null, "blocked");
+        return;
+      }
       if (cmd.cooldown) cooldowns.set(cmd.id, now + cmd.cooldown * 1000);
       if (cmd.userCooldown) cooldowns.set(userKey, now + cmd.userCooldown * 1000);
 
       try {
         await runObsAction(cmd);
         const message = await renderResponse(cmd, {
-          name: e.chatter_user_name, login: e.chatter_user_login, userId: e.chatter_user_id, args: parts.slice(1),
+          name: e.chatter_user_name, login: e.chatter_user_login, userId: e.chatter_user_id, args: parts.slice(1), role,
           dryRun: !!e._test, // un test ne fait pas avancer {count}
         });
         // Message de test (bouton « Tester » des réglages) : l'action OBS est faite, la réponse n'est pas envoyée.
         if (e._test) { hark.log(`Test de ${cmd.name} : réponse non envoyée : ${message || "(aucune)"}`); return; }
-        if (message) await hark.chat.send(message, cmd.reply ? e.message_id : null);
+        if (message) enqueue(message, cmd.reply ? e.message_id : null, "Réponse à " + cmd.name);
+        countUse("commands", cmd.id, e.chatter_user_name);
         hark.log(`Commande ${cmd.name} (${e.chatter_user_login})`);
       } catch (err) {
         hark.log("Commande", cmd.name, "en échec :", err.message);
@@ -263,6 +403,9 @@ module.exports = {
     const timerState = new Map(); // id -> { nextAt, lines, lastAt }
     let lastTimerAt = 0;
     let liveCache = { at: 0, live: false };
+    // Mode rotation : un message à tour de rôle, quand l'intervalle commun est écoulé et que le chat a parlé.
+    const rotation = { nextAt: Date.now() + commands.rotationInterval * 60000, lines: 0, lastId: null };
+    let sceneCache = { at: 0, scene: null };
 
     function timerStateOf(t) {
       let state = timerState.get(t.id);
@@ -282,17 +425,45 @@ module.exports = {
       return liveCache.live;
     }
 
+    // Scène OBS en cours (pour les messages réservés à une scène) ; null si OBS n'est pas connecté.
+    async function currentScene() {
+      if (Date.now() - sceneCache.at < 15000) return sceneCache.scene;
+      let scene = null;
+      try { const st = await hark.obs.status(); scene = st.connected ? st.scene || null : null; } catch {}
+      sceneCache = { at: Date.now(), scene };
+      return scene;
+    }
+    const sceneOk = (t, scene) => !t.scene || (scene && t.scene.toLowerCase() === scene.toLowerCase());
+
     async function sendTimer(t) {
       const b = hark.twitch.broadcaster;
       const message = await renderResponse({ id: "timer-" + t.id, name: "timer", response: t.message }, {
-        name: b.login, login: b.login, userId: b.id, args: [],
+        name: b.login, login: b.login, userId: b.id, args: [], role: "broadcaster",
       });
       const state = timerStateOf(t);
       state.lastAt = lastTimerAt = Date.now();
       state.nextAt = state.lastAt + t.interval * 60000;
       state.lines = 0;
-      if (message) await hark.chat.send(message);
-      hark.log("Message automatique envoyé :", message.slice(0, 60));
+      rotation.lastId = t.id;
+      rotation.lines = 0;
+      rotation.nextAt = Date.now() + commands.rotationInterval * 60000;
+      if (message && enqueue(message, null, "Message automatique")) {
+        countUse("timers", t.id, null, "sent");
+        hark.log("Message automatique envoyé :", message.slice(0, 60));
+      }
+    }
+
+    // Prochain message de la rotation : celui qui suit le dernier envoyé, parmi ceux qui peuvent partir.
+    function nextInRotation(active) {
+      if (!active.length) return null;
+      const i = active.findIndex((t) => t.id === rotation.lastId);
+      if (i < 0 && rotation.lastId) {
+        // Dernier message supprimé ou désactivé : on reprend au suivant dans la liste complète.
+        const all = commands.timers.map((t) => t.id);
+        const from = all.indexOf(rotation.lastId);
+        return active.find((t) => all.indexOf(t.id) > from) || active[0];
+      }
+      return active[(i + 1) % active.length];
     }
 
     let timerBusy = false;
@@ -300,18 +471,31 @@ module.exports = {
       if (timerBusy || !commands.timersEnabled || !hark.twitch.broadcaster) return;
       const now = Date.now();
       // Prépare l'état de chaque message (compte à rebours démarré dès le lancement).
-      const active = commands.timers.filter((t) => t.enabled && t.message.trim());
+      let active = commands.timers.filter((t) => t.enabled && t.message.trim());
       active.forEach(timerStateOf);
-      if (now - lastTimerAt < commands.timerGap * 60000) return;
-      const due = active
-        .map((t) => [t, timerStateOf(t)])
-        .filter(([t, st]) => now >= st.nextAt && st.lines >= t.minLines)
-        .sort((a, b) => a[1].nextAt - b[1].nextAt);
-      if (!due.length) return;
+      let next;
+      if (commands.timersMode === "rotation") {
+        rotation.nextAt = Math.min(rotation.nextAt, (lastTimerAt || now) + commands.rotationInterval * 60000);
+        if (now < rotation.nextAt || rotation.lines < commands.rotationMinLines) return;
+      } else {
+        if (now - lastTimerAt < commands.timerGap * 60000) return;
+        active = active
+          .map((t) => [t, timerStateOf(t)])
+          .filter(([t, st]) => now >= st.nextAt && st.lines >= t.minLines)
+          .sort((a, b) => a[1].nextAt - b[1].nextAt)
+          .map(([t]) => t);
+      }
+      if (!active.length) return;
       timerBusy = true;
       try {
+        if (active.some((t) => t.scene)) {
+          const scene = await currentScene();
+          active = active.filter((t) => sceneOk(t, scene));
+        }
+        next = commands.timersMode === "rotation" ? nextInRotation(active) : active[0];
+        if (!next) return;
         if (!commands.timersOffline && !(await isLive())) return;
-        await sendTimer(due[0][0]);
+        await sendTimer(next);
       } catch (err) {
         hark.log("Message automatique en échec :", err.message);
       } finally {
@@ -347,6 +531,16 @@ module.exports = {
       return { json: { ...status, scenes: scenes.scenes, sources: [...all], inputs: audio.inputs.map((i) => i.name) } };
     });
 
+    // Pour le panel : compteurs du plugin Compteurs (variables à cliquer) et commandes des autres plugins.
+    hark.http.get("/extras", async () => {
+      const counters = await fromPlugin("compteurs", "/counters");
+      const others = await hark.chat.allCommands().catch(() => []);
+      return { json: {
+        counters: (Array.isArray(counters) ? counters : []).map((c) => ({ id: c.id, label: c.label, command: c.command })),
+        others,
+      } };
+    });
+
     // Essai depuis le panel : calcule la réponse sans rien envoyer dans le chat.
     hark.http.post("/try", async (req) => {
       const parts = String(req.json?.text || "").trim().split(/\s+/);
@@ -354,15 +548,24 @@ module.exports = {
       if (!cmd) return { json: { found: false } };
       const b = hark.twitch.broadcaster;
       if (!b) return { json: { found: true, name: cmd.name, response: cmd.response, offline: true } };
-      const response = await renderResponse(cmd, { name: b.login, login: b.login, userId: b.id, args: parts.slice(1), dryRun: true });
+      const response = await renderResponse(cmd, { name: b.login, login: b.login, userId: b.id, args: parts.slice(1), role: "broadcaster", dryRun: true });
       return { json: { found: true, name: cmd.name, response } };
     });
 
-    hark.http.get("/timers/status", () => {
+    hark.http.get("/timers/status", async () => {
       const now = Date.now();
+      const active = commands.timers.filter((t) => t.enabled && t.message.trim());
+      const scene = active.some((t) => t.scene) ? await currentScene() : sceneCache.scene;
+      const ready = active.filter((t) => sceneOk(t, scene));
       return { json: {
         live: now - liveCache.at < 120000 ? liveCache.live : null,
-        gapLeft: Math.max(0, Math.round((lastTimerAt + commands.timerGap * 60000 - now) / 1000)),
+        mode: commands.timersMode,
+        scene,
+        rotation: {
+          nextIn: Math.max(0, Math.round((rotation.nextAt - now) / 1000)), lines: rotation.lines,
+          nextId: nextInRotation(ready)?.id || null,
+        },
+        gapLeft: commands.timersMode === "rotation" ? 0 : Math.max(0, Math.round((lastTimerAt + commands.timerGap * 60000 - now) / 1000)),
         timers: Object.fromEntries([...timerState].map(([id, st]) => [id, {
           nextIn: Math.max(0, Math.round((st.nextAt - now) / 1000)), lines: st.lines,
         }])),
@@ -376,6 +579,14 @@ module.exports = {
       if (!hark.twitch.broadcaster) return { status: 409, text: "Compte Twitch non connecté" };
       await sendTimer(t);
       return { json: { ok: true } };
+    });
+
+    hark.http.get("/stats", () => ({ json: { ...stats, queue: outbox.length, dropped, sentLast30s: sentAt.filter((t) => Date.now() - t < 30000).length } }));
+    hark.http.post("/stats/reset", () => {
+      stats = emptyStats();
+      dropped = 0;
+      hark.storage.write("stats.json", stats);
+      return { json: stats };
     });
 
   },

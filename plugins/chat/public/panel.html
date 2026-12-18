@@ -10,6 +10,8 @@
   .size-opts { display: flex; gap: 6px; align-items: center; font-weight: 400; white-space: nowrap; }
   .size-opts input { width: 70px; padding: 3px 6px; }
   #chat-stage { height: 520px; }
+  /* Moitié d'écran : le chat est souvent en hauteur, l'aperçu prend la moitié de la fenêtre. */
+  :root.half-screen .hark-full > .previews:has(#chat-stage) { max-height: 50dvh; }
   #chat-stage iframe { position: absolute; top: 0; left: 0; transform-origin: 0 0; width: 800px; max-height: none; }
 </style>
 </head>

@@ -7,7 +7,7 @@ const fs = require("fs");
 const path = require("path");
 const { createBackup, restoreBackup, checkBackup } = require("../core/backup");
 const { buildReport } = require("../core/report");
-const { readJson } = require("../core/files");
+const { readJson, writeJson } = require("../core/files");
 
 module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logFile, previousLogFile, launcher, crashGuard, stats, channelStats, twitch, chat, obs, updates, updater, updateState, pluginManager, log }) => {
   const { send, sendJson, readJsonBody, readBuffer, fromHome } = http;
@@ -110,9 +110,40 @@ module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logF
     return sendJson(res, { ...(await channelStats.state()), ...stats.live() });
   }
 
+  // Disposition de l'accueil (home-layout.json) : ordre, largeur (sur 12 colonnes) et hauteur des conteneurs, et
+  // le visuel affiché dans chacun. null tant qu'elle n'a pas été modifiée (disposition d'origine).
+  const layoutFile = path.join(dataDir, "home-layout.json");
+  const cleanLayout = (raw) => {
+    if (!raw || !Array.isArray(raw.slots)) return null;
+    const id = (v) => (typeof v === "string" && /^[a-z0-9:_-]{1,80}$/i.test(v) ? v : null);
+    const seen = new Set();
+    const slots = raw.slots.slice(0, 40).map((s) => ({
+      id: id(s?.id),
+      w: Math.min(12, Math.max(2, Math.round(Number(s?.w)) || 4)),
+      h: Number(s?.h) > 0 ? Math.min(2000, Math.max(80, Math.round(Number(s.h)))) : 0,
+    })).filter((s) => s.id && !seen.has(s.id) && seen.add(s.id));
+    const known = Array.isArray(raw.known) ? [...new Set(raw.known.map(id).filter(Boolean))].slice(0, 200) : slots.map((s) => s.id);
+    return { slots, known };
+  };
+  async function homeLayout(req, res) {
+    if (req.method === "GET") return sendJson(res, cleanLayout(readJson(layoutFile, null)));
+    if (!fromHome(req, res)) return;
+    let body;
+    try { body = await readJsonBody(req, 20000); } catch { return send(res, 400, "text/plain", "JSON attendu"); }
+    if (body === null || body.reset) {
+      try { fs.unlinkSync(layoutFile); } catch {}
+      return sendJson(res, null);
+    }
+    const layout = cleanLayout(body);
+    if (!layout) return send(res, 400, "text/plain", "Disposition invalide");
+    writeJson(layoutFile, layout);
+    return sendJson(res, layout);
+  }
+
   return {
     exact: {
       "/api/status": status,
+      "/api/home-layout": homeLayout,
       "/api/stats": dashboard,
       "/api/channel": channel,
       "/api/server": (req, res) => sendJson(res, {

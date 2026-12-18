@@ -116,5 +116,12 @@ module.exports = {
     schedule();
     if (poll && !poll.ended && poll.endsAt && poll.endsAt < Date.now()) stop();
     publish();
+    // Commandes connues des autres plugins (liste et doublons dans « Commandes »).
+    const announce = () => hark.chat.commands([
+      { name: S().voteCommand || "!vote", description: "Voter pendant un sondage" },
+      { name: S().pollCommand || "!sondage", description: "Lancer ou arrêter un sondage", permission: "moderator" },
+    ]);
+    hark.on("settings", announce);
+    announce();
   },
 };

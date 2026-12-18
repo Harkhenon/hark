@@ -42,6 +42,10 @@ Le serveur temps réel de Tipeee (`sso.tipeee.com`, socket.io) envoie un `new-ev
 directement en WebSocket. `tools/essai-tipeee.js` permet de vérifier la connexion avec ta propre adresse de widget
 (clé masquée dans tout ce qu'il affiche).
 
+Les tips reçus (hors tests et tips privés) sont gardés 13 mois dans `dons.json` (date, pseudo, montant). Le plugin
+**Objectifs** s'en sert pour ses barres de dons (live en cours, mois, depuis une date, total), par la route
+partagée `GET /donations` → `{ donations, total, last, biggest }`.
+
 ## Autorisations
 
 Réseau (HTTPS) : `sso.tipeee.com`, `api.tipeee.com`, et pour TipeeeStream `api.tipeeestream.com`,

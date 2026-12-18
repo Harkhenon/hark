@@ -280,7 +280,7 @@ const pluginUrl = (p) => pluginManager.originOf(pluginIdOfPath(p)) + p;
 const JS = "application/javascript";
 const CORE_ASSETS = {
   "client.js": JS, "events-worker.js": JS, "forms.js": JS, "forms.css": "text/css", "oat.css": "text/css", "icons.css": "text/css", "appearance.js": JS, "details.js": JS,
-  "alerts.js": JS, "alerts.css": "text/css", "alerts-panel.js": JS,
+  "alerts.js": JS, "alerts.css": "text/css", "alerts-panel.js": JS, "template.js": JS,
 };
 
 const handler = async (req, res) => {

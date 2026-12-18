@@ -17,7 +17,8 @@
 //   Hark.overlay(fn)           -> fn(réglages) au chargement, à chaque modification, et pendant les essais dans le panel
 //   Hark.look(s, "400;700")    -> police Google Fonts (fontFamily, googleFont ; graisses voulues) et CSS personnalisé
 //                                 (customCss, dans <style id="custom-css">)
-//   Hark.fill, Hark.paint, Hark.radius -> couleurs unies ou en dégradé, arrondis (variables CSS, voir plus bas)
+//   Hark.fill, Hark.paint, Hark.radius -> couleurs unies ou en dégradé (animé ou non), arrondis (variables CSS, voir plus bas)
+//   Hark.gradient({ from, to, angle, anim, speed }) -> image CSS d'un dégradé, animé ou non (voir plus bas)
 //   Hark.fromPanel(type, fn)   -> messages de la page de réglages qui affiche cet overlay en aperçu
 (() => {
   // Cartes qui se replient en douceur (voir /core/details.js), comme sur l'accueil et le panel.
@@ -35,6 +36,9 @@
   // Pages de réglages (celles qui chargent /core/forms.css) : mode clair / sombre et thème de Hark!.
   // Les overlays affichés dans OBS n'en chargent jamais.
   if (document.querySelector('link[href*="/core/forms.css"]') && !document.querySelector('script[src*="/core/appearance.js"]')) {
+    // Moitié d'écran (comme /core/appearance.js), posée tout de suite pour éviter un saut de mise en page.
+    const avail = (window.screen && screen.availWidth) || 0;
+    if (innerWidth < 900 || (avail > 0 && Math.max(outerWidth || 0, innerWidth) <= avail * 0.62)) document.documentElement.classList.add("half-screen");
     const script = document.createElement("script");
     script.src = "/core/appearance.js";
     document.head.append(script);
@@ -182,6 +186,42 @@
     emojiWatch.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
+  // Dégradé animé : <base>Anim ("none" | "flow" défilement | "shine" reflet | "spin" rotation) et <base>Speed
+  // (secondes par tour, 1 à 20), réglés dans la même fenêtre que le dégradé. L'animation passe par une variable CSS
+  // animée sur la page (--hark-flow-4…), partagée par tous les dégradés de même animation et de même vitesse.
+  const ANIMS = ["flow", "shine", "spin"];
+  const clocks = new Map(); // "flow-4" -> animation CSS
+  let clockStyle = null;
+  function clock(anim, speed) {
+    const sec = Math.min(20, Math.max(1, Math.round((Number(speed) || 4) * 2) / 2));
+    const id = anim + "-" + String(sec).replace(".", "_");
+    const name = "--hark-" + id;
+    if (clocks.has(id)) return name;
+    const deg = anim === "spin";
+    try { CSS.registerProperty({ name, syntax: deg ? "<angle>" : "<percentage>", inherits: true, initialValue: deg ? "0deg" : "0%" }); } catch { /* déjà enregistrée */ }
+    // Reflet : passe en 60 % du tour, puis une pause avant le suivant.
+    const frames = anim === "shine" ? `0% { ${name}: -30%; } 60%, 100% { ${name}: 130%; }`
+      : deg ? `from { ${name}: 0deg; } to { ${name}: 360deg; }` : `from { ${name}: 0%; } to { ${name}: 100%; }`;
+    clocks.set(id, { frames: `@keyframes hark-${id} { ${frames} }`, run: `hark-${id} ${sec}s ${anim === "shine" ? "ease-in-out" : "linear"} infinite` });
+    if (!clockStyle) { clockStyle = document.createElement("style"); clockStyle.id = "hark-gradient-clocks"; (document.head || document.documentElement).append(clockStyle); }
+    const all = [...clocks.values()];
+    clockStyle.textContent = all.map((c) => c.frames).join("\n") + `\nhtml { animation: ${all.map((c) => c.run).join(", ")}; }`;
+    return name;
+  }
+  // Image CSS d'un dégradé de from vers to (couleurs CSS), dans la direction angle (degrés), animé ou non.
+  // shine : opacité du reflet (0 à 1, suit celle du fond).
+  function gradient({ from, to, angle = 90, anim = "none", speed = 4, shine = 1 }) {
+    const a = Number.isFinite(Number(angle)) ? Math.round(Number(angle)) % 361 : 90;
+    if (!ANIMS.includes(anim) || typeof CSS === "undefined" || !CSS.registerProperty) return `linear-gradient(${a}deg, ${from}, ${to})`;
+    const t = `var(${clock(anim, speed)})`;
+    if (anim === "spin") return `linear-gradient(calc(${a}deg + ${t}), ${from}, ${to})`;
+    if (anim === "flow") return `repeating-linear-gradient(${a}deg, ${from} ${t}, ${to} calc(${t} + 50%), ${from} calc(${t} + 100%))`;
+    const glow = `rgba(255, 255, 255, ${(0.75 * Math.min(1, Math.max(0, shine))).toFixed(2)})`;
+    return `linear-gradient(110deg, transparent calc(${t} - 14%), ${glow} ${t}, transparent calc(${t} + 14%)), linear-gradient(${a}deg, ${from}, ${to})`;
+  }
+  // Réglages d'animation d'un dégradé (base : la clé de la couleur, ou celle du mode sans « Mode »).
+  const animOf = (s, base) => ({ anim: s[base + "Anim"], speed: s[base + "Speed"] });
+
   function fill(settings, key, name, el = document.documentElement) {
     const s = settings || {};
     const st = el.style;
@@ -189,9 +229,8 @@
     st.setProperty("--" + name, first);
     if (s[key + "Mode"] === "gradient" && HEX.test(first)) {
       const second = HEX.test(String(s[key + "2"])) ? s[key + "2"] : first;
-      const angle = Number.isFinite(Number(s[key + "Angle"])) ? Math.round(Number(s[key + "Angle"])) % 361 : 90;
       st.setProperty("--" + name + "-ink", "transparent");
-      st.setProperty("--" + name + "-fill", `linear-gradient(${angle}deg, ${first}, ${second})`);
+      st.setProperty("--" + name + "-fill", gradient({ from: first, to: second, angle: s[key + "Angle"], ...animOf(s, key) }));
       st.setProperty("--" + name + "-shadow", "none");
       st.setProperty("--" + name + "-drop", "drop-shadow(0 2px 3px rgba(0, 0, 0, 0.8))");
       el.classList.add("fill-" + name);
@@ -218,15 +257,14 @@
     const op = Number.isFinite(Number(opacity)) ? Number(opacity) : 100;
     const c1 = rgba(first, op);
     st.setProperty("--" + name, c1);
-    const gradient = s[key + "Mode"] === "gradient" && HEX.test(first);
-    if (gradient) {
+    const isGradient = s[key + "Mode"] === "gradient" && HEX.test(first);
+    if (isGradient) {
       const second = HEX.test(String(s[key + "2"])) ? s[key + "2"] : first;
-      const angle = Number.isFinite(Number(s[key + "Angle"])) ? Math.round(Number(s[key + "Angle"])) % 361 : 90;
-      st.setProperty("--" + name + "-bg", `linear-gradient(${angle}deg, ${c1}, ${rgba(second, op)})`);
+      st.setProperty("--" + name + "-bg", gradient({ from: c1, to: rgba(second, op), angle: s[key + "Angle"], ...animOf(s, key), shine: op / 100 }));
     } else {
       st.setProperty("--" + name + "-bg", c1);
     }
-    el.classList.toggle("grad-" + name, gradient);
+    el.classList.toggle("grad-" + name, isGradient);
   }
 
   // Arrondi commun ou coin par coin (réglage <clé>Corners). Pose --nom (valeur commune, pour les calculs) et
@@ -293,6 +331,7 @@
     base,
     fill,
     paint,
+    gradient,
     radius,
     rgba,
     look,
@@ -304,6 +343,8 @@
     saveSettings: (partial) =>
       fetch(base + "/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(partial) }).then(check),
     versions: () => fetch(base + "/versions", { cache: "no-store" }).then(check),
+    // Plugins dont celui-ci se sert (« dependencies » de plugin.json) et leur état ; Hark.on("dependencies", fn) pour suivre.
+    dependencies: () => fetch(base + "/dependencies", { cache: "no-store" }).then(check),
     versionAction: (body) =>
       fetch(base + "/versions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(check),
     api(route, data) {

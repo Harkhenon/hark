@@ -60,15 +60,16 @@
 {{slot:home.hero}}
 {{slot:home.before-tabs}}
 <div class="setup" id="setup" role="status" hidden></div>
-<div class="home-top">
+<div class="home-grid" id="home-grid"></div>
+<div id="home-pool" hidden><!-- visuels de l'accueil, rangés dans la grille par assets/home/layout.js -->
 <div id="plugin-boxes"></div>
 <div id="dashboard-cards"></div>
 <details class="home-box" data-box="plugins-info" id="home-cards-section" open>
   <summary><h2>Infos des outils</h2></summary>
   <div id="home-cards"></div>
 </details>
-</div>
 <div id="home-tech"></div>
+</div>
 </section>
 
 <section class="home-pane" data-pane="sources" hidden>
@@ -412,6 +413,7 @@
   <p id="inst-desc"></p>
   <b>Ce plugin pourra :</b>
   <ul class="perms" id="inst-perms"></ul>
+  <p class="dep-warn" id="inst-deps" hidden></p>
   <div class="notice">N'installe que des plugins de confiance. Hark! les isole : ils ne peuvent ni modifier Hark!, ni lire ta connexion Twitch.</div>
   <div class="row"><button class="btn" id="inst-cancel">Annuler</button><button class="btn primary" id="inst-ok">Installer</button></div>
 </dialog>
@@ -419,6 +421,7 @@
 <dialog id="uninstall-dialog">
   <h3><span id="un-icon"></span>Désinstaller <span id="un-name"></span> ?</h3>
   <p>Le plugin est retiré du dossier <code>plugins</code> et son onglet disparaît du panel.</p>
+  <p class="dep-warn" id="un-deps" hidden></p>
   <label><input type="checkbox" id="un-keep" checked> Garder mes réglages et données (retrouvés si je le réinstalle)</label>
   <div class="row"><button class="btn" id="un-cancel">Annuler</button><button class="btn danger" id="un-ok">Désinstaller</button></div>
 </dialog>
@@ -441,6 +444,7 @@
 <script src="/assets/home/dashboard.js"></script>
 <script src="/assets/home/settings.js"></script>
 <script src="/assets/home/start.js"></script>
+<script src="/assets/home/layout.js"></script>
 <script src="/assets/home/server-info.js"></script>
 <script src="/assets/home/report.js"></script>
 <script src="/assets/theme/host.js"></script>

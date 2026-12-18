@@ -340,7 +340,7 @@
     root.setProperty("--font", `"${S.fontFamily}", "Segoe UI", Roboto, Arial, sans-serif`);
     Hark.paint(S, "accentColor", "accent"); // --accent (contours, halos) et --accent-bg (barres, pastilles)
     root.setProperty("--accent-soft", Hark.rgba(S.accentColor, 24));
-    Hark.paint({ ...S, cardColorMode: S.cardMode, cardColorAngle: S.cardAngle }, "cardColor", "card", S.cardOpacity);
+    Hark.paint({ ...S, cardColorMode: S.cardMode, cardColorAngle: S.cardAngle, cardColorAnim: S.cardAnim, cardColorSpeed: S.cardSpeed }, "cardColor", "card", S.cardOpacity);
     if (S.cardMode !== "gradient") root.removeProperty("--card-bg"); // fond uni : certains styles (néon) l'adaptent eux-mêmes
     Hark.radius(S); // --radius et --radius-box (coin par coin)
     // Couleurs de texte unies ou en dégradé (Hark.fill).

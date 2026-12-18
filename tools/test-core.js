@@ -56,6 +56,13 @@ const { createHttp } = require("../server/core/http");
   try { journal.start(); journal.log("rien"); } catch { ok = false; }
   check("journal : dossier introuvable, aucune erreur", ok);
 
+  // --- Réglages : animation d'un dégradé ---------------------------------------------------------------------------
+  const { sanitizeSettings } = require("../server/core/settings");
+  const defaults = { textColor: "#ffffff", bgColor: "#000000", bgMode: "solid", bgColor2: "#9147ff", taille: 10 };
+  const clean = sanitizeSettings({ textColorAnim: "shine", textColorSpeed: 50, bgAnim: "spin", bgSpeed: "2.5", tailleAnim: "flow", bgColorAnim: "danse" }, defaults);
+  check("dégradé animé : animation et vitesse gardées, vitesse bornée", clean.textColorAnim === "shine" && clean.textColorSpeed === 20 && clean.bgAnim === "spin" && clean.bgSpeed === 2.5, JSON.stringify(clean));
+  check("dégradé animé : animation inconnue ou réglage qui n'est pas une couleur refusés", !("tailleAnim" in clean) && !("bgColorAnim" in clean), JSON.stringify(clean));
+
   // --- Plugins bavards ------------------------------------------------------------------------------------------
   let t = 0;
   const reports = [];

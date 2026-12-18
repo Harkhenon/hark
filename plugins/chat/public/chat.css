@@ -58,6 +58,7 @@ body {
   animation: var(--enter) 0.35s ease-out;
   transition: opacity 0.6s ease;
 }
+.msg.oldest { opacity: var(--oldest-opacity, 0.5); }
 .msg.fading { opacity: 0; }
 .badge {
   display: inline-block;
@@ -161,6 +162,9 @@ body {
   box-shadow: 0 0 20px rgba(120, 60, 255, .6);
   border-color: rgba(160, 120, 255, .7);
 }
+/* Fonds animés vifs ou sombres : texte blanc ombré, comme sur Twitch (sauf texte en dégradé). */
+.msg.fx:not(.x) .text { color: #ffffff; text-shadow: 0 1px 3px rgba(0, 0, 0, .85); }
+.fill-text .msg.fx .text { color: var(--text-ink, #ffffff); text-shadow: none; }
 .msg.fx-generic {
   background-image: linear-gradient(120deg, rgba(145, 71, 255, .8), rgba(0, 200, 175, .7), rgba(145, 71, 255, .8));
   box-shadow: 0 0 16px rgba(145, 71, 255, .5);
@@ -274,5 +278,6 @@ body {
   background-clip: text;
 }
 .msg .text { color: var(--text-ink, var(--text)); background-image: var(--text-fill, none); text-shadow: var(--text-shadow); /* non défini : hérité de la bulle */ filter: var(--text-drop, none); }
+.msg.highlight .text { color: var(--highlight-text, var(--text-ink, var(--text))); } /* lisible sur la teinte de mise en avant (chat.js) */
 .notice-title { background-image: var(--event-fill, none); text-shadow: var(--event-shadow); filter: var(--event-drop, none); }
 .msg.notice:not([style*="--notice-color"]) .notice-title { color: var(--event-ink, var(--event)); }

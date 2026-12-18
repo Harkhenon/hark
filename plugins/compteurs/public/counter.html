@@ -10,8 +10,15 @@
   html, body { margin: 0; background: transparent; overflow: hidden; }
   body { font-family: var(--font, "Segoe UI"), system-ui, sans-serif; padding: 8px; }
   .preview-bg { background: repeating-conic-gradient(#1b1b24 0% 25%, #23232e 0% 50%) 50% / 24px 24px; }
-  #list { display: flex; flex-wrap: wrap; gap: 10px; }
+  #list { display: flex; flex-wrap: wrap; gap: var(--gap, 10px); }
   .layout-colonne #list { flex-direction: column; align-items: flex-start; }
+  /* Grille : des tuiles de même hauteur, nom sous l'icône et le nombre en grand. */
+  .layout-grille #list { align-items: stretch; }
+  .layout-grille .counter { flex-direction: column; align-items: center; justify-content: center; gap: .05em; text-align: center; min-width: 3.2em; padding: .3em .5em; }
+  .layout-grille .label { font-size: .45em; }
+  .icon { font-size: .9em; }
+  .session { font-size: .45em; font-weight: 700; opacity: .8; color: var(--value-ink, var(--value, #fff)); }
+  .session:empty { display: none; }
   .counter { display: inline-flex; align-items: baseline; gap: .45em; padding: .25em .6em; border-radius: var(--radius-box, var(--radius, 14px));
     background: var(--bg-bg, var(--bg, rgba(15,15,20,.7))); font-size: var(--size, 40px); font-weight: 800; text-shadow: 0 2px 4px rgba(0,0,0,.5); }
   /* Couleurs unies ou en dégradé (Hark.fill) ; en dégradé, l'ombre du texte devient une ombre portée. */
@@ -19,8 +26,13 @@
   .label { color: var(--label-ink, var(--label, #bf94ff)); background-image: var(--label-fill, none); text-shadow: var(--label-shadow); filter: var(--label-drop, none); }
   .value { color: var(--value-ink, var(--value, #fff)); background-image: var(--value-fill, none); text-shadow: var(--value-shadow); filter: var(--value-drop, none);
     font-variant-numeric: tabular-nums; display: inline-block; }
-  .bump .value { animation: bump .5s cubic-bezier(.3,1.6,.5,1); }
+  .anim-saut.bump .value { animation: bump .5s cubic-bezier(.3,1.6,.5,1); }
   @keyframes bump { 40% { transform: scale(1.45); } }
+  .anim-flash.bump { animation: flash .7s ease-out; }
+  @keyframes flash { 0% { filter: brightness(2.2) drop-shadow(0 0 .3em var(--value, #fff)); } 100% { filter: none; } }
+  .anim-secousse.bump .value { animation: shake .45s ease-in-out; }
+  @keyframes shake { 20%, 60% { transform: translateX(-.08em) rotate(-4deg); } 40%, 80% { transform: translateX(.08em) rotate(4deg); } }
+  .test .value { outline: 2px dashed currentColor; outline-offset: 3px; border-radius: 4px; }
 </style>
 <style id="custom-css"></style>
 </head>
@@ -28,7 +40,7 @@
 <div id="list"></div>
 <script src="/core/client.js"></script>
 <script>
-// Classes pour le CSS personnalisé : .counter, .counter[data-id="mort"], .label, .value
+// Classes pour le CSS personnalisé : .counter, .counter[data-id="mort"], .icon, .label, .value, .session
 (() => {
   const params = new URLSearchParams(location.search);
   const ONLY = params.get("c");
@@ -36,6 +48,7 @@
   const list = document.getElementById("list");
   let S = {}, counters = [];
   const last = {};
+  const preview = {}; // id -> { value, session } d'un événement de test (affiché quelques secondes)
 
   function apply(s) {
     S = s || {};
@@ -46,7 +59,10 @@
     r.setProperty("--size", (Number(S.textSize) || 40) + "px");
     Hark.radius(S); // --radius et --radius-box (coin par coin)
     r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
-    document.body.className = "layout-" + (S.layout || "ligne");
+    r.setProperty("--gap", (Number(S.gap ?? 10) || 0) + "px");
+    // Animation au changement : « bump » (ancien réglage) décoché = aucune.
+    const anim = S.bump === false ? "aucune" : S.animation || "saut";
+    document.body.className = "layout-" + (S.layout || "ligne") + " anim-" + anim;
     Hark.look(S, "700;800");
   }
 
@@ -60,18 +76,47 @@
         n = document.createElement("div");
         n.className = "counter";
         n.dataset.id = c.id;
-        n.innerHTML = '<span class="label"></span><span class="value"></span>';
+        n.innerHTML = '<span class="icon"></span><span class="label"></span><span class="value"></span><span class="session"></span>';
       }
       list.append(n); // garde l'ordre du panel
+      const shownValue = preview[c.id] ? preview[c.id].value : c.value;
+      const shownSession = preview[c.id] ? preview[c.id].session : c.session;
+      n.classList.toggle("test", !!preview[c.id]);
+      n.querySelector(".icon").textContent = c.icon || "";
+      n.querySelector(".icon").hidden = !c.icon;
       n.querySelector(".label").textContent = c.label;
-      n.querySelector(".value").textContent = c.value;
-      if (S.bump !== false && last[c.id] != null && last[c.id] !== c.value) { n.classList.remove("bump"); void n.offsetWidth; n.classList.add("bump"); }
-      last[c.id] = c.value;
+      // Couleurs propres au compteur (sinon celles du style).
+      n.querySelector(".label").style.cssText = c.labelColor ? `color:${c.labelColor};background-image:none` : "";
+      n.querySelector(".value").style.cssText = c.valueColor ? `color:${c.valueColor};background-image:none` : "";
+      n.querySelector(".session").textContent = S.showSession && shownSession !== shownValue ? "(" + shownSession + " ce live)" : "";
+      const valueEl = n.querySelector(".value");
+      const anim = S.bump === false ? "aucune" : S.animation || "saut";
+      if (last[c.id] != null && last[c.id] !== shownValue) {
+        if (anim === "defile") roll(valueEl, Number(valueEl.textContent) || last[c.id], shownValue);
+        else { valueEl._roll = (valueEl._roll || 0) + 1; delete valueEl.dataset.rolling; valueEl.textContent = shownValue; }
+        if (anim !== "aucune") { n.classList.remove("bump"); void n.offsetWidth; n.classList.add("bump"); }
+      } else if (!valueEl.dataset.rolling) valueEl.textContent = shownValue;
+      last[c.id] = shownValue;
     }
   }
 
+  // Défilement des chiffres de l'ancienne à la nouvelle valeur.
+  function roll(node, from, to) {
+    const start = performance.now(), ms = Math.min(900, 120 + Math.abs(to - from) * 60);
+    const run = (node._roll = (node._roll || 0) + 1); // une nouvelle valeur arrête le défilement en cours
+    node.dataset.rolling = "1";
+    const step = (t) => {
+      if (node._roll !== run) return;
+      const k = Math.min(1, (t - start) / ms);
+      node.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3)));
+      if (k < 1) requestAnimationFrame(step); else delete node.dataset.rolling;
+    };
+    requestAnimationFrame(step);
+  }
+
   Hark.overlay((s) => { apply(s); render(); });
-  Hark.on("counters", (c) => { counters = c || []; render(); });
+  Hark.on("counters", (c) => { counters = c || []; for (const k in preview) delete preview[k]; render(); });
+  Hark.on("preview", (p) => { if (p && p.id) { preview[p.id] = p; render(); } });
   Hark.api("counters").then((c) => { counters = c; render(); }).catch(() => {});
 })();
 </script>

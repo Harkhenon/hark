@@ -50,6 +50,14 @@ jobs:
         run: node tools/test-plugin-ipc.js
       - name: Tests du gestionnaire de plugins
         run: node tools/test-plugins-core.js
+      - name: Tests des dépendances entre plugins
+        run: node tools/test-dependencies.js
+      - name: Tests des réponses du plugin Commandes
+        run: node tools/test-commandes.js
+      - name: Tests du plugin Compteurs
+        run: node tools/test-compteurs.js
+      - name: Tests du plugin Objectifs
+        run: node tools/test-objectifs.js
       - name: Tests des thèmes
         run: node tools/test-themes.js
       - name: Tests des plantages et du signalement

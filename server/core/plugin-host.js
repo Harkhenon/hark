@@ -10,11 +10,14 @@
 
 const fs = require("fs");
 const path = require("path");
+// Moteur des messages (variables et conditions), le même que celui des pages (/core/template.js).
+const template = require(path.join(__dirname, "..", "assets", "core", "template.js"));
 
-let ctx = null; // { id, dir, dataDir, manifest, settings, broadcaster }
+let ctx = null; // { id, dir, dataDir, manifest, settings, broadcaster, dependencies }
 let plugin = null; // ce qu'exporte le main.js du plugin
 const listeners = new Map(); // nom d'événement -> [fonctions]
 const routes = new Map(); // "GET /chemin" -> fonction
+const shared = new Set(); // routes GET lisibles par les plugins qui dépendent de celui-ci
 const pending = new Map(); // numéro de requête -> { resolve, reject, timer }
 let nextId = 1;
 
@@ -77,6 +80,11 @@ function makeApi() {
     }),
     chat: Object.freeze({
       send: (message, replyTo) => rpc("chat.send", { message, replyTo }),
+      // Commandes du chat auxquelles le plugin répond, pour que les autres les connaissent (« Commandes » les liste,
+      // signale les doublons, et les met dans {commands}) : [{ name: "!mort", description, permission }].
+      commands: (list) => send({ type: "commands", list: Array.isArray(list) ? list : [] }),
+      // Commandes publiées par les autres plugins actifs : [{ plugin, pluginName, icon, name, description, permission }].
+      allCommands: () => rpc("plugins.commands", {}),
     }),
     // Pilotage d'OBS (permission « obs ») : il faut aussi que le streamer l'autorise dans « Connexion OBS ».
     obs: Object.freeze({
@@ -91,8 +99,19 @@ function makeApi() {
     output: Object.freeze({
       write: (name, text) => rpc("output.write", { name, text: String(text ?? "") }),
     }),
-    // Cartes affichées sur l'accueil de Hark! (texte seulement, 4 au plus) :
-    // [{ icon, label, value, sub, tag, highlight, bars: [{ label, value }] }]
+    // Plugins dont celui-ci se sert (« dependencies » de plugin.json) : [{ id, name, features, required, state, ok }].
+    // hark.on("dependencies", fn) prévient quand l'un est activé, mis en pause, installé ou désinstallé.
+    dependencies: Object.freeze({
+      get: () => (ctx.dependencies || []).map((d) => ({ ...d })),
+      has: (id) => !!(ctx.dependencies || []).find((d) => d.id === id)?.ok,
+      // Lit une route partagée d'un plugin déclaré dans « dependencies » : JSON (ou texte). Erreur s'il est absent.
+      read: (id, route, query) => rpc("plugins.read", { id: String(id), route: String(route), query: query && typeof query === "object" ? query : {} }),
+    }),
+    // Messages avec variables et conditions : hark.template.fill("Mort n°{value}{si value > 10} (aïe){fin}", { value })
+    template: Object.freeze({ ...template }),
+    // Cartes affichées sur l'accueil de Hark! (4 au plus) :
+    // [{ icon, label, value, sub, tag, highlight, bars: [{ label, value }], buttons: [{ label, title, action }] }]
+    // Un clic sur un bouton : hark.on("home:action", (action) => …).
     home: Object.freeze({
       set: (cards) => send({ type: "home", cards: Array.isArray(cards) ? cards : [] }),
       // Les « Actions rapides » n'existent plus (0.7.6) : sans effet, pour les plugins écrits avant.
@@ -102,7 +121,8 @@ function makeApi() {
     broadcast: (event, data) => send({ type: "broadcast", event: String(event), data }),
     // Routes appelées par les pages du plugin : /plugins/<id>/api/<chemin>.
     http: Object.freeze({
-      get: (route, fn) => routes.set("GET " + route, fn),
+      // { shared: true } : lisible aussi par les plugins qui dépendent de celui-ci (hark.dependencies.read).
+      get: (route, fn, opts) => { routes.set("GET " + route, fn); if (opts?.shared) shared.add(route); else shared.delete(route); },
       post: (route, fn) => routes.set("POST " + route, fn),
     }),
     // Petits fichiers JSON dans le dossier de données du plugin.
@@ -121,11 +141,15 @@ function makeApi() {
 
 async function handleHttp(msg) {
   const fn = routes.get(msg.method + " " + msg.path);
+  // Demande d'un autre plugin : seulement les routes GET partagées.
+  if (msg.from && (msg.method !== "GET" || !shared.has(msg.path))) {
+    return send({ type: "http-res", id: msg.id, status: 403, contentType: "text/plain", body: "Route non partagée : " + msg.path });
+  }
   if (!fn) return send({ type: "http-res", id: msg.id, status: 404, contentType: "text/plain", body: "Introuvable" });
   try {
     let json;
     try { json = msg.body ? JSON.parse(msg.body) : undefined; } catch { json = undefined; }
-    const r = (await fn({ method: msg.method, path: msg.path, query: msg.query, body: msg.body, json })) ?? {};
+    const r = (await fn({ method: msg.method, path: msg.path, query: msg.query, body: msg.body, json, from: msg.from || null })) ?? {};
     let { status = 200, contentType, body } = r;
     if (r.json !== undefined) { contentType = "application/json"; body = JSON.stringify(r.json); }
     else if (r.html !== undefined) { contentType = "text/html"; body = String(r.html); }
@@ -172,8 +196,15 @@ process.on("message", async (msg) => {
       ctx.settings = msg.settings;
       emit("settings", msg.settings);
       break;
+    case "dependencies":
+      ctx.dependencies = Array.isArray(msg.dependencies) ? msg.dependencies : [];
+      emit("dependencies", ctx.dependencies.map((d) => ({ ...d })));
+      break;
     case "obs-scene":
       emit("obs:scene", msg.scene || null);
+      break;
+    case "home-action":
+      emit("home:action", String(msg.action || ""));
       break;
     case "connected":
       ctx.broadcaster = msg.broadcaster;
