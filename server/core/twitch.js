@@ -220,7 +220,7 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
         if (def.scope && !granted().includes(def.scope)) { refused.delete(type); continue; } // autorisation facultative pas encore donnée
         try {
           const r = await helix("POST", "/eventsub/subscriptions", {
-            type,
+            type: def.twitch || type,
             version: def.version,
             condition: def.condition ? def.condition(broadcaster.id) : { broadcaster_user_id: broadcaster.id },
             transport: { method: "websocket", session_id: session },
@@ -286,13 +286,18 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
         connectEventSub(msg.payload.session.reconnect_url, true);
       } else if (type === "notification") {
         if (alreadySeen(msg.metadata.message_id)) return;
-        onEvent(msg.payload.subscription.type, msg.payload.event);
+        const ev = msg.payload.event;
+        let evType = msg.payload.subscription.type;
+        // Raid lancé par la chaîne (abonnement « channel.raid.out ») : même type chez Twitch que les raids reçus.
+        if (evType === "channel.raid" && broadcaster && ev?.from_broadcaster_user_id === broadcaster.id) evType = "channel.raid.out";
+        onEvent(evType, ev);
       } else if (type === "revocation") {
         // Abonnement retiré par Twitch : nouvel essai dans une minute. Si le compte a été délié de Hark!, l'essai le
         // découvre (jeton refusé) et l'accueil demande de reconnecter le compte.
         const sub = msg.payload.subscription;
         log("EventSub : abonnement retiré par Twitch", sub.type, `(${sub.status}), nouvel essai dans 1 min.`);
-        subscribedTypes.delete(sub.type);
+        const key = [...subscribedTypes].find(([, id]) => id === sub.id)?.[0] || sub.type;
+        subscribedTypes.delete(key);
         refused.set(sub.type, REVOCATION_REASONS[sub.status] || "retiré par Twitch, nouvel essai bientôt");
         scheduleResync();
       }

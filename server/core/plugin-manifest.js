@@ -27,6 +27,8 @@ const EVENT_TYPES = {
   "channel.subscription.gift": { label: "les subs offerts", version: "1" },
   "channel.cheer": { label: "les bits (cheers)", version: "1" },
   "channel.raid": { label: "les raids reçus", version: "1", condition: (id) => ({ to_broadcaster_user_id: id }) },
+  // Même abonnement Twitch (« twitch »), dans l'autre sens : les raids lancés par la chaîne.
+  "channel.raid.out": { label: "les raids que tu lances", version: "1", twitch: "channel.raid", condition: (id) => ({ from_broadcaster_user_id: id }) },
   "channel.channel_points_custom_reward_redemption.add": { label: "les récompenses de points de chaîne", version: "1" },
   "channel.chat.message": { label: "les messages du chat", version: "1", condition: (id) => ({ broadcaster_user_id: id, user_id: id }) },
   "stream.online": { label: "le début du live", version: "1" },

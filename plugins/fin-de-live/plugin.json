@@ -1,32 +1,151 @@
 {
   "id": "fin-de-live",
   "name": "Fin de live",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Harkhenon",
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🎬",
   "category": "ecran",
-  "description": "Le récap du live : générique de fin à l'écran (nouveaux followers, abonnés, bits, raids…) et message de remerciement dans le chat.",
+  "description": "Le récap du live en générique de fin (défilement, pages, mur de noms, bandeau ou cartes avec avatars), avec musique, et messages de remerciement dans le chat.",
   "main": "main.js",
   "permissions": {
     "events": [
-      "channel.follow", "channel.subscribe", "channel.subscription.message", "channel.subscription.gift", "channel.cheer",
-      "channel.raid", "channel.channel_points_custom_reward_redemption.add", "channel.chat.message", "stream.online", "stream.offline"
+      "channel.follow",
+      "channel.subscribe",
+      "channel.subscription.message",
+      "channel.subscription.gift",
+      "channel.cheer",
+      "channel.raid",
+      "channel.raid.out",
+      "channel.channel_points_custom_reward_redemption.add",
+      "channel.chat.message",
+      "stream.online",
+      "stream.offline"
     ],
-    "helix": ["GET /streams"],
-    "chat": ["send"]
+    "helix": [
+      "GET /streams",
+      "GET /users"
+    ],
+    "chat": [
+      "send"
+    ],
+    "obs": [
+      "watch",
+      "scene"
+    ],
+    "media": true
   },
+  "dependencies": [
+    {
+      "plugin": "compteurs",
+      "name": "Compteurs",
+      "features": "Section « Compteurs » du générique (ce qui a été compté pendant le live)"
+    }
+  ],
   "panel": [
-    { "id": "fin-de-live", "label": "Fin de live", "page": "panel.html" }
+    {
+      "id": "fin-de-live",
+      "label": "Fin de live",
+      "page": "panel.html"
+    }
   ],
   "sources": [
-    { "label": "Générique de fin", "icon": "🎬", "description": "Défilement des remerciements du live, à mettre dans ta scène de fin", "page": "credits.html", "width": 1920, "height": 1080 }
+    {
+      "label": "Générique de fin",
+      "icon": "🎬",
+      "description": "Défilement des remerciements du live, à mettre dans ta scène de fin",
+      "page": "credits.html",
+      "width": 1920,
+      "height": 1080
+    }
   ],
-  "sharedSettings": ["thanksEnabled", "thanksText"],
+  "sharedSettings": [
+    "thanksEnabled",
+    "thanksText",
+    "raidOutEnabled",
+    "raidOutText",
+    "autoScene"
+  ],
   "settings": {
     "title": "Merci d'être passés !",
     "subtitle": "À très vite 💜",
+    "anim": "defilement",
+    "transition": "fondu",
+    "pageSeconds": 6,
+    "typewriter": false,
+    "tickerPos": "bas",
+    "endAction": "boucle",
+    "endScene": "",
+    "autoScene": "",
+    "sections": [
+      {
+        "id": "follows",
+        "label": "Nouveaux followers",
+        "emoji": "💜",
+        "show": true
+      },
+      {
+        "id": "subs",
+        "label": "Abonnés",
+        "emoji": "⭐",
+        "show": true
+      },
+      {
+        "id": "gifts",
+        "label": "Subs offerts",
+        "emoji": "🎁",
+        "show": true
+      },
+      {
+        "id": "bits",
+        "label": "Bits",
+        "emoji": "💎",
+        "show": true
+      },
+      {
+        "id": "raids",
+        "label": "Raids",
+        "emoji": "🚀",
+        "show": true
+      },
+      {
+        "id": "first",
+        "label": "Premiers arrivés",
+        "emoji": "🥇",
+        "show": true
+      },
+      {
+        "id": "top",
+        "label": "Top chatteurs",
+        "emoji": "💬",
+        "show": true
+      },
+      {
+        "id": "chatters",
+        "label": "Dans le chat",
+        "emoji": "",
+        "show": true
+      },
+      {
+        "id": "rewards",
+        "label": "Récompenses",
+        "emoji": "🏆",
+        "show": true
+      },
+      {
+        "id": "counters",
+        "label": "Compteurs",
+        "emoji": "🔢",
+        "show": true
+      },
+      {
+        "id": "stats",
+        "label": "En chiffres",
+        "emoji": "📊",
+        "show": true
+      }
+    ],
     "showFollows": true,
     "showSubs": true,
     "showGifts": true,
@@ -44,8 +163,13 @@
     "textColor": "#ffffff",
     "bgColor": "#000000",
     "bgOpacity": 0,
+    "music": "",
+    "musicVolume": 40,
+    "musicFade": 5,
     "thanksEnabled": false,
-    "thanksText": "Merci pour ce live ! {follows} nouveaux followers, {subs} abonnements, {bits} bits et {raids} raids. À bientôt 💜",
+    "thanksText": "Merci pour ce live de {duree} ! {si follows}{follows} nouveaux followers, {fin}{subs} abonnements, {bits} bits et {raids} raids. À bientôt 💜",
+    "raidOutEnabled": false,
+    "raidOutText": "On part en raid chez {cible} avec {viewers} personnes 🚀 Merci pour ce live, à bientôt 💜",
     "customCss": ""
   }
 }

@@ -27,6 +27,17 @@
   `{taille}`, `{suivant}`… `{si}…{fin}`). À l'écran : joueurs en cours mis en avant, étoile des abonnés, temps
   d'attente au choix, noms qui arrivent et partent en glissé ou en fondu. Nouvelles autorisations : début du live
   (historique) et lecture des follows (règle « followers »).
+- Fin de live : quatre nouvelles animations en plus du défilement : pages (une section à la fois, en fondu ou en
+  glissé), mur de noms, cartes avec l'avatar Twitch de chacun, bandeau horizontal ; machine à écrire pour les titres. À la
+  fin : boucle, arrêt sur la fin ou fondu, puis changement de scène OBS si tu veux.
+- Fin de live : les sections se rangent par glisser-déposer, se renomment et ont leur emoji. Nouvelles sections :
+  premiers arrivés, top chatteurs, récompenses les plus utilisées, compteurs du live (plugin Compteurs) ; durée du live
+  dans les chiffres.
+- Fin de live : musique de fond (volume, fondu avec la fin du générique) ; le générique repart quand OBS passe sur la
+  scène choisie ; message de remerciement avec les variables et conditions de Hark! (`{duree}`, `{pic}`, `{top}`…) et
+  message quand tu lances un raid ; aperçu avec des noms fictifs tant que le live est vide. Tes anciens réglages
+  (sections masquées, boucle) sont repris.
+- Plugins : nouvel événement `channel.raid.out`, les raids lancés par la chaîne (voir DOC-PLUGINS.md).
 - Réglages des plugins : un champ de message peut afficher ses erreurs (`{si}` sans `{fin}`…) et ses variables
   inconnues pendant la saisie (option `vars` de HarkForms, voir DOC-PLUGINS.md).
 - Infos de stream : les infos lues sont gardées 10 secondes et une même recherche de catégorie une minute

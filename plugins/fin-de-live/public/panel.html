@@ -6,6 +6,21 @@
 <meta charset="UTF-8">
 <title>Fin de live — réglages</title>
 <link rel="stylesheet" href="/core/forms.css">
+<style>
+  .sec-list { list-style: none; margin: 4px 0 0; padding: 0; }
+  .sec-row { display: flex; align-items: center; gap: 8px; padding: 5px 4px; border-bottom: 1px solid var(--line); border-radius: 6px; cursor: grab; }
+  .sec-row:last-child { border-bottom: 0; }
+  .sec-row.off { opacity: .55; }
+  .sec-row.dragging { opacity: .35; }
+  .sec-row.drop-before { box-shadow: inset 0 2px 0 var(--accent, #9147ff); }
+  .sec-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent, #9147ff); }
+  .sec-grip { color: var(--muted); user-select: none; }
+  .sec-row input[type=text].emoji { width: 3.2em; text-align: center; }
+  .sec-row input[type=text].label { flex: 1; min-width: 0; }
+  .sec-what { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .pv-switch { display: inline-flex; gap: 4px; margin-left: auto; }
+  .pv-switch .btn.on { border-color: var(--accent, #9147ff); color: var(--text); }
+</style>
 </head>
 <body>
 <div class="hark-page">
@@ -15,10 +30,12 @@
   </div>
   <div class="previews">
     <section class="preview">
-      <h2><span>Aperçu (exemple) — <code class="obs-url" data-page="credits.html"></code></span></h2>
-      <div class="stage"><iframe id="frame" src="credits.html?preview=1" title="Aperçu du générique" style="height:360px"></iframe></div>
-      <p class="preview-help">Source « Navigateur » en 1920 × 1080, dans ta scène de fin. Le générique repart du début à chaque fois que la scène s'affiche
-        (si « Rafraîchir le navigateur quand la scène devient active » est coché dans OBS) ou avec le bouton ci-dessous.</p>
+      <h2><span>Aperçu — <code class="obs-url" data-page="credits.html"></code></span>
+        <span class="pv-switch"><button type="button" class="btn" data-pv="1">Exemple</button><button type="button" class="btn" data-pv="live">Live en cours</button></span></h2>
+      <div class="stage"><iframe id="frame" title="Aperçu du générique" style="height:360px"></iframe></div>
+      <p class="preview-help">Source « Navigateur » en 1920 × 1080, dans ta scène de fin. Le générique repart du début quand OBS passe sur
+        la scène choisie (encadré OBS), à chaque fois que la source s'affiche (si « Rafraîchir le navigateur quand la scène devient
+        active » est coché dans OBS) ou avec le bouton ci-dessous. L'aperçu ne joue pas la musique.</p>
       <div class="buttons" style="display:flex;gap:8px;flex-wrap:wrap">
         <button type="button" class="btn" id="restart" data-icon="play">Relancer le générique dans OBS</button>
         <button type="button" class="btn" id="reset" data-icon="rotate-ccw">Remettre le récap à zéro</button>
@@ -30,57 +47,7 @@
 </div>
 <script src="/core/client.js"></script>
 <script src="/core/forms.js"></script>
-<script>
-HarkForms.mount({
-  form: document.getElementById("form"),
-  status: document.getElementById("status"),
-  collapsible: true,
-  previews: () => [document.getElementById("frame")],
-  schema: [
-    { legend: "Générique", open: true, fields: [
-      { key: "title", label: "Titre", type: "text" },
-      { key: "subtitle", label: "Sous-titre", type: "text" },
-      { key: "showFollows", label: "Nouveaux followers", type: "checkbox" },
-      { key: "showSubs", label: "Abonnés", type: "checkbox" },
-      { key: "showGifts", label: "Subs offerts", type: "checkbox" },
-      { key: "showBits", label: "Bits", type: "checkbox" },
-      { key: "showRaids", label: "Raids", type: "checkbox" },
-      { key: "showChatters", label: "Viewers qui ont écrit dans le chat", type: "checkbox" },
-      { key: "showStats", label: "Chiffres du live (messages, pic de spectateurs…)", type: "checkbox" },
-      { key: "speed", label: "Vitesse (pixels par seconde)", type: "range", min: 15, max: 300 },
-      { key: "loop", label: "Recommencer en boucle", type: "checkbox" },
-    ]},
-    { legend: "Style", fields: [
-      { key: "fontFamily", label: "Police", type: "font" },
-      { key: "googleFont", label: "Charger depuis Google Fonts", type: "checkbox" },
-      { key: "titleSize", label: "Taille du titre (px)", type: "range", min: 24, max: 160 },
-      { key: "textSize", label: "Taille du texte (px)", type: "range", min: 14, max: 80 },
-      { key: "headingColor", label: "Couleur des titres", type: "color", gradient: true },
-      { key: "textColor", label: "Couleur du texte", type: "color", gradient: true },
-      { key: "bgColor", label: "Couleur du fond", type: "color", gradient: true },
-      { key: "bgOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100 },
-      { key: "customCss", label: "CSS personnalisé", type: "textarea", wide: true, help: "Classes : .roll, h1, .sub, h2, .names, .stats" },
-    ]},
-    { legend: "Message de fin dans le chat", fields: [
-      { key: "thanksEnabled", label: "Envoyer un remerciement quand le live s'arrête", type: "checkbox" },
-      { key: "thanksText", label: "Message", type: "textarea", wide: true, showIf: (s) => s.thanksEnabled,
-        help: "Variables : {follows}, {subs}, {bits}, {raids}, {chatters} (viewers qui ont écrit), {messages}" },
-    ]},
-  ],
-});
-const recapBox = document.getElementById("recap");
-function showRecap(d) {
-  const bits = d.bits.reduce((n, b) => n + b.amount, 0);
-  const since = d.startedAt ? new Date(d.startedAt).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" }) : "—";
-  recapBox.textContent = `Depuis le ${since}${d.endedAt ? " (terminé)" : ""} : ${d.follows.length} follows, ${d.subs.length} abonnements, `
-    + `${d.gifts.reduce((n, g) => n + (g.count || 1), 0)} subs offerts, ${bits} bits, ${d.raids.length} raids, ${d.messages} messages de ${d.chatterCount} viewers.`;
-}
-Hark.on("recap", showRecap);
-Hark.api("recap").then(showRecap).catch((e) => { recapBox.textContent = e.message; });
-document.getElementById("restart").addEventListener("click", () => Hark.api("restart", {}));
-document.getElementById("reset").addEventListener("click", async () => {
-  if (confirm("Effacer le récap du live en cours ?")) showRecap(await Hark.api("reset", {}));
-});
-</script>
+<script src="/core/template.js"></script>
+<script src="panel.js"></script>
 </body>
 </html>

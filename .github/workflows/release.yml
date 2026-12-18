@@ -60,6 +60,8 @@ jobs:
         run: node tools/test-objectifs.js
       - name: Tests du plugin File d'attente
         run: node tools/test-file-attente.js
+      - name: Tests du plugin Fin de live
+        run: node tools/test-fin-de-live.js
       - name: Tests des thèmes
         run: node tools/test-themes.js
       - name: Tests des plantages et du signalement

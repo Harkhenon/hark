@@ -468,6 +468,7 @@ Le plugin reçoit l'objet `event` **brut** de Twitch (voir la doc officielle « 
 | `channel.subscription.gift` | `twitch:channel.subscription.gift` | 1 | `user_name` (null si anonyme), `is_anonymous`, `total`, `tier`, `cumulative_total` |
 | `channel.cheer` | `twitch:channel.cheer` | 1 | `user_name`, `is_anonymous`, `bits`, `message` |
 | `channel.raid` | `twitch:channel.raid` | 1 | `from_broadcaster_user_name`, `viewers` |
+| `channel.raid.out` | `twitch:channel.raid.out` | 1 | raid **lancé** par la chaîne : `to_broadcaster_user_name`, `to_broadcaster_user_login`, `viewers` |
 | `channel.channel_points_custom_reward_redemption.add` | `twitch:channel.channel_points_custom_reward_redemption.add` | 1 | `user_name`, `user_input`, `reward.title`, `reward.cost` |
 | `channel.chat.message` | `twitch:channel.chat.message` | 1 | `message_id`, `chatter_user_id`, `chatter_user_login`, `chatter_user_name`, `message.text`, `message.fragments`, `badges`, `color`, `reply` |
 | `stream.online` | `twitch:stream.online` | 1 | `type`, `started_at` |
