@@ -96,6 +96,10 @@
     padding: 6px 0;
   }
   .row > label { color: var(--muted); }
+  /* Partie qui a besoin d'un autre plugin, absent ou en pause : grisée, inactive, avec la raison. */
+  .hark-needs-off > :not(.hark-needs-note, summary, legend, .hark-box-title) { opacity: .45; filter: grayscale(.6); }
+  .hark-needs-off.row > .hark-needs-note { grid-column: 1 / -1; }
+  .hark-needs-note { margin: 4px 0 8px; padding: 6px 10px; border-left: 3px solid var(--warn-line); border-radius: 6px; background: var(--warn-bg); color: var(--warn-text); font-size: 12.5px; }
   .row.wide { grid-template-columns: 1fr; }
   .help { grid-column: 2; color: var(--faint2); font-size: 12px; margin-top: -4px; }
   .row.wide .help { grid-column: 1; }

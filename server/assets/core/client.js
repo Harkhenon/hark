@@ -343,6 +343,8 @@
     saveSettings: (partial) =>
       fetch(base + "/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(partial) }).then(check),
     versions: () => fetch(base + "/versions", { cache: "no-store" }).then(check),
+    // Plugins dont celui-ci se sert (« dependencies » de plugin.json) et leur état ; Hark.on("dependencies", fn) pour suivre.
+    dependencies: () => fetch(base + "/dependencies", { cache: "no-store" }).then(check),
     versionAction: (body) =>
       fetch(base + "/versions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }).then(check),
     api(route, data) {

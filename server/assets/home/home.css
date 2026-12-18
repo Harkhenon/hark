@@ -299,6 +299,9 @@
   .tool-head { display: flex; align-items: center; gap: 8px; min-height: 26px; }
   .tool-name { font-size: 15px; font-weight: 650; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tool-desc { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .plugin-msg.dep { color: var(--state-warn); }
+  .dep-warn { color: var(--warn-text); padding: 8px 12px; border-left: 3px solid var(--warn-line, var(--accent)); border-radius: 6px; background: var(--warn-bg, var(--card2)); font-size: 13.5px; }
+  .state.limited { color: var(--state-warn); border-color: color-mix(in srgb, var(--state-warn) 45%, transparent); }
   .tool .plugin-msg { grid-column: 2 / -1; margin: 6px 0 0; }
   .tool-actions { display: flex; gap: 4px; align-items: center; }
   .tool-dots { padding-inline: 8px; }

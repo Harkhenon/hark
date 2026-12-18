@@ -673,6 +673,40 @@
       }
     }
 
+    // --- Réglages qui ont besoin d'un autre plugin (« needs » d'un champ, d'un encadré ou d'un groupe) ---------------
+    // Sans ce plugin (pas installé ou en pause), la partie est grisée et inactive, avec « Plugin nécessaire : … ».
+    let deps = null; // Hark.dependencies() : [{ id, name, ok }]
+    const needIds = (x) => (x && x.needs ? [].concat(x.needs).map(String) : []);
+    function needs(node, x) {
+      const ids = needIds(x);
+      if (ids.length) node.dataset.needs = ids.join(" ");
+      return node;
+    }
+    function applyNeeds() {
+      if (!deps) return;
+      for (const node of form.querySelectorAll("[data-needs]")) {
+        const missing = node.dataset.needs.split(" ").map((id) => deps.find((d) => d.id === id) || { id, name: id, ok: false }).filter((d) => !d.ok);
+        const off = missing.length > 0;
+        node.classList.toggle("hark-needs-off", off);
+        node.inert = off;
+        let note = node.querySelector(":scope > .hark-needs-note");
+        if (!off) { note?.remove(); continue; }
+        if (!note) {
+          note = el("p", { class: "hark-needs-note" });
+          // Dans un groupe repliable, la note va sous le titre.
+          const head = node.querySelector(":scope > summary, :scope > legend, :scope > .hark-box-title");
+          if (head) head.after(note); else node.append(note);
+        }
+        note.textContent = "Plugin nécessaire : " + missing.map((d) => d.name + (d.state === "paused" ? " (en pause)" : "")).join(", ");
+      }
+    }
+    if (opts.schema.some((g) => needIds(g).length || g.fields.some((f) => needIds(f).length || (Array.isArray(f.fields) && f.fields.some((x) => needIds(x).length))))
+      && window.Hark?.dependencies) {
+      const setDeps = (d) => { deps = Array.isArray(d) ? d : []; applyNeeds(); };
+      Hark.dependencies().then(setDeps).catch(() => {});
+      Hark.on("dependencies", setDeps);
+    }
+
     function build() {
       form.replaceChildren();
       let collapsibles = 0;
@@ -681,14 +715,14 @@
         const fieldRow = (f) => {
           const row = buildField(f);
           if (!gAdv && isAdvanced(f)) row.classList.add("adv");
-          return row;
+          return needs(row, f);
         };
         // Encadré : une catégorie de réglages, avec son petit titre.
         const rows = g.fields.map((f) => (Array.isArray(f.fields)
-          ? el("div", { class: "hark-box", "data-box": f.box || "" }, [
+          ? needs(el("div", { class: "hark-box", "data-box": f.box || "" }, [
             f.box ? el("div", { class: "hark-box-title", text: f.box }) : null,
             el("div", { class: "hark-box-body" }, f.fields.map(fieldRow)),
-          ])
+          ]), f)
           : fieldRow(f)));
         // Mode Simple : « + 3 réglages en mode Avancé » en bas du groupe.
         const extra = gAdv ? 0 : fieldsOf(g).filter((f) => f.type !== "info" && isAdvanced(f)).length;
@@ -706,6 +740,7 @@
           box = el("fieldset", {}, [el("legend", { text: g.legend }), ...children]);
         }
         if (gAdv) box.classList.add("adv");
+        needs(box, g);
         form.append(box);
       }
       if (collapsibles > 1 && !zones) form.prepend(groupTools(form));
@@ -730,6 +765,7 @@
         form.append(reset);
       }
       updateVisibility();
+      applyNeeds();
       markOverrides();
       applySearch();
       if (zones) zones.update();

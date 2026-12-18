@@ -18,7 +18,7 @@ const EMPTY_PAGE = "<!DOCTYPE html><html><head><meta charset=\"UTF-8\"><title></
 const API_TIMEOUT = 15000;
 
 // versions : core/plugin-versions.js ; saveSettings(p, réglages) ; pageUrl(id, page) : adresse complète d'une page.
-function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl }) {
+function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, dependenciesOf }) {
   const clients = new Map(); // id -> Set(res) : pages ouvertes qui reçoivent les événements en direct
 
   function broadcast(id, event, data) {
@@ -41,12 +41,13 @@ function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl }) {
 
     // Pages et réglages d'un plugin désactivé : page vide (pas d'erreur dans OBS).
     if (p.status !== "active" && p.status !== "starting") {
-      if (rest.startsWith("api/") || rest === "settings" || rest === "versions" || rest === "events") return send(res, 503, "text/plain", "Plugin désactivé");
+      if (rest.startsWith("api/") || rest === "settings" || rest === "versions" || rest === "events" || rest === "dependencies") return send(res, 503, "text/plain", "Plugin désactivé");
       return send(res, 200, "text/html", EMPTY_PAGE);
     }
     if (rest === "events") return live(p, req, res);
     if (rest === "settings") return settings(p, req, res, url, web);
     if (rest === "versions") return versionList(p, req, res, web);
+    if (rest === "dependencies") return web.sendJson(res, dependenciesOf(p)); // plugins dont il se sert, et leur état
     if (rest === "media") return mediaList(p, req, res, web);
     if (rest.startsWith("media/")) return mediaFile(p, res, rest.slice(6), web);
     if (rest.startsWith("api/")) return api(p, req, res, url, rest.slice(4), web);
@@ -66,6 +67,7 @@ function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl }) {
     // Versions d'abord : une page ?v=… a tout ce qu'il faut à l'arrivée des réglages.
     res.write(`retry: 3000\nevent: versions\ndata: ${JSON.stringify(versions.map(p))}\n\n`);
     res.write(`event: settings\ndata: ${JSON.stringify(p.settings)}\n\n`);
+    if (p.manifest.dependencies?.length) res.write(`event: dependencies\ndata: ${JSON.stringify(dependenciesOf(p))}\n\n`);
     if (!clients.has(p.id)) clients.set(p.id, new Set());
     clients.get(p.id).add(res);
     const ping = setInterval(() => res.write(": ping\n\n"), 25000);

@@ -18,7 +18,7 @@ const SHARED_MEMORY = 35 * 1048576;
 
 // rpc(p, action, args) : demande d'un plugin ; pages : pages ouvertes des plugins ; getBroadcaster() : compte Twitch ;
 // isWanted(p) : outil toujours installé et activé (relance après un plantage).
-function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted, onPluginsChanged }) {
+function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted, onPluginsChanged, dependenciesOf }) {
   // Lance l'hôte d'un plugin dans un processus séparé, avec le strict nécessaire :
   // lecture de son dossier et de son dossier de données, écriture dans ses données, rien d'autre.
   // Sous Deno : aucun réseau, aucun programme, aucune variable d'environnement, aucun module
@@ -111,7 +111,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
     });
     child.send({
       type: "init",
-      ctx: { id, dir: p.dir, dataDir: dataDirOf(id), manifest: p.manifest, settings: p.settings, broadcaster: getBroadcaster() },
+      ctx: { id, dir: p.dir, dataDir: dataDirOf(id), manifest: p.manifest, settings: p.settings, broadcaster: getBroadcaster(), dependencies: dependenciesOf(p) },
     });
   }
 

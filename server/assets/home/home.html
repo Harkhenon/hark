@@ -413,6 +413,7 @@
   <p id="inst-desc"></p>
   <b>Ce plugin pourra :</b>
   <ul class="perms" id="inst-perms"></ul>
+  <p class="dep-warn" id="inst-deps" hidden></p>
   <div class="notice">N'installe que des plugins de confiance. Hark! les isole : ils ne peuvent ni modifier Hark!, ni lire ta connexion Twitch.</div>
   <div class="row"><button class="btn" id="inst-cancel">Annuler</button><button class="btn primary" id="inst-ok">Installer</button></div>
 </dialog>
@@ -420,6 +421,7 @@
 <dialog id="uninstall-dialog">
   <h3><span id="un-icon"></span>Désinstaller <span id="un-name"></span> ?</h3>
   <p>Le plugin est retiré du dossier <code>plugins</code> et son onglet disparaît du panel.</p>
+  <p class="dep-warn" id="un-deps" hidden></p>
   <label><input type="checkbox" id="un-keep" checked> Garder mes réglages et données (retrouvés si je le réinstalle)</label>
   <div class="row"><button class="btn" id="un-cancel">Annuler</button><button class="btn danger" id="un-ok">Désinstaller</button></div>
 </dialog>

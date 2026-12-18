@@ -21,6 +21,7 @@ nav.addEventListener("click", (e) => {
   document.getElementById("page-title").textContent = btn.dataset.title || btn.textContent;
   document.getElementById("page-sub").textContent = btn.dataset.sub || "";
   pluginView.hidden = false;
+  showDependencies();
   if (pluginFrame.getAttribute("src") !== btn.dataset.url) pluginFrame.setAttribute("src", btn.dataset.url);
 });
 
@@ -55,6 +56,25 @@ function renderPluginTabs(list) {
   if (still) still.classList.add("active");
   else if (active) openFirst();
   showPinned();
+  showDependencies();
+}
+
+// Plugins dont l'outil ouvert se sert et qui manquent (pas installés, en pause) : « Fonctionnalités limitées ».
+function showDependencies() {
+  const box = document.getElementById("dep-warning");
+  const id = nav.querySelector(".tab.active")?.dataset.plugin;
+  const p = lastList.find((x) => x.id === id);
+  const missing = (p?.dependencies || []).filter((d) => !d.ok);
+  box.hidden = !missing.length;
+  if (!missing.length) return;
+  const required = missing.some((d) => d.required);
+  box.replaceChildren(
+    el("b", { text: required ? "Cet outil ne fonctionne pas sans un autre plugin. " : "Fonctionnalités limitées. " }),
+    "Plugin" + (missing.length > 1 ? "s" : "") + " nécessaire" + (missing.length > 1 ? "s" : "") + " : ",
+    ...missing.flatMap((d, i) => [i ? " ; " : "", el("b", { text: d.name }), d.state === "paused" ? " (en pause)" : " (pas installé)",
+      d.features ? " — " + d.features : ""]),
+    ". ", el("a", { href: "/#plugins" }, [missing.some((d) => d.state === "paused") ? "Activer dans Mes outils" : "Voir Mes outils"]),
+  );
 }
 
 // Mode Simple / Avancé des réglages : le même pour tous les outils, retenu ici (origine du cœur).

@@ -11,7 +11,7 @@
 const fs = require("fs");
 const path = require("path");
 
-let ctx = null; // { id, dir, dataDir, manifest, settings, broadcaster }
+let ctx = null; // { id, dir, dataDir, manifest, settings, broadcaster, dependencies }
 let plugin = null; // ce qu'exporte le main.js du plugin
 const listeners = new Map(); // nom d'événement -> [fonctions]
 const routes = new Map(); // "GET /chemin" -> fonction
@@ -90,6 +90,12 @@ function makeApi() {
     }),
     output: Object.freeze({
       write: (name, text) => rpc("output.write", { name, text: String(text ?? "") }),
+    }),
+    // Plugins dont celui-ci se sert (« dependencies » de plugin.json) : [{ id, name, features, required, state, ok }].
+    // hark.on("dependencies", fn) prévient quand l'un est activé, mis en pause, installé ou désinstallé.
+    dependencies: Object.freeze({
+      get: () => (ctx.dependencies || []).map((d) => ({ ...d })),
+      has: (id) => !!(ctx.dependencies || []).find((d) => d.id === id)?.ok,
     }),
     // Cartes affichées sur l'accueil de Hark! (texte seulement, 4 au plus) :
     // [{ icon, label, value, sub, tag, highlight, bars: [{ label, value }] }]
@@ -171,6 +177,10 @@ process.on("message", async (msg) => {
     case "settings":
       ctx.settings = msg.settings;
       emit("settings", msg.settings);
+      break;
+    case "dependencies":
+      ctx.dependencies = Array.isArray(msg.dependencies) ? msg.dependencies : [];
+      emit("dependencies", ctx.dependencies.map((d) => ({ ...d })));
       break;
     case "obs-scene":
       emit("obs:scene", msg.scene || null);

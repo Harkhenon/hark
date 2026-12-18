@@ -28,6 +28,12 @@
   (la même dans le dock d'OBS et le navigateur) et fait partie des sauvegardes.
 - Accueil : le bandeau de bienvenue (y compris celui d'un thème) est masqué d'office, la place va aux conteneurs.
   Il revient depuis Paramètres › Apparence › Accueil.
+- Plugins : dépendances entre plugins (« dependencies » dans plugin.json). Quand un plugin dont un outil se sert
+  n'est pas installé ou est en pause, l'outil est marqué « Fonctionnalités limitées » dans Mes outils (et compte
+  parmi ceux « À vérifier »), son onglet du panel l'annonce avec la liste des plugins nécessaires, et les réglages
+  concernés sont grisés. Hark! prévient aussi avant d'installer un tel outil, et avant de mettre en pause ou de
+  désinstaller un plugin dont un autre se sert. Le code et les pages du plugin sont prévenus de chaque changement
+  (hark.dependencies, Hark.dependencies()) pour couper eux-mêmes la partie concernée.
 
 ## 0.7.7 — cœur plus solide (en cours)
 

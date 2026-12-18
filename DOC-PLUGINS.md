@@ -152,11 +152,45 @@ l'utilisateur le souhaite, lors d'une désinstallation. Selon l'installation, le
 | `sources` | tableau | non | **12 max** : `{ label (40), description (160), icon, page, width, height }`. La page « Dans OBS » de l'accueil et le bouton « Ajouter dans OBS » des pages de réglages les créent dans OBS à cette taille (ou donnent le lien). Défauts : 800 × 600. |
 | `homePanel` | objet | non | boîte dépliable sur l'**accueil** de Hark!, qui affiche une page du plugin (de quoi agir sans ouvrir l'outil, pas tous ses réglages) : `{ title (40), icon, page, height }`. `page` est relatif à `public/` ; elle est ouverte avec `?home=1`. `height` (80 à 1200, défaut 300) est la hauteur de départ : la page peut l'ajuster en envoyant `parent.postMessage({ type: "hark:height", height }, "http://localhost:" + location.port)` (hauteur de son contenu, 40 à 3000 px). Mets un fond transparent quand `?home=1`. |
 | `settings` | objet | non | réglages et **valeurs par défaut** (voir § 5). |
+| `dependencies` | tableau (10 max) | non | autres plugins dont celui-ci se sert : `[{ plugin, name, features, required }]`. Voir « Dépendances entre plugins » ci-dessous. |
 | `sharedSettings` | tableau de clés de `settings` | non | réglages **communs à toutes les versions** d'affichage (voir « Versions d'affichage ») : ce que lit le code du plugin (commandes, objectifs, minuteurs…). Les autres réglages peuvent changer d'une version à l'autre. |
 
 Un manifeste invalide met le plugin à l'état **« Invalide »**, avec le message d'erreur sur l'accueil.
 
 ---
+
+### Dépendances entre plugins
+
+Un plugin peut se servir d'un autre (afficher le compteur de « Compteurs » dans une alerte, lire la file de
+« File d'attente »…). Il le déclare, et Hark! s'occupe de prévenir l'utilisateur quand cet autre plugin manque :
+
+```json
+"dependencies": [
+  { "plugin": "compteurs", "name": "Compteurs", "features": "Compteur de morts dans les alertes" },
+  { "plugin": "file-attente", "name": "File d'attente", "required": true }
+]
+```
+
+| Champ | Description |
+|---|---|
+| `plugin` | identifiant de l'autre plugin (obligatoire ; pas lui-même) |
+| `name` | nom affiché tant qu'il n'est pas installé (40 car. ; ensuite, son vrai nom) |
+| `features` | ce qui est coupé sans lui, en quelques mots (160 car.) |
+| `required` | `true` : le plugin ne fonctionne pas du tout sans lui (défaut `false` : il marche, en partie) |
+
+Une dépendance est **disponible** quand l'autre plugin est installé et actif. Sinon (pas installé, en pause, arrêté
+après une erreur), Hark! :
+
+- marque l'outil dans « Mes outils » (« Fonctionnalités limitées » ou « Plugin nécessaire », avec la liste ; il
+  compte parmi les outils « À vérifier ») et liste ses dépendances dans ses détails ;
+- affiche en haut de son onglet du panel « Fonctionnalités limitées. Plugin nécessaire : … », avec un lien vers
+  « Mes outils » ;
+- prévient avant l'installation, et avant de mettre en pause ou de désinstaller un plugin dont un autre se sert ;
+- grise les réglages marqués `needs` dans le formulaire (§ 10) ;
+- prévient le code (`hark.dependencies`, événement `"dependencies"`, § 6) et les pages (`Hark.dependencies()`,
+  `Hark.on("dependencies")`, § 9), pour qu'ils coupent eux-mêmes la partie concernée.
+
+Ce n'est pas une autorisation : déclarer une dépendance ne demande pas de nouvel accord à l'utilisateur.
 
 ## 4. Autorisations
 
@@ -264,6 +298,8 @@ module.exports = {
 | `hark.http.get(route, fn)` | | `undefined` | déclare `GET /plugins/<id>/api<route>`. |
 | `hark.http.post(route, fn)` | | `undefined` | déclare `POST /plugins/<id>/api<route>` (corps JSON). |
 | `hark.home.set(cartes)` | tableau | `undefined` | cartes de l'accueil (4 max), remplacent les précédentes. |
+| `hark.dependencies.get()` | | tableau | plugins dont celui-ci se sert (§ 3) et leur état : `[{ id, name, features, required, state, ok }]`, `state` = `"ok"` (actif), `"paused"` (installé, pas actif) ou `"missing"` (pas installé). Toujours à jour. |
+| `hark.dependencies.has(id)` | chaîne | booléen | `true` si ce plugin est installé et actif. À tester avant de s'en servir. |
 | `hark.obs.status()` | | `Promise<{ connected, control, scene, streaming, recording }>` | état d'OBS. `control` = le streamer autorise le pilotage. Permission `obs` (n'importe laquelle). |
 | `hark.obs.scenes()` | | `Promise<{ current, scenes }>` | noms des scènes. Permission `obs: ["scene"]` ou `["watch"]`. |
 | `hark.obs.setScene(nom)` | chaîne | `Promise<{ scene }>` | passe sur la scène. Permission `scene` + pilotage autorisé. |
@@ -282,6 +318,7 @@ renvoient une **promesse** et échouent après **15 s** sans réponse.
 | `"twitch:<type>"` | objet `event` brut d'EventSub | à chaque événement Twitch déclaré dans `permissions.events` (§ 7) |
 | `"connected"` | `{ id, login }` | compte Twitch connecté ou reconnecté **après** le démarrage du plugin |
 | `"settings"` | réglages complets | réglages modifiés (panel ou `settings.set`) |
+| `"dependencies"` | même tableau que `hark.dependencies.get()` | un plugin dont celui-ci se sert est activé, mis en pause, installé ou désinstallé. Pas rejoué au démarrage : lire `hark.dependencies.get()` dans `start` |
 | `"obs:scene"` | nom de la scène (ou `null`) | la scène affichée dans OBS a changé, ou OBS vient de se connecter. Plugins avec une permission `obs`. Pas rejoué au démarrage : lire `hark.obs.status().scene` dans `start` |
 
 > `connected` n'est **pas** rejoué au démarrage : si le compte est déjà connecté, `hark.twitch.broadcaster`
@@ -502,6 +539,7 @@ Détecte tout seul l'id du plugin d'après l'adresse (`/plugins/<id>/…`).
 | `Hark.saveSettings(partiel)` | `Promise<réglages>` | enregistre (seules les clés données changent) ; overlays et code prévenus aussitôt |
 | `Hark.on("settings", fn)` | | `fn(réglages)` au chargement, puis à chaque modification (page ouverte avec `?v=` : réglages de cette version) |
 | `Hark.version` | chaîne ou `null` | version d'affichage de la page (`?v=`) |
+| `Hark.dependencies()` | `Promise<tableau>` | plugins dont celui-ci se sert et leur état (comme `hark.dependencies.get()`) ; `Hark.on("dependencies", fn)` à chaque changement |
 | `Hark.versions()` | `Promise<{ versions, follow, auto, shared, sources }>` | versions du plugin (`{ id, name, overrides, scenes }`), « selon la scène » activé, version de la scène en cours, réglages communs, sources |
 | `Hark.versionAction(action)` | `Promise<{ version, versions }>` | `{ action: "create", name, from? }`, `{ action: "rename", id, name }`, `{ action: "delete", id }`, `{ action: "save", id, overrides }` |
 | `Hark.on("<événement>", fn)` | | `fn(données)` pour chaque `hark.broadcast("<événement>", données)` |
@@ -594,6 +632,9 @@ Champs (`fields[]`) :
 | `info` | — | `help` : texte d'aide seul |
 
 Options communes : `key` (clé du réglage), `label`, `help`, `wide` (pleine largeur), `showIf: (réglages) => booléen`.
+`needs: "id"` (ou un tableau d'identifiants) : réglage qui a besoin d'un autre plugin déclaré dans `dependencies`.
+Sans lui, le réglage est grisé et inactif, avec « Plugin nécessaire : … ». Aussi sur un encadré (`{ box, needs, fields }`)
+ou un groupe entier (`{ legend, needs, fields }`).
 `helpInput: { key, min, max, step }` : un petit champ nombre pour un autre réglage, placé dans le texte d'aide à la place de `{}` (ex : `help: "… s'affiche à {} %"`).
 
 Encadrés : dans `fields`, `{ box: "Titre", fields: [...] }` regroupe une catégorie de réglages dans un encadré au
@@ -760,6 +801,7 @@ Toutes sur `http://<id>.localhost:<port>`, préfixe `/plugins/<id>` :
 | GET | `/plugins/<id>/<fichier>` | fichiers de `public/` | `index.html` par défaut |
 | GET | `/plugins/<id>/settings` | `{ settings, defaults }` | |
 | POST | `/plugins/<id>/settings` | enregistre (partiel) → réglages complets | `Content-Type: application/json` obligatoire (sinon 415) |
+| GET | `/plugins/<id>/dependencies` | plugins dont il se sert et leur état | `[{ id, name, icon, features, required, state, ok }]` (§ 3) |
 | GET | `/plugins/<id>/events` | flux SSE | 1er message : `event: settings`. Puis tes `hark.broadcast`. Ping toutes les 25 s. CORS `*` (lisible depuis un fichier local). |
 | GET/POST | `/plugins/<id>/api/<route>` | tes routes `hark.http` | POST : JSON obligatoire (415), 1 Mo max. 503 si le plugin démarre, 504 s'il ne répond pas en 15 s. |
 | GET | `/plugins/<id>/media` | liste des médias (tableau d'URL) | autorisation `media` (sinon 403) |
@@ -774,7 +816,7 @@ Outils communs (sur toutes les origines) : `GET /core/client.js`, `/core/forms.j
 `<button class="btn" data-icon="save">Enregistrer</button>`. Un bouton sans texte garde un `title`. Les noms disponibles sont
 ceux de `server/assets/core/icons.css` (icônes Lucide, voir NOTICE).
 
-Plugin désactivé : `settings`, `events` et `api/*` → **503** ; les pages → page vide (200).
+Plugin désactivé : `settings`, `dependencies`, `events` et `api/*` → **503** ; les pages → page vide (200).
 
 **Lecture depuis une autre origine (CORS)** : les réponses ne sont lisibles que par les pages de Hark! elles-mêmes
 (`http://localhost:<port>` et `http://<plugin>.localhost:<port>`), jamais par un site web ouvert dans le navigateur.
