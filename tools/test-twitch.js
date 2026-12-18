@@ -17,7 +17,7 @@ if (!scenario) {
   // Un processus par scénario : server.js ne se charge qu'une fois.
   const run = typeof Deno !== "undefined" ? ["run", "--no-prompt", "-A"] : [];
   let ok = 0, ko = 0;
-  for (const name of ["code", "classique"]) {
+  for (const name of ["code", "classique", "reseau"]) {
     const r = spawnSync(process.execPath, [...run, __filename, name], { encoding: "utf8", timeout: 120000 });
     const lines = String(r.stdout).split("\n").filter((l) => /^[✓✗] /.test(l));
     console.log(lines.join("\n"));
@@ -41,6 +41,10 @@ const tw = {
   device: "authorization_pending", // réponse au code : en attente, refusé ou "ok"
   refresh: 200,       // statut du rafraîchissement
   drop: null,         // raison de refus d'un message
+  offline: false,     // réseau coupé : aucun appel à Twitch n'aboutit
+  hang: false,        // Twitch ne répond plus (l'appel attend jusqu'au délai maximum)
+  busy: 0,            // nombre de « trop de requêtes » (429) à renvoyer
+  refuse: {},         // type d'événement -> statut renvoyé à l'abonnement
   deviceFor: {},      // device_code -> compte
   users: {},          // jeton -> compte
 };
@@ -61,7 +65,14 @@ globalThis.fetch = async (input, opts = {}) => {
   const call = { method: opts.method || "GET", url: url.href, path: url.pathname, form, body: form || (opts.body ? JSON.parse(opts.body) : null), token: String(opts.headers?.Authorization || "").replace("Bearer ", "") };
   tw.calls.push(call);
   await wait(20);
+  if (tw.offline) throw new Error("réseau coupé (test)");
+  if (tw.hang) return new Promise((_, reject) => opts.signal?.addEventListener("abort", () => reject(opts.signal.reason)));
+  if (tw.busy > 0 && url.hostname === "api.twitch.tv") {
+    tw.busy--;
+    return new Response("{}", { status: 429, headers: { "Ratelimit-Reset": String(Math.ceil(Date.now() / 1000) + 1) } });
+  }
   if (url.hostname === "id.twitch.tv") {
+    if (url.pathname === "/oauth2/validate") return tw.valid.has(String(opts.headers?.Authorization).replace("OAuth ", "")) ? reply(200, {}) : reply(401, { message: "invalid access token" });
     if (url.pathname === "/oauth2/revoke") { tw.valid.delete(form.token); return reply(200, null); }
     if (url.pathname === "/oauth2/device") {
       const code = "dev" + ++tw.n;
@@ -79,6 +90,7 @@ globalThis.fetch = async (input, opts = {}) => {
   if (url.hostname === "api.twitch.tv") {
     if (!tw.valid.has(call.token)) return reply(401, { message: "Invalid OAuth token" });
     if (url.pathname === "/helix/users") return reply(200, { data: [tw.users[call.token]] });
+    if (url.pathname === "/helix/eventsub/subscriptions" && call.method === "POST" && tw.refuse[call.body.type]) return reply(tw.refuse[call.body.type], { message: "refusé (test)" });
     if (url.pathname === "/helix/eventsub/subscriptions") return call.method === "DELETE" ? reply(204, null) : reply(202, { data: [{ id: "sub-" + call.body.type }] });
     if (url.pathname === "/helix/streams") return reply(200, { data: [{ viewer_count: 42, started_at: "2026-12-17T20:00:00Z" }] });
     if (url.pathname === "/helix/channels/followers") return reply(200, { total: 1234, data: [] });
@@ -116,7 +128,7 @@ globalThis.WebSocket = class {
   }
   message(type, payload = {}) { return this.onmessage?.({ data: JSON.stringify({ metadata: { message_type: type }, payload }) }); }
   welcome(id, keepalive = 30) { return this.message("session_welcome", { session: { id, keepalive_timeout_seconds: keepalive } }); }
-  event(type, event) { return this.message("notification", { subscription: { type }, event }); }
+  event(type, event, id) { return this.onmessage?.({ data: JSON.stringify({ metadata: { message_type: "notification", message_id: id }, payload: { subscription: { type }, event } }) }); }
 };
 const eventSub = () => sockets.filter((s) => s.url.includes("eventsub"));
 const callsTo = (p, method) => tw.calls.filter((c) => c.path === p && (!method || c.method === method));
@@ -129,6 +141,14 @@ const posted = () => callsTo("/helix/chat/messages").map((c) => c.body);
   fs.writeFileSync(path.join(dataDir, "updates.json"), JSON.stringify({ enabled: false }));
   if (scenario === "classique") fs.writeFileSync(path.join(dataDir, "config.json"), JSON.stringify({ clientId: "monapp", clientSecret: "cle-de-test" }));
   for (const k of ["HARK_LAUNCHER", "HARK_PARENT_PID", "HARK_CLIENT_ID"]) delete process.env[k];
+  process.env.HARK_TEST_TWITCH_RETRY = "400"; // nouveaux essais (démarrage manqué, abonnement retiré) en 0,4 s
+  process.env.HARK_TEST_TWITCH_TIMEOUT = "1500";
+  if (scenario === "reseau") { // compte déjà lié, mais Hark! démarre avant que le réseau soit prêt
+    fs.writeFileSync(path.join(dataDir, "tokens.json"), JSON.stringify(newToken(ME)));
+    tw.offline = true;
+    process.env.HARK_TEST_TWITCH_VALIDATE = "1000"; // vérification du jeton chaque seconde
+    process.env.HARK_TEST_TWITCH_RECONNECT = "1000"; // temps réel coupé : 1 s, 2 s, 4 s…
+  }
   process.env.PORT = String(port);
   process.env.HARK_DATA = dataDir;
 
@@ -145,6 +165,72 @@ const posted = () => callsTo("/helix/chat/messages").map((c) => c.body);
   require("../server/server.js");
   await until(() => get("/api/status").then((r) => r.status === 200, () => false));
   let st = await json("/api/status");
+
+  if (scenario === "reseau") {
+    let r;
+    const tries = () => (log().match(/Nouvel essai dans/g) || []).length;
+    check("réseau absent au démarrage : nouvel essai prévu", !!await until(() => tries() >= 2, 8000), log().slice(-400));
+    check("réseau absent : compte gardé", !!saved() && !(await json("/api/status")).connected);
+    tw.offline = false;
+    check("réseau revenu : connecté sans redémarrer Hark!", !!await until(() => eventSub().length === 1, 12000) && (await json("/api/status")).login === "streameuse");
+    tw.refuse = { "channel.follow": 403, "channel.cheer": 503 };
+    eventSub()[0].welcome("r1");
+    check("réseau revenu : événements reçus", !!await until(async () => (await json("/api/status")).eventSub === "connecté"));
+    st = await json("/api/status");
+    const why = (t) => st.refused.find((x) => x.type === t)?.reason || "";
+    check("abonnement refusé : signalé avec sa raison", /autorisation manquante/.test(why("channel.follow")) && /ne répond pas/.test(why("channel.cheer")) && st.refused.length === 2, JSON.stringify(st.refused));
+    check("abonnement refusé : nommé pour l'accueil", st.refused.find((x) => x.type === "channel.follow")?.label === "les nouveaux follows");
+    check("abonnement refusé : barre du haut prévenue", (await json("/api/stats")).twitch.refused === 2);
+    delete tw.refuse["channel.cheer"];
+    check("Twitch en panne puis revenu : abonnement refait seul", !!await until(async () => (await json("/api/status")).refused.length === 1, 5000), JSON.stringify((await json("/api/status")).refused));
+    tw.refuse = {};
+
+    tw.hang = true;
+    const t0 = Date.now();
+    r = await post("/api/bot/test");
+    tw.hang = false;
+    check("Twitch muet : abandon après le délai maximum, erreur lisible", Date.now() - t0 < 6000 && /ne répond pas/.test(r.text), `${Date.now() - t0} ms ${r.text}`);
+    r = await post("/api/bot/test");
+    check("Twitch muet puis revenu : la file n'est pas bloquée", r.body?.sent === true, r.text);
+
+    tw.busy = 1;
+    const n0 = callsTo("/helix/chat/messages").length;
+    r = await post("/api/bot/test");
+    check("trop de requêtes : attente puis nouvel essai réussi", r.body?.sent === true && callsTo("/helix/chat/messages").length === n0 + 2, r.text);
+    tw.busy = 2;
+    r = await post("/api/bot/test");
+    check("trop de requêtes deux fois : erreur, sans boucle", r.status === 400 && /429/.test(r.text) && callsTo("/helix/chat/messages").length === n0 + 4, r.text);
+    tw.busy = 0;
+
+    // Temps réel coupé à répétition (panne de Twitch) : nouveaux essais de plus en plus espacés.
+    const reconnects = () => log().match(/nouvelle tentative dans \d+ s/g) || [];
+    const open = () => eventSub().filter((s) => !s.closed);
+    open()[0].close();
+    await until(() => open().length === 1, 3000);
+    open()[0].close();
+    await until(() => open().length === 1, 4000);
+    check("temps réel coupé : nouveaux essais espacés (1 s puis 2 s)", reconnects().slice(-2).join() === "nouvelle tentative dans 1 s,nouvelle tentative dans 2 s", reconnects().join());
+    open()[0].welcome("r2");
+    await until(async () => (await json("/api/status")).eventSub === "connecté");
+    open()[0].close();
+    await until(() => open().length === 1, 3000);
+    check("temps réel revenu : délai remis à 1 s", reconnects().at(-1) === "nouvelle tentative dans 1 s", reconnects().join());
+    open()[0].welcome("r3");
+    await until(async () => (await json("/api/status")).eventSub === "connecté");
+
+    // Vérification horaire du jeton (ici chaque seconde).
+    const before = saved().access_token;
+    tw.valid.delete(before);
+    check("jeton refusé à la vérification : renouvelé sans rien demander", !!await until(() => saved()?.access_token !== before, 4000) && /jeton refusé à la vérification horaire, renouvelé/.test(log()) && (await json("/api/status")).connected);
+    tw.refresh = 400;
+    const sockets0 = eventSub().length;
+    tw.valid.delete(saved().access_token);
+    check("compte délié depuis Twitch : repéré sans activité", !!await until(async () => !(await json("/api/status")).connected, 4000) && !saved());
+    await wait(2500);
+    check("compte délié : temps réel arrêté, sans nouvel essai", open().length === 0 && eventSub().length === sockets0, `${open().length} ouvert(s), ${eventSub().length - sockets0} nouveau(x)`);
+    tw.refresh = 200;
+    return finish();
+  }
   check(`${scenario} : démarrage sans compte`, !st.connected && st.login === null && st.eventSub === "déconnecté" && st.missingScopes.length === 0, JSON.stringify(st));
 
   if (scenario === "classique") {
@@ -223,12 +309,26 @@ const posted = () => callsTo("/helix/chat/messages").map((c) => c.body);
   await json("/api/channel");
   check("accueil : Twitch interrogé une fois par minute au plus", asked > 0 && callsTo("/helix/subscriptions").length + callsTo("/helix/streams").length === asked);
 
+  // --- Doublons et abonnements retirés par Twitch
+  const follows = async () => (await seen()).byType["channel.follow"] || 0;
+  await until(async () => (await follows()) === 1, 12000); // le follow de Luna, compté au relevé suivant (5 s)
+  s.event("channel.follow", { user_name: "Echo", user_login: "echo", user_id: "6" }, "dup-1");
+  s.event("channel.follow", { user_name: "Echo", user_login: "echo", user_id: "6" }, "dup-1");
+  await until(async () => (await follows()) >= 2, 12000);
+  await wait(5500); // un relevé de plus : un doublon y serait apparu
+  check("EventSub : un événement reçu deux fois n'est compté qu'une fois", (await follows()) === 2, JSON.stringify(await seen()));
+  const followPosts = () => subs("POST").filter((c) => c.body.type === "channel.follow").length;
+  const f0 = followPosts();
+  s.message("revocation", { subscription: { type: "channel.follow", status: "moderator_removed" } });
+  check("EventSub : abonnement retiré par Twitch, refait seul", !!await until(() => followPosts() === f0 + 1, 5000) && /abonnement retiré par Twitch/.test(log()), `${followPosts()}/${f0 + 1}`);
+
   // --- Outil désactivé : désabonnement de ce que plus personne ne demande
   const wantsChat = (await json("/api/plugins")).filter((p) => p.status === "active");
+  const p0 = subs("POST").length;
   for (const p of wantsChat) await post("/api/plugins/disable", { id: p.id });
   check("EventSub : désabonné quand plus aucun outil n'en a besoin", !!await until(() => subs("DELETE").length === types.length), `${subs("DELETE").length}/${types.length}`);
   for (const p of wantsChat) await post("/api/plugins/enable", { id: p.id });
-  check("EventSub : réabonné quand l'outil revient", !!await until(() => subs("POST").length === types.length * 2), `${subs("POST").length}/${types.length * 2}`);
+  check("EventSub : réabonné quand l'outil revient", !!await until(() => subs("POST").length === p0 + types.length), `${subs("POST").length}/${p0 + types.length}`);
 
   // --- Session déplacée par Twitch, puis perdue
   const nb = subs("POST").length;

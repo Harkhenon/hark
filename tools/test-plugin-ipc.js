@@ -46,6 +46,14 @@ fs.writeFileSync(path.join(sceneDir, "main.js"), `exports.start = async (hark) =
   await hark.obs.setScene("B").then(() => hark.log("changement : permis"), (e) => hark.log("changement : refusé"));
 };\n`);
 
+// Plugin bavard : 150 lignes par hark.log et 150 par console.log, d'un coup.
+const chattyDir = path.join(rootDir, "plugins", "bavard");
+fs.mkdirSync(chattyDir, { recursive: true });
+fs.writeFileSync(path.join(chattyDir, "plugin.json"), JSON.stringify({ id: "bavard", name: "Bavard", main: "main.js" }));
+fs.writeFileSync(path.join(chattyDir, "main.js"), `exports.start = (hark) => {
+  for (let i = 0; i < 150; i++) { hark.log("bla " + i); console.log("blo " + i); }
+};\n`);
+
 const logs = [];
 const pm = createPluginManager({
   rootDir, dataDir, outputDir: path.join(tmp, "out"), port: 3000, log: (...a) => logs.push(a.join(" ")),
@@ -111,6 +119,13 @@ process.on("uncaughtException", (err) => { uncaught = err; });
   await wait(1800);
   check("plantage d'essai : accepté avec le fichier, erreur fatale levée", said().includes("accepté") && !!uncaught && /Plantage d'essai/.test(uncaught.message), said() + " / " + uncaught?.message);
   pm.disable("crash");
+
+  // Plugin bavard : 120 lignes par minute au plus, hark.log et console.log ensemble.
+  if (!pm.get("bavard").child) pm.enable("bavard");
+  await wait(2500);
+  const chatty = logs.filter((l) => l.startsWith("[bavard] bl")).length;
+  check("plugin bavard : 120 lignes par minute au plus dans le journal", chatty === 120, String(chatty));
+  pm.disable("bavard");
 
   await wait(500);
   try { fs.rmSync(tmp, { recursive: true, force: true }); } catch {} // Windows : dossier parfois encore ouvert

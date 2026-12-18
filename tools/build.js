@@ -54,6 +54,7 @@ const APP_FILES = [
   "server/core/plugin-official.js",
   "server/core/settings.js",
   "server/core/files.js",
+  "server/core/log.js",
   "server/core/packages.js",
   "server/core/twitch-auth.js",
   "server/core/supporters.js",

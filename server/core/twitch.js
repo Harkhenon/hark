@@ -26,6 +26,26 @@ const OPTIONAL_SCOPES = [
   "channel:manage:broadcast",   // titre, catégorie, tags… de la chaîne (plugin Infos de stream)
 ];
 const ALL_SCOPES = [...SCOPES, ...OPTIONAL_SCOPES];
+const START_RETRY = Number(process.env.HARK_TEST_TWITCH_RETRY) || 10000; // premier nouvel essai du démarrage (tests : plus court)
+const START_RETRY_MAX = 5 * 60 * 1000;
+const RESYNC_AFTER_REVOCATION = Number(process.env.HARK_TEST_TWITCH_RETRY) || 60000;
+const SEEN_MAX = 2000; // identifiants d'événements retenus contre les doublons
+// Temps réel coupé : nouvel essai après 5 s, puis de plus en plus espacé (panne de Twitch) jusqu'à 2 min.
+const RECONNECT_FIRST = Number(process.env.HARK_TEST_TWITCH_RECONNECT) || 5000;
+const RECONNECT_MAX = 2 * 60 * 1000;
+
+// Raison lisible d'un abonnement refusé par Twitch (affichée dans Paramètres → Connexions).
+function refusalReason(err) {
+  if (err.status === 401 || err.status === 403) return "autorisation manquante, reconnecte ton compte Twitch";
+  if (err.status === 429) return "trop d'abonnements en même temps, nouvel essai bientôt";
+  if (err.status >= 400 && err.status < 500) return "refusé par Twitch";
+  return "Twitch ne répond pas, nouvel essai bientôt";
+}
+const REVOCATION_REASONS = {
+  authorization_revoked: "autorisation retirée, reconnecte ton compte Twitch",
+  user_removed: "compte Twitch introuvable",
+  version_removed: "plus proposé par Twitch, une mise à jour de Hark! est nécessaire",
+};
 
 // wantedEvents() : types d'événements voulus par les plugins actifs ; eventTypes : leur version et leur condition.
 // onConnected({ id, login, scopes }) à chaque connexion, onEvent(type, événement) pour chaque événement reçu.
@@ -83,6 +103,16 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
     log("Token rafraîchi.");
   });
 
+  // Vérification horaire du jeton demandée par Twitch : un compte délié depuis Twitch est repéré même sans activité.
+  // Jeton refusé et pas renouvelable : le temps réel s'arrête, l'accueil demande de reconnecter le compte.
+  oauth.validateEvery({
+    token: () => tokens?.access_token,
+    renew: async () => {
+      try { await refreshTokens(); } catch (err) { if (!tokens) stopEventSub(); throw err; }
+    },
+    label: "Twitch", log,
+  });
+
   const device = oauth.deviceLogin({
     scopes: ALL_SCOPES, log, logAs: "Connexion par code", expired: "Le code a expiré. Recommence la connexion.",
     async onTokens(received, auth) {
@@ -99,7 +129,13 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
     return oauth.helix(method, endpoint, body, () => tokens.access_token, refreshTokens);
   }
 
+  // Démarrage manqué (réseau pas encore prêt quand OBS lance Hark!, panne de Twitch) : nouvel essai de plus en plus
+  // espacé, 10 s puis jusqu'à 5 min, tant que le compte reste lié.
+  let startTimer = null, startDelay = START_RETRY;
+
   async function start() {
+    clearTimeout(startTimer);
+    startTimer = null;
     if (!tokens) {
       log(`Pas encore connecté. Ouvre http://localhost:${port} pour lier ton compte Twitch.`);
       return;
@@ -112,15 +148,21 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
       if (missingScopes().length) {
         log(`Autorisations manquantes (${missingScopes().join(", ")}) : reconnecte ton compte sur http://localhost:${port}`);
       }
-      connectEventSub();
+      startDelay = START_RETRY;
+      if (!ws) connectEventSub();
     } catch (err) {
-      log("Erreur au démarrage :", err.message);
+      if (!tokens) return log("Erreur au démarrage :", err.message); // compte à reconnecter : inutile d'insister
+      log(`Erreur au démarrage : ${err.message}. Nouvel essai dans ${Math.round(startDelay / 1000)} s.`);
+      startTimer = setTimeout(start, startDelay);
+      startTimer.unref?.();
+      startDelay = Math.min(START_RETRY_MAX, startDelay * 2);
     }
   }
 
   // Nouveau compte connecté : la session en cours est abandonnée (sans relance automatique), puis tout repart.
   function restart() {
-    if (ws) { ws.onclose = null; ws.close(); ws = null; }
+    stopEventSub();
+    startDelay = START_RETRY;
     return start();
   }
 
@@ -128,6 +170,38 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
   let keepaliveTimer = null;
   let eventSubSession = null; // identifiant de la session WebSocket en cours
   const subscribedTypes = new Map(); // type d'événement -> identifiant de l'abonnement Twitch
+  // Twitch peut envoyer deux fois le même événement (même message_id) : le second est ignoré (une alerte en double…).
+  const seenMessages = new Map(); // message_id -> heure de réception
+  function alreadySeen(id) {
+    if (!id) return false;
+    if (seenMessages.has(id)) return true;
+    seenMessages.set(id, Date.now());
+    if (seenMessages.size > SEEN_MAX) { // les plus anciens d'abord (ordre d'insertion)
+      for (const k of seenMessages.keys()) { seenMessages.delete(k); if (seenMessages.size <= SEEN_MAX / 2) break; }
+    }
+    return false;
+  }
+  let resyncTimer = null;
+  // Événements voulus que Twitch n'envoie pas : type -> raison (affichés dans Paramètres → Connexions).
+  const refused = new Map();
+  let reconnectTimer = null, reconnectDelay = RECONNECT_FIRST;
+  const scheduleResync = () => {
+    clearTimeout(resyncTimer);
+    resyncTimer = setTimeout(syncSubscriptions, RESYNC_AFTER_REVOCATION);
+    resyncTimer.unref?.();
+  };
+
+  // Arrête le temps réel sans nouvel essai (compte délié ou changé).
+  function stopEventSub() {
+    clearTimeout(reconnectTimer);
+    clearTimeout(keepaliveTimer);
+    clearTimeout(resyncTimer);
+    if (ws) { ws.onclose = null; ws.close(); ws = null; }
+    eventSubSession = null;
+    subscribedTypes.clear();
+    refused.clear();
+    eventSubStatus = "déconnecté";
+  }
 
   // Abonne la session EventSub aux événements voulus par les plugins actifs et
   // retire ceux dont plus personne n'a besoin (plugin désactivé). Appels mis en file.
@@ -137,6 +211,8 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
       if (!eventSubSession || !broadcaster) return;
       const session = eventSubSession;
       const wanted = wantedEvents();
+      for (const type of refused.keys()) if (!wanted.has(type)) refused.delete(type);
+      let retry = false;
       for (const type of wanted) {
         if (subscribedTypes.has(type) || eventSubSession !== session) continue;
         const def = eventTypes[type];
@@ -148,11 +224,15 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
             transport: { method: "websocket", session_id: session },
           });
           subscribedTypes.set(type, r?.data?.[0]?.id);
+          refused.delete(type);
           log("EventSub abonné à", type);
         } catch (err) {
           log("EventSub échec pour", type, ":", err.message);
+          refused.set(type, refusalReason(err));
+          if (!(err.status >= 400 && err.status < 500) || err.status === 429) retry = true; // panne passagère
         }
       }
+      if (retry && eventSubSession === session) scheduleResync();
       for (const [type, id] of subscribedTypes) {
         if (wanted.has(type) || eventSubSession !== session) continue;
         subscribedTypes.delete(type);
@@ -199,12 +279,20 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
           await syncSubscriptions();
         }
         eventSubStatus = "connecté";
+        reconnectDelay = RECONNECT_FIRST;
       } else if (type === "session_reconnect") {
         connectEventSub(msg.payload.session.reconnect_url, true);
       } else if (type === "notification") {
+        if (alreadySeen(msg.metadata.message_id)) return;
         onEvent(msg.payload.subscription.type, msg.payload.event);
       } else if (type === "revocation") {
-        log("EventSub : abonnement révoqué", msg.payload.subscription.type, msg.payload.subscription.status);
+        // Abonnement retiré par Twitch : nouvel essai dans une minute. Si le compte a été délié de Hark!, l'essai le
+        // découvre (jeton refusé) et l'accueil demande de reconnecter le compte.
+        const sub = msg.payload.subscription;
+        log("EventSub : abonnement retiré par Twitch", sub.type, `(${sub.status}), nouvel essai dans 1 min.`);
+        subscribedTypes.delete(sub.type);
+        refused.set(sub.type, REVOCATION_REASONS[sub.status] || "retiré par Twitch, nouvel essai bientôt");
+        scheduleResync();
       }
     };
 
@@ -215,8 +303,12 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
       ws = null;
       eventSubSession = null;
       subscribedTypes.clear(); // Twitch supprime les abonnements d'une session fermée
-      log("EventSub déconnecté, nouvelle tentative dans 5 s.");
-      setTimeout(() => connectEventSub(), 5000);
+      if (!tokens) return log("EventSub déconnecté.");
+      log(`EventSub déconnecté, nouvelle tentative dans ${Math.round(reconnectDelay / 1000)} s.`);
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(() => connectEventSub(), reconnectDelay);
+      reconnectTimer.unref?.();
+      reconnectDelay = Math.min(RECONNECT_MAX, reconnectDelay * 2);
     };
     socket.onerror = () => {};
   }
@@ -237,7 +329,8 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
     token: () => tokens?.access_token,
     hasScope: (scope) => granted().includes(scope),
     // missing : vide tant qu'aucun compte n'est connecté.
-    state: () => ({ connected: !!(tokens && broadcaster), login: broadcaster?.login || null, eventSub: eventSubStatus, missing: tokens ? missingScopes() : [] }),
+    state: () => ({ connected: !!(tokens && broadcaster), login: broadcaster?.login || null, eventSub: eventSubStatus, missing: tokens ? missingScopes() : [],
+      refused: tokens ? [...refused].map(([type, reason]) => ({ type, label: eventTypes[type]?.label || type, reason })) : [] }),
   };
 }
 

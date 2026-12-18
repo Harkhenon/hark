@@ -57,7 +57,7 @@
       const rt = t.eventSub === "connecté";
       states.replaceChildren(
         ...(live ? [item("on-air", liveText(), "/#dashboard", "Durée du live, donnée par OBS")] : []),
-        t.connected ? item(rt ? "ok" : "", "Twitch", "/#connexions", "Compte : " + t.login + " · temps réel : " + t.eventSub)
+        t.connected ? item(rt && !t.refused ? "ok" : "", "Twitch", "/#connexions", "Compte : " + t.login + " · temps réel : " + t.eventSub + (t.refused ? " · " + t.refused + " type(s) d'événements non reçus" : ""))
           : item("", "Twitch non connecté", "/#connexions", "Connecter le compte Twitch"),
         item(o.state === "connected" ? "ok" : o.state === "off" ? "off" : "", OBS_STATE[o.state] || "OBS fermé", "/#connexions", o.state === "connected" ? "Scène en cours : " + (o.scene || "?") : "Connexion à OBS"),
       );

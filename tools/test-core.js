@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+// Hark! — Copyright (c) 2026 Harkhenon
+// Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
+
+// Petites briques du cœur, testées seules : journal (rotation, lignes d'avant le démarrage, plugins bavards) et
+// lecture des requêtes (texte accentué coupé entre deux morceaux, limite de taille).
+//   node tools/test-core.js
+
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const http = require("http");
+const { check, finish, interrupted, wait } = require("./test-lib");
+const { createLog, limiter } = require("../server/core/log");
+const { createHttp } = require("../server/core/http");
+
+(async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hark-core-"));
+  const file = path.join(dir, "server.log");
+  const previousFile = path.join(dir, "server-precedent.log");
+  const read = (f) => { try { return fs.readFileSync(f, "utf8"); } catch { return null; } };
+  const piece = (n) => path.join(dir, `server.${n}.log`);
+
+  // --- Journal : lancement --------------------------------------------------------------------------------------
+  fs.writeFileSync(file, "lancement d'avant\n");
+  fs.writeFileSync(piece(1), "morceau d'avant\n");
+  let journal = createLog({ file, previousFile, maxSize: 1000, keep: 2, toConsole: false });
+  journal.log("avant le démarrage", { n: 1 });
+  check("journal : rien n'est touché avant le démarrage (port déjà pris)", read(file) === "lancement d'avant\n" && read(piece(1)) === "morceau d'avant\n");
+  journal.start();
+  check("journal : celui d'avant gardé, ses morceaux effacés", read(previousFile) === "lancement d'avant\n" && read(piece(1)) === null);
+  check("journal : lignes d'avant le démarrage écrites ensuite", /avant le démarrage \{"n":1\}\n$/.test(read(file)), read(file));
+
+  // --- Journal : rotation -------------------------------------------------------------------------------------
+  for (let i = 0; i < 100; i++) journal.log("ligne " + String(i).padStart(3, "0") + " " + "x".repeat(40));
+  const sizes = [file, piece(1), piece(2)].map((f) => fs.statSync(f).size);
+  check("rotation : trois fichiers au plus, chacun sous la limite", sizes.every((s) => s <= 1100) && !fs.existsSync(piece(3)), JSON.stringify(sizes));
+  check("rotation : les lignes les plus récentes sont dans server.log", read(file).includes("ligne 099") && !read(file).includes("ligne 000"));
+  check("rotation : morceaux dans l'ordre (1 = le plus récent)", Number(read(piece(1)).match(/ligne (\d+)/)[1]) > Number(read(piece(2)).match(/ligne (\d+)/)[1]));
+  createLog({ file, previousFile, maxSize: 1000, keep: 2, toConsole: false }).start(); // Hark! relancé
+  check("rotation : relancement, morceaux effacés", !fs.existsSync(piece(1)) && !fs.existsSync(piece(2)) && read(file) === "");
+
+  // Plantage avant le démarrage : premières lignes ajoutées à la fin, rien renommé ni effacé.
+  fs.writeFileSync(file, "journal en cours\n");
+  const previousBefore = read(previousFile);
+  journal = createLog({ file, previousFile, toConsole: false });
+  journal.log("lecture des réglages");
+  journal.flush();
+  const crashed = read(file);
+  check("plantage au démarrage : premières lignes ajoutées au journal existant",
+    crashed.startsWith("journal en cours\n----- lancement interrompu") && crashed.includes("lecture des réglages") && read(previousFile) === previousBefore, crashed);
+
+  // Fichier impossible à écrire : le journal ne fait pas planter Hark!.
+  journal = createLog({ file: path.join(dir, "absent", "x.log"), previousFile: path.join(dir, "absent", "y.log"), toConsole: false });
+  let ok = true;
+  try { journal.start(); journal.log("rien"); } catch { ok = false; }
+  check("journal : dossier introuvable, aucune erreur", ok);
+
+  // --- Plugins bavards ------------------------------------------------------------------------------------------
+  let t = 0;
+  const reports = [];
+  const allow = limiter({ perMinute: 5, windowMs: 200, now: () => t, onDropped: (n) => reports.push(n) });
+  const first = Array.from({ length: 12 }, () => allow()).filter(Boolean).length;
+  check("plugin bavard : 5 lignes par période au plus", first === 5, String(first));
+  await wait(260);
+  check("plugin bavard : une seule ligne de résumé, même s'il se tait ensuite", reports.join() === "7", reports.join());
+  t += 200;
+  check("plugin bavard : période suivante, il peut de nouveau écrire", allow() && reports.length === 1);
+
+  // --- Lecture des requêtes -------------------------------------------------------------------------------------
+  const web = createHttp({ port: 0, home: "", log: () => {} });
+  const server = http.createServer(async (req, res) => {
+    try { const body = await web.readBody(req, Number(req.headers["x-limit"])); res.end(JSON.stringify({ ok: true, length: body.length, bad: body.includes("�"), same: body === "é🎉".repeat(60000) })); }
+    catch (err) { res.end(JSON.stringify({ ok: false, error: err.message })); }
+  });
+  await new Promise((r) => server.listen(0, "127.0.0.1", r));
+  // Requête trop grosse : Hark! coupe la connexion (le navigateur voit une erreur réseau).
+  const send = (limit) => fetch(`http://127.0.0.1:${server.address().port}/`, { method: "POST", headers: { "x-limit": String(limit) }, body: "é🎉".repeat(60000) })
+    .then((x) => x.json(), (err) => ({ ok: false, error: "coupée : " + err.message }));
+  let r = await send(1e6); // 360 000 octets : plusieurs morceaux, des caractères coupés entre deux
+  check("requête : accents et emojis intacts sur plusieurs morceaux", r.ok && !r.bad && r.same, JSON.stringify(r));
+  r = await send(300000);
+  check("requête : limite comptée en octets (240 000 caractères, 360 000 octets : refusée)", !r.ok, JSON.stringify(r));
+  server.close();
+
+  fs.rmSync(dir, { recursive: true, force: true });
+  finish();
+})().catch(interrupted);

@@ -96,12 +96,12 @@ module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logF
 
   // État court (accueil), et relevés du tableau de bord.
   function status(req, res) {
-    const { connected, login, eventSub, missing } = twitch.state();
-    return sendJson(res, { connected, login, eventSub, missingScopes: missing, bot: chat.state(), crash: crashGuard.notice() });
+    const { connected, login, eventSub, missing, refused } = twitch.state();
+    return sendJson(res, { connected, login, eventSub, missingScopes: missing, refused, bot: chat.state(), crash: crashGuard.notice() });
   }
   function dashboard(req, res) {
-    const { connected, login, eventSub } = twitch.state();
-    return sendJson(res, { ...stats.state(), twitch: { connected, login, eventSub }, obs: obs.snapshot() });
+    const { connected, login, eventSub, refused } = twitch.state();
+    return sendJson(res, { ...stats.state(), twitch: { connected, login, eventSub, refused: refused.length }, obs: obs.snapshot() });
   }
 
   // « Ce live » et « Derniers événements » de l'accueil : pseudos des viewers, donc fermé aux pages des plugins.
