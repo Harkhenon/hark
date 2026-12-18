@@ -28,6 +28,7 @@
   (la même dans le dock d'OBS et le navigateur) et fait partie des sauvegardes.
 - Accueil : le bandeau de bienvenue (y compris celui d'un thème) est masqué d'office, la place va aux conteneurs.
   Il revient depuis Paramètres › Apparence › Accueil.
+- Mes outils : chaque outil est dans sa carte encadrée, un peu plus claire que le fond, pour bien les distinguer.
 - Plugins : dépendances entre plugins (« dependencies » dans plugin.json). Quand un plugin dont un outil se sert
   n'est pas installé ou est en pause, l'outil est marqué « Fonctionnalités limitées » dans Mes outils (et compte
   parmi ceux « À vérifier »), son onglet du panel l'annonce avec la liste des plugins nécessaires, et les réglages
