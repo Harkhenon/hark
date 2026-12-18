@@ -65,23 +65,52 @@
     if (!playing) playNext();
   }
 
+  // Image (ou vidéo), texte et message d'une alerte. L'image n'est recréée que si elle change (pas de clignotement
+  // quand une alerte gardée à l'écran est redessinée à chaque réglage).
+  function render(a) {
+    const image = S[a.type + "Image"] || "";
+    if (mediaEl.dataset.src !== image || (image && !mediaEl.firstChild)) {
+      mediaEl.innerHTML = "";
+      mediaEl.dataset.src = image;
+      if (image) {
+        const m = document.createElement(isVideo(image) ? "video" : "img");
+        m.src = image;
+        if (m.tagName === "VIDEO") { m.autoplay = true; m.muted = true; m.loop = true; m.playsInline = true; }
+        mediaEl.appendChild(m);
+      }
+    }
+    textEl.innerHTML = renderTemplate(S[a.type + "Text"] || "{name}", a);
+    messageEl.textContent = S.showMessage ? messageOf(a) : "";
+  }
+
+  // Aperçu du panel : alerte gardée à l'écran (levier « Garder l'alerte affichée »), redessinée à chaque réglage.
+  let held = null;
+  function showHeld() {
+    if (!held || !S) return;
+    render(held);
+    alertEl.hidden = false;
+    const cls = `alert in ${S.animation || "zoom"}`;
+    if (alertEl.className !== cls) alertEl.className = cls;
+  }
+  function hold(a) {
+    held = a || null;
+    queue.length = 0;
+    if (held) return showHeld();
+    if (playing) return; // l'alerte en cours se termine normalement
+    alertEl.hidden = true;
+    alertEl.className = "alert";
+    mediaEl.innerHTML = "";
+    delete mediaEl.dataset.src;
+  }
+
   async function playNext() {
     const a = queue.shift();
     if (!a) { playing = false; return; }
     playing = true;
 
-    const image = S[a.type + "Image"];
     const sound = S[a.type + "Sound"];
-    mediaEl.innerHTML = "";
-    if (image) {
-      const m = document.createElement(isVideo(image) ? "video" : "img");
-      m.src = image;
-      if (m.tagName === "VIDEO") { m.autoplay = true; m.muted = true; m.loop = true; m.playsInline = true; }
-      mediaEl.appendChild(m);
-    }
-
-    textEl.innerHTML = renderTemplate(S[a.type + "Text"] || "{name}", a);
-    messageEl.textContent = S.showMessage ? messageOf(a) : "";
+    delete mediaEl.dataset.src;
+    render(a);
 
     if (sound) {
       try {
@@ -95,11 +124,14 @@
     alertEl.hidden = false;
     alertEl.className = `alert in ${anim}`;
     await sleep(Math.max(1, Number(S.duration) || 6) * 1000);
+    if (held) { playing = false; return showHeld(); } // levier mis entre-temps : l'alerte gardée prend la place
     alertEl.className = `alert out ${anim}`;
     await sleep(600);
+    if (held) { playing = false; return showHeld(); }
     alertEl.hidden = true;
     alertEl.className = "alert";
     mediaEl.innerHTML = "";
+    delete mediaEl.dataset.src;
     await sleep(500); // petite pause entre deux alertes
     playNext();
   }
@@ -109,8 +141,9 @@
     if (options.message) messageOf = options.message;
     if (new URLSearchParams(location.search).get("preview") === "1") {
       // Aperçu du panel : réglages et alertes de test envoyés par la page de réglages.
-      Hark.fromPanel("settings", (m) => applySettings(m.settings));
+      Hark.fromPanel("settings", (m) => { applySettings(m.settings); showHeld(); });
       Hark.fromPanel("alert", (m) => enqueue(m.alert));
+      Hark.fromPanel("hold", (m) => hold(m.alert));
     } else {
       Hark.on("settings", applySettings);
       Hark.on("alert", enqueue);

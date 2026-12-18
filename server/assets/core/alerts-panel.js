@@ -9,8 +9,24 @@
 (() => {
   const { el } = HarkForms;
   const frame = document.getElementById("alerts-frame");
+  document.head.append(el("style", { text:
+    ".alert-hold-label { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; font-size: 13.5px; color: var(--muted); cursor: pointer; }" +
+    ".alert-hold-label:has(:checked) { color: var(--text); }" }));
 
-  // Boutons de test d'une alerte : aperçu ici, ou envoi à la vraie source OBS.
+  // Alerte gardée à l'écran dans l'aperçu (un seul type à la fois) : pratique pour régler son apparence.
+  let heldType = null;
+  async function holdPreview(type, api) {
+    heldType = type;
+    let alert = null;
+    if (type) {
+      try { alert = await Hark.api("sample?type=" + type); } catch { return; }
+      if (heldType !== type) return; // autre levier entre-temps
+    }
+    api.pushPreviews();
+    frame.contentWindow.postMessage({ type: "hold", alert }, location.origin);
+  }
+
+  // Boutons de test d'une alerte : aperçu ici, ou envoi à la vraie source OBS ; levier pour la garder dans l'aperçu.
   function testButtons(type) {
     return (api) => {
       const preview = el("button", { type: "button", class: "btn primary", "data-icon": "play", text: "Aperçu" });
@@ -29,7 +45,16 @@
           api.setStatus("Erreur : " + err.message, "err");
         }
       });
-      return el("div", { class: "buttons" }, [preview, obs]);
+      const keep = el("input", { type: "checkbox", role: "switch", class: "alert-hold" });
+      keep.checked = heldType === type;
+      keep.addEventListener("change", () => {
+        // Un seul type gardé : les autres leviers se coupent.
+        document.querySelectorAll(".alert-hold").forEach((k) => { if (k !== keep) k.checked = false; });
+        holdPreview(keep.checked ? type : null, api);
+      });
+      const keepLabel = el("label", { class: "alert-hold-label", title: "Seulement dans cet aperçu, jamais dans OBS" },
+        [keep, "Garder l'alerte affichée dans l'aperçu"]);
+      return el("div", { class: "buttons" }, [preview, obs, keepLabel]);
     };
   }
 

@@ -18,6 +18,8 @@
   la teinte d'un message mis en avant ; les messages animés (bits) s'écrivent en blanc ombré, comme sur Twitch.
 - Alertes et Tipeee : réglages rangés en encadrés comme le chat. Durée, volume, message du viewer et montant minimum
   deviennent des phrases réglables ; chaque alerte a ses encadrés « Texte et image » et « Son ».
+- Alertes et Tipeee : levier « Garder l'alerte affichée dans l'aperçu » sous chaque type d'alerte. L'alerte reste à
+  l'écran et suit les réglages en direct, le temps de les ajuster (aperçu du panel seulement, jamais dans OBS).
 
 ## 0.7.7 — cœur plus solide (en cours)
 
