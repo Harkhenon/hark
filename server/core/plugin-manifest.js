@@ -32,6 +32,11 @@ const EVENT_TYPES = {
   "stream.online": { label: "le début du live", version: "1" },
   "stream.offline": { label: "la fin du live", version: "1" },
   "channel.update": { label: "les changements de titre, de catégorie et de tags de la chaîne", version: "2" },
+  // Objectifs créés sur Twitch (tableau de bord › Objectifs). scope : autorisation facultative ; sans elle (compte
+  // pas encore reconnecté), Hark! ne s'y abonne pas, sans erreur.
+  "channel.goal.begin": { label: "le début d'un objectif Twitch", version: "1", scope: "channel:read:goals" },
+  "channel.goal.progress": { label: "l'avancée d'un objectif Twitch", version: "1", scope: "channel:read:goals" },
+  "channel.goal.end": { label: "la fin d'un objectif Twitch", version: "1", scope: "channel:read:goals" },
 };
 
 const CATEGORIES = ["ecran", "chat", "interaction", "musique", "dons", "autre"];

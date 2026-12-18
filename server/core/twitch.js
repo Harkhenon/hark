@@ -24,6 +24,7 @@ const OPTIONAL_SCOPES = [
   "chat:edit",                  // messages « /me » (chat IRC), option du bot du chat
   "moderator:manage:shoutouts", // shoutout officiel de Twitch (plugin Raids)
   "channel:manage:broadcast",   // titre, catégorie, tags… de la chaîne (plugin Infos de stream)
+  "channel:read:goals",         // objectifs créés sur Twitch (plugin Objectifs)
 ];
 const ALL_SCOPES = [...SCOPES, ...OPTIONAL_SCOPES];
 const START_RETRY = Number(process.env.HARK_TEST_TWITCH_RETRY) || 10000; // premier nouvel essai du démarrage (tests : plus court)
@@ -216,6 +217,7 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
       for (const type of wanted) {
         if (subscribedTypes.has(type) || eventSubSession !== session) continue;
         const def = eventTypes[type];
+        if (def.scope && !granted().includes(def.scope)) { refused.delete(type); continue; } // autorisation facultative pas encore donnée
         try {
           const r = await helix("POST", "/eventsub/subscriptions", {
             type,

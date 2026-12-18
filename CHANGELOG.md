@@ -52,6 +52,18 @@
 - Objectifs : l'objectif libre peut suivre un compteur de Compteurs (son total ou sa valeur du live) : « !pompes », les boutons
   de l'accueil ou une récompense font avancer la barre. Sans Compteurs, il reste à la main.
 - Compteurs : limites facultatives (jamais en dessous de 0, jamais au-dessus de 100…) ; à la limite, la commande ne fait rien.
+- Objectifs, refonte : autant d'objectifs que tu veux (12 au plus), chacun avec sa source OBS (?goal=identifiant ; les
+  adresses follows, subs, bits et custom ne changent pas et les réglages sont repris). Sources : followers, abonnés (en
+  nombre, ou en points comme Twitch : niveau 2 = 2, niveau 3 = 6), bits, dons Tipeee (live, mois, depuis une date,
+  total), objectif créé sur Twitch, un compteur, ou à la main. Paliers successifs (100 → 150 → 200, avec une récompense
+  facultative pour chacun, et « puis tous les N » sans fin) : la barre passe au suivant, avec des repères au choix.
+  Palier franchi : célébration (la barre brille, confettis, son) et message facultatif dans le chat. Commande
+  « !objectif » au choix. Accueil : une barre par objectif, + / − pour ceux à la main. Panel en cartes (progression et
+  + / − toujours visibles, réglages en encadrés Source, Paliers, Chat, Affichage). Overlay : texte en modèle ({restant},
+  {pourcent}, {palier}…), animation au choix quand la barre avance (glisse, rebond, nombres qui défilent).
+  Objectifs demande une nouvelle autorisation après la mise à jour (chat, objectifs Twitch).
+- Tipeee : les tips reçus sont gardés 13 mois (date, pseudo, montant), pour les objectifs de dons.
+- Twitch : nouvelle autorisation facultative « lire tes objectifs Twitch » (reconnecte ton compte pour t'en servir).
 - Plugins : le moteur des messages de Commandes (variables et conditions) passe dans le cœur, pour tous les plugins
   (hark.template côté serveur, /core/template.js côté pages), et les cartes de l'accueil peuvent avoir des boutons
   (hark.on("home:action")).

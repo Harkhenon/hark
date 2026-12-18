@@ -21,6 +21,10 @@
 // ni renvoyée aux pages, ni écrite dans le journal.
 
 const SECRET_FILE = "cle-api.secret.json";
+// Dons reçus (hors tests), pour les totaux lus par les autres plugins (Objectifs) : 13 mois, 2000 dons au plus.
+const DONATIONS_FILE = "dons.json";
+const KEEP_MS = 400 * 24 * 3600 * 1000;
+const KEEP_MAX = 2000;
 const TYPES = ["donation", "follow", "subscription", "hosting"];
 const SERVICES = {
   tipeee: { label: "Tipeee", host: async () => "sso.tipeee.com", eio: [3, 4], join: false },
@@ -83,6 +87,15 @@ module.exports = {
     let attempt = 0; // pour alterner entre les deux versions du protocole si l'une échoue
     const status = { state: "idle", detail: "", since: null, last: null };
     const seen = []; // identifiants des derniers événements (pas d'alerte en double après une reconnexion)
+    let donations = hark.storage.read(DONATIONS_FILE, []);
+    if (!Array.isArray(donations)) donations = [];
+    function record(alert) {
+      if (alert.test || alert.type !== "donation" || !(alert.value > 0)) return;
+      const now = Date.now();
+      donations.push({ at: new Date(now).toISOString(), name: alert.name, amount: Math.round(alert.value * 100) / 100, currency: alert.currency || "EUR" });
+      donations = donations.filter((d) => now - (Date.parse(d.at) || 0) < KEEP_MS).slice(-KEEP_MAX);
+      hark.storage.write(DONATIONS_FILE, donations);
+    }
 
     const service = () => SERVICES[secret.service] || SERVICES.tipeee;
     const hasKey = () => typeof secret.apiKey === "string" && secret.apiKey.length > 0;
@@ -140,6 +153,7 @@ module.exports = {
         alert.amount = Number(p.viewers) || 0;
       }
       status.last = { type, name, amount: alert.amount ?? "", at: new Date().toISOString() };
+      record(alert);
       send(alert);
     }
 
@@ -260,6 +274,13 @@ module.exports = {
 
     // --- Routes du panel ----------------------------------------------------------------------
     hark.http.get("/etat", () => ({ json: publicStatus() }));
+    // Dons reçus (sans les tests) : lisible par les plugins qui dépendent de Tipeee (Objectifs).
+    // { donations: [{ at, name, amount, currency }], total, last, biggest }
+    hark.http.get("/donations", () => {
+      const total = Math.round(donations.reduce((s, d) => s + d.amount, 0) * 100) / 100;
+      const biggest = donations.reduce((b, d) => (!b || d.amount > b.amount ? d : b), null);
+      return { json: { donations, total, last: donations[donations.length - 1] || null, biggest } };
+    }, { shared: true });
     hark.http.post("/cle", async ({ json }) => {
       const body = json && typeof json === "object" ? json : {};
       if (body.clear === true) {

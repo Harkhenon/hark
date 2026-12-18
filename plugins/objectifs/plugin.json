@@ -7,46 +7,106 @@
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🎯",
   "category": "ecran",
-  "description": "Barres d'objectifs pour les followers, les abonnés, les bits ou un objectif libre (à la main, ou qui suit un compteur), sur le live en cours ou au total.",
+  "description": "Barres d'objectifs avec paliers : followers, abonnés, bits, dons Tipeee, objectif créé sur Twitch, compteur ou à la main, sur le live en cours ou au total. Célébration à l'écran et annonce dans le chat.",
   "main": "main.js",
   "permissions": {
-    "events": ["channel.follow", "channel.subscribe", "channel.subscription.message", "channel.subscription.gift", "channel.cheer", "stream.online"],
-    "helix": ["GET /channels/followers", "GET /subscriptions"],
-    "output": ["objectifs.txt"]
+    "events": [
+      "channel.follow",
+      "channel.subscribe",
+      "channel.subscription.message",
+      "channel.subscription.gift",
+      "channel.cheer",
+      "stream.online",
+      "channel.chat.message",
+      "channel.goal.begin",
+      "channel.goal.progress",
+      "channel.goal.end"
+    ],
+    "helix": [
+      "GET /channels/followers",
+      "GET /subscriptions",
+      "GET /goals"
+    ],
+    "chat": [
+      "send"
+    ],
+    "output": [
+      "objectifs.txt"
+    ],
+    "media": true
   },
   "dependencies": [
-    { "plugin": "compteurs", "name": "Compteurs", "features": "Objectif libre qui suit un compteur (!mort, pompes…)" }
+    {
+      "plugin": "compteurs",
+      "name": "Compteurs",
+      "features": "Objectifs qui suivent un compteur (!mort, pompes…)"
+    },
+    {
+      "plugin": "tipeee",
+      "name": "Tipeee",
+      "features": "Objectifs de dons Tipeee"
+    }
   ],
   "panel": [
-    { "id": "objectifs", "label": "Objectifs", "page": "panel.html" }
+    {
+      "id": "objectifs",
+      "label": "Objectifs",
+      "page": "panel.html"
+    }
   ],
   "sources": [
-    { "label": "Objectif followers", "icon": "💜", "description": "Barre de l'objectif followers", "page": "goal.html?goal=follows", "width": 800, "height": 120 },
-    { "label": "Objectif abonnés", "icon": "⭐", "description": "Barre de l'objectif abonnés", "page": "goal.html?goal=subs", "width": 800, "height": 120 },
-    { "label": "Objectif bits", "icon": "💎", "description": "Barre de l'objectif bits", "page": "goal.html?goal=bits", "width": 800, "height": 120 },
-    { "label": "Objectif libre", "icon": "🎯", "description": "Barre d'un objectif que tu fais avancer à la main", "page": "goal.html?goal=custom", "width": 800, "height": 120 },
-    { "label": "Tous les objectifs", "icon": "📊", "description": "Les objectifs activés, les uns sous les autres", "page": "goal.html?goal=all", "width": 800, "height": 420 }
+    {
+      "label": "Tous les objectifs",
+      "icon": "📊",
+      "description": "Les objectifs activés, les uns sous les autres",
+      "page": "goal.html?goal=all",
+      "width": 800,
+      "height": 420
+    },
+    {
+      "label": "Objectif followers",
+      "icon": "💜",
+      "description": "Barre de l'objectif « follows » (adresse de chaque objectif dans le panel)",
+      "page": "goal.html?goal=follows",
+      "width": 800,
+      "height": 120
+    },
+    {
+      "label": "Objectif abonnés",
+      "icon": "⭐",
+      "description": "Barre de l'objectif « subs »",
+      "page": "goal.html?goal=subs",
+      "width": 800,
+      "height": 120
+    },
+    {
+      "label": "Objectif bits",
+      "icon": "💎",
+      "description": "Barre de l'objectif « bits »",
+      "page": "goal.html?goal=bits",
+      "width": 800,
+      "height": 120
+    },
+    {
+      "label": "Objectif libre",
+      "icon": "🎯",
+      "description": "Barre de l'objectif « custom »",
+      "page": "goal.html?goal=custom",
+      "width": 800,
+      "height": 120
+    }
   ],
-  "sharedSettings": ["followsEnabled", "followsLabel", "followsTarget", "followsMode", "subsEnabled", "subsLabel", "subsTarget", "subsMode", "bitsEnabled", "bitsLabel", "bitsTarget", "customEnabled", "customLabel", "customTarget", "customCounter", "customCounterValue", "autoReset"],
+  "sharedSettings": [
+    "autoReset",
+    "command",
+    "commandText"
+  ],
   "settings": {
-    "followsEnabled": true,
-    "followsLabel": "Objectif followers",
-    "followsTarget": 100,
-    "followsMode": "session",
-    "subsEnabled": true,
-    "subsLabel": "Objectif abonnés",
-    "subsTarget": 10,
-    "subsMode": "session",
-    "bitsEnabled": false,
-    "bitsLabel": "Objectif bits",
-    "bitsTarget": 1000,
-    "customEnabled": false,
-    "customLabel": "Objectif du jour",
-    "customTarget": 10,
-    "customCounter": "",
-    "customCounterValue": "value",
     "autoReset": true,
+    "command": "",
+    "commandText": "{label} : {current} / {target}",
     "style": "barre",
+    "labelTemplate": "{label}{si palier} — {palier}{fin}",
     "fontFamily": "Segoe UI",
     "googleFont": false,
     "textSize": 22,
@@ -59,10 +119,17 @@
     "trackOpacity": 70,
     "height": 44,
     "radius": 22,
+    "barScale": "palier",
     "showNumbers": true,
     "showPercent": false,
+    "showIcon": true,
+    "fillAnim": "glisse",
     "celebrate": true,
+    "celebration": "brille",
+    "celebrateSeconds": 6,
     "doneText": "Objectif atteint ! 🎉",
+    "doneSound": "",
+    "doneVolume": 70,
     "customCss": ""
   }
 }

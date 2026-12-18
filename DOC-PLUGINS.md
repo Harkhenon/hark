@@ -242,7 +242,8 @@ Format exact :
 **Portée du jeton Twitch.** Les appels Helix utilisent le jeton du cœur, qui a ces scopes :
 `moderator:read:followers`, `channel:read:subscriptions`, `bits:read`, `channel:read:redemptions`,
 `user:read:chat`, `user:write:chat`, et en option (si le streamer a reconnecté son compte depuis) `chat:edit`,
-`moderator:manage:shoutouts` (`POST /chat/shoutouts`) et `channel:manage:broadcast` (`PATCH /channels` : titre, catégorie, tags…).
+`moderator:manage:shoutouts` (`POST /chat/shoutouts`), `channel:manage:broadcast` (`PATCH /channels` : titre, catégorie, tags…)
+et `channel:read:goals` (`GET /goals` et événements `channel.goal.*` : objectifs créés sur Twitch).
 `hark.twitch.broadcaster.scopes` donne les autorisations accordées : propose de reconnecter Twitch s'il en manque une. Une route Helix qui exige un autre scope échouera avec une erreur `401/403`
 (dans ce cas, il faut faire évoluer le cœur, pas le plugin). Les routes publiques (utilisateurs, chaînes, streams,
 badges, cheermotes, emotes…) fonctionnent.
@@ -472,6 +473,7 @@ Le plugin reçoit l'objet `event` **brut** de Twitch (voir la doc officielle « 
 | `stream.online` | `twitch:stream.online` | 1 | `type`, `started_at` |
 | `stream.offline` | `twitch:stream.offline` | 1 | (identité de la chaîne) |
 | `channel.update` | `twitch:channel.update` | 2 | `title`, `language`, `category_id`, `category_name`, `content_classification_labels` (changement fait sur Twitch, dans OBS ou par un plugin) |
+| `channel.goal.begin` / `.progress` / `.end` | `twitch:channel.goal.begin`… | 1 | `id`, `type` (`follow`, `subscription`, `new_bit`…), `description`, `current_amount`, `target_amount`, `is_achieved` (fin) — objectifs créés sur Twitch ; autorisation facultative `channel:read:goals` : sans elle, Hark! ne s'y abonne pas |
 
 Particularités :
 

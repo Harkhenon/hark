@@ -32,7 +32,7 @@ if (!scenario) {
 const { check, wait, until } = require("./test-lib");
 
 // --- Faux Twitch ---------------------------------------------------------------------------------------------------
-const ALL = "moderator:read:followers channel:read:subscriptions bits:read channel:read:redemptions user:read:chat user:write:chat chat:edit moderator:manage:shoutouts channel:manage:broadcast".split(" ");
+const ALL = "moderator:read:followers channel:read:subscriptions bits:read channel:read:redemptions user:read:chat user:write:chat chat:edit moderator:manage:shoutouts channel:manage:broadcast channel:read:goals".split(" ");
 const tw = {
   calls: [],          // { method, url, body, token }
   valid: new Set(),   // jetons acceptés par l'API
