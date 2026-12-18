@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.7 — cœur plus solide (en cours)
+## 0.7.7 — cœur plus solide (18 décembre 2026)
 
 - Twitch : si la connexion échoue au lancement (réseau pas encore prêt quand OBS démarre Hark!, panne de Twitch),
   Hark! réessaie seul, de plus en plus espacé (jusqu'à 5 minutes), au lieu d'attendre un redémarrage.
