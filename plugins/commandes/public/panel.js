@@ -47,8 +47,9 @@ async function saveCommandsNow(extra = {}) {
   try {
     // Chaque onglet n'envoie que sa partie : l'autre onglet peut être ouvert en même temps.
     const part = FORM_COMMANDS
-      ? { enabled: cmds.enabled, list: cmds.list }
-      : { timersEnabled: cmds.timersEnabled, timersOffline: cmds.timersOffline, timerGap: cmds.timerGap, timers: cmds.timers };
+      ? { enabled: cmds.enabled, list: cmds.list, sendGap: cmds.sendGap, rateMax: cmds.rateMax, queueMax: cmds.queueMax }
+      : { timersEnabled: cmds.timersEnabled, timersOffline: cmds.timersOffline, timerGap: cmds.timerGap, timers: cmds.timers,
+          timersMode: cmds.timersMode, rotationInterval: cmds.rotationInterval, rotationMinLines: cmds.rotationMinLines };
     const saved = await Hark.api("commands", { ...part, ...extra });
     cmds.counts = saved.counts;
     // Le serveur normalise les noms (minuscules, « ! ») : on reprend sa version sans redessiner le champ en cours.
@@ -91,6 +92,20 @@ function buildCommands() {
         "Pour masquer les commandes de l'overlay du chat, coche « Masquer les commandes !xxx » dans l'onglet Chat (plugin Chat). " +
         "Un nom encadré de rouge est déjà pris par une autre commande (nom ou alias, ici ou dans un autre plugin) : une seule répond." })]),
   ], { open: true }));
+  // Anti-spam : file d'envoi commune aux réponses et aux messages auto.
+  const numSetting = (key, label, help, min, max, step = 1) => {
+    const input = el("input", { type: "number", id: "cmd-" + key, min, max, step, value: cmds[key] });
+    input.addEventListener("input", () => {
+      const n = Number(input.value);
+      if (input.value !== "" && Number.isFinite(n)) { cmds[key] = Math.min(max, Math.max(min, n)); saveCommandsSoon(); }
+    });
+    return el("div", { class: "row" }, [el("label", { for: "cmd-" + key, text: label }), input, el("div", { class: "help", text: help })]);
+  };
+  form.append(HarkForms.group("Anti-spam", [
+    numSetting("sendGap", "Écart entre deux messages (s)", "Les réponses et les messages auto partent l'un après l'autre, jamais plus vite que ça", 0, 30, 0.5),
+    numSetting("rateMax", "Messages au plus par 30 secondes", "Au-delà, les suivants attendent. Twitch limite à 20 par 30 s pour un compte qui n'est pas modo", 1, 90),
+    numSetting("queueMax", "Messages en attente au plus", "File pleine : les nouvelles réponses sont ignorées plutôt que d'inonder le chat. Une réponse qui attend plus d'une minute est abandonnée", 1, 20),
+  ], { open: true }));
 
   const search = el("input", { type: "search", placeholder: "Rechercher une commande…" });
   search.value = cmdFilter;
@@ -121,7 +136,9 @@ function buildCommands() {
     el("p", { class: "help", text: "Commandes du chat des autres plugins actifs. Elles se règlent dans leur plugin ; celles ouvertes à tous apparaissent aussi dans {commands}. Une de tes commandes qui porte le même nom est encadrée de rouge." }),
     el("div", { id: "other-cmds", class: "other-cmds" }),
   ]));
+  form.append(el("div", { "data-section": "Statistiques" }, [el("div", { id: "cmd-stats", class: "stats" }, ["Chargement…"])]));
   renderOthers();
+  loadStats();
   form.addEventListener("submit", e => e.preventDefault());
   HarkForms.sections?.(form); // une partie à la fois : « Mes commandes », « Autres plugins », « Général »
   filterCards();
@@ -162,9 +179,12 @@ function buildCommandCard(c, i) {
     if (c.aliases) list.push(c.aliases);
     if (c.obs?.action) list.push("OBS");
     if (/\{si\s/i.test(c.response)) list.push("conditions");
+    const uses = stats?.commands[c.id]?.uses;
+    if (uses) list.push("📊 " + uses);
     chips.replaceChildren(...list.map((t) => el("span", { class: "chip static", text: t })));
   }
   summary();
+  card.refreshSummary = summary;
 
   // Menu déroulant : l'interrupteur, le nom et le résumé restent visibles quand la commande est repliée.
   const body = el("div", { class: "cmd-body" });
@@ -500,6 +520,59 @@ function renderOthers() {
   ])) : [el("p", { class: "help", text: "Aucun autre plugin actif ne répond à une commande du chat." })]));
 }
 
+// Statistiques d'utilisation (stats.json du plugin).
+let stats = null;
+const ago = (iso) => {
+  if (!iso) return "jamais";
+  const min = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (min < 1) return "à l'instant";
+  if (min < 60) return "il y a " + min + " min";
+  if (min < 48 * 60) return "il y a " + Math.round(min / 60) + " h";
+  return "il y a " + Math.round(min / 1440) + " j";
+};
+async function loadStats() {
+  try { stats = await Hark.api("stats"); } catch { stats = null; }
+  if (FORM_COMMANDS) { renderStats(); document.querySelectorAll(".cmd-card").forEach((card) => card.refreshSummary?.()); }
+}
+function renderStats() {
+  const box = document.getElementById("cmd-stats");
+  if (!box) return;
+  if (!stats) { box.replaceChildren(el("p", { class: "help", text: "Statistiques indisponibles." })); return; }
+  const rows = (items, total) => items.map(([name, st, extra]) => el("div", { class: "stat-row" }, [
+    el("span", { class: "stat-name", text: name }),
+    el("span", { class: "stat-bar" }, [el("span", { style: `width:${total ? Math.round((st.uses || st.sent || 0) / total * 100) : 0}%` })]),
+    el("span", { class: "stat-num", text: String(st.uses || st.sent || 0) }),
+    el("span", { class: "stat-more", text: extra }),
+  ]));
+  const cmdItems = cmds.list.filter((c) => c.name)
+    .map((c) => [c.name, stats.commands[c.id] || {}])
+    .sort((a, b) => (b[1].uses || 0) - (a[1].uses || 0))
+    .map(([name, st]) => [name, st, [ago(st.lastAt) + (st.lastUser ? " · " + st.lastUser : ""), st.blocked ? st.blocked + " refus (délai)" : ""].filter(Boolean).join(" · ")]);
+  const tmrItems = (cmds.timers || []).filter((t) => t.message.trim())
+    .map((t) => [t.message.length > 40 ? t.message.slice(0, 40) + "…" : t.message, stats.timers[t.id] || {}])
+    .sort((a, b) => (b[1].sent || 0) - (a[1].sent || 0))
+    .map(([name, st]) => [name, st, ago(st.lastAt)]);
+  const max = (list) => Math.max(1, ...list.map(([, st]) => st.uses || st.sent || 0));
+  const reset = el("button", { type: "button", class: "btn", text: "Remettre les statistiques à zéro" });
+  reset.addEventListener("click", async () => {
+    if (!confirm("Remettre toutes les statistiques à zéro ? (Les compteurs {count} ne changent pas.)")) return;
+    await Hark.api("stats/reset", {});
+    loadStats();
+  });
+  const refresh = el("button", { type: "button", class: "btn", text: "Actualiser" });
+  refresh.addEventListener("click", loadStats);
+  box.replaceChildren(
+    el("p", { class: "help", text: "Depuis le " + new Date(stats.since).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" }).replace(/^1 /, "1er ") +
+      ". Utilisations comptées quand la commande répond ; un refus (délai) est une commande tapée trop tôt." +
+      (stats.dropped ? ` ${stats.dropped} message(s) non envoyé(s) par l'anti-spam depuis le lancement.` : "") }),
+    el("h3", { text: "Commandes" }),
+    ...(cmdItems.length ? rows(cmdItems, max(cmdItems)) : [el("p", { class: "help", text: "Aucune commande." })]),
+    el("h3", { text: "Messages auto" }),
+    ...(tmrItems.length ? rows(tmrItems, max(tmrItems)) : [el("p", { class: "help", text: "Aucun message automatique." })]),
+    el("div", { class: "stat-tools" }, [refresh, reset]),
+  );
+}
+
 // Action OBS facultative d'une commande. Les listes de noms viennent d'OBS (s'il est connecté).
 const OBS_OPTIONS = [
   ["", "Aucune"], ["scene", "Passer sur la scène…"],
@@ -578,16 +651,37 @@ function buildTimers() {
   const gap = el("input", { type: "number", id: "tmr-gap", min: 0, max: 120, step: 1, value: cmds.timerGap });
   gap.addEventListener("input", () => { cmds.timerGap = Math.max(0, Number(gap.value) || 0); saveCommandsSoon(); });
 
+  const rotation = cmds.timersMode === "rotation";
+  const mode = el("select", { id: "tmr-mode" }, [
+    el("option", { value: "interval", text: "Chaque message à son rythme" }),
+    el("option", { value: "rotation", text: "Rotation : à tour de rôle" }),
+  ]);
+  mode.value = cmds.timersMode || "interval";
+  mode.addEventListener("change", () => { cmds.timersMode = mode.value; saveCommandsSoon(); buildTimers(); });
+  const numRow = (key, label, help, min, max) => {
+    const input = el("input", { type: "number", id: "tmr-" + key, min, max, step: 1, value: cmds[key] });
+    input.addEventListener("input", () => { if (input.value !== "") { cmds[key] = Math.min(max, Math.max(min, Math.round(Number(input.value) || min))); saveCommandsSoon(); } });
+    return el("div", { class: "row" }, [el("label", { for: "tmr-" + key, text: label }), input, el("div", { class: "help", text: help })]);
+  };
   form.append(HarkForms.group("Général", [
     check("timersEnabled", "Activer les messages auto"),
-    el("div", { class: "row" }, [el("label", { for: "tmr-gap", text: "Écart minimum (min)" }), gap,
-      el("div", { class: "help", text: "Temps minimum entre deux messages automatiques, tous messages confondus" })]),
+    el("div", { class: "row" }, [el("label", { for: "tmr-mode", text: "Fonctionnement" }), mode,
+      el("div", { class: "help", text: rotation
+        ? "Les messages passent l'un après l'autre, dans l'ordre de la liste, avec un intervalle commun"
+        : "Chaque message a son intervalle ; l'écart minimum évite qu'ils partent ensemble" })]),
+    ...(rotation ? [
+      numRow("rotationInterval", "Un message toutes les (min)", "Intervalle entre deux messages de la rotation", 1, 1440),
+      numRow("rotationMinLines", "Messages du chat requis entre deux", "Rien ne part dans un chat vide", 0, 1000),
+    ] : [
+      el("div", { class: "row" }, [el("label", { for: "tmr-gap", text: "Écart minimum (min)" }), gap,
+        el("div", { class: "help", text: "Temps minimum entre deux messages automatiques, tous messages confondus" })]),
+    ]),
     check("timersOffline", "Envoyer aussi hors live", "Décoché : rien n'est envoyé quand tu n'es pas en direct"),
   ], { open: true }));
 
   const add = el("button", { type: "button", class: "btn primary", text: "+ Nouveau message" });
   add.addEventListener("click", () => {
-    cmds.timers.unshift({ id: "", message: "", interval: 15, minLines: 5, enabled: true });
+    cmds.timers.unshift({ id: "", message: "", interval: 15, minLines: 5, scene: "", enabled: true });
     buildTimers();
     document.querySelector('#form-timers .cmd-card textarea')?.focus();
     saveCommandsSoon();
@@ -628,12 +722,24 @@ function buildTimers() {
       input.addEventListener("input", () => set(key, Math.max(min, Number(input.value) || min)));
       return input;
     };
+    const scene = el("input", { type: "text", list: "obs-scenes", placeholder: "Toutes les scènes", value: t.scene || "" });
+    // Rotation : l'ordre de la liste est l'ordre de passage.
+    const move = (dir) => {
+      const btn = el("button", { type: "button", class: "btn icon", text: dir < 0 ? "↑" : "↓", title: dir < 0 ? "Passer avant" : "Passer après", disabled: !cmds.timers[i + dir] });
+      btn.addEventListener("click", () => { [cmds.timers[i], cmds.timers[i + dir]] = [cmds.timers[i + dir], cmds.timers[i]]; buildTimers(); saveCommandsSoon(); });
+      return btn;
+    };
+    scene.addEventListener("input", () => set("scene", scene.value.trim()));
     card.append(
-      el("div", { class: "cmd-head" }, [on, el("span", { class: "timer-next", text: "" }), sendNow, del]),
+      el("div", { class: "cmd-head" }, [on, ...(rotation ? [el("span", { class: "chip static", text: "n° " + (i + 1) }), move(-1), move(1)] : []),
+        el("span", { class: "timer-next", text: "" }), sendNow, del]),
       builder, message, check,
       el("div", { class: "grid" }, [
-        el("label", {}, ["Toutes les (minutes)", num("interval", 1, 1440)]),
-        el("label", {}, ["Messages du chat requis entre deux passages", num("minLines", 0, 1000)]),
+        ...(rotation ? [] : [
+          el("label", {}, ["Toutes les (minutes)", num("interval", 1, 1440)]),
+          el("label", {}, ["Messages du chat requis entre deux passages", num("minLines", 0, 1000)]),
+        ]),
+        el("label", { title: "Le message ne part que si cette scène est affichée dans OBS (OBS doit être connecté)" }, ["Seulement sur la scène OBS", scene]),
       ]),
     );
     part.append(card);
@@ -641,6 +747,7 @@ function buildTimers() {
   form.prepend(part);
   form.addEventListener("submit", e => e.preventDefault());
   HarkForms.sections?.(form); // une partie à la fois : « Mes messages », « Général »
+  obsInfoReady.then(() => { if (obsInfo?.connected) datalist("obs-scenes", obsInfo.scenes || []); });
   refreshTimerStatus();
 }
 
@@ -654,11 +761,21 @@ async function refreshTimerStatus() {
     if (!cmds.timersEnabled) lines.push("⏸ Messages auto désactivés.");
     else if (st.live === false && !cmds.timersOffline) lines.push("⏸ Hors live : aucun message ne part (case « Envoyer aussi hors live » pour tester).");
     if (st.gapLeft) lines.push("Écart minimum : encore " + fmtDelay(st.gapLeft) + " avant le prochain message possible.");
+    const rotation = st.mode === "rotation";
+    if (rotation) {
+      const missing = Math.max(0, cmds.rotationMinLines - st.rotation.lines);
+      lines.push("Rotation : prochain message " + (st.rotation.nextIn ? "dans " + fmtDelay(st.rotation.nextIn) : "dès que possible") +
+        (missing ? ` · encore ${missing} message${missing > 1 ? "s" : ""} du chat requis` : ""));
+    }
+    if (cmds.timers.some((t) => t.enabled && t.scene)) lines.push("Scène OBS en cours : " + (st.scene || "inconnue (OBS non connecté)"));
     for (const t of cmds.timers) {
       const s = st.timers[t.id];
       const label = (t.message || "(vide)").slice(0, 50) + (t.message.length > 50 ? "…" : "");
+      const offScene = t.scene && (!st.scene || st.scene.toLowerCase() !== t.scene.toLowerCase());
       let state;
       if (!t.enabled) state = "désactivé";
+      else if (offScene) state = "en attente de la scène « " + t.scene + " »";
+      else if (rotation) state = st.rotation.nextId === t.id ? "prochain de la rotation" : "dans la rotation";
       else if (!s) state = "en attente du serveur (connexion Twitch)";
       else {
         const missing = Math.max(0, t.minLines - s.lines);

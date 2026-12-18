@@ -6,6 +6,11 @@
 //  - messages automatiques (timers) : un message part quand son intervalle est écoulé ET que le chat a eu
 //    assez de messages depuis le précédent (pas de spam dans un chat vide). Un écart minimum entre deux
 //    messages évite qu'ils partent tous en même temps.
+//    Mode « rotation » : les messages passent à tour de rôle, un toutes les N minutes. Un message peut être
+//    réservé à une scène OBS.
+//  - file d'envoi anti-spam commune aux commandes et aux messages auto : écart minimum entre deux messages,
+//    plafond par 30 secondes, file limitée (le surplus est ignoré plutôt que d'inonder le chat).
+//  - statistiques d'utilisation (stats.json) : utilisations, refus pour délai, dernier usage.
 //  - action OBS facultative par commande (changer de scène, afficher / cacher une source, couper un son),
 //    seulement si le streamer a autorisé le pilotage d'OBS sur l'accueil de Hark!.
 // Tout est enregistré dans commands.json (dossier de données du plugin).
@@ -30,9 +35,15 @@ const DEFAULT_COMMANDS = {
     { id: "commandes", name: "!commandes", aliases: "!commands", response: "Commandes : {commands}", permission: "everyone", cooldown: 30, userCooldown: 0, reply: false, enabled: true },
     { id: "so", name: "!so", aliases: "", response: "Allez voir {touser} sur https://twitch.tv/{touserlogin} ! Il ou elle jouait à {togame}.", permission: "moderator", cooldown: 0, userCooldown: 0, reply: false, enabled: true },
   ],
+  sendGap: 2,
+  rateMax: 15,
+  queueMax: 5,
   timersEnabled: true,
   timersOffline: false,
   timerGap: 3,
+  timersMode: "interval",
+  rotationInterval: 15,
+  rotationMinLines: 5,
   timers: [
     { id: "follow", message: "Si le live te plaît, pense à follow, ça aide énormément 💜", interval: 20, minLines: 5, enabled: true },
     { id: "cmds", message: "Les commandes du chat : {commands}", interval: 30, minLines: 10, enabled: true },
@@ -74,14 +85,25 @@ function sanitizeCommands(input, previous) {
       message: String(t.message || "").slice(0, 500),
       interval: Math.min(1440, Math.max(1, Math.round(Number(t.interval) || 15))),
       minLines: Math.min(1000, Math.max(0, Math.round(Number(t.minLines) || 0))),
+      scene: String(t.scene || "").trim().slice(0, 100),
       enabled: t.enabled !== false,
     };
   });
+  const range = (v, def, min, max, round = true) => {
+    const n = Number(v ?? def);
+    return Number.isFinite(n) ? Math.min(max, Math.max(min, round ? Math.round(n) : n)) : def;
+  };
   return {
     enabled: src.enabled !== false, list, counts,
+    sendGap: range(src.sendGap, DEFAULT_COMMANDS.sendGap, 0, 30, false),
+    rateMax: range(src.rateMax, DEFAULT_COMMANDS.rateMax, 1, 90),
+    queueMax: range(src.queueMax, DEFAULT_COMMANDS.queueMax, 1, 20),
     timersEnabled: src.timersEnabled !== false,
     timersOffline: src.timersOffline === true,
     timerGap: Math.min(120, Math.max(0, Number(src.timerGap ?? 3) || 0)),
+    timersMode: src.timersMode === "rotation" ? "rotation" : "interval",
+    rotationInterval: range(src.rotationInterval, DEFAULT_COMMANDS.rotationInterval, 1, 1440),
+    rotationMinLines: range(src.rotationMinLines, DEFAULT_COMMANDS.rotationMinLines, 0, 1000),
     timers,
   };
 }
@@ -266,10 +288,12 @@ function renderTemplate(nodes, value) {
 
 const ROLE_NAMES = { broadcaster: "streamer", moderator: "modo", vip: "vip", subscriber: "abonné", everyone: "viewer" };
 const pad2 = (n) => String(n).padStart(2, "0");
+let flushStats = null; // écrit les statistiques en attente (arrêt du plugin)
 
 module.exports = {
   // Pour les tests : moteur des modèles de réponse.
   template: { parse: parseTemplate, render: renderTemplate, vars: templateVars },
+  stop() { flushStats?.(); },
   start(hark) {
     const helix = (endpoint) => hark.twitch.helix("GET", endpoint);
     const stored = hark.storage.read("commands.json", DEFAULT_COMMANDS);
@@ -287,6 +311,67 @@ module.exports = {
     announce();
 
     const cooldowns = new Map(); // "id" ou "id:user" -> horodatage de fin
+
+    // --- File d'envoi anti-spam -------------------------------------------------------------
+    // Tous les messages du plugin (réponses et messages auto) passent par ici, dans l'ordre.
+    const MAX_AGE = 60000; // une réponse qui attend depuis plus d'une minute n'a plus de sens
+    const outbox = [];
+    const sentAt = []; // horodatages des envois des 30 dernières secondes
+    let lastSentAt = 0, sending = false, dropped = 0;
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    function enqueue(text, replyTo, label) {
+      if (outbox.length >= commands.queueMax) {
+        dropped++;
+        hark.log(`File d'envoi pleine (${commands.queueMax}) : ${label} ignoré`);
+        return false;
+      }
+      outbox.push({ text, replyTo, label, at: Date.now() });
+      pump();
+      return true;
+    }
+    async function pump() {
+      if (sending) return;
+      sending = true;
+      try {
+        while (outbox.length) {
+          const now = Date.now();
+          while (sentAt.length && now - sentAt[0] >= 30000) sentAt.shift();
+          let wait = Math.max(0, lastSentAt + commands.sendGap * 1000 - now);
+          if (sentAt.length >= commands.rateMax) wait = Math.max(wait, sentAt[0] + 30000 - now);
+          if (wait > 0) { await sleep(Math.min(wait, 5000)); continue; }
+          const m = outbox.shift();
+          if (now - m.at > MAX_AGE) { dropped++; hark.log(`${m.label} : trop d'attente, non envoyé`); continue; }
+          lastSentAt = now;
+          sentAt.push(now);
+          try {
+            const r = await hark.chat.send(m.text, m.replyTo || null);
+            if (r && r.sent === false) hark.log(`${m.label} refusé par Twitch : ${r.reason || "raison inconnue"}`);
+          } catch (err) {
+            hark.log(`${m.label} non envoyé :`, err.message);
+          }
+        }
+      } finally {
+        sending = false;
+      }
+    }
+
+    // --- Statistiques ---------------------------------------------------------------------------
+    const emptyStats = () => ({ since: new Date().toISOString(), commands: {}, timers: {} });
+    let stats = hark.storage.read("stats.json", null);
+    if (!stats || typeof stats !== "object" || !stats.commands) stats = emptyStats();
+    let statsTimer = null;
+    const saveStats = () => {
+      clearTimeout(statsTimer);
+      statsTimer = setTimeout(() => hark.storage.write("stats.json", stats), 10000);
+    };
+    flushStats = () => { if (statsTimer) { clearTimeout(statsTimer); hark.storage.write("stats.json", stats); } };
+    function countUse(kind, id, user, field = "uses") {
+      const bucket = stats[kind];
+      const st = bucket[id] || (bucket[id] = {});
+      st[field] = (st[field] || 0) + 1;
+      if (field === "uses" || field === "sent") { st.lastAt = new Date().toISOString(); if (user) st.lastUser = user; }
+      saveStats();
+    }
 
     function findCommand(trigger) {
       return commands.list.find((c) => c.enabled && c.name &&
@@ -401,6 +486,7 @@ module.exports = {
       if (!b && !e._test) return;
       if (b && e.source_broadcaster_user_id && e.source_broadcaster_user_id !== b.id) return; // chat partagé
       for (const state of timerState.values()) state.lines++; // activité du chat, pour les timers
+      rotation.lines++;
       if (!commands.enabled) return;
 
       const parts = String(e.message?.text || "").trim().split(/\s+/);
@@ -417,7 +503,10 @@ module.exports = {
       const now = Date.now();
       const privileged = role === "moderator" || role === "broadcaster";
       const userKey = cmd.id + ":" + e.chatter_user_id;
-      if (!privileged && ((cooldowns.get(cmd.id) || 0) > now || (cooldowns.get(userKey) || 0) > now)) return;
+      if (!privileged && ((cooldowns.get(cmd.id) || 0) > now || (cooldowns.get(userKey) || 0) > now)) {
+        if (!e._test) countUse("commands", cmd.id, null, "blocked");
+        return;
+      }
       if (cmd.cooldown) cooldowns.set(cmd.id, now + cmd.cooldown * 1000);
       if (cmd.userCooldown) cooldowns.set(userKey, now + cmd.userCooldown * 1000);
 
@@ -429,7 +518,8 @@ module.exports = {
         });
         // Message de test (bouton « Tester » des réglages) : l'action OBS est faite, la réponse n'est pas envoyée.
         if (e._test) { hark.log(`Test de ${cmd.name} : réponse non envoyée : ${message || "(aucune)"}`); return; }
-        if (message) await hark.chat.send(message, cmd.reply ? e.message_id : null);
+        if (message) enqueue(message, cmd.reply ? e.message_id : null, "Réponse à " + cmd.name);
+        countUse("commands", cmd.id, e.chatter_user_name);
         hark.log(`Commande ${cmd.name} (${e.chatter_user_login})`);
       } catch (err) {
         hark.log("Commande", cmd.name, "en échec :", err.message);
@@ -456,6 +546,9 @@ module.exports = {
     const timerState = new Map(); // id -> { nextAt, lines, lastAt }
     let lastTimerAt = 0;
     let liveCache = { at: 0, live: false };
+    // Mode rotation : un message à tour de rôle, quand l'intervalle commun est écoulé et que le chat a parlé.
+    const rotation = { nextAt: Date.now() + commands.rotationInterval * 60000, lines: 0, lastId: null };
+    let sceneCache = { at: 0, scene: null };
 
     function timerStateOf(t) {
       let state = timerState.get(t.id);
@@ -475,6 +568,16 @@ module.exports = {
       return liveCache.live;
     }
 
+    // Scène OBS en cours (pour les messages réservés à une scène) ; null si OBS n'est pas connecté.
+    async function currentScene() {
+      if (Date.now() - sceneCache.at < 15000) return sceneCache.scene;
+      let scene = null;
+      try { const st = await hark.obs.status(); scene = st.connected ? st.scene || null : null; } catch {}
+      sceneCache = { at: Date.now(), scene };
+      return scene;
+    }
+    const sceneOk = (t, scene) => !t.scene || (scene && t.scene.toLowerCase() === scene.toLowerCase());
+
     async function sendTimer(t) {
       const b = hark.twitch.broadcaster;
       const message = await renderResponse({ id: "timer-" + t.id, name: "timer", response: t.message }, {
@@ -484,8 +587,26 @@ module.exports = {
       state.lastAt = lastTimerAt = Date.now();
       state.nextAt = state.lastAt + t.interval * 60000;
       state.lines = 0;
-      if (message) await hark.chat.send(message);
-      hark.log("Message automatique envoyé :", message.slice(0, 60));
+      rotation.lastId = t.id;
+      rotation.lines = 0;
+      rotation.nextAt = Date.now() + commands.rotationInterval * 60000;
+      if (message && enqueue(message, null, "Message automatique")) {
+        countUse("timers", t.id, null, "sent");
+        hark.log("Message automatique envoyé :", message.slice(0, 60));
+      }
+    }
+
+    // Prochain message de la rotation : celui qui suit le dernier envoyé, parmi ceux qui peuvent partir.
+    function nextInRotation(active) {
+      if (!active.length) return null;
+      const i = active.findIndex((t) => t.id === rotation.lastId);
+      if (i < 0 && rotation.lastId) {
+        // Dernier message supprimé ou désactivé : on reprend au suivant dans la liste complète.
+        const all = commands.timers.map((t) => t.id);
+        const from = all.indexOf(rotation.lastId);
+        return active.find((t) => all.indexOf(t.id) > from) || active[0];
+      }
+      return active[(i + 1) % active.length];
     }
 
     let timerBusy = false;
@@ -493,18 +614,31 @@ module.exports = {
       if (timerBusy || !commands.timersEnabled || !hark.twitch.broadcaster) return;
       const now = Date.now();
       // Prépare l'état de chaque message (compte à rebours démarré dès le lancement).
-      const active = commands.timers.filter((t) => t.enabled && t.message.trim());
+      let active = commands.timers.filter((t) => t.enabled && t.message.trim());
       active.forEach(timerStateOf);
-      if (now - lastTimerAt < commands.timerGap * 60000) return;
-      const due = active
-        .map((t) => [t, timerStateOf(t)])
-        .filter(([t, st]) => now >= st.nextAt && st.lines >= t.minLines)
-        .sort((a, b) => a[1].nextAt - b[1].nextAt);
-      if (!due.length) return;
+      let next;
+      if (commands.timersMode === "rotation") {
+        rotation.nextAt = Math.min(rotation.nextAt, (lastTimerAt || now) + commands.rotationInterval * 60000);
+        if (now < rotation.nextAt || rotation.lines < commands.rotationMinLines) return;
+      } else {
+        if (now - lastTimerAt < commands.timerGap * 60000) return;
+        active = active
+          .map((t) => [t, timerStateOf(t)])
+          .filter(([t, st]) => now >= st.nextAt && st.lines >= t.minLines)
+          .sort((a, b) => a[1].nextAt - b[1].nextAt)
+          .map(([t]) => t);
+      }
+      if (!active.length) return;
       timerBusy = true;
       try {
+        if (active.some((t) => t.scene)) {
+          const scene = await currentScene();
+          active = active.filter((t) => sceneOk(t, scene));
+        }
+        next = commands.timersMode === "rotation" ? nextInRotation(active) : active[0];
+        if (!next) return;
         if (!commands.timersOffline && !(await isLive())) return;
-        await sendTimer(due[0][0]);
+        await sendTimer(next);
       } catch (err) {
         hark.log("Message automatique en échec :", err.message);
       } finally {
@@ -561,11 +695,20 @@ module.exports = {
       return { json: { found: true, name: cmd.name, response } };
     });
 
-    hark.http.get("/timers/status", () => {
+    hark.http.get("/timers/status", async () => {
       const now = Date.now();
+      const active = commands.timers.filter((t) => t.enabled && t.message.trim());
+      const scene = active.some((t) => t.scene) ? await currentScene() : sceneCache.scene;
+      const ready = active.filter((t) => sceneOk(t, scene));
       return { json: {
         live: now - liveCache.at < 120000 ? liveCache.live : null,
-        gapLeft: Math.max(0, Math.round((lastTimerAt + commands.timerGap * 60000 - now) / 1000)),
+        mode: commands.timersMode,
+        scene,
+        rotation: {
+          nextIn: Math.max(0, Math.round((rotation.nextAt - now) / 1000)), lines: rotation.lines,
+          nextId: nextInRotation(ready)?.id || null,
+        },
+        gapLeft: commands.timersMode === "rotation" ? 0 : Math.max(0, Math.round((lastTimerAt + commands.timerGap * 60000 - now) / 1000)),
         timers: Object.fromEntries([...timerState].map(([id, st]) => [id, {
           nextIn: Math.max(0, Math.round((st.nextAt - now) / 1000)), lines: st.lines,
         }])),
@@ -579,6 +722,14 @@ module.exports = {
       if (!hark.twitch.broadcaster) return { status: 409, text: "Compte Twitch non connecté" };
       await sendTimer(t);
       return { json: { ok: true } };
+    });
+
+    hark.http.get("/stats", () => ({ json: { ...stats, queue: outbox.length, dropped, sentLast30s: sentAt.filter((t) => Date.now() - t < 30000).length } }));
+    hark.http.post("/stats/reset", () => {
+      stats = emptyStats();
+      dropped = 0;
+      hark.storage.write("stats.json", stats);
+      return { json: stats };
     });
 
   },

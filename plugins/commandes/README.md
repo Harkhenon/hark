@@ -72,14 +72,34 @@ Panel, onglet **🤖 Messages auto** : des messages envoyés régulièrement dan
 
 | Réglage | Effet |
 |---|---|
+| Fonctionnement | « Chaque message à son rythme » (réglages ci-dessous) ou « Rotation » : les messages passent à tour de rôle, dans l'ordre de la liste (flèches ↑ ↓), un toutes les N minutes, quand le chat a eu assez de messages depuis le précédent |
 | Toutes les (minutes) | Intervalle du message |
 | Messages du chat requis | Le message attend qu'il y ait eu au moins ce nombre de messages dans le chat depuis son dernier passage (évite de parler seul dans un chat vide) |
 | Écart minimum | Temps minimum entre deux messages automatiques, tous confondus : ils ne partent jamais en rafale |
 | Envoyer aussi hors live | Par défaut, rien n'est envoyé quand tu n'es pas en direct |
+| Seulement sur la scène OBS | Le message ne part que si cette scène est affichée dans OBS (vide : toutes). Dans une rotation, un message d'une autre scène est sauté |
 | Envoyer maintenant | Envoie le message tout de suite (après confirmation) et relance son compte à rebours |
 
 Les variables des commandes fonctionnent aussi (`{commands}`, `{game}`, `{uptime}`, `{count}`…). L'encadré de droite indique le délai
 avant chaque prochain message. Les comptes à rebours repartent de zéro à chaque lancement de Hark!.
+
+## Anti-spam
+
+Section « Anti-spam » de l'onglet Commandes. Les réponses et les messages auto passent par une seule file d'envoi :
+
+| Réglage | Effet (par défaut) |
+|---|---|
+| Écart entre deux messages | Jamais deux messages du plugin à moins de 2 s d'intervalle |
+| Messages au plus par 30 secondes | 15 ; les suivants attendent (Twitch limite à 20 par 30 s pour un compte qui n'est pas modo) |
+| Messages en attente au plus | 5 ; file pleine, les nouvelles réponses sont ignorées. Une réponse qui attend plus d'une minute est abandonnée |
+
+Ce qui est ignoré est noté dans le journal et compté dans les statistiques.
+
+## Statistiques
+
+Section « Statistiques » de l'onglet Commandes : utilisations de chaque commande (aussi dans le résumé de la commande, 📊),
+dernier usage et pseudo, refus parce que le délai n'était pas écoulé, et messages auto envoyés. Enregistrées dans `stats.json`,
+remises à zéro par un bouton (les compteurs `{count}` ne changent pas). Les essais (« Essayer », « Tester ») ne comptent pas.
 
 ## Bon à savoir
 
@@ -100,6 +120,8 @@ avant chaque prochain message. Les comptes à rebours repartent de zéro à chaq
 | `/plugins/commandes/api/extras` | compteurs de Compteurs et commandes des autres plugins (pour le panel) |
 | `/plugins/commandes/api/timers/status` | délai avant chaque message automatique |
 | `/plugins/commandes/api/timers/send` | POST JSON `{ "id": "follow" }` : envoie un message automatique tout de suite |
+| `/plugins/commandes/api/stats` | statistiques d'utilisation, taille de la file d'envoi, messages ignorés |
+| `/plugins/commandes/api/stats/reset` | POST : remet les statistiques à zéro |
 
 Ces routes ne répondent qu'aux pages du plugin lui-même (onglets du panel) : la page d'un autre plugin ne peut pas s'en servir
 pour écrire dans ton chat.

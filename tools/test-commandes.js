@@ -1,11 +1,13 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Tests du moteur des réponses du plugin Commandes : variables et conditions ({si}…{sinon si}…{sinon}…{fin}).
+// Tests du plugin Commandes : moteur des réponses (variables, conditions {si}…{sinon si}…{sinon}…{fin}),
+// file d'envoi anti-spam, rotation des messages auto, scène OBS et statistiques (avec un faux « hark » : rien n'est envoyé).
 //   node tools/test-commandes.js
 
-const { template } = require("../plugins/commandes/main.js");
-const { check, finish } = require("./test-lib");
+const plugin = require("../plugins/commandes/main.js");
+const { template } = plugin;
+const { check, finish, wait, interrupted } = require("./test-lib");
 
 const V = { user: "Bob", count: "12", role: "modo", 1: "pile", 2: "", musique: "", game: "Elden Ring", viewers: "8", live: "oui" };
 function run(text, values = V) {
@@ -37,4 +39,69 @@ check("{fin} ou {sinon} sans {si} : signalés, gardés tels quels", run("x{fin}{
 check("{si} sans condition : signalé", /sans condition/.test(run("{si }x{fin}").errors.join()));
 const used = template.vars(template.parse("{si compteur:morts > 2 et musique}{user}{fin}{viewers}").nodes).map((v) => v.name + (v.arg ? ":" + v.arg : "")).sort().join();
 check("variables citées, conditions comprises (pour ne lire que ce qui sert)", used === "compteur:morts,musique,user,viewers", used);
-finish();
+
+// --- Plugin démarré avec un faux hark ---------------------------------------------------------
+function fakeHark(stored) {
+  const files = { "commands.json": stored }, routes = {}, handlers = {}, sent = [];
+  const hark = {
+    storage: { read: (f, def) => (f in files ? structuredClone(files[f]) : def), write: (f, v) => { files[f] = structuredClone(v); } },
+    chat: { commands: () => {}, allCommands: async () => [], send: async (text) => { sent.push({ text, at: Date.now() }); return { sent: true }; } },
+    twitch: { broadcaster: { id: "1", login: "streamer" }, helix: async () => ({ data: [] }) },
+    dependencies: { has: () => false, read: async () => null },
+    obs: { status: async () => ({ connected: true, scene: "Pause" }) },
+    http: { get: (r, fn) => { routes["GET " + r] = fn; }, post: (r, fn) => { routes["POST " + r] = fn; } },
+    on: (ev, fn) => { handlers[ev] = fn; },
+    log: () => {},
+  };
+  plugin.start(hark);
+  const call = async (key, json) => (await routes[key]({ json, query: {} })).json;
+  const chat = (text, user = "viewer" + Math.random().toString(36).slice(2, 6)) => handlers["twitch:channel.chat.message"]({
+    message: { text }, chatter_user_name: user, chatter_user_login: user, chatter_user_id: user, badges: [],
+  });
+  return { sent, call, chat, files };
+}
+
+(async () => {
+  const cmd = (id, response, extra = {}) => ({ id, name: "!" + id, aliases: "", response, permission: "everyone", cooldown: 0, userCooldown: 0, enabled: true, ...extra });
+  const h = fakeHark({
+    enabled: true, sendGap: 0.3, rateMax: 3, queueMax: 2, timersEnabled: true, timersMode: "rotation", rotationInterval: 15,
+    list: [cmd("a", "réponse a"), cmd("b", "réponse b", { cooldown: 60 })],
+    timers: [
+      { id: "t1", message: "un", interval: 15, minLines: 0, enabled: true },
+      { id: "t2", message: "deux", interval: 15, minLines: 0, enabled: true, scene: "Jeu" },
+      { id: "t3", message: "trois", interval: 15, minLines: 0, enabled: true },
+    ],
+  });
+
+  // Anti-spam : 6 réponses d'un coup, file de 2, écart 0,3 s, 3 messages par 30 s au plus.
+  for (let i = 0; i < 6; i++) await h.chat("!a");
+  await wait(1500);
+  const gaps = h.sent.slice(1).map((m, i) => m.at - h.sent[i].at);
+  check("anti-spam : jamais plus que le plafond par 30 s", h.sent.length === 3, h.sent.length);
+  check("anti-spam : écart minimum respecté", gaps.every((g) => g >= 280), gaps);
+  const st = await h.call("GET /stats");
+  check("anti-spam : file pleine, le surplus est ignoré et compté", st.dropped === 3 && st.queue === 0, st);
+  check("statistiques : utilisations et dernier pseudo", st.commands.a?.uses === 6 && !!st.commands.a.lastUser && !!st.commands.a.lastAt, st.commands.a);
+
+  // Délai : la 2e utilisation de !b par un viewer est refusée et comptée.
+  await h.chat("!b", "bob"); await h.chat("!b", "bob");
+  const st2 = await h.call("GET /stats");
+  check("statistiques : refus pour délai compté à part", st2.commands.b?.uses === 1 && st2.commands.b?.blocked === 1, st2.commands.b);
+
+  // Rotation : t2 est réservé à la scène « Jeu » alors qu'OBS affiche « Pause ».
+  let ts = await h.call("GET /timers/status");
+  check("rotation : commence par le premier message", ts.mode === "rotation" && ts.rotation.nextId === "t1", ts.rotation);
+  await h.call("POST /timers/send", { id: "t1" });
+  ts = await h.call("GET /timers/status");
+  check("rotation : saute le message d'une autre scène", ts.rotation.nextId === "t3" && ts.scene === "Pause", ts);
+  await h.call("POST /timers/send", { id: "t3" });
+  ts = await h.call("GET /timers/status");
+  check("rotation : reprend au début après le dernier", ts.rotation.nextId === "t1", ts.rotation);
+  check("statistiques : messages auto envoyés", (await h.call("GET /stats")).timers.t1?.sent === 1);
+
+  const reset = await h.call("POST /stats/reset", {});
+  check("statistiques : remise à zéro", !Object.keys(reset.commands).length && h.files["stats.json"] && !Object.keys(h.files["stats.json"].commands).length);
+  const saved = await h.call("POST /commands", { sendGap: 999, rateMax: 0, queueMax: "x", timersMode: "autre" });
+  check("réglages anti-spam et mode bornés", saved.sendGap === 30 && saved.rateMax === 1 && saved.queueMax === 5 && saved.timersMode === "interval", saved);
+  finish();
+})().catch(interrupted);

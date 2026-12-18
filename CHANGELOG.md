@@ -34,6 +34,11 @@
   commandes repliées sur une ligne de résumé et réglages en encadrés (Réponse, Qui et quand, Action OBS). Nouvelles variables :
   {role}, {viewers}, {live}, {heure}, {date}, {random:pile|face}, et avec d'autres plugins {compteur:nom} (Compteurs), {file} et
   {place} (File d'attente), {musique} et {artiste} (Chillhop) : vides et signalées tant que le plugin manque.
+- Commandes : anti-spam commun aux réponses et aux messages auto (écart entre deux messages, plafond par 30 secondes,
+  file limitée : le surplus est ignoré plutôt que d'inonder le chat) et statistiques d'utilisation (utilisations, refus pour
+  délai, dernier usage, messages auto envoyés).
+- Messages auto : mode « Rotation » (à tour de rôle, dans l'ordre de la liste, avec un intervalle commun) et message réservé à
+  une scène OBS.
 - Commandes : nouvelle section « Autres plugins » qui liste les commandes du chat de Compteurs, File d'attente, Sondages et
   Chillhop ; un doublon avec l'une d'elles est signalé, et celles ouvertes à tous apparaissent dans {commands}.
 - Plugins : un plugin peut lire les données qu'un plugin dont il dépend partage (hark.dependencies.read, routes GET

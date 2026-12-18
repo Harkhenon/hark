@@ -74,3 +74,15 @@ textarea.tpl-bad { border-color: var(--err); }
 /* Plein écran : la liste des commandes prend la place, l'essai et l'aide gardent une colonne plus étroite. */
 :root:not(.half-screen) .hark-full { grid-template-columns: 200px minmax(520px, 1fr) clamp(360px, 30vw, 520px); }
 :root:not(.half-screen) .hark-full.hark-one { grid-template-columns: 0 minmax(520px, 1fr) clamp(360px, 30vw, 520px); }
+
+/* Statistiques */
+#cmd-stats { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-width: 1100px; }
+#cmd-stats h3 { margin: 12px 0 2px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+#cmd-stats > * { grid-column: 1 / -1; }
+.stat-row { display: grid; grid-template-columns: minmax(120px, 220px) minmax(80px, 1fr) 48px minmax(0, 1.2fr); gap: 10px; align-items: center; font-size: 13px; }
+.stat-name { font-weight: 600; color: var(--accent-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-bar { height: 8px; border-radius: 999px; background: var(--card2, var(--line)); overflow: hidden; }
+.stat-bar > span { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.stat-num { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.stat-more { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stat-tools { display: flex; gap: 8px; margin-top: 10px; }
