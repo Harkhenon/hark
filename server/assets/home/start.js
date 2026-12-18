@@ -123,22 +123,24 @@
   }
 
   // --- Message de bienvenue (« GG pseudo, tout est prêt ») : se ferme d'une croix, revient depuis Apparence ---
-  // Celui de Hark! est masqué d'office (l'accueil va droit au live) ; celui d'un thème s'affiche, sauf choix contraire.
-  const hero = document.querySelector('[data-pane="dashboard"] .hero');
+  // Masqué d'office, celui d'un thème aussi (depuis la 0.7.8 : la place va aux conteneurs de l'accueil) ; il revient
+  // depuis Paramètres › Apparence. Nouvelle clé : un ancien choix « affiché » ne le fait pas revenir.
+  // Bandeau d'un thème : tout son emplacement (sa classe est libre).
+  const hero = document.querySelector('[data-pane="dashboard"] .theme-slot[data-slot="home.hero"]') || document.querySelector('[data-pane="dashboard"] .hero');
   const heroBox = $("show-hero");
   const showHero = (on) => {
-    store.set("hark-hero-hidden", on ? "0" : "1");
+    store.set("hark-hero-shown", on ? "1" : "0");
     if (hero) hero.hidden = !on;
     if (heroBox) heroBox.checked = on;
   };
-  if (hero) {
+  if (hero?.matches(".hero")) {
     const close = el("button", { type: "button", class: "hero-close", title: "Masquer ce message (il revient depuis Apparence)", "aria-label": "Masquer le message de bienvenue", text: "×" });
     close.addEventListener("click", () => showHero(false));
     hero.append(close);
   }
-  const heroChoice = store.get("hark-hero-hidden");
-  if (hero) hero.hidden = heroChoice ? heroChoice === "1" : !hero.closest(".theme-slot");
-  if (heroBox) heroBox.checked = hero ? !hero.hidden : heroChoice === "0";
+  const heroShown = store.get("hark-hero-shown") === "1";
+  if (hero) hero.hidden = !heroShown;
+  if (heroBox) heroBox.checked = heroShown;
   if (heroBox) heroBox.addEventListener("change", () => showHero(heroBox.checked));
 
   // --- Pages des plugins sur l'accueil (homePanel) : la page donne sa hauteur, pour éviter une barre de défilement ---

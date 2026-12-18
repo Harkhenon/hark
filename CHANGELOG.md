@@ -26,6 +26,8 @@
   (il suit la souris, son emplacement d'arrivée est en surbrillance et les autres glissent en direct), on change
   sa largeur et sa hauteur par son coin, on en ajoute ou on en retire. La disposition est enregistrée par Hark!
   (la même dans le dock d'OBS et le navigateur) et fait partie des sauvegardes.
+- Accueil : le bandeau de bienvenue (y compris celui d'un thème) est masqué d'office, la place va aux conteneurs.
+  Il revient depuis Paramètres › Apparence › Accueil.
 
 ## 0.7.7 — cœur plus solide (en cours)
 
