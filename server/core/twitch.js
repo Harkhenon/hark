@@ -25,6 +25,7 @@ const OPTIONAL_SCOPES = [
   "moderator:manage:shoutouts", // shoutout officiel de Twitch (plugin Raids)
   "channel:manage:broadcast",   // titre, catégorie, tags… de la chaîne (plugin Infos de stream)
   "channel:read:goals",         // objectifs créés sur Twitch (plugin Objectifs)
+  "channel:manage:redemptions", // créer les récompenses, valider ou rembourser (plugin Points de chaîne)
 ];
 const ALL_SCOPES = [...SCOPES, ...OPTIONAL_SCOPES];
 const START_RETRY = Number(process.env.HARK_TEST_TWITCH_RETRY) || 10000; // premier nouvel essai du démarrage (tests : plus court)

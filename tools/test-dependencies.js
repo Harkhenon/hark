@@ -39,6 +39,9 @@ const MAIN = `exports.start = (hark) => {
     absent: await tryIt(() => hark.dependencies.read("absent", "/x")),
     pasDeclare: await tryIt(() => hark.dependencies.read("vital", "/x")),
     remonte: await tryIt(() => hark.dependencies.read("base", "../x")),
+    action: await tryIt(() => hark.dependencies.call("base", "/ajoute", { n: 5 })),
+    actionPrivee: await tryIt(() => hark.dependencies.call("base", "/efface", {})),
+    actionGet: await tryIt(() => hark.dependencies.call("base", "/compteur", {})),
     commandes: await hark.chat.allCommands(),
   } }));
 };\n`;
@@ -46,6 +49,8 @@ const BASE = `exports.start = (hark) => {
   hark.http.get("/compteur", (r) => ({ json: { valeur: 41 + Number(r.query.n || 0), qui: r.from } }), { shared: true });
   hark.http.get("/texte", () => ({ text: "salut" }), { shared: true });
   hark.http.get("/prive", () => ({ json: { secret: 1 } }));
+  hark.http.post("/ajoute", (r) => ({ json: { total: 100 + Number(r.json?.n || 0), qui: r.from } }), { shared: true });
+  hark.http.post("/efface", () => ({ json: { efface: true } }));
   hark.chat.commands([{ name: "mort", description: "Ajoute une mort", permission: "moderator" }, { name: "!mort" }, { name: "!" }, { name: "!vie extra", permission: "roi" }]);
 };\n`;
 write("base", { name: "Base", icon: "🧱", main: "main.js", panel: [{ label: "Base", page: "p.html" }] }, { "main.js": BASE, "public/p.html": "<p>base</p>" });
@@ -102,6 +107,8 @@ write("vital", { dependencies: [{ plugin: "absent", name: "Absent", required: tr
   const l = r.json || {};
   check("lecture d'une route partagée d'une dépendance", l.partage?.ok?.valeur === 42 && l.partage.ok.qui === "outil" && l.texte?.ok === "salut", r.text);
   check("route non partagée : refusée", /non partagée/.test(l.prive?.refus), l.prive);
+  check("action partagée d'une dépendance (corps JSON, appelant connu)", l.action?.ok?.total === 105 && l.action.ok.qui === "outil", JSON.stringify(l.action));
+  check("action non partagée, ou route GET appelée en action : refusées", /non partagée/.test(l.actionPrivee?.refus) && /non partagée/.test(l.actionGet?.refus), JSON.stringify([l.actionPrivee, l.actionGet]));
   check("dépendance absente, non déclarée ou chemin douteux : refusés", /indisponible/.test(l.absent?.refus) && /pas dans les dépendances/.test(l.pasDeclare?.refus) && /invalide/.test(l.remonte?.refus), r.text);
   check("page du plugin : route partagée toujours lisible normalement", (await get("/plugins/base/api/prive")).json?.secret === 1);
   check("commandes publiées : nettoyées, sans doublon", JSON.stringify(one("base").chatCommands) === JSON.stringify([{ name: "!mort", description: "Ajoute une mort", permission: "moderator" }, { name: "!vie", description: "", permission: "everyone" }]), one("base").chatCommands);

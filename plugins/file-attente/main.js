@@ -170,6 +170,24 @@ module.exports = {
       return null;
     }
 
+    // Inscription (commande du chat, ou action d'un autre plugin) : null si inscrit, sinon la raison.
+    async function join(e, r, gameText) {
+      const s = S(), id = e.chatter_user_id, name = e.chatter_user_name;
+      const pos = () => q.list.findIndex((x) => x.id === id);
+      if (!q.open) { say(fill("closedText", { user: name }), e); return "file fermée"; }
+      if (pos() >= 0 || q.current.some((x) => x.id === id)) return "déjà inscrit";
+      if (q.list.length >= (Number(s.maxSize) || 50)) { say(fill("fullText", { user: name }), e); return "file pleine"; }
+      const why = await refusal(e, r);
+      if (why) { say(fill("ruleText", { user: name, raison: why }), e); return why; }
+      if (pos() >= 0) return "déjà inscrit"; // inscrit pendant la vérification
+      const game = s.allowGameName ? cleanGame(gameText) : "";
+      q.list.push({ id, name, sub: r.sub, at: Date.now(), ...(game ? { game } : {}) });
+      if (!e._test && !q.joined.includes(id)) q.joined.push(id);
+      publish();
+      if (s.confirmJoin) say(fill("joinText", { user: name, place: pos() + 1 }), e);
+      return null;
+    }
+
     hark.on("twitch:channel.chat.message", async (e) => {
       const s = S();
       const text = String(e.message?.text || "").trim();
@@ -187,17 +205,7 @@ module.exports = {
       if (me && !me.seen) { me.seen = true; publish(); }
 
       if (word === cmd("joinCommand")) {
-        if (!q.open) return say(fill("closedText", { user: name }), e);
-        if (pos() >= 0 || q.current.some((x) => x.id === id)) return;
-        if (q.list.length >= (Number(s.maxSize) || 50)) return say(fill("fullText", { user: name }), e);
-        const why = await refusal(e, r);
-        if (why) return say(fill("ruleText", { user: name, raison: why }), e);
-        if (pos() >= 0) return; // inscrit pendant la vérification
-        const game = s.allowGameName ? cleanGame(text.slice(parts[0].length)) : "";
-        q.list.push({ id, name, sub: r.sub, at: Date.now(), ...(game ? { game } : {}) });
-        if (!e._test && !q.joined.includes(id)) q.joined.push(id);
-        publish();
-        if (s.confirmJoin) say(fill("joinText", { user: name, place: pos() + 1 }), e);
+        await join(e, r, text.slice(parts[0].length));
       } else if (word === cmd("leaveCommand")) {
         const i = pos();
         if (i >= 0) { q.list.splice(i, 1); publish(); }
@@ -233,6 +241,14 @@ module.exports = {
     hark.http.get("/queue", () => ({ json: shared() }), { shared: true });
     // Pages du plugin (panel) : tout, pseudos de jeu compris.
     hark.http.get("/state", () => ({ json: q }));
+    // Inscription par un autre plugin (Points de chaîne : récompense « Rejoindre la file ») : { user_id, user_name, input, test }.
+    hark.http.post("/join", async (req) => {
+      const j = req.json || {};
+      const id = String(j.user_id || "").slice(0, 40), name = String(j.user_name || "").slice(0, 40);
+      if (!id || !name) return { status: 400, text: "Viewer manquant" };
+      const why = await join({ chatter_user_id: id, chatter_user_name: name, badges: [], _test: !!j.test }, roles([]), String(j.input || ""));
+      return { json: { ok: !why, reason: why } };
+    }, { shared: true });
     hark.http.post("/action", (req) => {
       const b = req.json || {};
       const id = String(b.id || "");

@@ -37,6 +37,22 @@
   scène choisie ; message de remerciement avec les variables et conditions de Hark! (`{duree}`, `{pic}`, `{top}`…) et
   message quand tu lances un raid ; aperçu avec des noms fictifs tant que le live est vide. Tes anciens réglages
   (sections masquées, boucle) sont repris.
+- Points de chaîne : les récompenses se créent et se règlent depuis Hark! (titre, coût, couleur, délai, limites par
+  live et par viewer, texte demandé), et s'activent, se désactivent ou se mettent en pause en un clic. Twitch ne
+  laisse Hark! modifier que les récompenses qu'il a créées : celles faites sur Twitch restent réglables sur Twitch.
+  **Reconnecte ton compte Twitch** (accueil) pour donner la nouvelle autorisation « gérer les récompenses ».
+- Points de chaîne : une récompense peut n'être active que sur certaines scènes OBS ou pendant les N premières
+  minutes du live ; toutes se mettent en pause sur la scène « Pause » de ton choix.
+- Points de chaîne : chaque récompense enchaîne ses actions dans l'ordre (message, scène ou source OBS avec retour
+  arrière, son / image / texte, attente, compteur + 1, vote au sondage, rejoindre la file d'attente). Validation à la
+  main (panel et accueil, Refuser rembourse), et remboursement automatique si une action échoue.
+- Points de chaîne : messages avec les variables et conditions de Hark! (`{user}`, `{reward}`, `{input}`, `{cost}`,
+  `{fois}`, `{si}…{fin}`) ; carte « X a utilisé Y » à l'écran (avatar, coût, texte du viewer ; position, animation,
+  couleurs) ; statistiques du live (utilisations, points dépensés, récompenses les plus utilisées) sur le panel et
+  l'accueil. Tes anciennes cartes sont reprises telles quelles.
+- Plugins : un plugin peut proposer des actions à ceux qui dépendent de lui (route POST `{ shared: true }`, appelée avec
+  `hark.dependencies.call`) ; Compteurs (ajouter), Sondages (voter) et File d'attente (rejoindre) en proposent. Les
+  erreurs de `hark.twitch.helix` portent le code HTTP de Twitch (`err.status`). Voir DOC-PLUGINS.md.
 - Plugins : nouvel événement `channel.raid.out`, les raids lancés par la chaîne (voir DOC-PLUGINS.md).
 - Réglages des plugins : un champ de message peut afficher ses erreurs (`{si}` sans `{fin}`…) et ses variables
   inconnues pendant la saisie (option `vars` de HarkForms, voir DOC-PLUGINS.md).

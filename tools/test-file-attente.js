@@ -153,6 +153,19 @@ const MOD = ["moderator"];
   card = h.cards.at(-1)[0];
   check("accueil : Fermer, puis le bouton devient Ouvrir", !(await h.state()).open && card.buttons[1].action === "open" && /\(fermée\)/.test(card.label));
 
+  // --- Inscription par un autre plugin (Points de chaîne) ------------------------------------------
+  h = fakeHark({ settings: { allowGameName: true } });
+  const join = async (json) => (await h.routes["POST /join"]({ json, from: "points-de-chaine" })).json;
+  let j = await join({ user_id: "v1", user_name: "Viewer1", input: "  Pseudo#12 " });
+  q = await h.state();
+  check("autre plugin : inscription avec le pseudo de jeu", j.ok && q.list[0]?.name === "Viewer1" && q.list[0].game === "Pseudo#12", JSON.stringify(q.list));
+  j = await join({ user_id: "v1", user_name: "Viewer1" });
+  check("autre plugin : déjà inscrit, refusé avec la raison", !j.ok && j.reason === "déjà inscrit");
+  h.handlers["home:action"]("close");
+  j = await join({ user_id: "v2", user_name: "Viewer2" });
+  check("autre plugin : file fermée, refusé", !j.ok && j.reason === "file fermée");
+  check("autre plugin : viewer manquant", (await h.routes["POST /join"]({ json: {}, from: "x" })).status === 400);
+
   // --- Messages de test : rien dans le chat ------------------------------------------------------
   h = fakeHark({ settings: { confirmJoin: true } });
   await h.handlers["twitch:channel.chat.message"]({ _test: true, chatter_user_id: "t", chatter_user_name: "t", message: { text: "!join" }, badges: [] });

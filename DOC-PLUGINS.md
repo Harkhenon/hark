@@ -203,7 +203,20 @@ if (hark.dependencies.has("compteurs")) {
 ```
 
 Seules les routes GET marquées `{ shared: true }` sont lisibles, et seulement par un plugin qui a déclaré la
-dépendance. Les routes POST ne le sont jamais : un plugin ne peut pas agir sur un autre.
+dépendance.
+
+**Agir sur une dépendance.** De la même façon, un plugin peut proposer des actions aux plugins qui dépendent de lui :
+une route POST marquée `{ shared: true }`, appelée avec `hark.dependencies.call(id, route, corps)`. Le plugin qui reçoit
+l'action reste maître de ce qu'il accepte (il vérifie le corps comme pour ses propres pages ; `req.from` donne
+l'identifiant de l'appelant). Les routes POST non marquées ne sont jamais appelables par un autre plugin.
+
+```js
+// Plugin « compteurs »
+hark.http.post("/bump", (req) => { /* req.json = { id, delta } */ }, { shared: true });
+
+// Plugin « points-de-chaine », qui déclare { "plugin": "compteurs" } dans « dependencies »
+await hark.dependencies.call("compteurs", "/bump", { id: "morts", delta: 1 });
+```
 
 Ce n'est pas une autorisation : déclarer une dépendance ne demande pas de nouvel accord à l'utilisateur.
 
@@ -243,7 +256,9 @@ Format exact :
 `moderator:read:followers`, `channel:read:subscriptions`, `bits:read`, `channel:read:redemptions`,
 `user:read:chat`, `user:write:chat`, et en option (si le streamer a reconnecté son compte depuis) `chat:edit`,
 `moderator:manage:shoutouts` (`POST /chat/shoutouts`), `channel:manage:broadcast` (`PATCH /channels` : titre, catégorie, tags…)
-et `channel:read:goals` (`GET /goals` et événements `channel.goal.*` : objectifs créés sur Twitch).
+`channel:read:goals` (`GET /goals` et événements `channel.goal.*` : objectifs créés sur Twitch) et
+`channel:manage:redemptions` (créer, modifier, supprimer les récompenses de points de chaîne, valider ou rembourser une
+demande ; Twitch ne l'accepte que pour les récompenses créées par Hark!).
 `hark.twitch.broadcaster.scopes` donne les autorisations accordées : propose de reconnecter Twitch s'il en manque une. Une route Helix qui exige un autre scope échouera avec une erreur `401/403`
 (dans ce cas, il faut faire évoluer le cœur, pas le plugin). Les routes publiques (utilisateurs, chaînes, streams,
 badges, cheermotes, emotes…) fonctionnent.
@@ -305,20 +320,21 @@ module.exports = {
 | `hark.settings.get()` | | objet | réglages actuels (synchrone, toujours à jour) |
 | `hark.settings.set(partiel)` | objet | `Promise<objet>` | modifie seulement les clés données ; renvoie les réglages complets après nettoyage. Prévient aussi les pages. |
 | `hark.twitch.broadcaster` | `{ id, login, scopes }` ou `null` | | compte Twitch connecté (getter, toujours à jour) ; `scopes` = autorisations accordées par le streamer |
-| `hark.twitch.helix(méthode, route, corps?)` | | `Promise<objet\|null>` | appel Helix (`https://api.twitch.tv/helix` + route). Route avec ses paramètres (`"/users?login=x"`). Renvoie le JSON de Twitch. Erreur si route non déclarée, compte non connecté, ou réponse non-2xx (`"Helix GET /… -> 404 : …"`). Le jeton est rafraîchi automatiquement. |
+| `hark.twitch.helix(méthode, route, corps?)` | | `Promise<objet\|null>` | appel Helix (`https://api.twitch.tv/helix` + route). Route avec ses paramètres (`"/users?login=x"`). Renvoie le JSON de Twitch. Erreur si route non déclarée, compte non connecté, ou réponse non-2xx (`"Helix GET /… -> 404 : …"`, avec `err.status` = le code HTTP de Twitch). Le jeton est rafraîchi automatiquement. |
 | `hark.chat.send(message, répondreA?)` | chaîne, id de message | `Promise<{ sent, id, reason, sender }>` | écrit dans le chat (500 caractères max). `répondreA` = `message_id` d'un `channel.chat.message` pour répondre en fil. `sent: false` + `reason` si Twitch refuse (AutoMod, doublon…). Part avec le **compte bot du chat** s'il est connecté et activé (accueil, « Connexions → Bot du chat »), sinon avec le compte du streamer ; `sender` = pseudo qui a envoyé le message. Le **style des messages** choisi par le streamer (préfixe, `/me`) est appliqué tout seul : n'ajoute pas ton propre « 🤖 ». Un message envoyé en `/me` renvoie `id: null` (pas d'identifiant côté IRC). Le plugin n'a rien à faire pour en profiter. |
 | `hark.output.write(nom, texte)` | | `Promise<true>` | écrit `output/<nom>` (10 000 caractères max). Nom déclaré dans `permissions.output`. |
 | `hark.storage.read(nom, défaut = null)` | | valeur | lit un fichier JSON du dossier de données ; `défaut` si absent ou illisible. |
 | `hark.storage.write(nom, valeur)` | | `undefined` | écrit un fichier JSON (écriture atomique). `nom` = simple nom de fichier, sans chemin. Un nom en `.secret.json` (clé API, mot de passe…) n'est **jamais** copié dans les sauvegardes de Hark! ni restauré depuis elles. |
 | `hark.broadcast(événement, données)` | chaîne (60 car. max), JSON | `undefined` | envoie un événement SSE à toutes les pages ouvertes du plugin (overlays, onglet du panel). |
 | `hark.http.get(route, fn, { shared }?)` | | `undefined` | déclare `GET /plugins/<id>/api<route>`. `{ shared: true }` : la route est aussi lisible par les plugins qui dépendent de celui-ci (`hark.dependencies.read`, voir « Dépendances entre plugins » au § 3). |
-| `hark.http.post(route, fn)` | | `undefined` | déclare `POST /plugins/<id>/api<route>` (corps JSON). Jamais lisible par un autre plugin. |
+| `hark.http.post(route, fn, { shared }?)` | | `undefined` | déclare `POST /plugins/<id>/api<route>` (corps JSON). `{ shared: true }` : appelable aussi par les plugins qui dépendent de celui-ci (`hark.dependencies.call`). |
 | `hark.chat.commands(liste)` | `[{ name, description, permission }]` | `undefined` | annonce les commandes du chat auxquelles le plugin répond (50 max ; `permission` : `everyone`, `subscriber`, `vip`, `moderator`, `broadcaster`). Le plugin Commandes les affiche, signale les doublons et met celles ouvertes à tous dans `{commands}`. À rappeler quand elles changent (réglages). Rien n'est exécuté par Hark! : le plugin reste seul à y répondre. |
 | `hark.chat.allCommands()` | | `Promise<tableau>` | commandes annoncées par les autres plugins actifs : `[{ plugin, pluginName, icon, name, description, permission }]`. |
 | `hark.home.set(cartes)` | tableau | `undefined` | cartes de l'accueil (4 max), remplacent les précédentes ; boutons possibles (voir « Cartes de l'accueil »). |
 | `hark.template` | objet | | moteur des messages, le même que Commandes (voir « Messages avec variables et conditions » ci-dessous). |
 | `hark.dependencies.get()` | | tableau | plugins dont celui-ci se sert (§ 3) et leur état : `[{ id, name, features, required, state, ok }]`, `state` = `"ok"` (actif), `"paused"` (installé, pas actif) ou `"missing"` (pas installé). Toujours à jour. |
 | `hark.dependencies.has(id)` | chaîne | booléen | `true` si ce plugin est installé et actif. À tester avant de s'en servir. |
+| `hark.dependencies.call(id, route, corps?)` | chaîne, chaîne, JSON | `Promise<JSON ou texte>` | appelle une route POST **partagée** du plugin `id` (dans `dependencies`). Erreur si le plugin est absent, en pause, si la route n'est pas partagée ou si elle répond une erreur. |
 | `hark.dependencies.read(id, route, query?)` | chaîne, chaîne, objet | `Promise<JSON ou texte>` | lit une route **partagée** (`{ shared: true }`) du plugin `id`, qui doit être dans `dependencies`. Lecture seule (GET). Erreur si le plugin est absent, en pause, ou si la route n'est pas partagée. |
 | `hark.obs.status()` | | `Promise<{ connected, control, scene, streaming, recording }>` | état d'OBS. `control` = le streamer autorise le pilotage. Permission `obs` (n'importe laquelle). |
 | `hark.obs.scenes()` | | `Promise<{ current, scenes }>` | noms des scènes. Permission `obs: ["scene"]` ou `["watch"]`. |

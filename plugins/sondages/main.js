@@ -98,12 +98,21 @@ module.exports = {
         return;
       }
       if (!poll || poll.ended || !(lower === voteCmd || lower.startsWith(voteCmd + " "))) return;
-      const arg = text.slice(voteCmd.length).trim();
-      let i = /^\d+$/.test(arg) ? Number(arg) - 1 : poll.options.findIndex((o) => o.toLowerCase() === arg.toLowerCase());
-      if (i < 0 || i >= poll.options.length) return;
-      poll.votes[e.chatter_user_id] = i;
-      publish();
+      vote(e.chatter_user_id, text.slice(voteCmd.length));
     });
+
+    // Vote : numéro du choix ou son texte. false si refusé (pas de sondage, choix inconnu).
+    function vote(userId, arg) {
+      arg = String(arg || "").trim();
+      if (!poll || poll.ended || !userId) return false;
+      const i = /^\d+$/.test(arg) ? Number(arg) - 1 : poll.options.findIndex((o) => o.toLowerCase() === arg.toLowerCase());
+      if (i < 0 || i >= poll.options.length) return false;
+      poll.votes[userId] = i;
+      publish();
+      return true;
+    }
+    // Vote par un autre plugin (Points de chaîne : récompense « Voter ») : { user_id, choice }.
+    hark.http.post("/vote", (req) => ({ json: { ok: vote(String(req.json?.user_id || "").slice(0, 40), String(req.json?.choice ?? "").slice(0, 60)) } }), { shared: true });
 
     hark.http.get("/poll", () => ({ json: view() }));
     hark.http.post("/start", (req) => {

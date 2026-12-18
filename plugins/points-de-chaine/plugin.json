@@ -1,31 +1,91 @@
 {
   "id": "points-de-chaine",
   "name": "Points de chaîne",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Harkhenon",
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🏆",
   "category": "interaction",
-  "description": "Des actions pour tes récompenses de points de chaîne : message dans le chat, changement de scène, source affichée quelques secondes, son coupé, son ou image à l'écran.",
+  "description": "Crée et règle tes récompenses de points de chaîne depuis Hark!, et enchaîne des actions quand un viewer en utilise une : message, scène, source, son, image, compteur, vote, file d'attente. Validation à la main, remboursement, carte à l'écran et statistiques du live.",
   "main": "main.js",
   "permissions": {
-    "events": ["channel.channel_points_custom_reward_redemption.add"],
-    "helix": ["GET /channel_points/custom_rewards"],
-    "chat": ["send"],
-    "obs": ["scene", "source", "audio"],
+    "events": [
+      "channel.channel_points_custom_reward_redemption.add",
+      "stream.online",
+      "stream.offline"
+    ],
+    "helix": [
+      "GET /channel_points/custom_rewards",
+      "POST /channel_points/custom_rewards",
+      "PATCH /channel_points/custom_rewards",
+      "DELETE /channel_points/custom_rewards",
+      "PATCH /channel_points/custom_rewards/redemptions",
+      "GET /users",
+      "GET /streams"
+    ],
+    "chat": [
+      "send"
+    ],
+    "obs": [
+      "watch",
+      "scene",
+      "source",
+      "audio"
+    ],
     "media": true
   },
   "panel": [
-    { "id": "points-de-chaine", "label": "Points de chaîne", "page": "panel.html" }
+    {
+      "id": "points-de-chaine",
+      "label": "Points de chaîne",
+      "page": "panel.html"
+    }
   ],
   "sources": [
-    { "label": "Points de chaîne", "icon": "🏆", "description": "Sons et images des récompenses (cocher « Contrôler l'audio via OBS »)", "page": "overlay.html", "width": 800, "height": 600 }
+    {
+      "label": "Points de chaîne",
+      "icon": "🏆",
+      "description": "Carte « X a utilisé Y », sons et images des récompenses (cocher « Contrôler l'audio via OBS »)",
+      "page": "overlay.html",
+      "width": 800,
+      "height": 600
+    }
   ],
-  "sharedSettings": ["enabled"],
+  "sharedSettings": [
+    "enabled"
+  ],
   "settings": {
     "enabled": true,
     "volume": 70,
-    "textColor": "#ffffff"
-  }
+    "textColor": "#ffffff",
+    "pauseScene": "",
+    "cardFor": "configurees",
+    "cardPos": "bas-gauche",
+    "cardAnim": "glisse",
+    "cardSeconds": 6,
+    "cardText": "{user} a utilisé {reward}",
+    "cardShowCost": true,
+    "cardShowInput": true,
+    "cardShowAvatar": true,
+    "cardBg": "#18181b",
+    "cardAccent": "#9147ff"
+  },
+  "dependencies": [
+    {
+      "plugin": "compteurs",
+      "name": "Compteurs",
+      "features": "Action « Compteur + 1 » d'une récompense"
+    },
+    {
+      "plugin": "sondages",
+      "name": "Sondages",
+      "features": "Action « Voter au sondage » d'une récompense"
+    },
+    {
+      "plugin": "file-attente",
+      "name": "File d'attente",
+      "features": "Action « Rejoindre la file » d'une récompense"
+    }
+  ]
 }

@@ -25,7 +25,7 @@ function fakeHark(stored) {
     log: () => {},
   };
   plugin.start(hark);
-  const call = async (key, json) => (await routes[key]({ json, query: {} })).json;
+  const call = async (key, json, from = null) => (await routes[key]({ json, query: {}, from })).json;
   const badges = { modo: [{ set_id: "moderator" }], viewer: [] };
   const chat = (text, who = "modo", extra = {}) => handlers["twitch:channel.chat.message"]({
     message: { text }, chatter_user_name: who === "modo" ? "Modo" + Math.random().toString(36).slice(2, 5) : "Viewer", badges: badges[who] || [], ...extra,
@@ -125,6 +125,9 @@ function fakeHark(stored) {
   check("annuler depuis le panel", p().value === 45);
   await h.call("POST /bump", { id: "pompes", resetSession: true });
   check("live à 0 depuis le panel", p().session === 0 && p().value === 45);
+  await h.call("POST /bump", { id: "pompes", delta: 3, set: 0, undo: true }, "points-de-chaine");
+  check("autre plugin (Points de chaîne) : seulement ajouter, pas remettre à zéro ni annuler", p().value === 48 && p().session === 3);
+  await h.call("POST /bump", { id: "pompes", delta: -3 }, "points-de-chaine");
   const saved = await h.call("POST /counters", [{ ...p(), value: 999, session: 999, label: "Pompes !" }]);
   check("enregistrer les réglages ne touche pas aux valeurs", saved[0].value === 45 && saved[0].label === "Pompes !");
   check("liste des récompenses", (await h.call("GET /rewards"))[0]?.title === "Fais 10 pompes");

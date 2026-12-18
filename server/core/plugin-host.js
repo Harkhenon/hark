@@ -17,6 +17,7 @@ let plugin = null; // ce qu'exporte le main.js du plugin
 const listeners = new Map(); // nom d'événement -> [fonctions]
 const routes = new Map(); // "GET /chemin" -> fonction
 const shared = new Set(); // routes GET lisibles par les plugins qui dépendent de celui-ci
+const sharedPost = new Set(); // routes POST que ces plugins peuvent appeler (actions)
 const pending = new Map(); // numéro de requête -> { resolve, reject, timer }
 let nextId = 1;
 
@@ -105,6 +106,8 @@ function makeApi() {
       has: (id) => !!(ctx.dependencies || []).find((d) => d.id === id)?.ok,
       // Lit une route partagée d'un plugin déclaré dans « dependencies » : JSON (ou texte). Erreur s'il est absent.
       read: (id, route, query) => rpc("plugins.read", { id: String(id), route: String(route), query: query && typeof query === "object" ? query : {} }),
+      // Appelle une route POST partagée (action) d'un plugin déclaré dans « dependencies », avec un corps JSON.
+      call: (id, route, body) => rpc("plugins.read", { id: String(id), route: String(route), body: body === undefined ? {} : body, post: true }),
     }),
     // Messages avec variables et conditions : hark.template.fill("Mort n°{value}{si value > 10} (aïe){fin}", { value })
     template: Object.freeze({ ...template }),
@@ -122,7 +125,8 @@ function makeApi() {
     http: Object.freeze({
       // { shared: true } : lisible aussi par les plugins qui dépendent de celui-ci (hark.dependencies.read).
       get: (route, fn, opts) => { routes.set("GET " + route, fn); if (opts?.shared) shared.add(route); else shared.delete(route); },
-      post: (route, fn) => routes.set("POST " + route, fn),
+      // { shared: true } : appelable aussi par les plugins qui dépendent de celui-ci (hark.dependencies.call).
+      post: (route, fn, opts) => { routes.set("POST " + route, fn); if (opts?.shared) sharedPost.add(route); else sharedPost.delete(route); },
     }),
     // Petits fichiers JSON dans le dossier de données du plugin.
     storage: Object.freeze({
@@ -140,8 +144,8 @@ function makeApi() {
 
 async function handleHttp(msg) {
   const fn = routes.get(msg.method + " " + msg.path);
-  // Demande d'un autre plugin : seulement les routes GET partagées.
-  if (msg.from && (msg.method !== "GET" || !shared.has(msg.path))) {
+  // Demande d'un autre plugin : seulement les routes partagées.
+  if (msg.from && !(msg.method === "GET" ? shared : msg.method === "POST" ? sharedPost : new Set()).has(msg.path)) {
     return send({ type: "http-res", id: msg.id, status: 403, contentType: "text/plain", body: "Route non partagée : " + msg.path });
   }
   if (!fn) return send({ type: "http-res", id: msg.id, status: 404, contentType: "text/plain", body: "Introuvable" });
@@ -184,7 +188,7 @@ process.on("message", async (msg) => {
       if (!p) return;
       pending.delete(msg.id);
       clearTimeout(p.timer);
-      if (msg.error) p.reject(new Error(msg.error));
+      if (msg.error) p.reject(Object.assign(new Error(msg.error), msg.status ? { status: msg.status } : {}));
       else p.resolve(msg.result);
       break;
     }

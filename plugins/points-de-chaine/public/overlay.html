@@ -5,30 +5,73 @@
 <head>
 <meta charset="UTF-8">
 <title>Points de chaîne</title>
-<!-- Source OBS « Navigateur » : cocher « Contrôler l'audio via OBS » pour entendre les sons. -->
+<!-- Source OBS « Navigateur » : cocher « Contrôler l'audio via OBS » pour entendre les sons.
+     Deux choses à l'écran : la carte « X a utilisé Y » (dans un coin) et les sons / images / textes des récompenses (au centre).
+     ?preview=1 : aperçu du panel, une carte d'exemple qui revient en boucle. -->
 <style>
   html, body { margin: 0; background: transparent; overflow: hidden; width: 100%; height: 100%; }
-  body { display: grid; place-items: center; font-family: "Segoe UI", system-ui, sans-serif; }
-  .show { display: grid; justify-items: center; gap: 12px; opacity: 0; transform: scale(.9); transition: opacity .35s, transform .35s; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; }
+  .preview-bg { background: repeating-conic-gradient(#1b1b24 0% 25%, #23232e 0% 50%) 50% / 24px 24px; }
+  .show { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; opacity: 0; transform: scale(.9); transition: opacity .35s, transform .35s; pointer-events: none; }
   .show.on { opacity: 1; transform: none; }
   .show img, .show video { max-width: 90vw; max-height: 75vh; }
   .show p { margin: 0; color: var(--text-ink, var(--text, #fff)); font-size: 38px; font-weight: 800; text-align: center; text-shadow: 0 2px 8px rgba(0,0,0,.8); max-width: 90vw;
     -webkit-background-clip: text; background-clip: text; background-image: var(--text-fill, none); }
   /* Couleur en dégradé (Hark.fill) : l'ombre du texte devient une ombre portée. */
   .fill-text .show p { text-shadow: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,.8)); }
+
+  /* Carte « X a utilisé Y » */
+  .card { position: fixed; display: flex; align-items: center; gap: 14px; max-width: min(560px, calc(100vw - 48px)); padding: 12px 18px 12px 12px;
+    background: var(--card-bg, #18181b); border-left: 6px solid var(--accent, #9147ff); border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.45); color: #fff; }
+  .card[hidden] { display: none; }
+  .card .av { width: 56px; height: 56px; border-radius: 50%; flex: none; background: var(--accent, #9147ff) center / cover; display: grid; place-items: center; font-size: 26px; font-weight: 800; }
+  .card .body { min-width: 0; display: grid; gap: 2px; }
+  .card .line { font-size: 20px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+  .card .reward { display: flex; align-items: center; gap: 8px; font-size: 15px; opacity: .85; }
+  .card .cost { padding: 1px 8px; border-radius: 99px; background: var(--accent, #9147ff); font-weight: 700; font-size: 13px; white-space: nowrap; }
+  .card .input { font-size: 15px; font-style: italic; opacity: .9; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .card .input:empty, .card .cost:empty { display: none; }
+  .pos-haut-gauche { top: 24px; left: 24px; } .pos-haut-droite { top: 24px; right: 24px; }
+  .pos-bas-gauche { bottom: 24px; left: 24px; } .pos-bas-droite { bottom: 24px; right: 24px; }
+  .pos-haut { top: 24px; left: 50%; translate: -50% 0; } .pos-bas { bottom: 24px; left: 50%; translate: -50% 0; }
+  .in.glisse { animation: slideIn .55s cubic-bezier(.2, 1.2, .4, 1) both; } .out.glisse { animation: slideOut .45s ease-in both; }
+  .in.zoom { animation: zoomIn .55s cubic-bezier(.2, 1.4, .4, 1) both; } .out.zoom { animation: zoomOut .4s ease-in both; }
+  .in.fondu { animation: fadeIn .5s ease-out both; } .out.fondu { animation: fadeOut .5s ease-in both; }
+  .in.rebond { animation: bounceIn .8s both; } .out.rebond { animation: zoomOut .4s ease-in both; }
+  /* Glissement : depuis le bord le plus proche (côté pour les coins, haut / bas au centre). */
+  .pos-haut-gauche, .pos-bas-gauche { --sx: -130%; } .pos-haut-droite, .pos-bas-droite { --sx: 130%; }
+  .pos-haut { --sy: -160%; } .pos-bas { --sy: 160%; }
+  @keyframes slideIn { from { transform: translate(var(--sx, 0), var(--sy, 0)); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes slideOut { to { transform: translate(var(--sx, 0), var(--sy, 0)); opacity: 0; } }
+  @keyframes zoomIn { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes zoomOut { to { transform: scale(.3); opacity: 0; } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fadeOut { to { opacity: 0; } }
+  @keyframes bounceIn { 0% { transform: scale(.3); opacity: 0; } 50% { transform: scale(1.08); opacity: 1; } 70% { transform: scale(.95); } 100% { transform: none; } }
 </style>
 </head>
 <body>
 <div class="show" id="show"></div>
+<div class="card" id="card" hidden>
+  <div class="av" id="av"></div>
+  <div class="body">
+    <div class="line" id="line"></div>
+    <div class="reward"><span id="title"></span><span class="cost" id="cost"></span></div>
+    <div class="input" id="input"></div>
+  </div>
+</div>
 <script src="/core/client.js"></script>
 <script>
-// Joue, l'un après l'autre, les sons / images / textes envoyés par le plugin.
 (() => {
+  const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
+  if (PREVIEW) document.documentElement.classList.add("preview-bg");
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let S = {};
+
+  // --- Sons / images / textes, l'un après l'autre ----------------------------------------------
   const box = document.getElementById("show");
   const queue = [];
   let busy = false;
-  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-
   async function next() {
     if (busy || !queue.length) return;
     busy = true;
@@ -57,12 +100,67 @@
     busy = false;
     next();
   }
-
   Hark.on("play", (p) => { if (p) { queue.push(p); next(); } });
-  // Couleur des textes, unie ou en dégradé.
-  const apply = (s) => Hark.fill({ ...s, textColor: (s && s.textColor) || "#ffffff" }, "textColor", "text");
+
+  // --- Carte « X a utilisé Y » ----------------------------------------------------------------
+  const card = document.getElementById("card");
+  const $ = (id) => document.getElementById(id);
+  const cards = [];
+  let cardBusy = false;
+  const nf = new Intl.NumberFormat("fr-FR");
+  function fillCard(c) {
+    const av = $("av");
+    av.textContent = "";
+    av.style.backgroundImage = "";
+    av.hidden = S.cardShowAvatar === false;
+    if (c.avatar && /^https:\/\//.test(c.avatar)) av.style.backgroundImage = `url("${c.avatar.replace(/"/g, "")}")`;
+    else av.textContent = (c.user || "?").charAt(0).toUpperCase();
+    $("line").textContent = c.text || `${c.user} a utilisé ${c.reward}`;
+    $("title").textContent = c.reward;
+    $("cost").textContent = S.cardShowCost === false || !c.cost ? "" : nf.format(c.cost) + " pts";
+    $("input").textContent = S.cardShowInput === false ? "" : c.input || "";
+    card.style.setProperty("--accent", /^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : S.cardAccent || "#9147ff");
+  }
+  const base = () => "card pos-" + (S.cardPos || "bas-gauche");
+  async function nextCard() {
+    if (cardBusy || !cards.length) return;
+    cardBusy = true;
+    const c = cards.shift();
+    fillCard(c);
+    const anim = S.cardAnim || "glisse";
+    card.hidden = false;
+    card.className = base() + " in " + anim;
+    await wait(Math.max(2, Number(S.cardSeconds) || 6) * 1000);
+    card.className = base() + " out " + anim;
+    await wait(550);
+    card.hidden = true;
+    await wait(300);
+    cardBusy = false;
+    nextCard();
+  }
+  Hark.on("card", (c) => { if (c && !PREVIEW) { cards.push(c); if (cards.length > 30) cards.shift(); nextCard(); } });
+
+  // --- Réglages --------------------------------------------------------------------------------
+  function apply(s) {
+    S = s || {};
+    Hark.fill({ ...S, textColor: S.textColor || "#ffffff" }, "textColor", "text");
+    document.documentElement.style.setProperty("--card-bg", /^#[0-9a-f]{6}$/i.test(S.cardBg || "") ? S.cardBg : "#18181b");
+    if (!card.hidden) card.className = card.className.replace(/pos-[\w-]+/, "pos-" + (S.cardPos || "bas-gauche"));
+    if (PREVIEW) sample();
+  }
   Hark.on("settings", apply);
   Hark.settings().then((r) => apply(r.settings)).catch(() => {});
+
+  // Aperçu : la carte d'exemple rejoue son animation quand l'animation ou la position change.
+  let lastSig = "";
+  function sample() {
+    const c = { user: "Mira23", reward: "Hydrate-toi !", cost: 500, input: "Avec de l'eau pétillante stp", text: (S.cardText || "{user} a utilisé {reward}").replace(/\{user\}/g, "Mira23").replace(/\{reward\}/g, "Hydrate-toi !").replace(/\{input\}/g, "Avec de l'eau pétillante stp").replace(/\{cost\}/g, "500").replace(/\{[^}]*\}/g, "") };
+    fillCard(c);
+    card.hidden = false;
+    const sig = (S.cardAnim || "glisse") + (S.cardPos || "");
+    if (sig !== lastSig) { lastSig = sig; card.className = base(); void card.offsetWidth; card.className = base() + " in " + (S.cardAnim || "glisse"); }
+    else card.className = base() + " in " + (S.cardAnim || "glisse");
+  }
 })();
 </script>
 </body>

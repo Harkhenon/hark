@@ -202,13 +202,14 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
         pages.answer(p, msg);
         break;
       case "rpc": {
-        let result, error;
+        let result, error, status;
         try {
           result = await rpc(p, msg.action, msg.args || {});
         } catch (err) {
           error = err.message;
+          if (Number.isInteger(err.status)) status = err.status; // réponse de Twitch (403 : pas le droit, etc.)
         }
-        if (p.child === child) child.send({ type: "rpc-res", id: msg.id, result, error });
+        if (p.child === child) child.send({ type: "rpc-res", id: msg.id, result, error, ...(status ? { status } : {}) });
         break;
       }
     }
