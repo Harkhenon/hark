@@ -68,23 +68,23 @@
   // --- Boîtes des plugins sur l'accueil (homePanel) : une par plugin actif qui en déclare une, ajoutées ou retirées
   // dès qu'un outil est activé ou mis en pause (sans recharger les pages déjà ouvertes).
   function syncPluginBoxes(list) {
-    const host = $("plugin-boxes");
+    const host = $("plugin-boxes"); // en attente ; assets/home/layout.js les range dans la grille
     if (!host) return;
     const wanted = list.filter((p) => p.status === "active" && p.homePanel);
-    for (const d of [...host.children]) if (!wanted.some((p) => "plugin-" + p.id === d.dataset.box)) d.remove();
-    wanted.forEach((p, i) => {
+    for (const d of document.querySelectorAll("details.plugin-box")) if (!wanted.some((p) => "plugin-" + p.id === d.dataset.box)) d.remove();
+    for (const p of wanted) {
       const id = "plugin-" + p.id;
-      let d = host.querySelector(`details[data-box="${CSS.escape(id)}"]`);
-      if (!d) {
-        d = el("details", { class: "home-box plugin-box", "data-box": id }, [
+      if (!document.querySelector(`details.plugin-box[data-box="${CSS.escape(id)}"]`)) {
+        const d = el("details", { class: "home-box plugin-box", "data-box": id }, [
           el("summary", {}, [el("h2", { text: p.homePanel.title })]),
           el("iframe", { class: "home-frame", src: p.homePanel.url + "?home=1", title: p.homePanel.title, loading: "lazy", style: `height:${p.homePanel.height}px` }),
         ]);
         const saved = store.get(BOX_KEY(id));
         d.open = saved === null ? true : saved === "1";
+        host.append(d);
       }
-      if (host.children[i] !== d) host.insertBefore(d, host.children[i] || null);
-    });
+    }
+    window.HarkLayout?.render();
   }
 
   async function refreshBoxes() {

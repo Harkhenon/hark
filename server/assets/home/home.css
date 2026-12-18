@@ -323,14 +323,51 @@
   /* --- Accueil : une carte par sujet, titre dedans. À gauche ce qu'on fait, à droite ce qu'on surveille. --- */
   /* Trois cartes de même taille (Infos du stream, Ta chaîne, Infos des outils), puis les détails techniques. Sur une moitié
      d'écran, la première prend toute la largeur et les deux autres se partagent la ligne du dessous. */
-  .home-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; margin-bottom: 16px; }
-  #plugin-boxes, #dashboard-cards { display: contents; }
-  .home-top > details:not([open]), .home-top > div > details:not([open]) { align-self: start; }
-  .half-screen .home-top { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .half-screen #plugin-boxes > * { grid-column: 1 / -1; }
+  /* Grille de 12 colonnes (assets/home/layout.js) : chaque conteneur a sa largeur (--w) et, s'il a été réglé, sa hauteur
+     (--h). Sur une moitié d'écran, un conteneur prend la moitié ou toute la largeur (--wh) ; sur un écran étroit, toute. */
+  .home-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; margin-bottom: 16px; }
+  .home-grid > details { grid-column: span var(--w, 4); }
+  .home-grid > details:not([open]) { align-self: start; }
+  .home-grid > details.sized[open] { height: var(--h); overflow: auto; }
+  .home-grid > details.sized[open] > summary { position: sticky; top: -18px; z-index: 2; margin: -18px -18px 14px; padding: 18px 18px 10px; background: var(--card); }
+  .home-grid > details.sized[open] > .home-frame { height: calc(var(--h) - 80px) !important; }
+  :root.half-screen .home-grid > details { grid-column: span var(--wh, 6); }
   @media (max-width: 760px) {
-    .home-top, .charts.obs-row { grid-template-columns: minmax(0, 1fr); }
+    .home-grid > details, :root.half-screen .home-grid > details { grid-column: 1 / -1; }
+    .charts.obs-row { grid-template-columns: minmax(0, 1fr); }
   }
+  /* Titre : liste des visuels, au look d'un titre. */
+  .slot-pick { flex: 1; min-width: 0; max-width: max-content; margin: 0; padding: 2px 22px 2px 6px; margin-left: -6px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--text); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer;
+    appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--faint) 50%), linear-gradient(135deg, var(--faint) 50%, transparent 50%); background-position: right 10px top 55%, right 6px top 55%; background-size: 4px 4px; background-repeat: no-repeat; }
+  .slot-pick:hover, .slot-pick:focus-visible { border-color: var(--line); background-color: var(--bg); outline: none; }
+  .slot-pick option { background: var(--card); color: var(--text); font-weight: 400; font-size: 14px; }
+  details.home-box > summary > .slot-pick + h2[hidden] + * { margin-left: auto; }
+  .tech-sum { margin-left: auto; }
+  /* Mode « Disposer l'accueil » */
+  .home-layout-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: -6px 0 10px; }
+  .home-layout-bar .sub { margin-right: auto; color: var(--muted); font-size: 13px; }
+  .slot-tools, .slot-resize, .slot-grip { display: none; }
+  .home-grid.editing .slot-grip { display: block; flex: none; width: 10px; height: 18px; margin-right: -2px; cursor: grab;
+    background: radial-gradient(circle, var(--faint) 1.5px, transparent 2px) 0 0 / 5px 6px; }
+  .home-grid.editing > details > summary:hover .slot-grip { background-image: radial-gradient(circle, var(--accent) 1.5px, transparent 2px); }
+  .home-grid.editing > details { position: relative; outline: 1px dashed var(--accent); outline-offset: -1px; }
+  .home-grid.editing > details > summary { cursor: grab; }
+  .home-grid.editing > details > summary::after { display: none; }
+  .home-grid.editing .slot-tools { display: inline-flex; }
+  .slot-remove { width: 26px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+  .slot-remove:hover { color: var(--state-ko); border-color: var(--state-ko); }
+  .home-grid.editing .slot-resize { display: block; position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; cursor: nwse-resize; z-index: 3; touch-action: none;
+    background: linear-gradient(135deg, transparent 50%, var(--accent) 50%, var(--accent) 60%, transparent 60%, transparent 72%, var(--accent) 72%, var(--accent) 82%, transparent 82%); }
+  /* Pendant la disposition, un conteneur de hauteur fixée ne défile pas : son coin reste au coin. */
+  .home-grid.editing > details.sized[open] { overflow: hidden; }
+  /* Déplacement : le conteneur suit la souris, son emplacement d'arrivée est en surbrillance. */
+  .home-grid > details.dragging { opacity: .93; box-shadow: 0 18px 40px rgba(0,0,0,.45); cursor: grabbing; }
+  .slot-drop { grid-column: span var(--w, 4); border: 2px dashed var(--accent); border-radius: var(--radius); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+  :root.half-screen .slot-drop { grid-column: span var(--wh, 6); }
+  @media (max-width: 760px) { .slot-drop { grid-column: 1 / -1; } }
+  .home-grid > details.resizing { box-shadow: inset 0 0 0 999px color-mix(in srgb, var(--accent) 10%, transparent); outline-style: solid; }
+  .home-grid > details { transition: box-shadow .15s; }
+  .home-grid.editing iframe { pointer-events: none; }
   /* Cartes de l'accueil (details.home-box) : le titre replie la carte, chevron discret à droite. */
   details.home-box { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 0; min-width: 0; }
   details.home-box > summary { list-style: none; display: flex; align-items: center; gap: 10px; margin: 0 0 14px; border-radius: 6px; user-select: none; }
@@ -341,8 +378,8 @@
   details.home-box:not([open]) > summary::after { transform: rotate(-45deg); margin-bottom: 0; }
   details.home-box > summary:hover::after { border-color: var(--text); }
   details.home-box > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
-  #home-tech .panel-card { background: var(--bg); }
-  #home-tech .charts:last-child { margin-bottom: 0; }
+  details[data-box="tech"] .panel-card { background: var(--bg); }
+  details[data-box="tech"] .charts:last-child { margin-bottom: 0; }
 
   .tech-sum { color: var(--muted); font-size: 13px; font-weight: 400; text-align: right; font-variant-numeric: tabular-nums; }
   .tech-sum.ko { color: var(--state-ko); font-weight: 600; }
@@ -359,7 +396,7 @@
   .latest li.none { display: block; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
   .latest time { color: var(--muted); font-size: 13px; white-space: nowrap; }
 
-  #home-tech .obs-help:not([hidden]) { margin-bottom: 16px; }
+  details[data-box="tech"] .obs-help:not([hidden]) { margin-bottom: 16px; }
 
   /* Infos des outils : icône, nom, valeur ; précision dessous ; une barre par réponse pour un sondage. */
   .info { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 2px 10px; align-items: baseline; padding: 10px 0; border-top: 1px solid var(--line); color: var(--text); font-size: 14px; text-decoration: none; }

@@ -20,6 +20,12 @@
   deviennent des phrases réglables ; chaque alerte a ses encadrés « Texte et image » et « Son ».
 - Alertes et Tipeee : levier « Garder l'alerte affichée dans l'aperçu » sous chaque type d'alerte. L'alerte reste à
   l'écran et suit les réglages en direct, le temps de les ajuster (aperçu du panel seulement, jamais dans OBS).
+- Accueil personnalisable : le titre de chaque conteneur est une liste pour y afficher un autre visuel (Ta chaîne,
+  Infos des outils, Détails techniques, la page d'accueil d'un outil) ; en choisir un déjà affiché échange les deux.
+  « Disposer l'accueil » déverrouille la grille, comme les docks d'OBS : on déplace un conteneur par sa poignée
+  (il suit la souris, son emplacement d'arrivée est en surbrillance et les autres glissent en direct), on change
+  sa largeur et sa hauteur par son coin, on en ajoute ou on en retire. La disposition est enregistrée par Hark!
+  (la même dans le dock d'OBS et le navigateur) et fait partie des sauvegardes.
 
 ## 0.7.7 — cœur plus solide (en cours)
 

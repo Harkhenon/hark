@@ -160,7 +160,7 @@ Tout le reste se style normalement. Quelques repères (inspecte les pages avec F
   `.side-label` (titres de groupes), `.nav-item` / `.nav-item.active` (liens du menu ; `.tab` dans le panel), `.nav-ico`,
   `.side-foot` (« Paramètres » et « À propos », en bas du menu), `#hero-version` (version, barre du haut ; + `.ok`, `.new`), `.content`, `.topbar` (titre de la page, `#page-title`, `.top-state` (Twitch, OBS, live ; + `.ok`, `.off`, `.on-air`), `.tipeee-btn`, `.clock`), `.btn`,
   `.btn.primary`, `.chip`, `.toast`.
-- **Accueil** : `.home-pane` (une par section), `.home-top` (les trois cartes du haut ; sur une moitié d'écran, la première prend toute la largeur), `.hero` (celui de Hark! est masqué par défaut depuis la 0.7.6, celui d'un thème reste affiché), `.logo`, `.hello`, `.tagline`, `.actions` ; tableau de bord :
+- **Accueil** : `.home-pane` (une par section), `.home-grid` (grille de 12 colonnes des conteneurs, disposés par l'utilisateur ; chaque conteneur est un `details.home-box[data-box]` avec sa largeur en `--w` et sa hauteur en `--h`, son titre est la liste `.slot-pick`), `.home-layout-bar` (bouton « Disposer l'accueil »), `.hero` (celui de Hark! est masqué par défaut depuis la 0.7.6, celui d'un thème reste affiché), `.logo`, `.hello`, `.tagline`, `.actions` ; tableau de bord :
   `#dashboard-cards` (avant la 0.4.1 : `#dashboard`), `.kpis` / `.kpi` (chiffres clés), `.charts`, `.panel-card` (cartes), `.chart-card`,
   `.donut` (graphique rond : `.track`, `.seg`, `.donut-value`), `.legend`, `.spark` (courbe), `.hype` (Hype-mètre,
   `.hype.legendary` au niveau maximum), cartes OBS : `.obs-live` (`.on-air` pendant le live, `.on-air-time`,

@@ -160,10 +160,18 @@ class Cdp {
     return { h0, mid, end, closed, back: d.open };`);
   check("accueil : une carte se replie en douceur puis se rouvre", fold && fold.closed && fold.back && fold.mid < fold.h0 && fold.mid > fold.end, JSON.stringify(fold));
 
-  // Accueil : les trois cartes du haut ont la même taille, et la boîte des pré-réglages est dans la première.
-  const top = await evaluate(`const d = [...document.querySelectorAll(".home-top details")].map((x) => x.getBoundingClientRect());
-    return { n: d.length, sizes: [...new Set(d.map((r) => Math.round(r.width) + "x" + Math.round(r.height)))], tech: !!document.querySelector("#home-tech details"), quick: !!document.getElementById("quick") };`);
-  check("accueil : cartes du haut de même taille, détails techniques dessous", top.n >= 2 && top.sizes.length === 1 && top.tech && !top.quick, JSON.stringify(top));
+  // Accueil : grille de conteneurs, chacun avec la liste de ses visuels. Disposition d'origine : les trois cartes du haut
+  // ont la même taille, les détails techniques dessous, sur toute la largeur.
+  const top = await evaluate(`const layout = await (await fetch("/api/home-layout", { cache: "no-store" })).json();
+    const all = [...document.querySelectorAll("#home-grid > details")];
+    const d = all.filter((x) => x.dataset.box !== "tech").slice(0, 3).map((x) => x.getBoundingClientRect());
+    const tech = document.querySelector('#home-grid > details[data-box="tech"]');
+    return { custom: !!layout, n: all.length, picks: all.every((x) => x.querySelector(":scope > summary > select.slot-pick")?.value === x.dataset.box),
+      sizes: [...new Set(d.map((r) => Math.round(r.width) + "x" + Math.round(r.height)))],
+      techWide: !!tech && Math.abs(tech.getBoundingClientRect().width - document.getElementById("home-grid").clientWidth) < 2,
+      bar: !!document.querySelector(".home-layout-bar button"), quick: !!document.getElementById("quick") };`);
+  check("accueil : conteneurs avec liste des visuels" + (top.custom ? " (disposition personnalisée)" : ", cartes du haut de même taille, détails techniques dessous"),
+    top.n >= 3 && top.picks && top.bar && !top.quick && (top.custom || (top.sizes.length === 1 && top.techWide)), JSON.stringify(top));
 
   // --- Panel -----------------------------------------------------------------------------------
   await open(BASE + "/panel", 2500);
