@@ -6,7 +6,7 @@
 //   node tools/test-commandes.js
 
 const plugin = require("../plugins/commandes/main.js");
-const { template } = plugin;
+const template = require("../server/assets/core/template.js"); // moteur du cœur (hark.template)
 const { check, finish, wait, interrupted } = require("./test-lib");
 
 const V = { user: "Bob", count: "12", role: "modo", 1: "pile", 2: "", musique: "", game: "Elden Ring", viewers: "8", live: "oui" };
@@ -39,11 +39,15 @@ check("{fin} ou {sinon} sans {si} : signalés, gardés tels quels", run("x{fin}{
 check("{si} sans condition : signalé", /sans condition/.test(run("{si }x{fin}").errors.join()));
 const used = template.vars(template.parse("{si compteur:morts > 2 et musique}{user}{fin}{viewers}").nodes).map((v) => v.name + (v.arg ? ":" + v.arg : "")).sort().join();
 check("variables citées, conditions comprises (pour ne lire que ce qui sert)", used === "compteur:morts,musique,user,viewers", used);
+check("fill : objet de valeurs, {random:…}, inconnue gardée", template.fill("{si value >= 10}Déjà {value}{sinon}n°{value}{fin}  {random:4-4} {x}", { value: 12 }) === "Déjà 12 4 {x}");
+const ck = template.check("{si a}{b}{zz}{random:1-2}{1}", ["a", "b"]);
+check("check : erreurs et variables inconnues pour un champ", ck.errors.join() === "{si} sans {fin}" && ck.unknown.join() === "{zz}", ck);
 
 // --- Plugin démarré avec un faux hark ---------------------------------------------------------
 function fakeHark(stored) {
   const files = { "commands.json": stored }, routes = {}, handlers = {}, sent = [];
   const hark = {
+    template,
     storage: { read: (f, def) => (f in files ? structuredClone(files[f]) : def), write: (f, v) => { files[f] = structuredClone(v); } },
     chat: { commands: () => {}, allCommands: async () => [], send: async (text) => { sent.push({ text, at: Date.now() }); return { sent: true }; } },
     twitch: { broadcaster: { id: "1", login: "streamer" }, helix: async () => ({ data: [] }) },

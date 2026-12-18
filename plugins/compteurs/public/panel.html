@@ -7,14 +7,40 @@
 <title>Compteurs — réglages</title>
 <link rel="stylesheet" href="/core/forms.css">
 <style>
-  .ct-card { margin-bottom: 12px; }
+  /* Plein écran : les compteurs prennent la place, l'aperçu garde une largeur raisonnable. */
+  :root:not(.half-screen) .hark-full { grid-template-columns: 200px minmax(520px, 1fr) clamp(360px, 30vw, 520px); }
+  :root:not(.half-screen) .hark-full.hark-one { grid-template-columns: 0 minmax(520px, 1fr) clamp(360px, 30vw, 520px); }
+  .ct-card { margin-bottom: 10px; padding: 10px 12px; }
   .ct-head { display: flex; gap: 8px; align-items: center; }
-  .ct-head .val { font-size: 22px; font-weight: 800; min-width: 60px; text-align: center; font-variant-numeric: tabular-nums; }
-  .ct-head input.lbl { flex: 1; font-weight: 700; }
-  .ct-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; }
+  .ct-head .val { font-size: 26px; font-weight: 800; min-width: 64px; text-align: center; font-variant-numeric: tabular-nums; }
+  .ct-head input.lbl { flex: 0 1 220px; min-width: 120px; font-weight: 700; }
+  .ct-icon { font-size: 20px; width: 26px; text-align: center; }
+  .ct-chips { flex: 1; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+  .ct-chips .chip { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--panel2, rgba(255,255,255,.06)); color: var(--muted); white-space: nowrap; }
+  .ct-toggle { transition: transform .15s; }
+  .ct-card.open .ct-toggle { transform: rotate(90deg); }
+  .ct-body { display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 10px; margin-top: 10px; }
+  .ct-box { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; background: rgba(255,255,255,.02); min-width: 0; }
+  .ct-box-title { font-weight: 700; font-size: 13px; margin-bottom: 8px; }
+  .ct-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+  .ct-row input[type=number] { width: 90px; }
+  .ct-values { color: var(--muted); font-size: 13px; margin-right: auto; }
+  .ct-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 8px; }
+  .ct-grid > * { grid-column: auto; }
   .ct-grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
   .ct-grid label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 13px; }
+  .ct-grid label.check input[type=color] { width: 36px; height: 24px; padding: 0; margin-left: auto; }
   .ct-grid .wide { grid-column: 1 / -1; }
+  .ct-rules { display: flex; flex-direction: column; gap: 6px; }
+  .ct-rules .help { grid-column: auto; margin: 0; }
+  .ct-rule { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
+  .ct-rule select { flex: 1 1 170px; min-width: 0; }
+  .ct-rule input[type=text] { flex: 1 1 140px; min-width: 0; }
+  .ct-rule input[type=number] { width: 72px; flex: none; }
+  .ct-rule .btn { flex: none; }
+  .tpl-check { font-size: 12px; }
+  .tpl-err { color: var(--danger, #ff6b6b); }
+  .tpl-warn { color: var(--warn, #f5b342); }
 </style>
 </head>
 <body>
@@ -22,7 +48,10 @@
   <div>
     <span class="hark-status" id="status">Chargement…</span>
     <div data-section="Mes compteurs">
-      <div style="margin:0 0 14px"><button type="button" class="btn primary" id="add">+ Nouveau compteur</button></div>
+      <div style="margin:0 0 14px; display:flex; gap:8px; flex-wrap:wrap">
+        <button type="button" class="btn primary" id="add">+ Nouveau compteur</button>
+        <button type="button" class="btn" id="reset-session" title="Les totaux ne changent pas">Remettre « ce live » à 0 partout</button>
+      </div>
       <div id="list"></div>
     </div>
     <form id="form"></form>
@@ -31,15 +60,19 @@
     <section class="preview">
       <h2><span>Aperçu — <code class="obs-url" data-page="counter.html"></code></span></h2>
       <div class="stage"><iframe id="frame" src="counter.html?preview=1" title="Aperçu des compteurs" style="height:200px"></iframe></div>
-      <p class="preview-help">Dans le chat (pour qui a le droit) : <code>!mort</code> ajoute, <code>!mort -</code> retire, <code>!mort = 12</code> fixe la valeur.
+      <p class="preview-help">Dans le chat (pour qui a le droit) : <code>!mort</code> ajoute, <code>!mort -</code> retire, <code>!mort +5</code> / <code>!mort -2</code>,
+        <code>!mort = 12</code> fixe la valeur, <code>!mort annule</code> revient sur le dernier changement.
         Tout le monde peut demander la valeur avec <code>!mort ?</code>. Pour n'afficher qu'un compteur dans OBS, ajoute <code>?c=identifiant</code> à l'adresse
-        (l'identifiant est indiqué sur chaque compteur).</p>
-      <p class="preview-help">Message après un changement : <code>{value}</code> la valeur, <code>{label}</code> le nom, <code>{user}</code> qui a tapé la commande. Vide = aucun message.</p>
+        (l'identifiant est dans l'encadré « Affichage » de chaque compteur).</p>
+      <p class="preview-help">Messages : <code>{value}</code> le total, <code>{session}</code> la valeur du live, <code>{label}</code> le nom, <code>{user}</code> qui l'a fait avancer,
+        <code>{delta}</code> le changement (+1, −2…), <code>{step}</code> le pas, <code>{random:a|b}</code> au hasard.
+        Conditions : <code>{si value &gt;= 100}Centième !{sinon}…{fin}</code>. Vide = aucun message.</p>
     </section>
   </div>
 </div>
 <script src="/core/client.js"></script>
 <script src="/core/forms.js"></script>
+<script src="/core/template.js"></script>
 <script src="panel.js"></script>
 </body>
 </html>

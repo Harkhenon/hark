@@ -297,6 +297,15 @@ function createPluginManager(deps) {
     changed();
   }
 
+  // Bouton d'une carte de l'accueil (hark.home.set, « buttons ») : seulement une action que le plugin a lui-même proposée.
+  function homeAction(id, action) {
+    const p = mustGet(id);
+    if (p.status !== "active" || !p.child) throw new Error("Ce plugin n'est pas actif");
+    action = String(action || "");
+    if (!(p.home || []).some((c) => (c.buttons || []).some((b) => b.action === action))) throw new Error("Action inconnue");
+    p.child.send({ type: "home-action", action });
+  }
+
   function disable(id) {
     mustGet(id);
     state.plugins[id] = { ...state.plugins[id], enabled: false };
@@ -397,6 +406,7 @@ function createPluginManager(deps) {
     get: (id) => plugins.get(id),
     enable,
     disable,
+    homeAction,
     uninstall,
     stopAll,
     prepareInstall: packages.prepare,

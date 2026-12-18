@@ -7,10 +7,12 @@
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🔢",
   "category": "ecran",
-  "description": "Compteurs à l'écran (morts, victoires…) qui avancent avec une commande du chat (!mort) ou depuis le panel, et restent d'un live à l'autre.",
+  "description": "Compteurs à l'écran (morts, victoires, pompes…) qui avancent avec une commande du chat (!mort), depuis l'accueil, ou tout seuls sur des événements Twitch (récompense, sub, bits…), et restent d'un live à l'autre.",
   "main": "main.js",
   "permissions": {
-    "events": ["channel.chat.message"],
+    "events": ["channel.chat.message", "channel.channel_points_custom_reward_redemption.add", "channel.follow", "channel.subscribe",
+      "channel.subscription.message", "channel.subscription.gift", "channel.cheer", "channel.raid", "stream.online"],
+    "helix": ["GET /channel_points/custom_rewards"],
     "chat": ["send"],
     "output": ["compteurs.txt"]
   },
@@ -31,6 +33,9 @@
     "bgOpacity": 70,
     "radius": 14,
     "bump": true,
+    "animation": "saut",
+    "showSession": false,
+    "gap": 10,
     "customCss": ""
   }
 }

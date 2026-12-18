@@ -26,6 +26,7 @@ module.exports = ({ http, pluginManager, twitch, stats, log }) => {
         case "enable": pluginManager.enable(body.id); break;
         case "disable": pluginManager.disable(body.id); break;
         case "uninstall": pluginManager.uninstall(body.id, body.keepData !== false); break;
+        case "home-action": pluginManager.homeAction(body.id, body.action); return sendJson(res, { ok: true });
         default: return send(res, 404, "text/plain", "Action inconnue");
       }
       return sendJson(res, pluginManager.list());

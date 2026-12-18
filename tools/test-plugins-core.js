@@ -41,6 +41,7 @@ const ECHO = `exports.start = (hark) => {
   hark.on("twitch:channel.follow", (e) => seen.push(["follow", e.user_name]));
   hark.on("connected", (b) => seen.push(["connected", b && b.login]));
   hark.on("settings", (s) => seen.push(["settings", s.texte]));
+  hark.on("home:action", (a) => seen.push(["home", a]));
   hark.http.get("/vu", () => ({ json: { seen, broadcaster: hark.twitch.broadcaster, env: env() } }));
   hark.http.get("/texte", (r) => ({ text: "bonjour " + r.query.nom }));
   hark.http.get("/bizarre", () => ({ status: 9999, contentType: "text/html<script>", body: "x" }));
@@ -53,7 +54,7 @@ const ECHO = `exports.start = (hark) => {
     chat: () => hark.chat.send("x".repeat(600), 12), sortie: () => hark.output.write("ok.txt", "salut"), sortieNon: () => hark.output.write("../x.txt", "non"),
     obsEtat: () => hark.obs.status(), obsSon: () => hark.obs.setMute("Micro", true), obsScene: () => hark.obs.setScene("B"),
     reglage: () => hark.settings.set({ texte: "nouveau", taille: "44", inconnu: 1 }),
-    accueil: async () => { hark.home.set([{ icon: "🎉", label: "L".repeat(99), value: 12, highlight: 1 }, null, {}, {}, {}, {}]); },
+    accueil: async () => { hark.home.set([{ icon: "🎉", label: "L".repeat(99), value: 12, highlight: 1, buttons: [{ label: "+", action: "plus" }, { label: "", action: "vide" }, { label: "x" }, 1, 2, 3, 4] }, null, {}, {}, {}, {}]); },
     diffuse: async () => { hark.broadcast("essai", { a: 1 }); },
   };
   hark.http.post("/essai", async (r) => { try { return { json: { ok: (await tries[r.json.quoi]()) ?? null } }; } catch (e) { return { json: { refus: e.message } }; } });
@@ -179,6 +180,11 @@ fs.mkdirSync(path.join(PLUGINS, ".install-reste"), { recursive: true });
   check("réglages écrits par le plugin : nettoyés et gardés", r.ok?.texte === "nouveau" && r.ok.taille === 44 && !("inconnu" in r.ok) && readJson(path.join(dataDir, "plugins", "echo", "settings.json")).texte === "nouveau", r);
   await tryIt("accueil");
   check("cartes de l'accueil : 4 au plus, textes raccourcis", one("echo").home.length === 4 && one("echo").home[0].label.length === 40 && one("echo").home[0].value === "12" && one("echo").home[0].highlight === true, one("echo").home);
+  check("boutons de l'accueil : avec texte et action seulement", JSON.stringify(one("echo").home[0].buttons) === '[{"label":"+","title":"","action":"plus"}]', one("echo").home[0].buttons);
+  pm.homeAction("echo", "plus");
+  check("bouton de l'accueil : action inconnue refusée", /Action inconnue/.test(refusal(() => pm.homeAction("echo", "vide"))) && /introuvable/.test(refusal(() => pm.homeAction("nope", "plus"))));
+  await wait(150);
+  check("bouton de l'accueil : le plugin est prévenu", (await get("/plugins/echo/api/vu")).json.seen.some((x) => x[0] === "home" && x[1] === "plus"));
   const live = get("/plugins/echo/events", { until: "direct" });
   await wait(200);
   await tryIt("diffuse");

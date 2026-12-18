@@ -10,6 +10,8 @@ const { limiter } = require("./log");
 const HOST_FILE = path.join(__dirname, "plugin-host.js");
 // package.json de Hark! (« type: commonjs ») : Deno le lit pour charger les plugins en CommonJS.
 const PACKAGE_FILE = path.join(__dirname, "..", "..", "package.json");
+// Moteur des messages, chargé par plugin-host.js (hark.template).
+const TEMPLATE_FILE = path.join(__dirname, "..", "assets", "core", "template.js");
 const CPU_COUNT = Math.max(1, require("os").cpus().length);
 // Le programme Deno n'est chargé qu'une fois en mémoire pour tous les plugins, mais le système le compte dans chacun :
 // on le retire (il reste compté avec le cœur). Estimation, mesurée sous Windows avec un Deno vide : 48 Mo annoncés,
@@ -40,7 +42,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
         "--no-remote",
         // Rien n'est téléchargé (paquets npm compris) : « --no-npm » désactiverait aussi le CommonJS.
         "--cached-only",
-        "--allow-read=" + [HOST_FILE, PACKAGE_FILE, p.dir, dataDir].join(","),
+        "--allow-read=" + [HOST_FILE, PACKAGE_FILE, TEMPLATE_FILE, p.dir, dataDir].join(","),
         "--allow-write=" + dataDir,
         // Réseau : seulement les sites déclarés dans plugin.json, et seulement le port HTTPS. Même un
         // domaine qui pointerait vers cet ordinateur ne peut donc pas joindre le serveur de Hark!.
@@ -54,6 +56,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
       execArgv: [
         "--permission",
         "--allow-fs-read=" + HOST_FILE,
+        "--allow-fs-read=" + TEMPLATE_FILE,
         "--allow-fs-read=" + p.dir,
         "--allow-fs-read=" + dataDir,
         "--allow-fs-write=" + dataDir,
@@ -166,6 +169,9 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
           sub: t(c && c.sub, 80), tag: t(c && c.tag, 20), highlight: !!(c && c.highlight),
           bars: (c && Array.isArray(c.bars) ? c.bars : []).slice(0, 6)
             .map((b) => ({ label: t(b && b.label, 40), value: Math.max(0, Math.min(100, Math.round(Number(b && b.value) || 0))) })),
+          // Boutons (4 au plus) : un clic sur l'accueil prévient le plugin (hark.on("home:action", fn)).
+          buttons: (c && Array.isArray(c.buttons) ? c.buttons : []).slice(0, 4)
+            .map((b) => ({ label: t(b && b.label, 12), title: t(b && b.title, 80), action: t(b && b.action, 60) })).filter((b) => b.label && b.action),
         }));
         break;
       }

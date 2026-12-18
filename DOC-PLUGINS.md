@@ -314,7 +314,8 @@ module.exports = {
 | `hark.http.post(route, fn)` | | `undefined` | déclare `POST /plugins/<id>/api<route>` (corps JSON). Jamais lisible par un autre plugin. |
 | `hark.chat.commands(liste)` | `[{ name, description, permission }]` | `undefined` | annonce les commandes du chat auxquelles le plugin répond (50 max ; `permission` : `everyone`, `subscriber`, `vip`, `moderator`, `broadcaster`). Le plugin Commandes les affiche, signale les doublons et met celles ouvertes à tous dans `{commands}`. À rappeler quand elles changent (réglages). Rien n'est exécuté par Hark! : le plugin reste seul à y répondre. |
 | `hark.chat.allCommands()` | | `Promise<tableau>` | commandes annoncées par les autres plugins actifs : `[{ plugin, pluginName, icon, name, description, permission }]`. |
-| `hark.home.set(cartes)` | tableau | `undefined` | cartes de l'accueil (4 max), remplacent les précédentes. |
+| `hark.home.set(cartes)` | tableau | `undefined` | cartes de l'accueil (4 max), remplacent les précédentes ; boutons possibles (voir « Cartes de l'accueil »). |
+| `hark.template` | objet | | moteur des messages, le même que Commandes (voir « Messages avec variables et conditions » ci-dessous). |
 | `hark.dependencies.get()` | | tableau | plugins dont celui-ci se sert (§ 3) et leur état : `[{ id, name, features, required, state, ok }]`, `state` = `"ok"` (actif), `"paused"` (installé, pas actif) ou `"missing"` (pas installé). Toujours à jour. |
 | `hark.dependencies.has(id)` | chaîne | booléen | `true` si ce plugin est installé et actif. À tester avant de s'en servir. |
 | `hark.dependencies.read(id, route, query?)` | chaîne, chaîne, objet | `Promise<JSON ou texte>` | lit une route **partagée** (`{ shared: true }`) du plugin `id`, qui doit être dans `dependencies`. Lecture seule (GET). Erreur si le plugin est absent, en pause, ou si la route n'est pas partagée. |
@@ -337,6 +338,7 @@ renvoient une **promesse** et échouent après **15 s** sans réponse.
 | `"connected"` | `{ id, login }` | compte Twitch connecté ou reconnecté **après** le démarrage du plugin |
 | `"settings"` | réglages complets | réglages modifiés (panel ou `settings.set`) |
 | `"dependencies"` | même tableau que `hark.dependencies.get()` | un plugin dont celui-ci se sert est activé, mis en pause, installé ou désinstallé. Pas rejoué au démarrage : lire `hark.dependencies.get()` dans `start` |
+| `"home:action"` | `action` (chaîne) | clic sur un bouton d'une carte de l'accueil (`buttons` de `hark.home.set`) |
 | `"obs:scene"` | nom de la scène (ou `null`) | la scène affichée dans OBS a changé, ou OBS vient de se connecter. Plugins avec une permission `obs`. Pas rejoué au démarrage : lire `hark.obs.status().scene` dans `start` |
 
 > `connected` n'est **pas** rejoué au démarrage : si le compte est déjà connecté, `hark.twitch.broadcaster`
@@ -398,12 +400,42 @@ hark.home.set([
 | `tag` | 20 | petite étiquette orange après la valeur |
 | `highlight` | booléen | carte mise en avant (affichée en premier) |
 | `bars` | 6 | barres sous la carte, par exemple les réponses d'un sondage : `[{ label (40), value }]`, `value` de 0 à 100 |
+| `buttons` | 4 | petits boutons à droite : `[{ label (12), title (80), action (60) }]` |
 
 N'affiche que ce qui se regarde **pendant un live** (un résultat, une file, un compteur), et `hark.home.set([])` quand il n'y a
-rien à dire. Un clic sur la carte ouvre la page de l'outil.
+rien à dire. Un clic sur la carte ouvre la page de l'outil (avec des boutons : un clic sur son nom).
+
+Boutons : un clic appelle `hark.on("home:action", (action) => …)` avec l'`action` du bouton. Le cœur refuse une action
+qui n'est pas sur une carte actuelle du plugin ; garde des actions simples (`"mort:+"`) et vérifie-les quand même.
+Mets la carte à jour après le clic (`home.set`) : l'accueil la relit aussitôt.
+
+```js
+hark.home.set([{ icon: "💀", label: "Morts", value: "12", buttons: [{ label: "+", title: "Ajouter 1", action: "mort:+" }] }]);
+hark.on("home:action", (action) => { if (action === "mort:+") ajouter(); });
+```
 
 Texte seulement (le HTML est échappé). Les cartes disparaissent quand le plugin est désactivé ou s'arrête :
 appelle `home.set` dans `start`, puis à chaque changement.
+
+### Messages avec variables et conditions (`hark.template`)
+
+Le moteur des réponses de Commandes, pour tout message que le streamer écrit lui-même (réponse dans le chat, texte d'alerte…) :
+variables `{nom}` ou `{nom:argument}`, et conditions `{si …}…{sinon si …}…{sinon}…{fin}` avec `=`, `!=`, `>`, `<`, `>=`, `<=`,
+`contient`, `et`, `ou`, `pas` (nombres comparés comme des nombres, texte sans tenir compte des majuscules).
+Une variable inconnue reste écrite telle quelle.
+
+| Fonction | Retour | Rôle |
+|---|---|---|
+| `fill(texte, valeurs)` | chaîne | le plus simple : `valeurs` = objet (`{ value: 12 }`) ou fonction `(nom, argument) → texte` (ou `undefined` si inconnue). `{random:1-6}` et `{random:pile\|face}` marchent partout. Espaces doublés resserrés. |
+| `check(texte, connues?)` | `{ errors, unknown }` | pour un champ du panel : erreurs (`{si}` sans `{fin}`…) et variables absentes de `connues`. |
+| `parse(texte)` / `render(nœuds, valeur)` / `vars(nœuds)` | | les étapes séparées : analyser une fois, lire seulement les variables citées (`vars`), puis produire le texte. |
+
+```js
+const msg = hark.template.fill("💀 Mort n°{value}{si value >= 100} : centième !{fin}", { value: 100 });
+```
+
+Côté page, le même moteur : `<script src="/core/template.js"></script>` donne `HarkTemplate` (mêmes fonctions), par exemple
+pour afficher les erreurs pendant la saisie avec `HarkTemplate.check`.
 
 ### Ce qui est disponible dans le processus
 
@@ -828,7 +860,8 @@ Toutes sur `http://<id>.localhost:<port>`, préfixe `/plugins/<id>` :
 
 Types de médias acceptés : `.png .jpg .jpeg .gif .webp .svg .webm .mp4 .mp3 .ogg .wav .m4a`.
 
-Outils communs (sur toutes les origines) : `GET /core/client.js`, `/core/forms.js`, `/core/forms.css` (qui charge `/core/oat.css` et `/core/icons.css`).
+Outils communs (sur toutes les origines) : `GET /core/client.js`, `/core/forms.js`, `/core/forms.css` (qui charge `/core/oat.css` et `/core/icons.css`),
+`/core/template.js` (objet `HarkTemplate`, § 6 « Messages avec variables et conditions »).
 
 **Icônes** : avec `forms.css`, un bouton reçoit une icône au trait, de la couleur du texte, avec `data-icon` :
 `<button class="btn" data-icon="save">Enregistrer</button>`. Un bouton sans texte garde un `title`. Les noms disponibles sont

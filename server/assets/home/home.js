@@ -194,14 +194,30 @@ if (bundled.length) {
 // Infos des outils (hark.home.set), mises à jour en direct : une ligne par info, qui mène à la page de l'outil.
 function renderCards() {
   const { el } = HarkDom;
-  const rows = plugins.flatMap((p) => p.home.map((c) => ({ ...c, p }))).sort((x, y) => y.highlight - x.highlight).map(({ p, ...c }) =>
-    el("a", { class: "info" + (c.highlight ? " highlight" : ""), href: p.panel.length ? "/panel#" + encodeURIComponent("plugin:" + p.id + ":" + p.panel[0].id) : "#plugins", title: "Ouvrir " + p.name }, [
+  const rows = plugins.flatMap((p) => p.home.map((c) => ({ ...c, p }))).sort((x, y) => y.highlight - x.highlight).map(({ p, ...c }) => {
+    const href = p.panel.length ? "/panel#" + encodeURIComponent("plugin:" + p.id + ":" + p.panel[0].id) : "#plugins";
+    const buttons = c.buttons || [];
+    // Avec des boutons (ex. + / − d'un compteur), la ligne n'est plus un lien : seul le nom mène à la page de l'outil.
+    return el(buttons.length ? "div" : "a", { class: "info" + (c.highlight ? " highlight" : "") + (buttons.length ? " with-buttons" : ""), ...(buttons.length ? {} : { href, title: "Ouvrir " + p.name }) }, [
       el("span", { class: "info-icon", text: c.icon || p.icon }),
-      el("span", { class: "info-label", text: c.label }),
+      buttons.length ? el("a", { class: "info-label", href, title: "Ouvrir " + p.name, text: c.label }) : el("span", { class: "info-label", text: c.label }),
       el("b", { class: "info-value" }, [c.value || "—", ...(c.tag ? [el("span", { class: "tag", text: c.tag })] : [])]),
+      ...(buttons.length ? [el("span", { class: "info-buttons" }, buttons.map((b) => {
+        const btn = el("button", { type: "button", class: "btn small", text: b.label, title: b.title || "" });
+        // Le plugin met sa carte à jour juste après : on la relit tout de suite (sinon, toutes les 10 s).
+        btn.addEventListener("click", () => {
+          btn.disabled = true;
+          action("home-action", { id: p.id, action: b.action })
+            .then(() => new Promise((r) => setTimeout(r, 200)))
+            .then(async () => { plugins = await get("/api/plugins"); renderCards(); })
+            .catch(fail).finally(() => { btn.disabled = false; });
+        });
+        return btn;
+      }))] : []),
       ...(c.sub ? [el("span", { class: "info-sub", text: c.sub })] : []),
       ...c.bars.map((b) => el("span", { class: "info-bar", style: `--part:${b.value}%` }, [el("span", { text: b.label }), el("b", { text: b.value + " %" })])),
-    ]));
+    ]);
+  });
   document.getElementById("home-cards").replaceChildren(...(rows.length ? rows
     : [el("p", { class: "info-none", text: "Le résultat d'un sondage, la file d'attente et tes compteurs s'affichent ici dès que tu t'en sers." })]));
 }

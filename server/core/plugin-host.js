@@ -10,6 +10,8 @@
 
 const fs = require("fs");
 const path = require("path");
+// Moteur des messages (variables et conditions), le même que celui des pages (/core/template.js).
+const template = require(path.join(__dirname, "..", "assets", "core", "template.js"));
 
 let ctx = null; // { id, dir, dataDir, manifest, settings, broadcaster, dependencies }
 let plugin = null; // ce qu'exporte le main.js du plugin
@@ -105,8 +107,11 @@ function makeApi() {
       // Lit une route partagée d'un plugin déclaré dans « dependencies » : JSON (ou texte). Erreur s'il est absent.
       read: (id, route, query) => rpc("plugins.read", { id: String(id), route: String(route), query: query && typeof query === "object" ? query : {} }),
     }),
-    // Cartes affichées sur l'accueil de Hark! (texte seulement, 4 au plus) :
-    // [{ icon, label, value, sub, tag, highlight, bars: [{ label, value }] }]
+    // Messages avec variables et conditions : hark.template.fill("Mort n°{value}{si value > 10} (aïe){fin}", { value })
+    template: Object.freeze({ ...template }),
+    // Cartes affichées sur l'accueil de Hark! (4 au plus) :
+    // [{ icon, label, value, sub, tag, highlight, bars: [{ label, value }], buttons: [{ label, title, action }] }]
+    // Un clic sur un bouton : hark.on("home:action", (action) => …).
     home: Object.freeze({
       set: (cards) => send({ type: "home", cards: Array.isArray(cards) ? cards : [] }),
       // Les « Actions rapides » n'existent plus (0.7.6) : sans effet, pour les plugins écrits avant.
@@ -197,6 +202,9 @@ process.on("message", async (msg) => {
       break;
     case "obs-scene":
       emit("obs:scene", msg.scene || null);
+      break;
+    case "home-action":
+      emit("home:action", String(msg.action || ""));
       break;
     case "connected":
       ctx.broadcaster = msg.broadcaster;

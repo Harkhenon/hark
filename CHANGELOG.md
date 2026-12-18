@@ -41,6 +41,17 @@
   une scène OBS.
 - Commandes : nouvelle section « Autres plugins » qui liste les commandes du chat de Compteurs, File d'attente, Sondages et
   Chillhop ; un doublon avec l'une d'elles est signalé, et celles ouvertes à tous apparaissent dans {commands}.
+- Compteurs, refonte : anti-doublon (deux « !mort » de deux modos à quelques secondes ne comptent qu'une fois, délai réglable),
+  « !mort annule » et bouton Annuler, « !mort +5 » / « !mort -2 », et deux valeurs par compteur : le total et celle du live
+  ({session}, remise à 0 au début de chaque live, au choix). Un compteur peut avancer tout seul sur une récompense de points de
+  chaîne, un follow, un sub (offerts compris), des bits (par tranche) ou un raid, avec son propre message. Les messages acceptent
+  les conditions ({si value >= 100}…{fin}). Boutons + / − sur l'accueil. Panel en cartes (valeur et + / − toujours visibles,
+  réglages en encadrés Valeur, Chat, Automatique, Affichage). Overlay : icône et couleurs par compteur, disposition en grille,
+  valeur du live affichable, et animation au choix (saut, éclat, secousse, chiffres qui défilent).
+  Compteurs demande une nouvelle autorisation après la mise à jour (événements Twitch et liste des récompenses).
+- Plugins : le moteur des messages de Commandes (variables et conditions) passe dans le cœur, pour tous les plugins
+  (hark.template côté serveur, /core/template.js côté pages), et les cartes de l'accueil peuvent avoir des boutons
+  (hark.on("home:action")).
 - Plugins : un plugin peut lire les données qu'un plugin dont il dépend partage (hark.dependencies.read, routes GET
   { shared: true }), et annoncer ses commandes du chat aux autres (hark.chat.commands).
 - Mes outils : une dépendance facultative manquante affiche « Fonctionnalités limitées » sans ranger l'outil dans « À vérifier ».
