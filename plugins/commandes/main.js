@@ -122,7 +122,154 @@ function formatSince(date) {
   return joinFr(parts);
 }
 
+// --- Modèles de réponse : variables et conditions ------------------------------------------------------------------
+// {variable} ou {variable:argument} (ex. {random:1-100}, {compteur:morts}) ;
+// {si condition}…{sinon si condition}…{sinon}…{fin} (imbricables). Une condition :
+//   « count »  (vraie si la valeur n'est ni vide ni 0)      « non musique »
+//   « count > 10 », « role = modo », « mot1 != pile »       opérateurs = != > < >= <= et « contient »
+//   plusieurs conditions avec « et » / « ou » (« et » d'abord).
+// De chaque côté : un nom de variable (sans accolades ; mot1 à mot9 pour les mots après la commande), sinon le texte
+// tel quel (guillemets facultatifs : "en pause"). Les nombres se comparent comme des nombres, le texte sans tenir
+// compte des majuscules.
+const CONTROL = /^(si|sinon si|sinon|fin)(?:\s+(.*))?$/i;
+const VAR_TAG = /^([a-zà-ÿ]\w*|[1-9])(?::(.*))?$/i;
+
+function parseTemplate(text) {
+  const root = { nodes: [] };
+  const stack = [];
+  let cur = root.nodes;
+  const errors = [];
+  const re = /\{([^{}\n]{1,200})\}/g;
+  let last = 0, m;
+  const push = (s) => { if (s) cur.push(s); };
+  while ((m = re.exec(text))) {
+    push(text.slice(last, m.index));
+    last = re.lastIndex;
+    const tag = m[1].trim();
+    const ctl = CONTROL.exec(tag);
+    if (ctl) {
+      const kw = ctl[1].toLowerCase().replace(/\s+/, " "), arg = (ctl[2] || "").trim();
+      const top = stack[stack.length - 1];
+      if (kw === "si") {
+        if (!arg) { errors.push("{si} sans condition"); push(m[0]); continue; }
+        const node = { branches: [{ cond: parseCondition(arg), nodes: [] }], otherwise: null };
+        cur.push(node);
+        stack.push(node);
+        cur = node.branches[0].nodes;
+      } else if (!top) {
+        errors.push("{" + kw + "} sans {si} avant");
+        push(m[0]);
+      } else if (kw === "sinon si") {
+        if (top.otherwise) errors.push("{sinon si} après {sinon}");
+        const b = { cond: parseCondition(arg), nodes: [] };
+        top.branches.push(b);
+        cur = b.nodes;
+      } else if (kw === "sinon") {
+        top.otherwise = [];
+        cur = top.otherwise;
+      } else { // fin
+        stack.pop();
+        const up = stack[stack.length - 1];
+        cur = !up ? root.nodes : up.otherwise || up.branches[up.branches.length - 1].nodes;
+      }
+      continue;
+    }
+    const v = VAR_TAG.exec(tag);
+    if (v) cur.push({ name: v[1].toLowerCase(), arg: v[2] === undefined ? null : v[2].trim() });
+    else push(m[0]); // texte entre accolades qui n'est pas une variable : gardé tel quel
+  }
+  push(text.slice(last));
+  if (stack.length) errors.push(stack.length > 1 ? stack.length + " {si} sans {fin}" : "{si} sans {fin}");
+  return { nodes: root.nodes, errors };
+}
+
+const OPS = ["!=", ">=", "<=", "=", ">", "<"];
+function parseOperand(s) {
+  s = s.trim();
+  const q = /^"(.*)"$|^'(.*)'$|^«\s*(.*?)\s*»$/.exec(s);
+  if (q) return { text: q[1] ?? q[2] ?? q[3] };
+  const v = /^(mot)([1-9])$/i.exec(s);
+  if (v) return { name: v[2], arg: null };
+  const n = VAR_TAG.exec(s);
+  if (n && !/^\d+$/.test(s)) return { name: n[1].toLowerCase(), arg: n[2] === undefined ? null : n[2].trim(), raw: s };
+  return { text: s };
+}
+function parseCondition(s) {
+  return s.split(/\s+ou\s+/i).map((part) => part.split(/\s+et\s+/i).map((atom) => {
+    atom = atom.trim();
+    let not = false;
+    if (/^non\s+/i.test(atom)) { not = true; atom = atom.replace(/^non\s+/i, ""); }
+    const c = /^(.*?)\s+contient\s+(.*)$/i.exec(atom);
+    if (c) return { not, op: "contient", a: parseOperand(c[1]), b: parseOperand(c[2]) };
+    for (const op of OPS) {
+      const i = atom.indexOf(op);
+      if (i > 0) return { not, op, a: parseOperand(atom.slice(0, i)), b: parseOperand(atom.slice(i + op.length)) };
+    }
+    return { not, op: null, a: parseOperand(atom) };
+  }));
+}
+
+// Variables citées dans un modèle (réponses et conditions), pour ne lire que ce qui sert : [{ name, arg }].
+function templateVars(nodes, out = []) {
+  const operand = (o) => { if (o && o.name) out.push({ name: o.name, arg: o.arg }); };
+  for (const n of nodes) {
+    if (typeof n === "string") continue;
+    if (n.name) out.push(n);
+    else {
+      for (const b of n.branches) { b.cond.forEach((and) => and.forEach((x) => { operand(x.a); operand(x.b); })); templateVars(b.nodes, out); }
+      if (n.otherwise) templateVars(n.otherwise, out);
+    }
+  }
+  return out;
+}
+
+// value(name, arg) → texte de la variable, ou undefined si elle n'existe pas.
+function renderTemplate(nodes, value) {
+  const operandValue = (o) => {
+    if (!o) return "";
+    if (o.text !== undefined) return o.text;
+    const v = value(o.name, o.arg);
+    return v === undefined ? o.raw ?? o.name : String(v ?? "");
+  };
+  const truthy = (v) => { v = String(v).trim(); return v !== "" && v !== "0"; };
+  const num = (v) => (/^-?\d+(?:[.,]\d+)?$/.test(String(v).trim()) ? Number(String(v).trim().replace(",", ".")) : null);
+  const test = (x) => {
+    const a = operandValue(x.a);
+    let r;
+    if (!x.op) r = truthy(a);
+    else {
+      const b = operandValue(x.b);
+      const na = num(a), nb = num(b);
+      const la = String(a).trim().toLowerCase(), lb = String(b).trim().toLowerCase();
+      if (x.op === "contient") r = la.includes(lb);
+      else if (x.op === "=" || x.op === "!=") r = (na !== null && nb !== null ? na === nb : la === lb) === (x.op === "=");
+      else {
+        const [p, q] = na !== null && nb !== null ? [na, nb] : [la, lb];
+        r = x.op === ">" ? p > q : x.op === "<" ? p < q : x.op === ">=" ? p >= q : p <= q;
+      }
+    }
+    return x.not ? !r : r;
+  };
+  let out = "";
+  for (const n of nodes) {
+    if (typeof n === "string") out += n;
+    else if (n.name) {
+      const v = value(n.name, n.arg);
+      out += v === undefined ? "{" + n.name + (n.arg !== null ? ":" + n.arg : "") + "}" : String(v ?? "");
+    } else {
+      const b = n.branches.find((br) => br.cond.some((and) => and.every(test)));
+      out += renderTemplate(b ? b.nodes : n.otherwise || [], value);
+    }
+  }
+  return out;
+}
+
+const ROLE_NAMES = { broadcaster: "streamer", moderator: "modo", vip: "vip", subscriber: "abonné", everyone: "viewer" };
+const pad2 = (n) => String(n).padStart(2, "0");
+
 module.exports = {
+  // Pour les tests : moteur des modèles de réponse.
+  template: { parse: parseTemplate, render: renderTemplate, vars: templateVars },
   start(hark) {
     const helix = (endpoint) => hark.twitch.helix("GET", endpoint);
     const stored = hark.storage.read("commands.json", DEFAULT_COMMANDS);
@@ -130,9 +277,14 @@ module.exports = {
       timers: DEFAULT_COMMANDS.timers, timersEnabled: true, timersOffline: false, timerGap: DEFAULT_COMMANDS.timerGap,
     });
     let commands = sanitizeCommands(stored, stored);
+    // Commandes connues des autres plugins aussi.
+    const announce = () => hark.chat.commands(commands.enabled ? commands.list.filter((c) => c.enabled && c.name)
+      .map((c) => ({ name: c.name, description: c.response.slice(0, 120), permission: c.permission })) : []);
     const save = () => {
       hark.storage.write("commands.json", commands);
+      announce();
     };
+    announce();
 
     const cooldowns = new Map(); // "id" ou "id:user" -> horodatage de fin
 
@@ -141,39 +293,61 @@ module.exports = {
         (c.name === trigger || c.aliases.split(", ").includes(trigger)));
     }
 
-    // Remplace les variables d'une réponse. L'API n'est appelée que si la variable est utilisée.
+    // Variables lues dans d'autres plugins (« dependencies » de plugin.json) : vides s'ils sont absents ou en pause.
+    async function fromPlugin(id, route) {
+      if (!hark.dependencies.has(id)) return null;
+      try { return await hark.dependencies.read(id, route); } catch (err) { hark.log("Lecture de", id, ":", err.message); return null; }
+    }
+    const findCounter = (list, key) => {
+      const k = String(key || "").trim().toLowerCase();
+      return (list || []).find((c) => [c.id, c.label, c.command, String(c.command || "").replace(/^!/, "")].some((x) => String(x || "").toLowerCase() === k));
+    };
+
+    // Liste pour {commands} : les commandes ouvertes à tous, d'ici et des autres plugins.
+    async function commandList() {
+      const own = commands.list.filter((c) => c.enabled && c.name && c.permission === "everyone").map((c) => c.name);
+      const others = await hark.chat.allCommands().catch(() => []);
+      return [...new Set([...own, ...others.filter((c) => c.permission === "everyone").map((c) => c.name)])].join(" ");
+    }
+
+    // Calcule une réponse : variables et conditions (voir parseTemplate). L'API n'est appelée que si la variable sert.
     async function renderResponse(cmd, ctx) {
       const b = hark.twitch.broadcaster;
       const args = ctx.args;
       const toLogin = (args[0] || "").replace(/^@/, "") || ctx.login;
+      const now = new Date();
       const values = {
         user: ctx.name,
         channel: b?.login || "",
         args: args.join(" "),
         touser: (args[0] || "").replace(/^@/, "") || ctx.name,
         touserlogin: toLogin.toLowerCase(),
+        role: ROLE_NAMES[ctx.role || "everyone"],
+        heure: pad2(now.getHours()) + " h " + pad2(now.getMinutes()),
+        date: now.toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }),
       };
-      args.slice(0, 9).forEach((a, i) => { values[String(i + 1)] = a; });
+      for (let i = 1; i <= 9; i++) values[String(i)] = args[i - 1] || "";
 
-      const text = cmd.response;
-      const uses = (name) => text.includes("{" + name + "}");
+      const { nodes } = parseTemplate(cmd.response);
+      const used = new Set(templateVars(nodes).map((v) => v.name));
+      const uses = (...names) => names.some((n) => used.has(n));
       const tasks = [];
+      let counters = null;
 
       if (uses("count")) {
         commands.counts[cmd.id] = (commands.counts[cmd.id] || 0) + (ctx.dryRun ? 0 : 1);
         values.count = commands.counts[cmd.id] || 0;
         if (!ctx.dryRun) save();
       }
-      if (uses("commands")) {
-        values.commands = commands.list
-          .filter((c) => c.enabled && c.name && c.permission === "everyone")
-          .map((c) => c.name).join(" ");
-      }
+      if (uses("commands")) tasks.push(commandList().then((t) => { values.commands = t; }));
       // Variables lues sur Twitch : seulement avec un compte connecté (un message de test peut arriver sans).
-      if (b && uses("uptime")) tasks.push(helix(`/streams?user_id=${b.id}`).then((r) => {
-        values.uptime = r.data[0] ? formatUptime(Date.now() - new Date(r.data[0].started_at)) : "… ah non, hors ligne pour le moment";
+      if (b && uses("uptime", "viewers", "live")) tasks.push(helix(`/streams?user_id=${b.id}`).then((r) => {
+        const s = r.data[0];
+        values.uptime = s ? formatUptime(Date.now() - new Date(s.started_at)) : "… ah non, hors ligne pour le moment";
+        values.viewers = s ? s.viewer_count : 0;
+        values.live = s ? "oui" : "";
       }));
-      if (b && (uses("game") || uses("title"))) tasks.push(helix(`/channels?broadcaster_id=${b.id}`).then((r) => {
+      if (b && uses("game", "title")) tasks.push(helix(`/channels?broadcaster_id=${b.id}`).then((r) => {
         values.game = r.data[0]?.game_name || "rien de précis";
         values.title = r.data[0]?.title || "";
       }));
@@ -190,16 +364,35 @@ module.exports = {
         const r = await helix(`/channels?broadcaster_id=${u.id}`);
         values.togame = r.data[0]?.game_name || "un jeu mystère";
       })());
+      if (uses("compteur")) tasks.push(fromPlugin("compteurs", "/counters").then((r) => { counters = Array.isArray(r) ? r : []; }));
+      if (uses("musique", "artiste")) tasks.push(fromPlugin("chillhop", "/now").then((r) => {
+        const t = r?.playing ? r.track : null;
+        values.musique = t ? t.title : "";
+        values.artiste = t ? t.artists : "";
+      }));
+      if (uses("file", "place")) tasks.push(fromPlugin("file-attente", "/queue").then((q) => {
+        const list = Array.isArray(q?.list) ? q.list : [];
+        values.file = q ? list.length : "";
+        const i = list.findIndex((x) => x.id === ctx.userId);
+        values.place = i >= 0 ? i + 1 : "";
+      }));
       await Promise.all(tasks.map((t) => t.catch((err) => hark.log("Commande", cmd.name, ":", err.message))));
 
-      return text
-        .replace(/\{random:(-?\d+)-(-?\d+)\}/g, (m, a, c) => {
-          const [lo, hi] = [Number(a), Number(c)].sort((x, y) => x - y);
-          return String(lo + Math.floor(Math.random() * (hi - lo + 1)));
-        })
-        .replace(/\{(\w+)\}/g, (m, key) => (key in values ? String(values[key] ?? "") : m))
-        .trim()
-        .slice(0, 500);
+      const value = (name, arg) => {
+        if (name === "random" && arg !== null) {
+          const range = /^(-?\d+)\s*-\s*(-?\d+)$/.exec(arg);
+          if (range) {
+            const [lo, hi] = [Number(range[1]), Number(range[2])].sort((x, y) => x - y);
+            return String(lo + Math.floor(Math.random() * (hi - lo + 1)));
+          }
+          const choices = arg.split("|").map((x) => x.trim()).filter(Boolean);
+          return choices.length ? choices[Math.floor(Math.random() * choices.length)] : "";
+        }
+        if (name === "compteur") return counters ? String(findCounter(counters, arg)?.value ?? "") : "";
+        if (arg !== null) return undefined;
+        return name in values ? values[name] ?? "" : undefined;
+      };
+      return renderTemplate(nodes, value).replace(/[ \t]{2,}/g, " ").trim().slice(0, 500);
     }
 
     async function onChatMessage(e) {
@@ -231,7 +424,7 @@ module.exports = {
       try {
         await runObsAction(cmd);
         const message = await renderResponse(cmd, {
-          name: e.chatter_user_name, login: e.chatter_user_login, userId: e.chatter_user_id, args: parts.slice(1),
+          name: e.chatter_user_name, login: e.chatter_user_login, userId: e.chatter_user_id, args: parts.slice(1), role,
           dryRun: !!e._test, // un test ne fait pas avancer {count}
         });
         // Message de test (bouton « Tester » des réglages) : l'action OBS est faite, la réponse n'est pas envoyée.
@@ -285,7 +478,7 @@ module.exports = {
     async function sendTimer(t) {
       const b = hark.twitch.broadcaster;
       const message = await renderResponse({ id: "timer-" + t.id, name: "timer", response: t.message }, {
-        name: b.login, login: b.login, userId: b.id, args: [],
+        name: b.login, login: b.login, userId: b.id, args: [], role: "broadcaster",
       });
       const state = timerStateOf(t);
       state.lastAt = lastTimerAt = Date.now();
@@ -347,6 +540,16 @@ module.exports = {
       return { json: { ...status, scenes: scenes.scenes, sources: [...all], inputs: audio.inputs.map((i) => i.name) } };
     });
 
+    // Pour le panel : compteurs du plugin Compteurs (variables à cliquer) et commandes des autres plugins.
+    hark.http.get("/extras", async () => {
+      const counters = await fromPlugin("compteurs", "/counters");
+      const others = await hark.chat.allCommands().catch(() => []);
+      return { json: {
+        counters: (Array.isArray(counters) ? counters : []).map((c) => ({ id: c.id, label: c.label, command: c.command })),
+        others,
+      } };
+    });
+
     // Essai depuis le panel : calcule la réponse sans rien envoyer dans le chat.
     hark.http.post("/try", async (req) => {
       const parts = String(req.json?.text || "").trim().split(/\s+/);
@@ -354,7 +557,7 @@ module.exports = {
       if (!cmd) return { json: { found: false } };
       const b = hark.twitch.broadcaster;
       if (!b) return { json: { found: true, name: cmd.name, response: cmd.response, offline: true } };
-      const response = await renderResponse(cmd, { name: b.login, login: b.login, userId: b.id, args: parts.slice(1), dryRun: true });
+      const response = await renderResponse(cmd, { name: b.login, login: b.login, userId: b.id, args: parts.slice(1), role: "broadcaster", dryRun: true });
       return { json: { found: true, name: cmd.name, response } };
     });
 

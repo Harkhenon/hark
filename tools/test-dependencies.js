@@ -31,8 +31,24 @@ const MAIN = `exports.start = (hark) => {
   const seen = [];
   hark.on("dependencies", (d) => seen.push(d.map((x) => x.id + ":" + x.state).join()));
   hark.http.get("/deps", () => ({ json: { now: hark.dependencies.get(), base: hark.dependencies.has("base"), absent: hark.dependencies.has("absent"), seen } }));
+  const tryIt = (f) => f().then((r) => ({ ok: r }), (e) => ({ refus: e.message }));
+  hark.http.get("/lire", async (r) => ({ json: {
+    partage: await tryIt(() => hark.dependencies.read("base", "/compteur", { n: r.query.n })),
+    texte: await tryIt(() => hark.dependencies.read("base", "texte")),
+    prive: await tryIt(() => hark.dependencies.read("base", "/prive")),
+    absent: await tryIt(() => hark.dependencies.read("absent", "/x")),
+    pasDeclare: await tryIt(() => hark.dependencies.read("vital", "/x")),
+    remonte: await tryIt(() => hark.dependencies.read("base", "../x")),
+    commandes: await hark.chat.allCommands(),
+  } }));
 };\n`;
-write("base", { name: "Base", icon: "🧱", panel: [{ label: "Base", page: "p.html" }] }, { "public/p.html": "<p>base</p>" });
+const BASE = `exports.start = (hark) => {
+  hark.http.get("/compteur", (r) => ({ json: { valeur: 41 + Number(r.query.n || 0), qui: r.from } }), { shared: true });
+  hark.http.get("/texte", () => ({ text: "salut" }), { shared: true });
+  hark.http.get("/prive", () => ({ json: { secret: 1 } }));
+  hark.chat.commands([{ name: "mort", description: "Ajoute une mort", permission: "moderator" }, { name: "!mort" }, { name: "!" }, { name: "!vie extra", permission: "roi" }]);
+};\n`;
+write("base", { name: "Base", icon: "🧱", main: "main.js", panel: [{ label: "Base", page: "p.html" }] }, { "main.js": BASE, "public/p.html": "<p>base</p>" });
 write("outil", {
   name: "Outil", main: "main.js", panel: [{ label: "Outil", page: "p.html" }],
   dependencies: [
@@ -81,12 +97,23 @@ write("vital", { dependencies: [{ plugin: "absent", name: "Absent", required: tr
   check("outils qui se servent de base", one("base").dependents.map((d) => d.id).join() === "outil" && one("base").dependents[0].features === "Compteur dans l'overlay", one("base").dependents);
   let r = await get("/plugins/outil/api/deps");
   check("code du plugin : état au démarrage", r.json?.base === true && r.json.absent === false && r.json.now.length === 2, r.text);
+  await until(() => one("base")?.status === "active" && one("base").chatCommands.length);
+  r = await get("/plugins/outil/api/lire?n=1");
+  const l = r.json || {};
+  check("lecture d'une route partagée d'une dépendance", l.partage?.ok?.valeur === 42 && l.partage.ok.qui === "outil" && l.texte?.ok === "salut", r.text);
+  check("route non partagée : refusée", /non partagée/.test(l.prive?.refus), l.prive);
+  check("dépendance absente, non déclarée ou chemin douteux : refusés", /indisponible/.test(l.absent?.refus) && /pas dans les dépendances/.test(l.pasDeclare?.refus) && /invalide/.test(l.remonte?.refus), r.text);
+  check("page du plugin : route partagée toujours lisible normalement", (await get("/plugins/base/api/prive")).json?.secret === 1);
+  check("commandes publiées : nettoyées, sans doublon", JSON.stringify(one("base").chatCommands) === JSON.stringify([{ name: "!mort", description: "Ajoute une mort", permission: "moderator" }, { name: "!vie", description: "", permission: "everyone" }]), one("base").chatCommands);
+  check("commandes des autres plugins", l.commandes?.length === 2 && l.commandes[0].plugin === "base" && l.commandes[0].pluginName === "Base" && l.commandes[0].icon === "🧱", l.commandes);
   r = await get("/plugins/outil/dependencies");
   check("pages du plugin : /dependencies", r.status === 200 && r.json.map((d) => d.id + ":" + d.state).join() === "base:ok,absent:missing", r.text);
 
   // --- Base mise en pause, puis réactivée : le code et les pages de l'outil sont prévenus.
   pm.disable("base");
   check("base en pause : état « paused »", states("outil") === "base:paused,absent:missing", states("outil"));
+  r = await get("/plugins/outil/api/lire");
+  check("base en pause : lecture refusée, plus de commandes", /indisponible/.test(r.json?.partage?.refus) && r.json.commandes.length === 0 && one("base").chatCommands.length === 0, r.text);
   await until(async () => (await get("/plugins/outil/api/deps")).json?.base === false);
   r = await get("/plugins/outil/api/deps");
   check("code prévenu (hark.on « dependencies »)", r.json.seen.at(-1) === "base:paused,absent:missing" && r.json.base === false, r.text);
@@ -99,7 +126,9 @@ write("vital", { dependencies: [{ plugin: "absent", name: "Absent", required: tr
   check("base réactivée : code prévenu", r.json.seen.at(-1) === "base:ok,absent:missing", r.text);
 
   // --- Désinstallation de base : « pas installé », nom gardé depuis la dépendance.
-  pm.uninstall("base", false);
+  pm.disable("base");
+  await wait(1500); // Windows : le processus arrêté libère son dossier
+  pm.uninstall("base", true);
   check("base désinstallée : « missing », nom de la dépendance", states("outil") === "base:missing,absent:missing" && one("outil").dependencies[0].name === "Base", one("outil").dependencies);
   await until(async () => (await get("/plugins/outil/api/deps")).json?.seen.at(-1) === "base:missing,absent:missing");
   check("accueil et panel prévenus de chaque changement", changes > 3);

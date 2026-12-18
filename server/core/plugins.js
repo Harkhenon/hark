@@ -69,7 +69,7 @@ function createPluginManager(deps) {
   const pages = createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, dependenciesOf });
   const processes = createProcesses({
     dataDirOf, log, pages, onPluginsChanged: changed, dependenciesOf,
-    rpc: createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings }),
+    rpc: pluginRpc(createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings })),
     getBroadcaster: () => broadcaster,
     isWanted: (p) => plugins.get(p.id) === p && !!state.plugins[p.id]?.enabled,
   });
@@ -101,6 +101,28 @@ function createPluginManager(deps) {
       const st = !q || q.status === "invalid" ? "missing" : q.status === "active" || q.status === "starting" ? "ok" : "paused";
       return { id: d.plugin, name: q && q.status !== "invalid" ? q.manifest.name : d.name, icon: q?.manifest.icon || "🧩", features: d.features, required: d.required, state: st, ok: st === "ok" };
     });
+  }
+  // Demandes d'un plugin aux autres : lire une route partagée d'une dépendance déclarée, connaître les commandes
+  // du chat des autres. Le reste va au cœur (plugin-rpc.js).
+  function pluginRpc(core) {
+    return async (p, action, args) => {
+      if (action === "plugins.commands") {
+        return [...plugins.values()].filter((q) => q !== p && q.status === "active" && q.chatCommands?.length)
+          .flatMap((q) => q.chatCommands.map((c) => ({ plugin: q.id, pluginName: q.manifest.name, icon: q.manifest.icon || "🧩", ...c })));
+      }
+      if (action !== "plugins.read") return core(p, action, args);
+      const id = String(args.id || "");
+      if (!(p.manifest.dependencies || []).some((d) => d.plugin === id)) throw new Error("« " + id + " » n'est pas dans les dépendances de ce plugin");
+      const q = plugins.get(id);
+      if (!q || q.status !== "active") throw new Error("Plugin " + id + " indisponible");
+      const route = String(args.route || "").replace(/^\/+/, "");
+      if (!/^[\w./-]{1,100}$/.test(route) || route.includes("..")) throw new Error("Route invalide : " + route);
+      const query = Object.fromEntries(Object.entries(args.query || {}).slice(0, 20).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 200)]));
+      const r = await pages.ask(q, { route, query, from: p.id });
+      if (r.status >= 400) throw new Error(id + " : " + r.text.slice(0, 200));
+      if (!/json/.test(r.type)) return r.text;
+      try { return JSON.parse(r.text); } catch { return null; }
+    };
   }
   // Plugins activés qui se servent de p (prévenir avant de le mettre en pause ou de le désinstaller).
   const dependentsOf = (p) => [...plugins.values()]
@@ -328,6 +350,7 @@ function createPluginManager(deps) {
       memory: p.memory || 0,
       hasCode: !!m.main,
       home: p.status === "active" ? p.home || [] : [],
+      chatCommands: p.status === "active" ? p.chatCommands || [] : [],
       homePanel: p.status === "active" && m.homePanel ? { ...m.homePanel, url: pageUrl(m.id, m.homePanel.page) } : null,
       permissions: describePermissions(m),
       origin: originOf(m.id),

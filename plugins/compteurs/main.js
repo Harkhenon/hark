@@ -50,6 +50,8 @@ module.exports = {
       hark.output.write("compteurs.txt", counters.filter((c) => c.visible).map((c) => `${c.label} : ${c.value}`).join("\n"))
         .catch((err) => hark.log("compteurs.txt :", err.message));
       hark.home.set(counters.filter((c) => c.visible).slice(0, 4).map((c) => ({ icon: "🔢", label: c.label, value: String(c.value), sub: c.command })));
+      // Commandes connues des autres plugins (liste et doublons dans « Commandes »).
+      hark.chat.commands(counters.filter((c) => c.command).map((c) => ({ name: c.command, description: "Compteur « " + c.label + " » (« ? » pour l'afficher)", permission: c.permission })));
     }
 
     hark.on("twitch:channel.chat.message", async (e) => {
@@ -79,7 +81,8 @@ module.exports = {
       await hark.chat.send(text.slice(0, 500)).catch((err) => hark.log("Message impossible :", err.message));
     });
 
-    hark.http.get("/counters", () => ({ json: counters }));
+    // Partagée : le plugin Commandes s'en sert pour {compteur:nom}.
+    hark.http.get("/counters", () => ({ json: counters }), { shared: true });
     hark.http.post("/counters", (req) => { counters = sanitize(req.json); publish(); return { json: counters }; });
     hark.http.post("/bump", (req) => {
       const c = counters.find((x) => x.id === req.json?.id);

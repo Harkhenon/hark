@@ -144,17 +144,24 @@ function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, depe
     if (req.method === "POST" && !isJson(req, res, web)) return;
     const body = req.method === "POST" ? await web.readBody(req, 1024 * 1024) : "";
     if (!p.child) return send(res, 503, "text/plain", "Plugin désactivé"); // arrêté pendant l'envoi
+    const r = await ask(p, { method: req.method, route, query: Object.fromEntries(url.searchParams), body });
+    send(res, r.status, r.type, r.text);
+  }
+
+  // Demande au code d'un plugin → { status, type, text }. « from » : plugin qui la fait (lecture entre plugins),
+  // le code du plugin n'y répond que pour une route partagée (hark.http.get(route, fn, { shared: true })).
+  function ask(p, { method = "GET", route, query = {}, body = "", from = null }) {
+    if (!p.child) return Promise.resolve({ status: 503, type: "text/plain", text: "Plugin arrêté" });
     const id = crypto.randomBytes(6).toString("hex");
     return new Promise((resolve) => {
       const reply = (status, type, text) => {
         if (!p.httpPending.delete(id)) return; // déjà répondu
         clearTimeout(timer);
-        send(res, status, type, text);
-        resolve();
+        resolve({ status, type, text });
       };
       const timer = setTimeout(() => reply(504, "text/plain", "Le plugin ne répond pas"), API_TIMEOUT);
       p.httpPending.set(id, reply);
-      p.child.send({ type: "http", id, method: req.method, path: "/" + route, query: Object.fromEntries(url.searchParams), body });
+      p.child.send({ type: "http", id, method, path: "/" + route, query, body, ...(from ? { from } : {}) });
     });
   }
 
@@ -185,7 +192,7 @@ function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, depe
     return fs.createReadStream(target).pipe(res);
   }
 
-  return { handle, broadcast, close, answer, failPending };
+  return { handle, broadcast, close, answer, failPending, ask };
 }
 
 module.exports = { createPages };

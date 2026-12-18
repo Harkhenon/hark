@@ -24,3 +24,53 @@
 .cmd-card .cmd-toggle { width: 32px; transition: transform .15s; }
 .cmd-card.open .cmd-toggle { transform: rotate(90deg); }
 .cmd-card .obs-row .help { grid-column: 1 / -1; margin: 0; }
+
+/* Commande dépliée : encadrés Réponse, Qui et quand, Action OBS. */
+.cmd-card .cmd-head .cmd-chips { display: flex; flex-wrap: nowrap; gap: 4px; flex: 1; min-width: 0; overflow: hidden; mask-image: linear-gradient(90deg, #000 85%, transparent); }
+.cmd-card .cmd-head input[type=text] { flex: 0 0 160px; width: 160px; }
+.cmd-body { display: grid; gap: 10px; margin-top: 10px; }
+.cmd-box { padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); min-width: 0; }
+.cmd-box-title { margin: 0 0 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.cmd-box .grid { margin-top: 0; }
+.cmd-box textarea { margin-top: 8px; }
+.chip { font: inherit; font-size: 12px; line-height: 1.4; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); cursor: pointer; white-space: nowrap; }
+.chip:hover { border-color: var(--accent); color: var(--accent-2); }
+.chip.static { cursor: default; color: var(--muted); }
+.chip.static:hover { border-color: var(--line); color: var(--muted); }
+.chip.missing { opacity: .5; border-style: dashed; }
+.chip.cond { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); color: var(--accent-2); }
+.builder { display: grid; gap: 8px; }
+.builder-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.var-btn { font-weight: 600; }
+.var-sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; }
+.var-quick { display: contents; }
+.var-pop { position: fixed; z-index: 50; width: 340px; max-height: 320px; display: flex; flex-direction: column; gap: 6px; padding: 8px;
+  background: var(--panel); border: 1px solid var(--line-strong, var(--line)); border-radius: 10px; box-shadow: 0 10px 30px rgba(0, 0, 0, .35); }
+.var-pop input[type=search] { width: 100%; }
+.var-list { overflow-y: auto; scrollbar-width: thin; display: flex; flex-direction: column; }
+.var-cat { position: sticky; top: 0; padding: 6px 8px 3px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); background: var(--panel); }
+.var-item { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; width: 100%; padding: 5px 8px; border: 0; border-radius: 6px; background: none; color: var(--text); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.var-item code { font-size: 11px; color: var(--muted); white-space: nowrap; }
+.var-item.active { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.var-item.active code { color: var(--accent-2); }
+.var-item.missing { opacity: .55; }
+.var-empty { padding: 8px; font-size: 13px; color: var(--muted); }
+.cond-box { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 10px; border-radius: 8px; border: 1px dashed color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.cond-box select, .cond-box input[type=text] { width: auto; min-width: 120px; }
+.cond-box label.check { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+.cond-help { flex-basis: 100%; font-size: 12px; color: var(--muted); }
+.cond-help code, .vars code { color: var(--accent-2); }
+.tpl-check:empty { display: none; }
+.tpl-check { margin-top: 6px; font-size: 12.5px; display: grid; gap: 2px; }
+.tpl-err { color: var(--err); }
+.tpl-warn { color: var(--muted); }
+textarea.tpl-bad { border-color: var(--err); }
+.other-cmds { display: grid; gap: 6px; }
+.other-cmd { display: flex; gap: 8px; align-items: center; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.other-name { font-weight: 700; color: var(--accent-2); }
+.other-desc { flex: 1; color: var(--muted); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vars-cond { margin: 0; padding: 0 14px 14px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+
+/* Plein écran : la liste des commandes prend la place, l'essai et l'aide gardent une colonne plus étroite. */
+:root:not(.half-screen) .hark-full { grid-template-columns: 200px minmax(520px, 1fr) clamp(360px, 30vw, 520px); }
+:root:not(.half-screen) .hark-full.hark-one { grid-template-columns: 0 minmax(520px, 1fr) clamp(360px, 30vw, 520px); }

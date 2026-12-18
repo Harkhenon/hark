@@ -52,6 +52,8 @@ jobs:
         run: node tools/test-plugins-core.js
       - name: Tests des dépendances entre plugins
         run: node tools/test-dependencies.js
+      - name: Tests des réponses du plugin Commandes
+        run: node tools/test-commandes.js
       - name: Tests des thèmes
         run: node tools/test-themes.js
       - name: Tests des plantages et du signalement

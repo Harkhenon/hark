@@ -15,8 +15,45 @@ Panel, onglet **🤖 Commandes** : le plugin lit le chat et répond aux commande
 | Délais | Entre deux utilisations, et par viewer. Les modos et toi n'y êtes pas soumis |
 | Répondre au message | La réponse apparaît en fil de réponse sous le message du viewer |
 
-Variables : `{user}`, `{touser}` (pseudo cité, ex. `!so @pseudo`), `{args}`, `{1}` `{2}`…, `{count}` (compteur, remis à zéro depuis le panel),
-`{random:1-100}`, `{uptime}`, `{game}`, `{title}`, `{followage}`, `{togame}` (dernier jeu de la chaîne citée), `{touserlogin}`, `{channel}`, `{commands}`.
+Variables : `{user}`, `{touser}` (pseudo cité, ex. `!so @pseudo`), `{role}` (streamer, modo, vip, abonné ou viewer), `{args}`, `{1}` `{2}`…,
+`{count}` (compteur, remis à zéro depuis le panel), `{random:1-100}`, `{random:pile|face}` (choix au hasard), `{uptime}`, `{live}` (« oui » en live),
+`{viewers}`, `{game}`, `{title}`, `{followage}`, `{togame}` (dernier jeu de la chaîne citée), `{touserlogin}`, `{channel}`, `{heure}`, `{date}`,
+`{commands}` (commandes ouvertes à tous, y compris celles des autres plugins).
+
+Avec d'autres plugins (vides tant qu'ils ne sont pas installés et actifs ; « Fonctionnalités limitées » dans Mes outils) :
+`{compteur:morts}` (valeur d'un compteur de **Compteurs**, par son nom, sa commande ou son identifiant), `{file}` et `{place}`
+(taille de la **File d'attente** et place de l'auteur), `{musique}` et `{artiste}` (morceau en cours de **Chillhop**).
+
+**Builder** : au-dessus de la réponse, les variables les plus utilisées s'ajoutent d'un clic à l'endroit du curseur. « { } Variables »
+ouvre la liste complète, rangée par catégorie (une par plugin), avec une recherche. Tu peux aussi taper `{` dans le texte : les
+variables qui correspondent à ce que tu écris sont proposées (flèches + Entrée pour choisir, Échap pour fermer). « + Condition… »
+écrit une condition pour toi (sélectionne du texte avant pour l'entourer). Les erreurs (`{si}` sans `{fin}`…) et les variables inconnues
+s'affichent sous le champ.
+
+### Conditions
+
+```
+{si condition}texte si vrai{sinon si autre condition}…{sinon}texte sinon{fin}
+```
+
+`{sinon si}` et `{sinon}` sont facultatifs, et les conditions s'imbriquent. Une condition, c'est :
+
+| Écriture | Vraie quand |
+|---|---|
+| `musique` | la variable n'est ni vide ni 0 |
+| `non musique` | la variable est vide ou 0 |
+| `count > 10`, `viewers <= 5` | comparaison de nombres (`=`, `!=`, `>`, `<`, `>=`, `<=`) |
+| `role = modo`, `mot1 != pile` | comparaison de texte, sans tenir compte des majuscules |
+| `game contient mario` | le texte contient l'autre |
+| `role = vip ou role = modo et count > 3` | plusieurs conditions (`et` passe avant `ou`) |
+
+Dans une condition, les variables s'écrivent sans accolades, et `mot1` à `mot9` désignent les mots après la commande.
+Un texte avec des espaces se met entre guillemets : `game = "elden ring"`. Exemples :
+
+- `!pile` (avec un mot) : `{si mot1 = pile}Tu as choisi pile…{sinon si mot1 = face}Tu as choisi face…{sinon}Écris !pile pile ou !pile face{fin}`
+- `!place` : `{si place}@{user} tu es n°{place} sur {file}{sinon}@{user} tu n'es pas dans la file{fin}`
+- `!salut` : `Salut {user}{si role = modo} ⚔️{sinon si role = vip} ⭐{fin} !`
+- `!musique` : `{si musique}🎵 {musique} — {artiste}{sinon}Pas de musique pour le moment{fin}`
 
 La case « Essayer une commande » calcule la réponse sans rien envoyer dans le chat. Commandes d'exemple fournies :
 `!discord` (désactivée, mets ton lien), `!uptime`, `!followage`, `!jeu`, `!commandes`, `!so` (modos).
@@ -50,6 +87,8 @@ avant chaque prochain message. Les comptes à rebours repartent de zéro à chaq
 - Les réponses sont signées de ton pseudo. Un compte bot séparé demanderait une seconde connexion Twitch.
 - Hark! ne se répond jamais à lui-même : ses propres messages ne déclenchent pas de commande.
 - Pour cacher les commandes de l'overlay du chat : onglet Chat, « Masquer les commandes !xxx ».
+- Section « Autres plugins » : les commandes des autres plugins actifs (Compteurs, File d'attente, Sondages, Chillhop…), en lecture
+  seule. Une de tes commandes qui porte le même nom est encadrée de rouge.
 - Plugin désactivé : plus aucune réponse ni message automatique.
 
 ## API du plugin
@@ -58,6 +97,7 @@ avant chaque prochain message. Les comptes à rebours repartent de zéro à chaq
 |---|---|
 | `/plugins/commandes/api/commands` | commandes et messages auto (GET, ou POST en JSON) |
 | `/plugins/commandes/api/try` | POST JSON `{ "text": "!uptime" }` : calcule la réponse sans l'envoyer |
+| `/plugins/commandes/api/extras` | compteurs de Compteurs et commandes des autres plugins (pour le panel) |
 | `/plugins/commandes/api/timers/status` | délai avant chaque message automatique |
 | `/plugins/commandes/api/timers/send` | POST JSON `{ "id": "follow" }` : envoie un message automatique tout de suite |
 

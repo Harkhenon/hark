@@ -24,6 +24,14 @@
         </div>
         <div class="try-result" id="try-result">La réponse s'affichera ici, calculée comme si tu tapais la commande.</div>
       </div>
+      <h2><span>Conditions</span></h2>
+      <p class="vars-cond">
+        <code>{si condition}</code> texte si vrai <code>{sinon si autre}</code> … <code>{sinon}</code> texte sinon <code>{fin}</code>.
+        Condition : une variable sans accolades (vraie si elle n'est pas vide ni 0), <code>non musique</code>,
+        <code>count &gt; 10</code>, <code>role = modo</code>, <code>mot1 = pile</code>, <code>game contient mario</code> ;
+        opérateurs <code>= != &gt; &lt; &gt;= &lt;=</code> et <code>contient</code>, reliés par <code>et</code> / <code>ou</code>.
+        Exemple : <code>{si place}Tu es n°{place}{sinon}Pas dans la file{fin}</code>. Le bouton « + Condition… » les écrit pour toi.
+      </p>
       <h2><span>Variables utilisables dans les réponses</span></h2>
       <p class="vars">
         <code>{user}</code> pseudo de qui tape la commande ·
@@ -34,7 +42,11 @@
         <code>{uptime}</code> durée du live · <code>{game}</code> jeu en cours · <code>{title}</code> titre du live ·
         <code>{followage}</code> depuis quand l'auteur suit la chaîne ·
         <code>{togame}</code> dernier jeu de la chaîne citée (pour <code>!so</code>) · <code>{touserlogin}</code> identifiant de la chaîne citée ·
-        <code>{channel}</code> ta chaîne · <code>{commands}</code> liste des commandes ouvertes à tous
+        <code>{channel}</code> ta chaîne · <code>{commands}</code> liste des commandes ouvertes à tous ·
+        <code>{role}</code> rôle de l'auteur (streamer, modo, vip, abonné, viewer) · <code>{viewers}</code> · <code>{live}</code> (« oui » en live) ·
+        <code>{heure}</code> · <code>{date}</code> · <code>{random:pile|face}</code> choix au hasard ·
+        avec d'autres plugins : <code>{compteur:morts}</code> (Compteurs), <code>{file}</code> et <code>{place}</code> (File d'attente),
+        <code>{musique}</code> et <code>{artiste}</code> (Chillhop)
       </p>
     </section>
   </div>

@@ -209,7 +209,12 @@ module.exports = {
       if (!r.sent) hark.log("!musique non envoyé :", r.reason || "refusé");
     });
 
-    hark.http.get("/now", () => ({ json: state() }));
+    // Partagée : le plugin Commandes s'en sert pour {musique} et {artiste}.
+    hark.http.get("/now", () => ({ json: state() }), { shared: true });
+    // Commande connue des autres plugins (liste et doublons dans « Commandes »).
+    const announce = () => hark.chat.commands(S().chatEnabled && S().chatCommand ? [{ name: S().chatCommand, description: "Morceau en cours" }] : []);
+    hark.on("settings", announce);
+    announce();
     hark.http.get("/stations", () => ({ json: stations }));
     hark.http.get("/schedule", () => ({ json: schedule.filter((t) => t.endTime > Date.now()) }));
     hark.http.post("/control", async ({ json }) => {

@@ -87,7 +87,7 @@ window.addEventListener("hark-tab", () => { if (!document.querySelector('[data-p
 // Plugins dont un outil activé se sert et qui manquent (pas installés, en pause) : il ne marche qu'en partie.
 const missingDeps = (p) => (p.enabled ? (p.dependencies || []).filter((d) => !d.ok) : []);
 const depNames = (list) => list.map((d) => d.name + (d.state === "paused" ? " (en pause)" : " (pas installé)")).join(", ");
-const needsLook = (p) => ["pending", "error", "invalid"].includes(p.status) || missingDeps(p).length > 0;
+const needsLook = (p) => ["pending", "error", "invalid"].includes(p.status) || missingDeps(p).some((d) => d.required);
 // Outils activés qui se servent de p : ce qu'ils perdent si p s'arrête.
 const dependentsText = (p) => (p.dependents || []).map((d) => d.name + (d.features ? " (" + d.features + ")" : "") + (d.required ? ", qui ne fonctionnera plus du tout" : "")).join(" ; ");
 

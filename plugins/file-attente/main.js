@@ -87,7 +87,8 @@ module.exports = {
       }
     });
 
-    hark.http.get("/queue", () => ({ json: q }));
+    // Partagée : le plugin Commandes s'en sert pour {file} et {place}.
+    hark.http.get("/queue", () => ({ json: q }), { shared: true });
     hark.http.post("/action", (req) => {
       const b = req.json || {};
       if (b.action === "next") next();
@@ -101,7 +102,18 @@ module.exports = {
       } else return { status: 400, text: "Action inconnue" };
       return { json: q };
     });
-    hark.on("settings", publish);
+    // Commandes connues des autres plugins (liste et doublons dans « Commandes »).
+    const announce = () => {
+      const s = S();
+      hark.chat.commands([
+        { name: s.joinCommand, description: "Rejoindre la file d'attente" },
+        { name: s.leaveCommand, description: "Quitter la file d'attente" },
+        { name: s.listCommand, description: "Sa place dans la file (modos : open, close, clear)" },
+        { name: s.nextCommand, description: "Appeler le suivant", permission: "moderator" },
+      ].filter((c) => c.name));
+    };
+    hark.on("settings", () => { publish(); announce(); });
     publish();
+    announce();
   },
 };

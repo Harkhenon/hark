@@ -15,6 +15,11 @@
     "helix": ["GET /streams", "GET /channels", "GET /channels/followers", "GET /users"],
     "obs": ["scene", "source", "audio"]
   },
+  "dependencies": [
+    { "plugin": "compteurs", "name": "Compteurs", "features": "Variable {compteur:nom} dans les réponses" },
+    { "plugin": "file-attente", "name": "File d'attente", "features": "Variables {file} et {place}" },
+    { "plugin": "chillhop", "name": "Chillhop", "features": "Variables {musique} et {artiste}" }
+  ],
   "panel": [
     { "id": "commandes", "label": "Commandes", "page": "commands.html" },
     { "id": "messages-auto", "label": "Messages auto", "page": "timers.html" }

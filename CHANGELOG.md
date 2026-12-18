@@ -28,6 +28,17 @@
   (la même dans le dock d'OBS et le navigateur) et fait partie des sauvegardes.
 - Accueil : le bandeau de bienvenue (y compris celui d'un thème) est masqué d'office, la place va aux conteneurs.
   Il revient depuis Paramètres › Apparence › Accueil.
+- Commandes : conditions dans les réponses ({si count > 10}…{sinon si …}…{sinon}…{fin}, avec =, !=, >, <, contient, et / ou),
+  builder (variables fréquentes en un clic, menu de toutes les variables avec recherche, complétion en tapant « { »,
+  « + Condition… » écrit la condition, les erreurs s'affichent en direct), liste des commandes plus large,
+  commandes repliées sur une ligne de résumé et réglages en encadrés (Réponse, Qui et quand, Action OBS). Nouvelles variables :
+  {role}, {viewers}, {live}, {heure}, {date}, {random:pile|face}, et avec d'autres plugins {compteur:nom} (Compteurs), {file} et
+  {place} (File d'attente), {musique} et {artiste} (Chillhop) : vides et signalées tant que le plugin manque.
+- Commandes : nouvelle section « Autres plugins » qui liste les commandes du chat de Compteurs, File d'attente, Sondages et
+  Chillhop ; un doublon avec l'une d'elles est signalé, et celles ouvertes à tous apparaissent dans {commands}.
+- Plugins : un plugin peut lire les données qu'un plugin dont il dépend partage (hark.dependencies.read, routes GET
+  { shared: true }), et annoncer ses commandes du chat aux autres (hark.chat.commands).
+- Mes outils : une dépendance facultative manquante affiche « Fonctionnalités limitées » sans ranger l'outil dans « À vérifier ».
 - Mes outils : chaque outil est dans sa carte encadrée, un peu plus claire que le fond, pour bien les distinguer.
 - Plugins : dépendances entre plugins (« dependencies » dans plugin.json). Quand un plugin dont un outil se sert
   n'est pas installé ou est en pause, l'outil est marqué « Fonctionnalités limitées » dans Mes outils (et compte

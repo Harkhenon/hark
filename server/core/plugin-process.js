@@ -120,6 +120,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
     p.child = null;
     p.memory = 0; p.cpu = 0; p.cpuAt = 0;
     p.home = [];
+    p.chatCommands = [];
     pages.failPending(p, "Le plugin s'est arrêté");
   }
 
@@ -166,6 +167,18 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
           bars: (c && Array.isArray(c.bars) ? c.bars : []).slice(0, 6)
             .map((b) => ({ label: t(b && b.label, 40), value: Math.max(0, Math.min(100, Math.round(Number(b && b.value) || 0))) })),
         }));
+        break;
+      }
+      case "commands": {
+        // Commandes du chat publiées par le plugin (hark.chat.commands) : affichées par les autres, jamais exécutées.
+        const t = (v, n) => (v == null ? "" : String(v).trim().slice(0, n));
+        const seen = new Set();
+        p.chatCommands = (Array.isArray(msg.list) ? msg.list : []).slice(0, 50).map((c) => {
+          const name = t(c && c.name, 40).toLowerCase().split(/\s+/)[0];
+          return { name: !name || name.startsWith("!") ? name : "!" + name, description: t(c && c.description, 120),
+            permission: ["everyone", "subscriber", "vip", "moderator", "broadcaster"].includes(c && c.permission) ? c.permission : "everyone" };
+        }).filter((c) => c.name.length > 1 && !seen.has(c.name) && seen.add(c.name));
+        onPluginsChanged();
         break;
       }
       case "broadcast":

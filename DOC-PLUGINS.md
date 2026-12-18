@@ -181,14 +181,29 @@ Un plugin peut se servir d'un autre (afficher le compteur de « Compteurs » dan
 Une dépendance est **disponible** quand l'autre plugin est installé et actif. Sinon (pas installé, en pause, arrêté
 après une erreur), Hark! :
 
-- marque l'outil dans « Mes outils » (« Fonctionnalités limitées » ou « Plugin nécessaire », avec la liste ; il
-  compte parmi les outils « À vérifier ») et liste ses dépendances dans ses détails ;
+- marque l'outil dans « Mes outils » (« Fonctionnalités limitées », ou « Plugin nécessaire » pour une dépendance
+  `required`, qui le range aussi dans « À vérifier ») et liste ses dépendances dans ses détails ;
 - affiche en haut de son onglet du panel « Fonctionnalités limitées. Plugin nécessaire : … », avec un lien vers
   « Mes outils » ;
 - prévient avant l'installation, et avant de mettre en pause ou de désinstaller un plugin dont un autre se sert ;
 - grise les réglages marqués `needs` dans le formulaire (§ 10) ;
 - prévient le code (`hark.dependencies`, événement `"dependencies"`, § 6) et les pages (`Hark.dependencies()`,
   `Hark.on("dependencies")`, § 9), pour qu'ils coupent eux-mêmes la partie concernée.
+
+**Lire les données d'une dépendance.** Le plugin qui fournit les données partage une route GET, l'autre la lit :
+
+```js
+// Plugin « compteurs » : route partagée (r.from = identifiant du plugin qui la lit, null pour ses propres pages)
+hark.http.get("/counters", () => ({ json: counters }), { shared: true });
+
+// Plugin « commandes », qui déclare { "plugin": "compteurs" } dans « dependencies »
+if (hark.dependencies.has("compteurs")) {
+  const counters = await hark.dependencies.read("compteurs", "/counters");
+}
+```
+
+Seules les routes GET marquées `{ shared: true }` sont lisibles, et seulement par un plugin qui a déclaré la
+dépendance. Les routes POST ne le sont jamais : un plugin ne peut pas agir sur un autre.
 
 Ce n'est pas une autorisation : déclarer une dépendance ne demande pas de nouvel accord à l'utilisateur.
 
@@ -295,11 +310,14 @@ module.exports = {
 | `hark.storage.read(nom, défaut = null)` | | valeur | lit un fichier JSON du dossier de données ; `défaut` si absent ou illisible. |
 | `hark.storage.write(nom, valeur)` | | `undefined` | écrit un fichier JSON (écriture atomique). `nom` = simple nom de fichier, sans chemin. Un nom en `.secret.json` (clé API, mot de passe…) n'est **jamais** copié dans les sauvegardes de Hark! ni restauré depuis elles. |
 | `hark.broadcast(événement, données)` | chaîne (60 car. max), JSON | `undefined` | envoie un événement SSE à toutes les pages ouvertes du plugin (overlays, onglet du panel). |
-| `hark.http.get(route, fn)` | | `undefined` | déclare `GET /plugins/<id>/api<route>`. |
-| `hark.http.post(route, fn)` | | `undefined` | déclare `POST /plugins/<id>/api<route>` (corps JSON). |
+| `hark.http.get(route, fn, { shared }?)` | | `undefined` | déclare `GET /plugins/<id>/api<route>`. `{ shared: true }` : la route est aussi lisible par les plugins qui dépendent de celui-ci (`hark.dependencies.read`, voir « Dépendances entre plugins » au § 3). |
+| `hark.http.post(route, fn)` | | `undefined` | déclare `POST /plugins/<id>/api<route>` (corps JSON). Jamais lisible par un autre plugin. |
+| `hark.chat.commands(liste)` | `[{ name, description, permission }]` | `undefined` | annonce les commandes du chat auxquelles le plugin répond (50 max ; `permission` : `everyone`, `subscriber`, `vip`, `moderator`, `broadcaster`). Le plugin Commandes les affiche, signale les doublons et met celles ouvertes à tous dans `{commands}`. À rappeler quand elles changent (réglages). Rien n'est exécuté par Hark! : le plugin reste seul à y répondre. |
+| `hark.chat.allCommands()` | | `Promise<tableau>` | commandes annoncées par les autres plugins actifs : `[{ plugin, pluginName, icon, name, description, permission }]`. |
 | `hark.home.set(cartes)` | tableau | `undefined` | cartes de l'accueil (4 max), remplacent les précédentes. |
 | `hark.dependencies.get()` | | tableau | plugins dont celui-ci se sert (§ 3) et leur état : `[{ id, name, features, required, state, ok }]`, `state` = `"ok"` (actif), `"paused"` (installé, pas actif) ou `"missing"` (pas installé). Toujours à jour. |
 | `hark.dependencies.has(id)` | chaîne | booléen | `true` si ce plugin est installé et actif. À tester avant de s'en servir. |
+| `hark.dependencies.read(id, route, query?)` | chaîne, chaîne, objet | `Promise<JSON ou texte>` | lit une route **partagée** (`{ shared: true }`) du plugin `id`, qui doit être dans `dependencies`. Lecture seule (GET). Erreur si le plugin est absent, en pause, ou si la route n'est pas partagée. |
 | `hark.obs.status()` | | `Promise<{ connected, control, scene, streaming, recording }>` | état d'OBS. `control` = le streamer autorise le pilotage. Permission `obs` (n'importe laquelle). |
 | `hark.obs.scenes()` | | `Promise<{ current, scenes }>` | noms des scènes. Permission `obs: ["scene"]` ou `["watch"]`. |
 | `hark.obs.setScene(nom)` | chaîne | `Promise<{ scene }>` | passe sur la scène. Permission `scene` + pilotage autorisé. |
@@ -803,7 +821,7 @@ Toutes sur `http://<id>.localhost:<port>`, préfixe `/plugins/<id>` :
 | POST | `/plugins/<id>/settings` | enregistre (partiel) → réglages complets | `Content-Type: application/json` obligatoire (sinon 415) |
 | GET | `/plugins/<id>/dependencies` | plugins dont il se sert et leur état | `[{ id, name, icon, features, required, state, ok }]` (§ 3) |
 | GET | `/plugins/<id>/events` | flux SSE | 1er message : `event: settings`. Puis tes `hark.broadcast`. Ping toutes les 25 s. CORS `*` (lisible depuis un fichier local). |
-| GET/POST | `/plugins/<id>/api/<route>` | tes routes `hark.http` | POST : JSON obligatoire (415), 1 Mo max. 503 si le plugin démarre, 504 s'il ne répond pas en 15 s. |
+| GET/POST | `/plugins/<id>/api/<route>` | tes routes `hark.http` (aussi lisibles par tes dépendants pour une route GET `{ shared: true }`) | POST : JSON obligatoire (415), 1 Mo max. 503 si le plugin démarre, 504 s'il ne répond pas en 15 s. |
 | GET | `/plugins/<id>/media` | liste des médias (tableau d'URL) | autorisation `media` (sinon 403) |
 | POST | `/plugins/<id>/media` | envoi d'un fichier | corps brut `application/octet-stream`, nom dans l'en-tête `X-Filename` (encodé URI). 100 Mo max. → `{ url, name }`. Suffixe `-1`, `-2`… si le nom existe. |
 | GET | `/plugins/<id>/media/<fichier>` | fichier média | servi « en bac à sable » : un SVG ne peut exécuter aucun script |
