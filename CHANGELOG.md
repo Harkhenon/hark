@@ -16,6 +16,19 @@
   aurait enregistré comme un vrai `….secret.json`.
 - Sécurité : les gabarits des thèmes ne peuvent plus appeler une adresse par `image-set(`, `image(`… ni se
   superposer à l'accueil (`position: fixed` / `absolute`, `z-index` de 100 ou plus).
+- File d'attente, refonte : la file se pilote en direct depuis le panel (barre toujours visible avec Suivant, Terminer
+  la partie, Ouvrir / Fermer, Vider ; chaque nom avec son rang, son temps d'attente, Appeler, Monter, Retirer, et le
+  glisser-déposer pour changer l'ordre). La carte de l'accueil a ses boutons Suivant et Ouvrir / Fermer.
+- File d'attente : plusieurs joueurs à la fois (« joueurs par partie », ou « !next 3 ») ; pseudo de jeu avec
+  « !join Pseudo#1234 », montré au streamer seulement ; règles d'inscription (tout le monde, followers depuis N jours,
+  abonnés), une participation par live, délai avant de revenir ; absents remis en fin de file (ou retirés) s'ils
+  n'écrivent rien dans le chat en N minutes, et remplacés ; historique de ceux qui ont joué pendant le live.
+- File d'attente : tous les messages se règlent, avec les variables et conditions de Hark! (`{user}`, `{place}`,
+  `{taille}`, `{suivant}`… `{si}…{fin}`). À l'écran : joueurs en cours mis en avant, étoile des abonnés, temps
+  d'attente au choix, noms qui arrivent et partent en glissé ou en fondu. Nouvelles autorisations : début du live
+  (historique) et lecture des follows (règle « followers »).
+- Réglages des plugins : un champ de message peut afficher ses erreurs (`{si}` sans `{fin}`…) et ses variables
+  inconnues pendant la saisie (option `vars` de HarkForms, voir DOC-PLUGINS.md).
 - Infos de stream : les infos lues sont gardées 10 secondes et une même recherche de catégorie une minute
   (30 recherches par minute au plus) : une page web qui appellerait ces adresses en boucle n'use plus le quota de
   l'API Twitch. Un changement fait sur Twitch ou depuis Hark! est toujours relu tout de suite.

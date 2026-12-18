@@ -688,6 +688,8 @@ Options communes : `key` (clé du réglage), `label`, `help`, `wide` (pleine lar
 Sans lui, le réglage est grisé et inactif, avec « Plugin nécessaire : … ». Aussi sur un encadré (`{ box, needs, fields }`)
 ou un groupe entier (`{ legend, needs, fields }`).
 `helpInput: { key, min, max, step }` : un petit champ nombre pour un autre réglage, placé dans le texte d'aide à la place de `{}` (ex : `help: "… s'affiche à {} %"`).
+`vars: ["user", "place"…]` (sur `text` et `textarea`) : message avec variables ; si la page charge `/core/template.js`, les erreurs
+(`{si}` sans `{fin}`…) et les variables inconnues s'affichent sous le champ pendant la saisie.
 
 Encadrés : dans `fields`, `{ box: "Titre", fields: [...] }` regroupe une catégorie de réglages dans un encadré au
 fond un peu plus clair, avec un petit titre. L'encadré disparaît quand il n'a rien à montrer (conditions `showIf`,

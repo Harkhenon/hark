@@ -103,6 +103,9 @@
   .row.wide { grid-template-columns: 1fr; }
   .help { grid-column: 2; color: var(--faint2); font-size: 12px; margin-top: -4px; }
   .row.wide .help { grid-column: 1; }
+  .tpl-check:empty { display: none; }
+  .tpl-err { color: var(--danger, #ff6b6b); }
+  .tpl-warn { color: var(--warn, #f5b342); }
   .help code { color: var(--accent-2); }
   .help.info { margin-top: 4px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--panel-2); border-radius: 4px; }
   input[type=text], input[type=number], input[type=search], input[type=password], select, textarea { font-size: 14px; }

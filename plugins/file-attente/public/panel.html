@@ -7,98 +7,81 @@
 <title>File d'attente — réglages</title>
 <link rel="stylesheet" href="/core/forms.css">
 <style>
-  .q-tools { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 14px 0; align-items: center; }
-  .q-now { padding: 8px 14px; font-weight: 700; }
-  .q-list { list-style: none; margin: 0; padding: 0 14px 12px; }
-  .q-list li { display: flex; align-items: center; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--line); }
-  .q-list li span { flex: 1; }
+  /* Plein écran : la file prend la place, l'aperçu garde une largeur raisonnable. */
+  :root:not(.half-screen) .hark-full { grid-template-columns: 200px minmax(520px, 1fr) clamp(360px, 30vw, 480px); }
+  :root:not(.half-screen) .hark-full.hark-one { grid-template-columns: 0 minmax(520px, 1fr) clamp(360px, 30vw, 480px); }
+  .q-bar { position: sticky; top: 0; z-index: 2; display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+    padding: 10px 12px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel, #16161d); }
+  .q-bar .grow { flex: 1; }
+  .q-bar input[type=number] { width: 64px; }
+  .q-state { font-weight: 700; }
+  .q-state.closed { color: var(--muted); }
+  .q-box { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: rgba(255,255,255,.02); }
+  .q-box-title { font-weight: 700; font-size: 13px; margin-bottom: 8px; display: flex; gap: 8px; align-items: center; }
+  .q-box-title .grow { flex: 1; }
+  .q-rows { list-style: none; margin: 0; padding: 0; }
+  .q-row { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--line); border-radius: 6px; }
+  .q-row:last-child { border-bottom: 0; }
+  .q-row[draggable=true] { cursor: grab; }
+  .q-row.dragging { opacity: .4; }
+  .q-row.drop-before { box-shadow: inset 0 2px 0 var(--accent, #9147ff); }
+  .q-row.drop-after { box-shadow: inset 0 -2px 0 var(--accent, #9147ff); }
+  .q-rank { width: 2.2em; text-align: right; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .q-name { font-weight: 700; font-size: 15px; }
+  .q-game { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--panel2, rgba(255,255,255,.06)); color: var(--muted); }
+  .q-since { margin-left: auto; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .q-flag { font-size: 12px; white-space: nowrap; }
+  .q-flag.wait { color: var(--warn, #f5b342); }
+  .q-flag.ok { color: var(--ok, #4ade80); }
+  .q-empty { color: var(--muted); padding: 6px 4px; }
+  .q-history { display: flex; flex-wrap: wrap; gap: 6px; }
+  .q-history span { font-size: 13px; padding: 2px 10px; border-radius: 999px; background: var(--panel2, rgba(255,255,255,.06)); }
 </style>
 </head>
 <body>
 <div class="hark-page">
   <div>
     <span class="hark-status" id="status">Chargement…</span>
+    <div data-section="La file">
+      <div class="q-bar">
+        <span class="q-state" id="state"></span>
+        <span class="grow"></span>
+        <button type="button" class="btn primary" id="next" data-icon="play">Suivant</button>
+        <label title="Joueurs appelés à la fois">× <input type="number" id="count" min="1" max="20" value="1" aria-label="Joueurs appelés à la fois"></label>
+        <button type="button" class="btn" id="done" data-icon="check">Terminer la partie</button>
+        <button type="button" class="btn" id="open"></button>
+        <button type="button" class="btn danger" id="clear" data-icon="trash">Vider</button>
+      </div>
+      <section class="q-box">
+        <div class="q-box-title">🎮 En cours</div>
+        <ul class="q-rows" id="current"></ul>
+      </section>
+      <section class="q-box">
+        <div class="q-box-title"><span class="grow">🙋 En attente</span><span class="help" style="margin:0">Glisse un nom pour changer l'ordre</span></div>
+        <ul class="q-rows" id="list"></ul>
+      </section>
+      <section class="q-box">
+        <div class="q-box-title"><span class="grow">🕘 Ont joué pendant ce live</span><button type="button" class="btn" id="clear-history" data-icon="rotate-ccw">Effacer</button></div>
+        <div class="q-history" id="history"></div>
+      </section>
+    </div>
     <form id="form"></form>
   </div>
   <div class="previews">
     <section class="preview">
-      <h2><span>La file en direct</span></h2>
-      <div class="q-tools">
-        <button type="button" class="btn primary" id="next" data-icon="play">Joueur suivant</button>
-        <button type="button" class="btn" id="done">Terminer la partie en cours</button>
-        <label><input type="checkbox" id="open"> File ouverte</label>
-        <button type="button" class="btn" id="clear">Vider</button>
-      </div>
-      <div class="q-now" id="now"></div>
-      <ul class="q-list" id="list"></ul>
-    </section>
-    <section class="preview">
       <h2><span>Aperçu — <code class="obs-url" data-page="queue.html"></code></span></h2>
-      <div class="stage"><iframe id="frame" src="queue.html?preview=1" title="Aperçu de la file" style="height:280px"></iframe></div>
-      <p class="preview-help">Modos, dans le chat : <code>!next</code> joueur suivant, <code>!file open</code> / <code>!file close</code> / <code>!file clear</code>.
-        Viewers : <code>!join</code>, <code>!leave</code>, <code>!file</code> (sa place).</p>
+      <div class="stage"><iframe id="frame" src="queue.html?preview=1" title="Aperçu de la file" style="height:320px"></iframe></div>
+      <p class="preview-help">Modos, dans le chat : <code>!next</code> (ou <code>!next 3</code> pour trois joueurs), <code>!file open</code> / <code>!file close</code> / <code>!file clear</code>.
+        Viewers : <code>!join</code> (suivi de leur pseudo de jeu s'ils veulent : <code>!join Pseudo#1234</code>, que toi seul vois), <code>!leave</code>, <code>!file</code> (leur place).</p>
+      <p class="preview-help">Messages : <code>{user}</code> le viewer (pour l'appel : tous les joueurs appelés, avec @), <code>{place}</code> sa place, <code>{taille}</code> le nombre en attente,
+        <code>{suivant}</code> le prochain, <code>{commande}</code> la commande d'inscription, <code>{ouverte}</code> (1 si la file est ouverte), <code>{raison}</code> pourquoi une inscription est refusée,
+        <code>{action}</code> (« fin » ou « retire ») pour les absents. Conditions : <code>{si taille &gt; 10}…{sinon}…{fin}</code>. Vide = aucun message.</p>
     </section>
   </div>
 </div>
 <script src="/core/client.js"></script>
 <script src="/core/forms.js"></script>
-<script>
-const $ = (id) => document.getElementById(id);
-const act = (body) => Hark.api("action", body).then(show).catch((err) => alert(err.message));
-function show(q) {
-  $("open").checked = q.open;
-  $("now").textContent = q.current ? "🎮 En cours : " + q.current.name : "Personne ne joue en ce moment.";
-  $("list").replaceChildren(...q.list.map((x, i) => {
-    const li = document.createElement("li");
-    const name = document.createElement("span");
-    name.textContent = `${i + 1}. ${x.name}${x.sub ? " ⭐" : ""}`;
-    const up = Object.assign(document.createElement("button"), { type: "button", className: "btn icon", textContent: "↑", title: "Monter" });
-    const rm = Object.assign(document.createElement("button"), { type: "button", className: "btn icon danger", title: "Retirer" });
-    rm.dataset.icon = "x";
-    up.addEventListener("click", () => act({ action: "up", id: x.id }));
-    rm.addEventListener("click", () => act({ action: "remove", id: x.id }));
-    li.append(name, up, rm);
-    return li;
-  }));
-  if (!q.list.length) $("list").innerHTML = "<li><span>La file est vide.</span></li>";
-}
-$("next").addEventListener("click", () => act({ action: "next" }));
-$("done").addEventListener("click", () => act({ action: "done" }));
-$("clear").addEventListener("click", () => { if (confirm("Vider la file d'attente ?")) act({ action: "clear" }); });
-$("open").addEventListener("change", (e) => act({ action: "open", open: e.target.checked }));
-Hark.on("queue", show);
-Hark.api("queue").then(show).catch(() => {});
-HarkForms.mount({
-  form: $("form"),
-  status: $("status"),
-  collapsible: true,
-  previews: () => [$("frame")],
-  schema: [
-    { legend: "Commandes", open: true, fields: [
-      { key: "joinCommand", label: "S'inscrire", type: "text" },
-      { key: "leaveCommand", label: "Se retirer", type: "text" },
-      { key: "listCommand", label: "Voir sa place (et open / close / clear pour les modos)", type: "text" },
-      { key: "nextCommand", label: "Joueur suivant (modos)", type: "text" },
-      { key: "maxSize", label: "Places au maximum", type: "number" },
-      { key: "subPriority", label: "Les abonnés passent avant les autres", type: "checkbox" },
-      { key: "confirmJoin", label: "Répondre dans le chat à chaque inscription", type: "checkbox" },
-      { key: "announceNext", label: "Annoncer le joueur suivant dans le chat", type: "checkbox" },
-      { key: "nextText", label: "Message", type: "text", help: "{user} le joueur, {left} le nombre restant", showIf: (s) => s.announceNext },
-    ]},
-    { legend: "Style", fields: [
-      { key: "title", label: "Titre", type: "text" },
-      { key: "showCount", label: "Noms affichés", type: "range", min: 1, max: 30 },
-      { key: "fontFamily", label: "Police", type: "font" },
-      { key: "googleFont", label: "Charger depuis Google Fonts", type: "checkbox" },
-      { key: "textSize", label: "Taille du texte (px)", type: "range", min: 12, max: 60 },
-      { key: "accentColor", label: "Couleur d'accent", type: "color", gradient: true, help: "En dégradé : pastille du joueur en cours ; les contours gardent la 1re couleur" },
-      { key: "cardColor", label: "Couleur du fond", type: "color", gradient: true },
-      { key: "cardOpacity", label: "Opacité du fond (%)", type: "range", min: 0, max: 100 },
-      { key: "textColor", label: "Couleur du texte", type: "color", gradient: true },
-      { key: "customCss", label: "CSS personnalisé", type: "textarea", wide: true, help: "Classes : .box, .title, .now, ol, li, li.sub, .more" },
-    ]},
-  ],
-});
-</script>
+<script src="/core/template.js"></script>
+<script src="panel.js"></script>
 </body>
 </html>
