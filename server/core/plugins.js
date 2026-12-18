@@ -176,7 +176,7 @@ function createPluginManager(deps) {
       if (existing) stop(id);
       let st = state.plugins[id];
       if (!st && manifest) {
-        const ok = autoApprove && official.isOfficial(id, manifest);
+        const ok = autoApprove && official.isOfficial(id, manifest, dir);
         st = state.plugins[id] = ok ? { enabled: true, approved: fingerprint(manifest) } : { enabled: false, approved: null };
         if (!ok) log(`Plugin trouvé : ${manifest.name} (${id}), en attente de ton accord sur l'accueil.`);
       }

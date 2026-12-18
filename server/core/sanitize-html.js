@@ -63,7 +63,10 @@ const SAFE_SRC = /^(?:[a-z0-9_-][\w./-]*|data:image\/(?:png|jpe?g|gif|webp);base
 // Un lien : site web en https/http, ou ancre de la page.
 const SAFE_HREF = /^(?:https?:\/\/[^\s"'<>]+|#[\w-]*)$/i;
 // Style en ligne : pas d'adresse externe, d'import ni d'expression.
-const UNSAFE_STYLE = /url\s*\(|@import|expression\s*\(|javascript:|behavior\s*:|-moz-binding|\\/i;
+// image-set(/image(/cross-fade( acceptent une chaîne nue comme URL (CSS Images 4) sans « url( » :
+// bloqués pour empêcher le beaconing. position:fixed/absolute + z-index élevés bloqués
+// pour empêcher le redressement d'UI sur les pages du cœur.
+const UNSAFE_STYLE = /url\s*\(|@import|expression\s*\(|javascript:|behavior\s*:|-moz-binding|\\|image-set\s*\(|image\s*\(|cross-fade\s*\(|element\s*\(|paint\s*\(|position\s*:\s*(fixed|absolute)|z-index\s*:\s*\d{3,}/i;
 
 function cleanAttr(tag, name, rawValue, srcPrefix) {
   const value = decodeEntities(rawValue).trim();

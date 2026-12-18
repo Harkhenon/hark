@@ -63,7 +63,8 @@ function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, depe
 
   function live(p, req, res) {
     // Lecture seule : ouvert à toutes les pages (chat ouvert en « Fichier local » dans OBS, par exemple).
-    res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", Connection: "keep-alive", "Access-Control-Allow-Origin": "*" });
+    // Rien de secret n'y passe (DOC-PLUGINS.md : les clés restent dans les fichiers *.secret.json).
+    res.writeHead(200, { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store", Connection: "keep-alive", "X-Content-Type-Options": "nosniff", "Access-Control-Allow-Origin": "*" });
     // Versions d'abord : une page ?v=… a tout ce qu'il faut à l'arrivée des réglages.
     res.write(`retry: 3000\nevent: versions\ndata: ${JSON.stringify(versions.map(p))}\n\n`);
     res.write(`event: settings\ndata: ${JSON.stringify(p.settings)}\n\n`);
@@ -126,14 +127,18 @@ function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, depe
     if (!dir) return;
     const name = path.basename(decodeURIComponent(encodedName));
     const target = path.join(dir, name);
-    if (!name || !fs.existsSync(target)) return web.send(res, 404, "text/plain", "Introuvable");
+    // isFile() : un segment « .. » décodé viserait le dossier parent (toujours présent),
+    // et createReadStream sur un répertoire émet EISDIR sans écouteur -> crash du serveur.
+    if (!name || !fs.existsSync(target) || !fs.statSync(target).isFile()) return web.send(res, 404, "text/plain", "Introuvable");
     res.writeHead(200, {
       "Content-Type": web.MEDIA_TYPES[path.extname(name).toLowerCase()] || "application/octet-stream",
       "Cache-Control": "no-store",
       "X-Content-Type-Options": "nosniff",
       "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:",
     });
-    return fs.createReadStream(target).pipe(res);
+    const stream = fs.createReadStream(target);
+    stream.on("error", () => { try { res.destroy(); } catch {} });
+    return stream.pipe(res);
   }
 
   // Demande transmise au code du plugin, qui répond par un message (voir answer).
@@ -188,8 +193,34 @@ function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, depe
     if (!target.startsWith(publicDir + path.sep) || !type || !fs.existsSync(target) || !fs.statSync(target).isFile()) {
       return send(res, 404, "text/plain", "Introuvable");
     }
-    res.writeHead(200, { "Content-Type": type + (type.startsWith("text/") || type.endsWith("javascript") ? "; charset=utf-8" : ""), "Cache-Control": "no-store" });
-    return fs.createReadStream(target).pipe(res);
+    const headers = {
+      "Content-Type": type + (type.startsWith("text/") || type.endsWith("javascript") ? "; charset=utf-8" : ""),
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+    };
+    if (type === "text/html") {
+      // Pages des plugins : scripts du plugin et du cœur seulement (aucun script venu d'un site).
+      // Images, sons, polices, styles, API et WebSocket en HTTPS restent permis (emotes de Twitch,
+      // BTTV, 7TV, chat de Twitch, Google Fonts, CSS personnalisé…). Pas d'objet, de <base> ni de
+      // formulaire vers un site ; seul Hark! (localhost) peut afficher ces pages dans un cadre.
+      headers["Content-Security-Policy"] = [
+        "default-src 'self'",
+        "script-src 'self' 'unsafe-inline'",
+        "style-src 'self' 'unsafe-inline' https:",
+        "font-src 'self' data: https:",
+        "img-src 'self' data: https:",
+        "media-src 'self' data: https:",
+        "connect-src 'self' https: wss:",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "frame-ancestors 'self' http://localhost:* http://127.0.0.1:*",
+      ].join("; ");
+    }
+    res.writeHead(200, headers);
+    const stream = fs.createReadStream(target);
+    stream.on("error", () => { try { res.destroy(); } catch {} });
+    return stream.pipe(res);
   }
 
   return { handle, broadcast, close, answer, failPending, ask };

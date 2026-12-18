@@ -76,7 +76,12 @@ module.exports = ({ http, home, matchHarkUrl, obs, pluginManager, log }) => {
 
   return {
     exact: {
-      "/api/obs": (req, res) => sendJson(res, obs.snapshot()),
+      "/api/obs": (req, res) => {
+        // État de connexion OBS (scène, live, réglages) : pour les pages du cœur seulement,
+        // comme /api/sources — les pages des plugins passent par hark.obs (permission « obs »).
+        if (req.headers.origin && req.headers.origin !== home) return send(res, 403, "text/plain", "Réservé à l'accueil de Hark!");
+        return sendJson(res, obs.snapshot());
+      },
       "/api/sources": async (req, res) => {
         // Noms des sources et des scènes d'OBS : pour les pages du cœur seulement (pas pour les pages des plugins).
         if (req.headers.origin && req.headers.origin !== home) return send(res, 403, "text/plain", "Réservé à l'accueil de Hark!");

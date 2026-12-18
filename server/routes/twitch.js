@@ -5,8 +5,14 @@
 
 const { devicePage, escapeHtml } = require("../core/pages");
 
-module.exports = ({ http, twitch, chat, log }) => {
+module.exports = ({ http, home, twitch, chat, log }) => {
   const { send, sendJson, sendPage, readJsonBody, fromHome, isJson } = http;
+
+  // Contrôle d'origine pour les GET d'état : réservés aux pages du cœur.
+  const coreOnly = (req, res) => {
+    if (req.headers.origin && req.headers.origin !== home) { send(res, 403, "text/plain", "Réservé aux pages de Hark!"); return false; }
+    return true;
+  };
 
   async function auth(req, res) {
     const dest = req.headers["sec-fetch-dest"];
@@ -60,7 +66,7 @@ module.exports = ({ http, twitch, chat, log }) => {
 
   // Compte bot du chat : activer / désactiver, déconnecter, message de test (depuis l'accueil seulement).
   async function botAction(req, res, action) {
-    if (action === "auth-status") return sendJson(res, chat.bot.authStatus());
+    if (action === "auth-status") { if (!coreOnly(req, res)) return; return sendJson(res, chat.bot.authStatus()); }
     if (!fromHome(req, res)) return;
     try {
       if (action === "disconnect") {
@@ -94,8 +100,8 @@ module.exports = ({ http, twitch, chat, log }) => {
       "/auth": auth,
       "/auth/bot": authBot,
       "/callback": callback,
-      "/api/auth/status": (req, res) => sendJson(res, twitch.authStatus()),
-      "/api/bot": (req, res) => sendJson(res, chat.state()),
+      "/api/auth/status": (req, res) => { if (!coreOnly(req, res)) return; return sendJson(res, twitch.authStatus()); },
+      "/api/bot": (req, res) => { if (!coreOnly(req, res)) return; return sendJson(res, chat.state()); },
     },
     under: { "/api/bot/": botAction },
   };

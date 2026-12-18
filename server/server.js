@@ -3,8 +3,8 @@
 
 // Serveur local de Hark! (le cœur) : connexion Twitch, EventSub, accueil, panel et gestion des plugins.
 // Le chat, les alertes, les commandes, le dernier follower / sub… sont des plugins (dossier plugins/).
-// Aucune dépendance npm. Tourne sous Deno 2.9+ (moteur fourni dans runtime/, plugins isolés sans réseau),
-// ou sous Node.js 22+ en ancien mode (plugins isolés, mais avec accès au réseau).
+// Aucune dépendance npm. Tourne sous Deno 2.9+ (moteur fourni dans runtime/, plugins isolés sans réseau).
+// Sous Node.js, le cœur démarre mais les plugins ne se lancent pas (Node ne sait pas leur couper le réseau).
 //
 // Démarrage : deno run --no-prompt --no-remote -A server.js   (ou double-clic sur start.bat)
 // Puis ouvrir http://localhost:3000 pour connecter le compte Twitch (une seule fois).
@@ -375,6 +375,10 @@ server.listen(PORT, "127.0.0.1", () => {
   journal.start();
   crashGuard.start();
   log(`API démarrée sur http://localhost:${PORT}`);
+  // Sans Deno, les plugins ne peuvent pas être isolés du réseau : ils ne se lancent pas (voir plugin-process.js).
+  if (typeof Deno === "undefined" && process.env.HARK_TEST_NODE_PLUGINS !== "1") {
+    log("Hark! tourne sans Deno : les plugins ne se lanceront pas. Lance Hark! avec start.bat, start.sh ou depuis OBS.");
+  }
   migrate(DATA_DIR, log); // données d'avant les plugins -> dossiers des plugins (une seule fois)
   pluginManager.scan();
   twitch.start();

@@ -114,9 +114,10 @@ globalThis.WebSocket = class {
   check("autre nom de domaine refusé", (await get("/api/status", { host: "evil.example" })).status === 403 && (await get("/", { host: `localhost:${port + 1}` })).status === 403);
   let r = await get("/api/status", { origin: evil });
   check("autre site : réponse illisible", !r.headers["access-control-allow-origin"]);
-  r = await get("/api/status", { origin: plug });
-  check("page d'un plugin : lecture permise", r.headers["access-control-allow-origin"] === plug);
-  for (const p of ["/api/sources", "/api/hark-scenes", "/api/channel"]) check(`${p} : fermé aux pages des plugins`, (await get(p, { origin: plug })).status === 403);
+  check("accueil : lecture permise", (await get("/api/status", { origin: home })).status === 200);
+  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/update", "/api/obs", "/api/sources", "/api/hark-scenes", "/api/channel", "/api/plugins", "/api/test/types", "/api/themes", "/api/auth/status", "/api/bot", "/api/bot/auth-status"]) {
+    check(`${p} : fermé aux pages des plugins`, (await get(p, { origin: plug })).status === 403);
+  }
 
   // Toutes les actions : accueil seulement, en POST, en JSON, et action inconnue refusée.
   const actions = {
@@ -159,6 +160,12 @@ globalThis.WebSocket = class {
   check("fichier envoyé : nom nettoyé, dans le dossier du plugin", r.json?.name === "mon_son_é.mp3" && fs.readFileSync(path.join(dataDir, "plugins", "alertes", "media", "mon_son_é.mp3"), "utf8") === "abc", r.text);
   check("fichier envoyé : même nom numéroté", (await send("mon son é.mp3", "d")).json?.name === "mon_son_é-1.mp3");
   check("fichier envoyé : type refusé", (await send("virus.exe", "x")).status === 400 && (await send("a.mp3", "x", "text/plain")).status === 415);
+  r = await ask("GET", "/plugins/alertes/media/..%2f", { host: `alertes.localhost:${port}` });
+  check("média : un dossier n'est pas servi (et le serveur tient)", r.status === 404 && (await get("/api/status")).status === 200, r.status);
+  r = await ask("GET", "/plugins/alertes/alerts.html", { host: `alertes.localhost:${port}` });
+  check("page d'un plugin : CSP et nosniff", /script-src 'self'/.test(r.headers["content-security-policy"] || "") && r.headers["x-content-type-options"] === "nosniff");
+  r = await ask("GET", "/plugins/alertes/events", { host: `alertes.localhost:${port}`, origin: evil, cut: 10 });
+  check("flux d'un plugin : lisible par un fichier local", r.headers["access-control-allow-origin"] === "*");
 
   // --- Outils, thèmes, sauvegarde, rapport
   r = await post("/api/plugins/disable", { id: "alertes" });

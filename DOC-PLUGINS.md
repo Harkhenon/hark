@@ -850,7 +850,7 @@ Toutes sur `http://<id>.localhost:<port>`, préfixe `/plugins/<id>` :
 
 | Méthode | Chemin | Rôle | Remarques |
 |---|---|---|---|
-| GET | `/plugins/<id>/<fichier>` | fichiers de `public/` | `index.html` par défaut |
+| GET | `/plugins/<id>/<fichier>` | fichiers de `public/` | `index.html` par défaut. Pages HTML servies avec une CSP (voir plus bas) |
 | GET | `/plugins/<id>/settings` | `{ settings, defaults }` | |
 | POST | `/plugins/<id>/settings` | enregistre (partiel) → réglages complets | `Content-Type: application/json` obligatoire (sinon 415) |
 | GET | `/plugins/<id>/dependencies` | plugins dont il se sert et leur état | `[{ id, name, icon, features, required, state, ok }]` (§ 3) |
@@ -870,6 +870,11 @@ Outils communs (sur toutes les origines) : `GET /core/client.js`, `/core/forms.j
 ceux de `server/assets/core/icons.css` (icônes Lucide, voir NOTICE).
 
 Plugin désactivé : `settings`, `dependencies`, `events` et `api/*` → **503** ; les pages → page vide (200).
+
+**Règles des pages HTML (CSP)** : scripts de ton plugin et de `/core/` seulement (scripts en ligne permis, aucun script
+venu d'un site) ; images, sons, vidéos, styles et polices de l'origine, en `data:` ou en `https:` ; `fetch` et WebSocket
+vers ton origine ou en `https:` / `wss:` ; cadres (`<iframe>`) de ton origine seulement ; pas d'`<object>`, de `<base>`
+ni de formulaire envoyé à un site. Seul Hark! (`localhost`) peut afficher tes pages dans un cadre.
 
 **Lecture depuis une autre origine (CORS)** : les réponses ne sont lisibles que par les pages de Hark! elles-mêmes
 (`http://localhost:<port>` et `http://<plugin>.localhost:<port>`), jamais par un site web ouvert dans le navigateur.

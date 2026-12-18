@@ -1,5 +1,25 @@
 # Journal des versions
 
+## 0.7.9 — (en cours)
+
+- Sécurité (audit) : une adresse de média visant un dossier (`/plugins/<id>/media/..%2f`) faisait planter Hark!
+  depuis n'importe quelle page web ouverte dans le navigateur ; elle répond maintenant « Introuvable ».
+- Sécurité : l'état d'OBS, la liste des outils et des thèmes, le compte Twitch, le bot, les chemins des dossiers et
+  les mises à jour ne sont plus lisibles par les pages des plugins (accueil et panel seulement).
+- Sécurité : les pages des plugins reçoivent une politique de contenu (CSP) : aucun script venu d'un site, pas
+  d'objet ni de formulaire vers un site, affichage en cadre réservé à Hark!. Voir DOC-PLUGINS.md.
+- Sécurité : sans Deno (Hark! lancé avec Node.js), les plugins ne se lancent plus, car Node ne sait pas leur couper
+  le réseau. Le cœur démarre quand même et l'explique dans le journal.
+- Sécurité : au tout premier lancement, un plugin n'est accepté d'office que si tout son dossier est identique à la
+  copie officielle (et plus seulement son plugin.json).
+- Sécurité : une sauvegarde ne peut plus glisser un fichier `….secret.json.` (point ou espace final) que Windows
+  aurait enregistré comme un vrai `….secret.json`.
+- Sécurité : les gabarits des thèmes ne peuvent plus appeler une adresse par `image-set(`, `image(`… ni se
+  superposer à l'accueil (`position: fixed` / `absolute`, `z-index` de 100 ou plus).
+- Infos de stream : les infos lues sont gardées 10 secondes et une même recherche de catégorie une minute
+  (30 recherches par minute au plus) : une page web qui appellerait ces adresses en boucle n'use plus le quota de
+  l'API Twitch. Un changement fait sur Twitch ou depuis Hark! est toujours relu tout de suite.
+
 ## 0.7.8 — plus fluide (18 décembre 2026)
 
 - Couleurs : un seul aperçu cliquable par couleur (la couleur, ou le dégradé). Il ouvre une fenêtre avec Uni ou

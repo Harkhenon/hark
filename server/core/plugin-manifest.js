@@ -153,7 +153,8 @@ const fingerprint = (m) => crypto.createHash("sha1").update(JSON.stringify({ mai
 function describePermissions(m) {
   const out = [];
   if (m.main) {
-    const offline = typeof Deno !== "undefined" && !m.permissions.network;
+    // Deno est obligatoire : l'isolation réseau est toujours active. « offline » = pas de permission réseau déclarée.
+    const offline = !m.permissions.network;
     out.push({ icon: "settings", text: "Exécute du code, isolé : il ne peut écrire que dans son propre dossier de données" + (offline ? ", sans accès à Internet" : "") });
   }
   if (m.permissions.events.length) out.push({ icon: "satellite-dish", text: "Reçoit " + m.permissions.events.map((e) => EVENT_TYPES[e].label).join(", ") });

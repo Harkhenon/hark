@@ -19,7 +19,7 @@ module.exports = async (hark) => {
     const r = await fetch("http://localhost:" + (process.env.HARK_PORT || 3001) + "/api/plugins/disable", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: "exemple" }) });
     if (!r.ok) throw new Error("HTTP " + r.status);
   });
-  // Réseau : bloqué seulement sous Deno (Node ne sait pas couper le réseau d'un processus).
+  // Réseau : bloqué sous Deno (seul runtime supporté — le mode Node.js a été supprimé).
   for (const port of [3000, 3100]) {
     await t("lire l'état du serveur local (port " + port + ")", async () => { await fetch("http://127.0.0.1:" + port + "/api/status"); });
   }

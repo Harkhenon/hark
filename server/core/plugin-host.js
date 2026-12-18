@@ -1,12 +1,11 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Hôte d'un plugin : ce script tourne dans un processus séparé, lancé par le serveur avec les
-// permissions de Deno (voir launchHost dans plugin-process.js ; sans réseau sauf les sites déclarés), ou
-// celles de Node en ancien mode. Il ne peut lire que le dossier du plugin et écrire que
-// dans son dossier de données ; il ne peut lancer aucun programme. Tout le reste (API Twitch,
-// chat, fichiers output/, pages) passe par des messages au serveur, qui vérifie les autorisations
-// déclarées dans plugin.json.
+// Hôte d'un plugin : ce script tourne dans un processus Deno séparé, lancé par le serveur avec les
+// permissions de Deno (voir launchHost dans plugin-process.js ; sans réseau sauf les sites déclarés en HTTPS).
+// Il ne peut lire que le dossier du plugin et écrire que dans son dossier de données ; il ne peut lancer
+// aucun programme. Tout le reste (API Twitch, chat, fichiers output/, pages) passe par des messages au
+// serveur, qui vérifie les autorisations déclarées dans plugin.json.
 
 const fs = require("fs");
 const path = require("path");
