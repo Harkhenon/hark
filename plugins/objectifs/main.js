@@ -4,12 +4,14 @@
 // Plugin « Objectifs » : barres de progression pour les followers, les abonnés, les bits et un objectif libre.
 //  - mode « session » : ce qui arrive depuis le début du live (remis à zéro au lancement du live, ou à la main) ;
 //  - mode « total » (followers, abonnés) : le total de la chaîne, relu sur Twitch toutes les 2 minutes.
-// Les bits comptent toujours sur la session ; l'objectif libre avance à la main depuis le panel.
+// Les bits comptent toujours sur la session ; l'objectif libre avance à la main depuis le panel, ou suit un compteur
+// du plugin Compteurs (son total ou sa valeur du live), relu toutes les 2 secondes.
 // Les événements de test de l'accueil s'affichent 15 secondes, sans être enregistrés.
 
 const GOALS = ["follows", "subs", "bits", "custom"];
 const TEST_MS = 15000;
 const POLL_MS = 120000;
+const COUNTER_MS = 2000;
 
 module.exports = {
   start(hark) {
@@ -25,10 +27,13 @@ module.exports = {
     const testTimers = {};
     const save = () => hark.storage.write("state.json", state);
 
-    const modeOf = (g) => (g === "follows" || g === "subs" ? S()[g + "Mode"] : g === "custom" ? "manuel" : "session");
+    // Objectif libre relié à un compteur : sa valeur vient de Compteurs (null tant qu'elle n'est pas lue).
+    const linked = () => !!S().customCounter;
+    let counter = { value: null, label: "", missing: false };
+    const modeOf = (g) => (g === "follows" || g === "subs" ? S()[g + "Mode"] : g === "custom" ? (linked() ? "compteur" : "manuel") : "session");
 
     function current(g) {
-      const base = g === "custom" ? state.custom
+      const base = g === "custom" ? (linked() ? counter.value ?? 0 : state.custom)
         : modeOf(g) === "total" ? (totals[g] ?? 0)
           : state.session[g];
       return Math.max(0, base + test[g]);
@@ -46,6 +51,7 @@ module.exports = {
           mode: modeOf(g),
           test: test[g] !== 0,
           totalKnown: modeOf(g) !== "total" || totals[g] != null,
+          ...(g === "custom" && linked() ? { counter: { id: S().customCounter, label: counter.label, missing: counter.missing, known: counter.value != null } } : {}),
         })),
         sessionStart: state.sessionStart,
       };
@@ -107,6 +113,27 @@ module.exports = {
     setInterval(pollTotals, POLL_MS);
     hark.on("connected", pollTotals);
 
+    // --- Compteur suivi par l'objectif libre ----------------------------------------------------------
+    let counterBusy = false;
+    async function readCounter() {
+      const s = S();
+      if (!s.customCounter || !s.customEnabled || counterBusy) return;
+      counterBusy = true;
+      try {
+        const list = hark.dependencies.has("compteurs") ? await hark.dependencies.read("compteurs", "/counters") : null;
+        const c = Array.isArray(list) ? list.find((x) => x.id === s.customCounter) : null;
+        const next = c ? { value: Math.max(0, Number(s.customCounterValue === "session" ? c.session : c.value) || 0), label: c.label, missing: false }
+          : { value: counter.value, label: counter.label, missing: true };
+        if (next.value !== counter.value || next.missing !== counter.missing || next.label !== counter.label) { counter = next; publish(); }
+      } catch (err) {
+        if (!counter.missing) { counter = { ...counter, missing: true }; publish(); hark.log("Compteur illisible :", err.message); }
+      } finally {
+        counterBusy = false;
+      }
+    }
+    setInterval(readCounter, COUNTER_MS);
+    hark.on("dependencies", readCounter);
+
     // --- Événements Twitch --------------------------------------------------------------------
     hark.on("twitch:channel.follow", (e) => add("follows", 1, e));
     hark.on("twitch:channel.subscribe", (e) => { if (!e.is_gift) add("subs", 1, e); }); // les subs offerts arrivent par « gift »
@@ -120,17 +147,27 @@ module.exports = {
     hark.on("twitch:channel.subscription.gift", (e) => add("subs", Math.max(1, Number(e.total) || 1), e));
     hark.on("twitch:channel.cheer", (e) => add("bits", Math.max(0, Number(e.bits) || 0), e));
     hark.on("twitch:stream.online", (e) => { if (!e._test && S().autoReset) resetSession("début du live"); });
-    hark.on("settings", () => { pollTotals(); publish(); });
+    hark.on("settings", () => { counter = { value: null, label: "", missing: false }; pollTotals(); readCounter(); publish(); });
 
     // --- Pages ----------------------------------------------------------------------------------
     hark.http.get("/goals", () => ({ json: snapshot() }));
+    // Compteurs proposés dans le panel (vide si le plugin Compteurs manque ou est en pause).
+    hark.http.get("/counters", async () => {
+      if (!hark.dependencies.has("compteurs")) return { json: [] };
+      try {
+        const list = await hark.dependencies.read("compteurs", "/counters");
+        return { json: (Array.isArray(list) ? list : []).map((c) => ({ id: c.id, label: c.label, icon: c.icon || "", value: c.value, session: c.session })) };
+      } catch { return { json: [] }; }
+    });
     // Ajustements à la main depuis le panel : { goal, delta } ou { goal, set } ou { reset: true }.
     hark.http.post("/adjust", (req) => {
       const b = req.json || {};
       if (b.reset) { resetSession("à la main"); return { json: snapshot() }; }
       const g = String(b.goal || "");
       if (!GOALS.includes(g)) return { status: 400, text: "Objectif inconnu" };
-      if (g === "custom") {
+      if (g === "custom" && linked()) {
+        return { status: 409, text: "Cet objectif suit un compteur : change le compteur (chat, accueil, onglet Compteurs)." };
+      } else if (g === "custom") {
         state.custom = "set" in b ? Math.max(0, Math.round(Number(b.set) || 0)) : Math.max(0, state.custom + Math.round(Number(b.delta) || 0));
       } else if (modeOf(g) === "total") {
         return { status: 409, text: "En mode « total », le nombre vient de Twitch : passe en mode « session » pour l'ajuster." };
@@ -144,5 +181,6 @@ module.exports = {
 
     publish();
     pollTotals();
+    readCounter();
   },
 };

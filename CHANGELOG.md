@@ -49,6 +49,9 @@
   réglages en encadrés Valeur, Chat, Automatique, Affichage). Overlay : icône et couleurs par compteur, disposition en grille,
   valeur du live affichable, et animation au choix (saut, éclat, secousse, chiffres qui défilent).
   Compteurs demande une nouvelle autorisation après la mise à jour (événements Twitch et liste des récompenses).
+- Objectifs : l'objectif libre peut suivre un compteur de Compteurs (son total ou sa valeur du live) : « !pompes », les boutons
+  de l'accueil ou une récompense font avancer la barre. Sans Compteurs, il reste à la main.
+- Compteurs : limites facultatives (jamais en dessous de 0, jamais au-dessus de 100…) ; à la limite, la commande ne fait rien.
 - Plugins : le moteur des messages de Commandes (variables et conditions) passe dans le cœur, pour tous les plugins
   (hark.template côté serveur, /core/template.js côté pages), et les cartes de l'accueil peuvent avoir des boutons
   (hark.on("home:action")).

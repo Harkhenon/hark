@@ -56,6 +56,8 @@ jobs:
         run: node tools/test-commandes.js
       - name: Tests du plugin Compteurs
         run: node tools/test-compteurs.js
+      - name: Tests du plugin Objectifs
+        run: node tools/test-objectifs.js
       - name: Tests des thèmes
         run: node tools/test-themes.js
       - name: Tests des plantages et du signalement

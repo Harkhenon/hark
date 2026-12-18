@@ -17,6 +17,11 @@ Pour qui en a le droit (modos par défaut) :
 
 Tout le monde peut demander la valeur avec `!mort ?` (une fois toutes les 10 secondes).
 
+**Limites** (encadré « Valeur ») : « Jamais en dessous de » / « Jamais au-dessus de », vides par défaut. Arrivé à la limite, la
+commande ne change plus rien et n'écrit rien dans le chat.
+
+Pour une **barre d'objectif** (« 100 pompes »), relie l'objectif libre du plugin **Objectifs** à ce compteur : la barre le suit.
+
 **Anti-doublon** : deux `!mort` à moins de 5 secondes (réglable, 0 = désactivé) ne comptent qu'une fois. Deux modos qui
 voient la même mort ne la comptent pas deux fois. `!mort = 12` et `!mort annule` passent toujours.
 

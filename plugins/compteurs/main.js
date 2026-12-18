@@ -31,14 +31,18 @@ const trigger = (s) => {
 };
 const int = (v, def, min, max) => {
   const n = Math.round(Number(v));
-  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def;
+  return Math.min(max, Math.max(min, Number.isFinite(n) ? n : def));
 };
+// Limite facultative : null = aucune.
+const limit = (v) => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : int(v, 0, -1e9, 1e9));
 const color = (v) => (/^#[0-9a-f]{6}$/i.test(String(v || "")) ? String(v).toLowerCase() : "");
 
 function sanitize(list) {
   return (Array.isArray(list) ? list : []).slice(0, 30).map((c, i) => {
     c = c && typeof c === "object" ? c : {};
-    const value = int(c.value, 0, -1e9, 1e9);
+    let min = limit(c.min), max = limit(c.max);
+    if (min !== null && max !== null && min > max) [min, max] = [max, min];
+    const value = int(c.value, 0, min ?? -1e9, max ?? 1e9);
     return {
       id: String(c.id || "").replace(/[^\w-]/g, "").slice(0, 40) || "c" + Date.now().toString(36) + i,
       label: String(c.label || "Compteur").trim().slice(0, 40),
@@ -47,6 +51,8 @@ function sanitize(list) {
       value,
       session: c.session === undefined ? 0 : int(c.session, 0, -1e9, 1e9),
       step: int(c.step, 1, 1, 1e6),
+      min,
+      max,
       permission: ROLES.includes(c.permission) ? c.permission : "moderator",
       reply: String(c.reply ?? "").slice(0, 300),
       autoReply: String(c.autoReply ?? "").slice(0, 300),
@@ -66,7 +72,7 @@ function sanitize(list) {
   });
 }
 
-const DEFAULTS = [{ id: "mort", label: "Morts", icon: "💀", command: "!mort", value: 0, step: 1, permission: "moderator",
+const DEFAULTS = [{ id: "mort", label: "Morts", icon: "💀", command: "!mort", value: 0, min: 0, step: 1, permission: "moderator",
   reply: "💀 Mort n°{value} !{si session != value} ({session} ce live){fin}", visible: true }];
 
 module.exports = {
@@ -106,7 +112,9 @@ module.exports = {
       if (stack.length > UNDO_MAX) stack.shift();
       undo.set(c.id, stack);
       const before = c.value;
-      c.value = set !== undefined ? int(set, 0, -1e9, 1e9) : int(c.value + delta, 0, -1e9, 1e9);
+      // Limites du compteur (ex. jamais sous 0) : la valeur s'arrête à la borne.
+      c.value = set !== undefined ? int(set, 0, c.min ?? -1e9, c.max ?? 1e9) : int(c.value + delta, 0, c.min ?? -1e9, c.max ?? 1e9);
+      if (c.value === before) { stack.pop(); return 0; } // déjà à la limite : rien à annuler ni à annoncer
       c.session = int(c.session + (c.value - before), 0, -1e9, 1e9);
       publish();
       return c.value - before;
@@ -161,6 +169,7 @@ module.exports = {
           lastChat.set(c.id, now);
           const delta = set ? change(c, { set: Number(set[1]) })
             : change(c, { delta: (rel?.[1] === "-" ? -1 : 1) * (rel?.[2] ? Number(rel[2]) : c.step) });
+          if (!delta && !set) return hark.log(`${c.label} : ${c.command} de ${user} sans effet (limite ${c.value})`);
           text = c.reply ? message(c.reply, c, user, delta) : "";
         }
       }
@@ -185,9 +194,10 @@ module.exports = {
           hark.log(`Test : ${c.label} ${delta > 0 ? "+" : ""}${delta} (affiché ${TEST_MS / 1000} s, non compté)`);
           continue;
         }
-        change(c, { delta });
-        hark.log(`${c.label} ${delta > 0 ? "+" : ""}${delta} (${type}${user ? ", " + user : ""})`);
-        if (c.autoReply) say(message(c.autoReply, c, user, delta));
+        const done = change(c, { delta });
+        if (!done) { hark.log(`${c.label} : ${type} sans effet (limite ${c.value})`); continue; }
+        hark.log(`${c.label} ${done > 0 ? "+" : ""}${done} (${type}${user ? ", " + user : ""})`);
+        if (c.autoReply) say(message(c.autoReply, c, user, done));
       }
     }
     hark.on("twitch:channel.channel_points_custom_reward_redemption.add", (e) => auto("reward", e, (a) => a.amount, e.user_name));
@@ -223,7 +233,9 @@ module.exports = {
     hark.http.post("/counters", (req) => {
       // Les valeurs ne changent que par /bump : un panel ouvert depuis longtemps n'écrase pas le dernier « !mort ».
       const old = new Map(counters.map((c) => [c.id, c]));
-      counters = sanitize(req.json).map((c) => (old.has(c.id) ? { ...c, value: old.get(c.id).value, session: old.get(c.id).session } : c));
+      // Nouvelles limites : la valeur gardée y est ramenée.
+      counters = sanitize(req.json).map((c) => (old.has(c.id)
+        ? { ...c, value: int(old.get(c.id).value, 0, c.min ?? -1e9, c.max ?? 1e9), session: old.get(c.id).session } : c));
       publish();
       return { json: counters };
     });

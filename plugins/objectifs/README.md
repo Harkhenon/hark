@@ -1,6 +1,6 @@
 # 🎯 Objectifs
 
-Barres de progression pour ton live : followers, abonnés, bits, et un objectif libre que tu fais avancer à la main.
+Barres de progression pour ton live : followers, abonnés, bits, et un objectif libre que tu fais avancer à la main, ou qui suit un compteur du plugin Compteurs.
 
 Réglages : panel de Hark!, onglet **Objectifs**.
 
@@ -19,7 +19,10 @@ Réglages : panel de Hark!, onglet **Objectifs**.
 - **Depuis le début du live** : remis à zéro au lancement de chaque live (option), ou avec « Remettre le live à zéro ».
   Abonnés : nouveaux subs, réabonnements et subs offerts. Ajustable avec + / − / « Fixer ».
 - **Total de la chaîne** (followers, abonnés) : relu sur Twitch toutes les 2 minutes, et avancé à chaque événement.
-- **Bits** : depuis le début du live. **Objectif libre** : uniquement avec les boutons du panel.
+- **Bits** : depuis le début du live. **Objectif libre** : avec les boutons du panel, ou relié à un compteur
+  (menu « Avancer » : « Suivre le compteur « Pompes » ») : il suit alors son total ou sa valeur du live, relue toutes les
+  2 secondes. Tout ce qui fait avancer le compteur fait avancer la barre (`!pompes`, boutons de l'accueil, récompense de
+  points de chaîne…). Cette option demande le plugin **Compteurs** ; sans lui, l'objectif reste à la main.
 
 Quand l'objectif est atteint, la barre brille et le titre peut être remplacé (« Objectif atteint ! 🎉 »).
 Les événements de test de l'accueil s'affichent 15 secondes sans compter pour de vrai.

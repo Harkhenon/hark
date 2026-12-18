@@ -13,7 +13,10 @@ const goalFields = (g, withMode, help) => [
   ...(help ? [{ type: "info", key: g + "Help", help }] : []),
 ];
 
-HarkForms.mount({
+// Menu « Avancer » de l'objectif libre : ses options (les compteurs) arrivent après coup, voir loadCounters.
+const counterField = { key: "customCounter", label: "Avancer", type: "select", options: [["", "À la main"]], needs: "compteurs", showIf: (s) => s.customEnabled };
+
+const form = HarkForms.mount({
   form: document.getElementById("form"),
   status: document.getElementById("status"),
   collapsible: true,
@@ -22,7 +25,12 @@ HarkForms.mount({
     { legend: "💜 Followers", open: true, fields: goalFields("follows", true) },
     { legend: "⭐ Abonnés", fields: goalFields("subs", true, "Nouveaux subs, réabonnements et subs offerts comptent tous dans le mode « depuis le début du live ».") },
     { legend: "💎 Bits", fields: goalFields("bits", false, "Les bits reçus depuis le début du live.") },
-    { legend: "🎯 Objectif libre", fields: goalFields("custom", false, "Il avance avec les boutons + / − à droite : nombre de victoires, de dons, de pompes…") },
+    { legend: "🎯 Objectif libre", fields: [
+      ...goalFields("custom", false, "À la main, il avance avec les boutons + / − à droite. Relié à un compteur, il le suit tout seul : « !mort », boutons de l'accueil, récompense…"),
+      counterField,
+      { key: "customCounterValue", label: "Valeur suivie", type: "select", options: [["value", "Le total du compteur"], ["session", "Sa valeur du live"]],
+        needs: "compteurs", showIf: (s) => s.customEnabled && s.customCounter },
+    ]},
     { legend: "Général", fields: [
       { key: "autoReset", label: "Remettre à zéro au début de chaque live", type: "checkbox" },
       { key: "doneText", label: "Texte quand l'objectif est atteint", type: "text", help: "Vide = le titre reste affiché" },
@@ -49,6 +57,24 @@ HarkForms.mount({
   ],
 });
 
+// --- Compteurs proposés pour l'objectif libre -------------------------------------------------
+// La liste vient du plugin Compteurs : elle remplit le menu « Avancer » une fois le formulaire construit.
+async function loadCounters() {
+  const api = await form;
+  let list = [];
+  try { list = await Hark.api("counters"); } catch {}
+  const chosen = api.settings.customCounter || "";
+  const opts = [["", "À la main"], ...list.map((c) => [c.id, `Suivre le compteur « ${(c.icon ? c.icon + " " : "") + c.label} »`])];
+  if (chosen && !list.some((c) => c.id === chosen)) opts.push([chosen, `Compteur « ${chosen} » (introuvable)`]);
+  counterField.options = opts; // gardées si le formulaire redessine le champ
+  const select = document.getElementById("f-customCounter");
+  if (!select) return;
+  select.replaceChildren(...opts.map(([v, t]) => el("option", { value: v, text: t })));
+  select.value = chosen;
+}
+loadCounters();
+Hark.on("dependencies", loadCounters);
+
 // --- Ajustements à la main -------------------------------------------------------------------
 const adjustBox = document.getElementById("adjust");
 const ICON = { follows: "💜", subs: "⭐", bits: "💎", custom: "🎯" };
@@ -67,6 +93,9 @@ function renderAdjust(snap) {
     ]);
     if (g.mode === "total") {
       row.append(el("span", { class: "help", text: g.totalKnown ? MODE_TEXT.total : "total pas encore relu (compte Twitch connecté ?)" }));
+    } else if (g.mode === "compteur") {
+      row.append(el("span", { class: "help", text: g.counter.missing ? "compteur introuvable : Compteurs est-il actif ?"
+        : "suit le compteur « " + (g.counter.label || g.counter.id) + " »" }));
     } else {
       const minus = el("button", { type: "button", class: "btn icon", text: "−" });
       const plus = el("button", { type: "button", class: "btn icon", text: "+" });

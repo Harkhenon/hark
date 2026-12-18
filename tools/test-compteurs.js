@@ -69,6 +69,22 @@ function fakeHark(stored) {
   await h.chat("!mort -");
   check("!mort +5 / -2 / - (anti-doublon désactivé)", h.value().value === 12, h.value());
 
+  // --- Limites --------------------------------------------------------------------------------------
+  h = fakeHark([{ ...base, value: 1, min: 0, max: 3, antiDouble: 0 }]);
+  await h.chat("!mort -5");
+  check("limite basse : s'arrête à 0", h.value().value === 0 && h.value().session === -1);
+  const n = h.sent.length;
+  await h.chat("!mort -");
+  check("à la limite : rien ne change, rien dans le chat", h.value().value === 0 && h.sent.length === n);
+  await h.chat("!mort = 99");
+  check("limite haute avec « = »", h.value().value === 3);
+  await h.chat("!mort annule");
+  check("annuler après une limite", h.value().value === 0, h.value());
+  await h.call("POST /counters", [{ ...h.value(), value: 0, min: 2, max: 1 }]);
+  check("limites inversées remises dans l'ordre, valeur ramenée dedans", h.value().min === 1 && h.value().max === 2 && h.value().value === 1, h.value());
+  await h.call("POST /counters", [{ ...h.value(), min: "", max: null }]);
+  check("limites vides : aucune", h.value().min === null && h.value().max === null);
+
   // --- Événements Twitch ---------------------------------------------------------------------------
   h = fakeHark([{ ...base, id: "pompes", label: "Pompes", command: "!pompes", value: 0, autoReply: "💪 {delta} pompes ({user})",
     auto: [{ type: "reward", reward: "Fais 10 pompes", amount: 10 }, { type: "bits", amount: 5, per: 100 }, { type: "sub", amount: 1 }, { type: "raid", amount: 20 }] }]);

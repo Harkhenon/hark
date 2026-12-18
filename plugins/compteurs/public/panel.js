@@ -117,6 +117,12 @@ function card(c, i) {
 
   function fill() {
     const setTo = el("input", { type: "number", placeholder: String(c.value), "aria-label": "Nouvelle valeur" });
+    // Limite facultative : vide = aucune.
+    const bound = (k, label) => {
+      const x = el("input", { type: "number", step: 1, value: c[k] ?? "", placeholder: "aucune", "aria-label": label });
+      x.addEventListener("input", () => set(k, x.value === "" ? null : Math.round(Number(x.value) || 0)));
+      return el("label", {}, [label, x]);
+    };
     const perm = el("select", {}, ROLES.map(([v, t]) => el("option", { value: v, text: t })));
     perm.value = c.permission;
     perm.addEventListener("change", () => set("permission", perm.value));
@@ -170,6 +176,10 @@ function card(c, i) {
         button("↩ Annuler", "Revenir sur le dernier changement", () => bump(c, { undo: true })),
         button("Live à 0", "Remettre à zéro la valeur du live (le total ne change pas)", () => bump(c, { resetSession: true })),
         button("Tout à 0", "Remettre le total à zéro", () => { if (confirm("Remettre « " + c.label + " » à 0 ?")) bump(c, { set: 0 }); }),
+      ]), el("div", { class: "ct-grid" }, [
+        bound("min", "Jamais en dessous de"),
+        bound("max", "Jamais au-dessus de"),
+        el("span", { class: "help wide", text: "Vide = aucune limite. Arrivé à la limite, « !mort » ne change plus rien (et n'écrit rien dans le chat)." }),
       ])]),
       box("Chat", [el("div", { class: "ct-grid" }, [
         el("label", {}, ["Commande", text("command", { placeholder: "!mort" })]),
@@ -203,7 +213,7 @@ function render() {
 
 document.getElementById("add").addEventListener("click", () => {
   const c = { id: "", label: "Victoires", icon: "🏆", command: "!win", value: 0, session: 0, step: 1, permission: "moderator",
-    reply: "🏆 {value} victoire(s) !", autoReply: "", antiDouble: 5, resetOnLive: true, visible: true, home: true, labelColor: "", valueColor: "", auto: [] };
+    reply: "🏆 {value} victoire(s) !", autoReply: "", min: 0, max: null, antiDouble: 5, resetOnLive: true, visible: true, home: true, labelColor: "", valueColor: "", auto: [] };
   counters.push(c);
   render();
   saveNow().then(() => { openIds.add(c.id); render(); });
