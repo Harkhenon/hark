@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.9 — (en cours)
+## 0.7.9 — plugins enrichis et sécurité (19 décembre 2026)
 
 - Sécurité (audit) : une adresse de média visant un dossier (`/plugins/<id>/media/..%2f`) faisait planter Hark!
   depuis n'importe quelle page web ouverte dans le navigateur ; elle répond maintenant « Introuvable ».
