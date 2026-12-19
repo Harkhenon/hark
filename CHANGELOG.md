@@ -50,6 +50,18 @@
   `{fois}`, `{si}…{fin}`) ; carte « X a utilisé Y » à l'écran (avatar, coût, texte du viewer ; position, animation,
   couleurs) ; statistiques du live (utilisations, points dépensés, récompenses les plus utilisées) sur le panel et
   l'accueil. Tes anciennes cartes sont reprises telles quelles.
+- Raids : message de bienvenue avec les variables et conditions de Hark! (`{si viewers >= 50}…{fin}`, `{fois}` pour un
+  habitué, `{titre}` de son live) ; grand raid à partir de N viewers : grande carte qui pulse, titre, texte et son à part.
+- Raids : la carte du raideur montre le titre de son live et son dernier clip, en trois styles (carte, bannière, minimal)
+  et quatre animations.
+- Raids : historique des raids reçus avec le nombre de raids de chacun et les fidèles ; boutons « Shoutout » et « Raid
+  retour ». Les shoutouts attendent leur tour (Twitch : un toutes les 2 minutes) au lieu d'être perdus, et les modos
+  ont « !so pseudo ».
+- Raids : lance tes raids depuis Hark! (habitués en live, même jeu, recherche), avec un message dans le chat et un compte
+  à rebours à l'écran ; annulation depuis le panel ou l'accueil.
+- Raids : mode protection (désactivé par défaut) : après un raid suspect (chaîne du raideur ou premiers à écrire aux
+  comptes tout neufs), le chat passe en mode followers N minutes. **Reconnecte ton compte Twitch** pour les nouvelles
+  autorisations (lancer un raid, modes du chat).
 - Plugins : un plugin peut proposer des actions à ceux qui dépendent de lui (route POST `{ shared: true }`, appelée avec
   `hark.dependencies.call`) ; Compteurs (ajouter), Sondages (voter) et File d'attente (rejoindre) en proposent. Les
   erreurs de `hark.twitch.helix` portent le code HTTP de Twitch (`err.status`). Voir DOC-PLUGINS.md.

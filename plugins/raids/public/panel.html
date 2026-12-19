@@ -6,70 +6,86 @@
 <meta charset="UTF-8">
 <title>Raids — réglages</title>
 <link rel="stylesheet" href="/core/forms.css">
+<style>
+  .rd-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+  .rd-bar input[type=search] { flex: 1; min-width: 200px; }
+  .rd-tabs { display: flex; gap: 6px; }
+  .rd-tabs .btn.on { outline: 2px solid var(--accent, #9147ff); }
+  .rd-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .rd-ch { display: grid; grid-template-rows: auto 1fr auto; border: 1px solid var(--border, rgba(255,255,255,.1)); border-radius: 12px; overflow: hidden; background: rgba(255,255,255,.02); }
+  .rd-ch .thumb { aspect-ratio: 16 / 9; background: #111 center / cover; position: relative; }
+  .rd-ch .thumb span { position: absolute; left: 6px; bottom: 6px; padding: 1px 7px; border-radius: 6px; background: #e91916; color: #fff; font-size: 12px; font-weight: 700; }
+  .rd-ch .body { padding: 8px 10px; display: grid; gap: 2px; font-size: 13px; }
+  .rd-ch .body b { font-size: 14px; }
+  .rd-ch .body .muted { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rd-ch .btn { margin: 0 10px 10px; }
+  .rd-pending { display: flex; gap: 12px; align-items: center; padding: 10px 14px; border-radius: 12px; margin-bottom: 12px;
+    background: color-mix(in srgb, var(--accent, #9147ff) 18%, transparent); border: 1px solid var(--accent, #9147ff); }
+  .rd-pending[hidden] { display: none; }
+  .rd-pending .time { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; }
+  .grow { flex: 1; min-width: 0; }
+  .rd-row { display: flex; gap: 10px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--border, rgba(255,255,255,.07)); font-size: 13px; }
+  .rd-row .n { min-width: 70px; color: var(--muted); }
+  .rd-badge { padding: 1px 8px; border-radius: 99px; background: var(--accent, #9147ff); color: #fff; font-size: 12px; font-weight: 700; }
+  .rd-warn { color: #ffb74d; font-size: 13px; }
+  .rd-help { color: var(--muted); font-size: 13px; margin: 0 0 10px; line-height: 1.5; }
+  .btn.small { padding: 3px 10px; font-size: 12px; }
+  .stage iframe { width: 100%; border: 0; border-radius: 10px; }
+</style>
 </head>
 <body>
 <div class="hark-page">
   <div>
     <span class="hark-status" id="status">Chargement…</span>
+    <div data-section="Lancer un raid">
+      <div class="rd-pending" id="pending" hidden>
+        <span>🚀</span><div class="grow"><b id="pending-name"></b><div class="help">Twitch lance le raid au plus tard dans <span class="time" id="pending-time"></span> (ou tout de suite avec « Raid maintenant » sur Twitch).</div></div>
+        <button type="button" class="btn danger" id="cancel" data-icon="x">Annuler le raid</button>
+      </div>
+      <p class="rd-warn" id="raid-scope" hidden>⚠️ Pour lancer un raid depuis Hark!, reconnecte ton compte Twitch (accueil de Hark!) : une autorisation a été ajoutée.</p>
+      <div class="rd-bar">
+        <div class="rd-tabs">
+          <button type="button" class="btn on" data-kind="habitues">Habitués en live</button>
+          <button type="button" class="btn" data-kind="jeu">Même jeu</button>
+        </div>
+        <input type="search" id="q" placeholder="Chercher une chaîne en live…" spellcheck="false">
+      </div>
+      <div class="rd-list" id="channels"></div>
+      <p class="help" id="channels-note"></p>
+    </div>
+    <div data-section="Raids reçus">
+      <p class="rd-help">Ceux qui t'ont raidé, avec le nombre de raids de chacun. « Raid retour » lance un raid vers lui (il doit être en live) ;
+        « Shoutout » le met dans la file des shoutouts.</p>
+      <div id="fideles"></div>
+      <div id="history"></div>
+    </div>
+    <div data-section="File des shoutouts">
+      <p class="rd-help">Twitch n'accepte qu'un shoutout toutes les 2 minutes (et pas deux fois la même chaîne en une heure) : ceux qui
+        arrivent entre-temps attendent leur tour ici, aucun n'est perdu.</p>
+      <div id="so"></div>
+    </div>
     <form id="form"></form>
   </div>
   <div class="previews">
     <section class="preview">
       <h2><span>Aperçu — <code class="obs-url" data-page="card.html"></code></span></h2>
-      <div class="stage"><iframe id="frame" src="card.html?preview=1" title="Aperçu de la carte" style="height:260px"></iframe></div>
+      <div class="rd-bar"><div class="rd-tabs" id="preview-tabs">
+        <button type="button" class="btn small on" data-src="card.html?preview=1">Petit raid</button>
+        <button type="button" class="btn small" data-src="card.html?preview=1&amp;big=1">Grand raid</button>
+        <button type="button" class="btn small" data-src="card.html?preview=1&amp;countdown=1">Compte à rebours</button>
+      </div></div>
+      <div class="stage"><iframe id="frame" src="card.html?preview=1" title="Aperçu de la carte" style="height:280px"></iframe></div>
       <p class="preview-help">Pour voir la carte dans OBS : bouton « Tester » en haut des réglages → 🚀 Raid (rien n'est écrit dans le chat pour un test).</p>
-      <h2><span>Derniers raids</span></h2>
-      <div class="preview-help" id="history">Chargement…</div>
+      <h2><span>Variables</span></h2>
+      <p class="preview-help"><code>{raider}</code> pseudo · <code>{login}</code> identifiant · <code>{viewers}</code> nombre de viewers · <code>{game}</code> son jeu ·
+        <code>{titre}</code> titre de son live · <code>{fois}</code> combien de raids il t'a faits · <code>{grand}</code> 1 pour un grand raid.
+        Conditions : <code>{si viewers >= 50}Énorme raid !{sinon}Merci !{fin}</code>, <code>{si fois > 1}Re-bienvenue !{fin}</code>.
+        Messages de tes raids : <code>{cible}</code> la chaîne raidée.</p>
     </section>
   </div>
 </div>
 <script src="/core/client.js"></script>
 <script src="/core/forms.js"></script>
-<script>
-const VARS = "Variables : {raider} pseudo, {login} identifiant, {viewers} nombre de viewers, {game} dernier jeu";
-HarkForms.mount({
-  form: document.getElementById("form"),
-  status: document.getElementById("status"),
-  collapsible: true,
-  previews: () => [document.getElementById("frame")],
-  schema: [
-    { legend: "Général", open: true, fields: [
-      { key: "minViewers", label: "Réagir à partir de (viewers)", type: "number", help: "Les petits raids en dessous sont ignorés" },
-    ]},
-    { legend: "Message de bienvenue", fields: [
-      { key: "welcomeEnabled", label: "Envoyer un message dans le chat", type: "checkbox" },
-      { key: "welcomeText", label: "Message", type: "text", help: VARS, showIf: (s) => s.welcomeEnabled },
-    ]},
-    { legend: "Shoutout", fields: [
-      { key: "shoutoutEnabled", label: "Faire un shoutout au raideur", type: "checkbox" },
-      { key: "shoutoutDelay", label: "Après (secondes)", type: "number", showIf: (s) => s.shoutoutEnabled },
-      { key: "soText", label: "Message si le shoutout officiel est impossible", type: "text", help: VARS, showIf: (s) => s.shoutoutEnabled },
-      { type: "info", key: "soHelp", help: "Le shoutout officiel de Twitch (/shoutout) demande d'être en live et une autorisation de plus : reconnecte ton compte Twitch une fois sur l'accueil. Sans elle, le message ci-dessus part à la place." },
-    ]},
-    { legend: "Carte à l'écran", fields: [
-      { key: "cardEnabled", label: "Afficher la carte du raideur", type: "checkbox" },
-      { key: "cardAvatar", label: "Afficher l'avatar du raideur", type: "checkbox", help: "Sa photo de profil Twitch (une pastille avec son initiale dans l'aperçu et les tests)" },
-      { key: "cardSeconds", label: "Durée (s)", type: "range", min: 3, max: 60 },
-      { key: "cardTitle", label: "Titre", type: "text" },
-      { key: "cardText", label: "Texte", type: "text", help: VARS },
-      { key: "accentColor", label: "Couleur d'accent", type: "color", gradient: true, help: "En dégradé : le titre prend le dégradé, le contour et le halo gardent la 1re couleur" },
-      { key: "cardColor", label: "Couleur de la carte", type: "color", gradient: true },
-      { key: "textColor", label: "Couleur du texte", type: "color", gradient: true },
-      { key: "fontFamily", label: "Police", type: "font" },
-      { key: "googleFont", label: "Charger depuis Google Fonts", type: "checkbox" },
-      { key: "customCss", label: "CSS personnalisé", type: "textarea", wide: true, help: "Classes : .card, .avatar, .title, .name, .text, .game" },
-    ]},
-  ],
-});
-Hark.api("history").then((h) => {
-  const box = document.getElementById("history");
-  box.textContent = h.length ? "" : "Pas encore de raid.";
-  for (const r of h.slice(0, 10)) {
-    const p = document.createElement("div");
-    p.textContent = `🚀 ${r.raider} · ${r.viewers} viewers · ${new Date(r.at).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" })}`;
-    box.append(p);
-  }
-}).catch(() => {});
-</script>
+<script src="panel.js"></script>
 </body>
 </html>

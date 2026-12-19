@@ -5,90 +5,182 @@
 <head>
 <meta charset="UTF-8">
 <title>Raids · carte</title>
-<!-- Réglages : onglet « Raids » du panel de Hark!. ?preview=1 : carte d'exemple toujours visible. -->
+<!-- Réglages : onglet « Raids » du panel de Hark!. ?preview=1 : carte d'exemple toujours visible (&big=1 : grande carte,
+     &countdown=1 : compte à rebours d'un raid lancé). -->
 <style>
   html, body { margin: 0; background: transparent; overflow: hidden; height: 100%; }
   body { display: grid; place-items: center; font-family: var(--font, "Segoe UI"), system-ui, sans-serif; color: var(--text, #fff); }
+  body > * { grid-area: 1 / 1; }
   .preview-bg { background: repeating-conic-gradient(#1b1b24 0% 25%, #23232e 0% 50%) 50% / 24px 24px; }
   .card {
-    display: flex; align-items: center; gap: 22px; padding: 18px 30px 18px 18px; border-radius: 22px;
+    position: relative; display: flex; align-items: center; gap: 22px; padding: 18px 30px 18px 18px; border-radius: 22px;
     background: var(--card-bg, var(--card, rgba(15,15,20,.92))); border: 2px solid var(--accent, #9147ff);
     box-shadow: 0 0 30px color-mix(in srgb, var(--accent, #9147ff) 60%, transparent);
-    opacity: 0; transform: translateY(40px) scale(.95); transition: opacity .5s, transform .5s cubic-bezier(.2,.9,.3,1.3);
-    max-width: 92vw;
+    max-width: 92vw; opacity: 0;
   }
-  .card.on { opacity: 1; transform: none; }
+  .card[hidden] { display: none; }
   .avatar { width: 120px; height: 120px; border-radius: 50%; object-fit: cover; border: 4px solid var(--accent, #9147ff); flex: none; background: #222; }
-  .avatar[src=""], .no-avatar .avatar { display: none; }
+  .no-avatar .avatar { display: none; }
+  .info { min-width: 0; }
   .title { font-size: 22px; font-weight: 900; letter-spacing: 3px; color: var(--accent, #9147ff); }
   .name { font-size: 42px; font-weight: 800; line-height: 1.1; }
   .text { font-size: 22px; opacity: .9; margin-top: 4px; }
-  .game { font-size: 18px; opacity: .7; margin-top: 4px; }
+  .game, .live { font-size: 18px; opacity: .7; margin-top: 4px; }
+  .live { font-style: italic; max-width: 560px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .live:empty, .game:empty, .text:empty { display: none; }
+  .clip { flex: none; width: 240px; border-radius: 12px; overflow: hidden; background: #000; position: relative; }
+  .clip img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; }
+  .clip span { position: absolute; inset: auto 0 0 0; padding: 18px 8px 5px; font-size: 13px; font-weight: 600; background: linear-gradient(transparent, rgba(0,0,0,.85));
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #fff; }
+  .clip[hidden] { display: none; }
   /* Couleurs unies ou en dégradé (Hark.fill) ; en dégradé, chaque ligne prend la largeur de son texte. */
-  .title, .name, .text, .game { -webkit-background-clip: text; background-clip: text; }
+  .title, .name, .text, .game, .live { -webkit-background-clip: text; background-clip: text; }
   .title { color: var(--accent-ink, var(--accent, #9147ff)); background-image: var(--accent-fill, none); }
-  .name, .text, .game { color: var(--text-ink, var(--text, #fff)); background-image: var(--text-fill, none); }
+  .name, .text, .game, .live { color: var(--text-ink, var(--text, #fff)); background-image: var(--text-fill, none); }
   .fill-accent .title, .fill-text .name, .fill-text .text, .fill-text .game { width: fit-content; }
   .card.on .title { animation: blink 1s ease-in-out 3; }
   @keyframes blink { 50% { opacity: .35; } }
+
+  /* Styles */
+  .style-banniere { width: 92vw; max-width: none; border-radius: 0; border-width: 0 0 0 10px; padding: 14px 28px; }
+  .style-banniere .avatar { width: 90px; height: 90px; }
+  .style-banniere .name { font-size: 36px; }
+  .style-minimal { background: transparent; border: 0; box-shadow: none; padding: 0; }
+  .style-minimal .avatar { width: 90px; height: 90px; }
+  .style-minimal .name, .style-minimal .text { text-shadow: 0 2px 8px rgba(0,0,0,.85); }
+  .style-minimal .clip { display: none; }
+  /* Grande carte (raid important) */
+  .card.big { transform-origin: center; box-shadow: 0 0 60px var(--accent, #9147ff), 0 0 120px color-mix(in srgb, var(--accent, #9147ff) 50%, transparent); }
+  .card.big .name { font-size: 54px; }
+  .card.big .avatar { width: 150px; height: 150px; }
+  .card.big.on { animation-name: var(--in), pulse; animation-duration: .7s, 1.6s; animation-delay: 0s, .7s; animation-iteration-count: 1, infinite; }
+  @keyframes pulse { 50% { box-shadow: 0 0 90px var(--accent, #9147ff), 0 0 160px color-mix(in srgb, var(--accent, #9147ff) 70%, transparent); } }
+
+  /* Animations */
+  .card.on { opacity: 1; animation: var(--in) .7s cubic-bezier(.2, 1.1, .3, 1) both; }
+  .card.off { animation: var(--out) .5s ease-in both; }
+  .anim-glisse { --in: slideIn; --out: slideOut; } .anim-zoom { --in: zoomIn; --out: zoomOut; }
+  .anim-rebond { --in: bounceIn; --out: zoomOut; } .anim-fondu { --in: fadeIn; --out: fadeOut; }
+  @keyframes slideIn { from { transform: translateY(60px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes slideOut { from { opacity: 1; } to { transform: translateY(60px); opacity: 0; } }
+  @keyframes zoomIn { from { transform: scale(.3); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes zoomOut { from { opacity: 1; } to { transform: scale(.3); opacity: 0; } }
+  @keyframes bounceIn { 0% { transform: scale(.3); opacity: 0; } 55% { transform: scale(1.08); opacity: 1; } 75% { transform: scale(.96); } 100% { transform: none; opacity: 1; } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+
+  /* Compte à rebours d'un raid lancé */
+  .count { display: flex; align-items: center; gap: 18px; padding: 14px 26px 14px 14px; border-radius: 99px; background: var(--card-bg, var(--card, rgba(15,15,20,.92)));
+    border: 2px solid var(--accent, #9147ff); animation: fadeIn .5s both; }
+  .count[hidden] { display: none; }
+  .count img { width: 70px; height: 70px; border-radius: 50%; object-fit: cover; }
+  .count .what { font-size: 24px; font-weight: 700; }
+  .count .time { font-size: 44px; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--accent-ink, var(--accent, #9147ff)); }
 </style>
 <style id="custom-css"></style>
 </head>
 <body>
 <div class="card" id="card">
   <img class="avatar" id="avatar" alt="" src="">
-  <div><div class="title" id="title"></div><div class="name" id="name"></div><div class="text" id="text"></div><div class="game" id="game"></div></div>
+  <div class="info"><div class="title" id="title"></div><div class="name" id="name"></div><div class="text" id="text"></div><div class="game" id="game"></div><div class="live" id="live"></div></div>
+  <div class="clip" id="clip" hidden><img id="clip-img" alt=""><span id="clip-title"></span></div>
 </div>
+<div class="count" id="count" hidden><img id="count-img" alt=""><div><div class="what" id="count-what"></div><div class="time" id="count-time"></div></div></div>
 <script src="/core/client.js"></script>
 <script>
-// Classes pour le CSS personnalisé : .card, .avatar, .title, .name, .text, .game
+// Classes pour le CSS personnalisé : .card (.big pour un raid important), .avatar, .title, .name, .text, .game, .live, .clip ;
+// compte à rebours : .count, .what, .time
 (() => {
-  const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
+  const params = new URLSearchParams(location.search);
+  const PREVIEW = params.get("preview") === "1";
   if (PREVIEW) document.documentElement.classList.add("preview-bg");
   const $ = (id) => document.getElementById(id);
-  const fill = (t, v) => String(t || "").replace(/\{(raider|login|viewers|game)\}/g, (m, k) => String(v[k] ?? ""));
   let S = {};
-  let current = PREVIEW ? { raider: "PseudoAmi", login: "pseudoami", viewers: 42, game: "Jeu de test", avatar: "" } : null;
+  const sample = { raider: "PseudoAmi", login: "pseudoami", viewers: params.get("big") ? 87 : 12, game: "Jeu de test", title: "Chill et découvertes indés 🎮", fois: 3,
+    big: !!params.get("big"), avatar: "", clip: { title: "Le saut le plus raté de l'histoire", thumbnail: "" } };
+  let current = PREVIEW ? sample : null;
   let timer = null;
 
   function apply(s) {
     S = s || {};
-    const r = document.documentElement.style;
-    Hark.fill({ ...S, accentColor: S.accentColor || "#9147ff" }, "accentColor", "accent"); // uni ou dégradé (titre)
-    Hark.paint({ ...S, cardColor: S.cardColor || "#0f0f14" }, "cardColor", "card"); // uni ou dégradé
+    Hark.fill({ ...S, accentColor: S.accentColor || "#9147ff" }, "accentColor", "accent");
+    Hark.paint({ ...S, cardColor: S.cardColor || "#0f0f14" }, "cardColor", "card");
     Hark.fill({ ...S, textColor: S.textColor || "#ffffff" }, "textColor", "text");
-    r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
+    document.documentElement.style.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
     Hark.look(S, "600;800;900");
     draw();
+    if (PREVIEW && !params.get("countdown")) { const card = $("card"); card.classList.remove("on"); void card.offsetWidth; card.classList.add("on"); }
   }
 
   // Pas de photo (aperçu, raid de test, profil introuvable) : pastille avec l'initiale du pseudo.
-  function initialAvatar(name) {
+  function initial(name) {
     const letter = (String(name || "?").trim()[0] || "?").toUpperCase().replace(/[<>&"']/g, "?");
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9147ff"/><stop offset="1" stop-color="#ff6ec7"/></linearGradient></defs><rect width="120" height="120" fill="url(#g)"/><text x="60" y="78" font-family="Segoe UI, sans-serif" font-size="56" font-weight="800" fill="#fff" text-anchor="middle">${letter}</text></svg>`;
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   }
+  const twitchImg = (u) => (/^https:\/\/[\w.-]+\.(jtvnw\.net|twitch\.tv)\//.test(u || "") ? u : "");
+  const fillPreview = (t, v) => String(t || "").replace(/\{(raider|login|viewers|game|titre|fois)\}/g, (m, k) => String(v[k === "titre" ? "title" : k] ?? "")).replace(/\{[^}]*\}/g, "");
 
   function draw() {
     if (!current) return;
-    $("avatar").src = current.avatar || initialAvatar(current.raider);
+    const c = current;
+    const card = $("card");
+    card.className = `card style-${S.cardStyle || "classique"} anim-${S.cardAnim || "glisse"}${c.big ? " big" : ""}${card.classList.contains("on") ? " on" : ""}`;
+    $("avatar").src = twitchImg(c.avatar) || initial(c.raider);
     document.documentElement.classList.toggle("no-avatar", S.cardAvatar === false);
-    $("title").textContent = S.cardTitle || "";
-    $("name").textContent = current.raider;
-    $("text").textContent = fill(S.cardText, current);
-    $("game").textContent = current.game ? "🎮 " + current.game : "";
+    $("title").textContent = PREVIEW ? (c.big ? S.bigTitle || S.cardTitle : S.cardTitle) || "" : c.heading || "";
+    $("name").textContent = c.raider;
+    $("text").textContent = PREVIEW ? fillPreview(c.big && S.bigText ? S.bigText : S.cardText, c) : c.text || "";
+    $("game").textContent = c.game ? "🎮 " + c.game : "";
+    $("live").textContent = S.cardLiveTitle !== false && c.title ? "« " + c.title + " »" : "";
+    const clip = c.clip && S.cardClip !== false;
+    $("clip").hidden = !clip;
+    if (clip) {
+      $("clip-img").src = twitchImg(c.clip.thumbnail) || initial(c.raider);
+      $("clip-title").textContent = "🎬 " + c.clip.title;
+    }
   }
 
-  function show(info) {
+  async function show(info) {
     current = info;
+    const card = $("card");
+    card.classList.remove("on", "off");
     draw();
-    $("card").classList.add("on");
+    void card.offsetWidth;
+    card.classList.add("on");
+    if (info.sound && !PREVIEW) {
+      try { const a = new Audio(info.sound); a.volume = Math.min(100, Math.max(0, Number(info.volume) || 0)) / 100; a.play().catch(() => {}); } catch {}
+    }
     clearTimeout(timer);
-    if (!PREVIEW) timer = setTimeout(() => $("card").classList.remove("on"), Math.max(3, Number(S.cardSeconds) || 12) * 1000);
+    if (!PREVIEW) timer = setTimeout(() => { card.classList.replace("on", "off"); }, Math.max(3, Number(S.cardSeconds) || 12) * 1000);
   }
 
-  Hark.on("raid", show);
-  Hark.overlay(apply).then(() => { if (PREVIEW) show(current); });
+  // Compte à rebours d'un raid lancé depuis Hark! (Twitch part au bout de 90 s au plus).
+  let countTimer = null;
+  function countdown(c) {
+    clearInterval(countTimer);
+    const box = $("count");
+    if (!c) { box.hidden = true; return; }
+    $("count-img").src = twitchImg(c.avatar) || initial(c.name);
+    $("count-what").textContent = "🚀 " + String(c.text || "Raid vers {cible}").replace(/\{cible\}/g, c.name);
+    const tick = () => {
+      const s = Math.max(0, Math.round((c.endsAt - Date.now()) / 1000));
+      $("count-time").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+      if (!s && !PREVIEW) clearInterval(countTimer);
+    };
+    tick();
+    countTimer = setInterval(tick, 500);
+    box.hidden = false;
+    $("card").classList.remove("on", "off");
+  }
+
+  Hark.on("raid", (i) => { $("count").hidden = true; show(i); });
+  Hark.on("countdown", countdown);
+  Hark.overlay(apply).then(() => {
+    if (!PREVIEW) return;
+    if (params.get("countdown")) countdown({ name: "ChaîneAmie", avatar: "", endsAt: Date.now() + 74000, text: S.countdownText });
+    else show(current);
+  });
 })();
 </script>
 </body>

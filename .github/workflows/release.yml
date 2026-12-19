@@ -64,6 +64,8 @@ jobs:
         run: node tools/test-fin-de-live.js
       - name: Tests du plugin Points de chaîne
         run: node tools/test-points-de-chaine.js
+      - name: Tests du plugin Raids
+        run: node tools/test-raids.js
       - name: Tests des thèmes
         run: node tools/test-themes.js
       - name: Tests des plantages et du signalement

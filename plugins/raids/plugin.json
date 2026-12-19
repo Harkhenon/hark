@@ -1,43 +1,106 @@
 {
   "id": "raids",
   "name": "Raids",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Harkhenon",
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🚀",
   "category": "ecran",
-  "description": "Accueille les raids : message de bienvenue, shoutout officiel de Twitch et carte du raideur à l'écran (avatar, dernier jeu).",
+  "description": "Accueille les raids (message selon leur taille, shoutouts en file, carte du raideur avec son live et son dernier clip), garde l'historique des fidèles, lance tes raids depuis Hark! avec un compte à rebours, et protège le chat après un raid suspect.",
   "main": "main.js",
   "permissions": {
-    "events": ["channel.raid"],
-    "helix": ["GET /users", "GET /channels", "POST /chat/shoutouts"],
-    "chat": ["send"]
+    "events": [
+      "channel.raid",
+      "channel.raid.out",
+      "channel.chat.message"
+    ],
+    "helix": [
+      "GET /users",
+      "GET /channels",
+      "GET /clips",
+      "GET /streams",
+      "GET /search/channels",
+      "POST /chat/shoutouts",
+      "POST /raids",
+      "DELETE /raids",
+      "GET /chat/settings",
+      "PATCH /chat/settings"
+    ],
+    "chat": [
+      "send"
+    ],
+    "media": true
   },
   "panel": [
-    { "id": "raids", "label": "Raids", "page": "panel.html" }
+    {
+      "id": "raids",
+      "label": "Raids",
+      "page": "panel.html"
+    }
   ],
   "sources": [
-    { "label": "Carte du raid", "icon": "🚀", "description": "Avatar, pseudo et dernier jeu du raideur, quelques secondes", "page": "card.html", "width": 900, "height": 300 }
+    {
+      "label": "Carte du raid",
+      "icon": "🚀",
+      "description": "Carte du raideur (avatar, live, dernier clip) et compte à rebours de tes raids",
+      "page": "card.html",
+      "width": 900,
+      "height": 300
+    }
   ],
-  "sharedSettings": ["minViewers", "welcomeEnabled", "welcomeText", "shoutoutEnabled", "shoutoutDelay", "soText", "cardEnabled"],
+  "sharedSettings": [
+    "minViewers",
+    "welcomeEnabled",
+    "welcomeText",
+    "shoutoutEnabled",
+    "shoutoutDelay",
+    "soText",
+    "soCommand",
+    "cardEnabled",
+    "raidOutEnabled",
+    "protectEnabled"
+  ],
   "settings": {
     "minViewers": 1,
     "welcomeEnabled": true,
-    "welcomeText": "Bienvenue aux {viewers} raiders de {raider} ! Merci pour le raid 💜",
+    "welcomeText": "Bienvenue aux {viewers} raiders de {raider} !{si fois > 1} C'est son {fois}e raid ici 💜{sinon} Merci pour le raid 💜{fin}",
     "shoutoutEnabled": true,
     "shoutoutDelay": 10,
     "soText": "Allez voir {raider} sur https://twitch.tv/{login} ! Dernier jeu : {game}.",
+    "soCommand": "!so",
     "cardEnabled": true,
     "cardAvatar": true,
     "cardSeconds": 12,
     "cardTitle": "RAID !",
     "cardText": "{raider} arrive avec {viewers} viewers",
+    "cardStyle": "classique",
+    "cardAnim": "glisse",
+    "cardLiveTitle": true,
+    "cardClip": true,
+    "bigRaid": 50,
+    "bigTitle": "ÉNORME RAID !",
+    "bigText": "{raider} débarque avec {viewers} viewers !",
+    "smallSound": "",
+    "bigSound": "",
+    "soundVolume": 70,
     "accentColor": "#9147ff",
     "cardColor": "#0f0f14",
     "textColor": "#ffffff",
     "fontFamily": "Segoe UI",
     "googleFont": false,
-    "customCss": ""
+    "customCss": "",
+    "raidOutEnabled": true,
+    "raidOutText": "🚀 On part en raid chez {cible} ! Préparez vos plus beaux messages 💜",
+    "countdownEnabled": true,
+    "countdownText": "Raid vers {cible}",
+    "protectEnabled": false,
+    "protectMinViewers": 5,
+    "protectDays": 7,
+    "protectShare": 50,
+    "protectMinChatters": 5,
+    "protectMinutes": 10,
+    "protectFollowMinutes": 0,
+    "protectText": "🛡️ Chat réservé aux followers quelques minutes après ce raid."
   }
 }
