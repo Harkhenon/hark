@@ -46,15 +46,16 @@ obsLoad.then(async (o) => {
 
 const STEP_TYPES = [
   ["chat", "💬 Message dans le chat"], ["obs", "🎬 Action OBS"], ["media", "🔊 Son / image / texte à l'écran"], ["wait", "⏱️ Attendre"],
-  ["counter", "🔢 Compteur"], ["vote", "📊 Voter au sondage"], ["queue", "🎮 Rejoindre la file d'attente"],
+  ["counter", "🔢 Compteur"], ["vote", "📊 Voter au sondage"], ["queue", "🎮 Rejoindre la file d'attente"], ["game", "🎲 Jouer à un jeu"],
 ];
-const STEP_DEP = { counter: "compteurs", vote: "sondages", queue: "file-attente" };
+const GAMES = [["roue", "🎡 Tourner la roue"], ["des", "🎲 Lancer les dés"], ["slot", "🎰 Machine à sous"], ["course", "🏁 Course d'animaux"], ["survie", "💀 Dernier survivant"], ["roulette", "🎯 Ouvrir la roulette"], ["tirage", "🎁 Participer au tirage au sort"], ["jetons", "🪙 Recevoir des jetons"]];
+const STEP_DEP = { counter: "compteurs", vote: "sondages", queue: "file-attente", game: "jeux" };
 const OBS_OPTIONS = [
   ["scene", "Passer sur la scène…"], ["show", "Afficher la source…"], ["hide", "Cacher la source…"], ["toggle", "Afficher / cacher la source…"],
   ["mute", "Couper le son de…"], ["unmute", "Rétablir le son de…"], ["togglemute", "Couper / rétablir le son de…"],
 ];
 const newStep = (type) => ({ chat: { type, text: "" }, obs: { type, action: "scene", target: "", scene: "", duration: 10 }, media: { type, sound: "", image: "", text: "", seconds: 5 },
-  wait: { type, seconds: 5 }, counter: { type, counter: counters[0]?.id || "", delta: 1 }, vote: { type, choice: "" }, queue: { type } }[type]);
+  wait: { type, seconds: 5 }, counter: { type, counter: counters[0]?.id || "", delta: 1 }, vote: { type, choice: "" }, queue: { type }, game: { type, game: "roue", tokens: 100 } }[type]);
 
 let data = { list: [] };
 let twitch = null;          // récompenses de la chaîne : null tant qu'elles ne sont pas chargées ou indisponibles
@@ -153,6 +154,15 @@ function stepRow(r, step, i, redraw) {
     fields.append(lab("Compteur", sel), lab("Ajouter (négatif pour retirer)", num(step, "delta", { min: -1000, max: 1000 })));
   } else if (step.type === "vote") fields.append(lab("Choix (numéro ou texte ; vide = le texte saisi par le viewer)", text(step, "choice", { maxlength: 60, placeholder: "Texte du viewer" }), true));
   else if (step.type === "queue") fields.append(el("p", { class: "help wide", text: "Le viewer rejoint la file (le texte saisi devient son pseudo de jeu si la file le demande). Les règles de la file s'appliquent." }));
+  else if (step.type === "game") {
+    const sel = el("select", {}, GAMES.map(([value, t]) => el("option", { value, text: t })));
+    sel.value = step.game;
+    const amount = lab("Jetons", num(step, "tokens", { min: 1, max: 1000000 }));
+    const sync = () => { amount.hidden = step.game !== "jetons"; };
+    sel.addEventListener("change", () => { step.game = sel.value; saveSoon(); sync(); });
+    sync();
+    fields.append(lab("Jeu", sel), amount, el("p", { class: "help wide", text: "Partie offerte, sans mise. Roue et dés : le texte saisi choisit la roue (son nom) ou les dés (« 2d20 »)." }));
+  }
   if (missing) fields.append(el("p", { class: "rw-warn wide", text: `⚠️ Le plugin ${dep} n'est pas installé ou est en pause : cette action échouera.` }));
   row.append(el("div", { class: "rw-step-head" }, [el("span", { class: "rw-step-n", text: String(i + 1) }), el("b", { text: kind }), el("span", { class: "grow" }), up, down, del]), fields);
   return row;

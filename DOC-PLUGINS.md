@@ -261,7 +261,9 @@ Format exact :
 demande ; Twitch ne l'accepte que pour les récompenses créées par Hark!), `channel:manage:raids` (`POST` / `DELETE /raids` :
 lancer ou annuler un raid), `moderator:manage:chat_settings` (`PATCH /chat/settings` : modes du chat),
 `channel:manage:polls` (`GET` / `POST` / `PATCH /polls`) et `channel:manage:predictions` (`GET` / `POST` / `PATCH /predictions`),
-que Twitch réserve aux chaînes affiliées ou partenaires.
+que Twitch réserve aux chaînes affiliées ou partenaires, `moderator:manage:chat_messages` (`DELETE /moderation/chat` : effacer un
+message, ou **tout le chat** sans `message_id`), `moderator:manage:banned_users` (`POST` / `DELETE /moderation/bans` : exclure, bannir,
+pardonner) et `moderator:manage:warnings` (`POST /moderation/warnings` : avertissement officiel).
 `hark.twitch.broadcaster.scopes` donne les autorisations accordées : propose de reconnecter Twitch s'il en manque une. Une route Helix qui exige un autre scope échouera avec une erreur `401/403`
 (dans ce cas, il faut faire évoluer le cœur, pas le plugin). Les routes publiques (utilisateurs, chaînes, streams,
 badges, cheermotes, emotes…) fonctionnent.

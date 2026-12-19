@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Jeux des viewers — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+<style>
+  .btn.small { padding: 3px 10px; font-size: 12px; }
+  .jx-help { color: var(--muted); font-size: 13px; margin: 0 0 10px; line-height: 1.5; }
+  .jx-line { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 13px; margin-bottom: 10px; }
+  .jx-line input[type=number] { width: 80px; }
+  .jx-line input[type=text] { flex: 1; min-width: 180px; }
+  .jx-games { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+  .jx-game { display: grid; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 13px; align-content: space-between; }
+  .jx-game b { font-size: 14px; }
+  .jx-game .muted, .jx-row .muted { color: var(--muted); font-size: 12.5px; }
+  .jx-row { display: flex; gap: 8px; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .jx-row .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .jx-row input[type=number] { width: 90px; }
+  .jx-seg { display: grid; grid-template-columns: minmax(0, 1fr) 80px 90px 46px auto; gap: 8px; align-items: center; margin-bottom: 6px; font-size: 13px; }
+  .jx-seg input { width: 100%; box-sizing: border-box; }
+  .jx-seg.titles { color: var(--muted); font-size: 12px; }
+  .jx-live { display: grid; gap: 8px; padding: 12px 14px; font-size: 13.5px; }
+  .jx-live p { margin: 0; }
+  .jx-live .jx-line { margin: 0; }
+  .jx-live .muted { color: var(--muted); font-size: 12.5px; }
+  #demos { display: flex; gap: 6px; flex-wrap: wrap; padding: 8px 12px; }
+  #demos .btn.on { outline: 2px solid var(--accent, #9147ff); }
+</style>
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <div data-section="Lancer un jeu">
+      <p class="jx-help">Ces boutons jouent pour de vrai : à l'écran, et avec un message dans le chat. Pour essayer, sers-toi de l'aperçu.</p>
+      <div class="jx-games" id="games"></div>
+    </div>
+    <div data-section="Tirage au sort">
+      <p class="jx-help">Les viewers s'inscrivent dans le chat, puis un gagnant est tiré à l'écran. Il doit ensuite écrire un mot pour montrer qu'il est là ; sinon, tire quelqu'un d'autre.</p>
+      <div id="gift-new">
+        <div class="jx-line"><input type="text" id="gift-title" maxlength="80" placeholder="À gagner : une clé de jeu" aria-label="À gagner"></div>
+        <div class="jx-line">
+          <label>Ouvert à <select id="gift-who"><option value="all">tout le monde</option><option value="followers">followers</option><option value="subs">abonnés</option></select></label>
+          <label>Chances d'un abonné × <input type="number" id="gift-weight" min="1" max="20" value="1"></label>
+          <label>Durée (min, 0 = sans fin) <input type="number" id="gift-minutes" min="0" max="600" value="5"></label>
+          <label><input type="checkbox" id="gift-auto" checked> tirer tout seul à la fin</label>
+        </div>
+        <button type="button" class="btn primary" id="gift-open" data-icon="gift">Ouvrir le tirage</button>
+      </div>
+      <div id="gift-live" hidden></div>
+    </div>
+    <div data-section="Roues">
+      <p class="jx-help">Écris ce que tu veux sur chaque case : gage, cadeau, choix… Plus les chances sont grandes, plus la case est large. La roue choisie tourne avec la commande ; les autres avec leur nom (<code>!roue nom</code>).</p>
+      <div id="wheels"></div>
+      <div id="wheel-edit" hidden></div>
+    </div>
+    <div data-section="Classement des jetons">
+      <p class="jx-help">Les jetons sont des points pour s'amuser : ils n'ont aucune valeur et ne s'échangent contre rien. Les modos peuvent en donner dans le chat : <code>!jetons @pseudo 50</code>.</p>
+      <div id="top"></div>
+      <p><button type="button" class="btn small" id="tokens-reset" hidden data-icon="trash">Remettre tout le monde à zéro</button></p>
+    </div>
+    <div data-section="Dernières parties">
+      <div id="history"></div>
+    </div>
+    <form id="form"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>En direct</span></h2>
+      <div class="jx-live" id="live"></div>
+    </section>
+    <section class="preview">
+      <h2><span>Aperçu — <code class="obs-url" data-page="jeux.html"></code></span></h2>
+      <div id="demos"></div>
+      <div class="stage"><iframe id="frame" src="jeux.html?preview=1" title="Aperçu des jeux" allow="autoplay" style="height:520px"></iframe></div>
+      <p class="preview-help">Parties d'exemple : rien n'est envoyé à OBS ni dans le chat.</p>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/template.js"></script>
+<script src="/core/forms.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

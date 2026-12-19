@@ -39,6 +39,8 @@ Chaque carte enchaîne ses actions **dans l'ordre** (flèches pour les ranger) :
 - **Voter au sondage** (plugin Sondages) : le choix donné, ou le texte saisi par le viewer.
 - **Rejoindre la file d'attente** (plugin File d'attente) : le texte saisi devient le pseudo de jeu ; les règles de la
   file s'appliquent.
+- **Jouer à un jeu** (plugin Jeux des viewers) : partie offerte (roue, dés, machine à sous, course…), participation au
+  tirage au sort en cours, ou don de jetons.
 
 ## Validation et remboursement
 

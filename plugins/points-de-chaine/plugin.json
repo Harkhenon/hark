@@ -1,13 +1,13 @@
 {
   "id": "points-de-chaine",
   "name": "Points de chaîne",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "Harkhenon",
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🏆",
   "category": "interaction",
-  "description": "Crée et règle tes récompenses de points de chaîne depuis Hark!, et enchaîne des actions quand un viewer en utilise une : message, scène, source, son, image, compteur, vote, file d'attente. Validation à la main, remboursement, carte à l'écran et statistiques du live.",
+  "description": "Crée et règle tes récompenses de points de chaîne depuis Hark!, et enchaîne des actions quand un viewer en utilise une : message, scène, source, son, image, compteur, vote, file d'attente, jeu. Validation à la main, remboursement, carte à l'écran et statistiques du live.",
   "main": "main.js",
   "permissions": {
     "events": [
@@ -86,6 +86,11 @@
       "plugin": "file-attente",
       "name": "File d'attente",
       "features": "Action « Rejoindre la file » d'une récompense"
+    },
+    {
+      "plugin": "jeux",
+      "name": "Jeux des viewers",
+      "features": "Action « Jouer à un jeu » d'une récompense"
     }
   ]
 }

@@ -1,5 +1,20 @@
 # Journal des versions
 
+## 0.7.10 — (en cours)
+
+- Nouveau plugin **Jeux des viewers** (à installer depuis l'accueil) : roue de la fortune à remplir soi-même, tirage au
+  sort, dés, duels, pile ou face, machine à sous, roulette, course d'animaux et dernier survivant. Les viewers jouent
+  depuis le chat, tout est animé et sonorisé à l'écran, avec des jetons fictifs à gagner et à miser.
+- Nouveau plugin **Sécurité du chat** (à installer depuis l'accueil) : ferme le chat aux non-followers ou aux
+  non-abonnés à la fin du live et le remet comme avant au suivant ; efface les propos interdits (tes mots, et des listes
+  fournies : propos haineux, menaces, insultes, arnaques), les liens, le spam et tes infos privées, et te prévient sur
+  l'accueil, dans le panel et dans un dock d'OBS avec un son ; « Forteresse » verrouille le chat en un clic, ou tout seul
+  pendant une attaque. Démarre en mode essai : il signale sans toucher au chat. **Reconnecte ton compte Twitch** depuis
+  l'accueil : trois autorisations de modération s'ajoutent.
+- Points de chaîne 1.2.0 : action « Jouer à un jeu » (partie offerte, participation au tirage, ou jetons).
+- Alertes et Tipeee : un tip reçu à la même milliseconde qu'une alerte Twitch s'affichait par-dessus au lieu d'attendre son
+  tour.
+
 ## 0.7.9 — plugins enrichis et sécurité (19 décembre 2026)
 
 - Sécurité (audit) : une adresse de média visant un dossier (`/plugins/<id>/media/..%2f`) faisait planter Hark!

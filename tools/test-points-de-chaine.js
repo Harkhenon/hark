@@ -90,7 +90,7 @@ const card = (over) => ({ id: "c1", reward: "Hydrate-toi", enabled: true, tw: { 
   check("autorisations : créer / régler / rembourser, live, avatars, scène OBS suivie",
     ["POST /channel_points/custom_rewards", "PATCH /channel_points/custom_rewards", "DELETE /channel_points/custom_rewards", "PATCH /channel_points/custom_rewards/redemptions", "GET /users", "GET /streams"].every((x) => manifest.permissions.helix.includes(x))
     && manifest.permissions.events.includes("stream.online") && manifest.permissions.obs.includes("watch"));
-  check("dépendances facultatives : compteurs, sondages, file d'attente", manifest.dependencies.map((d) => d.plugin).join() === "compteurs,sondages,file-attente" && manifest.dependencies.every((d) => !d.required));
+  check("dépendances facultatives : compteurs, sondages, file d'attente, jeux", manifest.dependencies.map((d) => d.plugin).join() === "compteurs,sondages,file-attente,jeux" && manifest.dependencies.every((d) => !d.required));
   const old = plugin.sanitize({ list: [{ id: "a", reward: "Son", chat: "Merci {user}", obs: { action: "scene", target: "Cam", duration: 10 }, sound: "/media/x.mp3", text: "Yo", showSeconds: 7 }] }).list[0];
   check("anciennes cartes : message, OBS et son deviennent des actions", old.steps.map((s) => s.type).join() === "chat,obs,media" && old.steps[1].duration === 10 && old.steps[2].seconds === 7 && old.mode === "auto", JSON.stringify(old.steps));
   const bad = plugin.sanitize({ list: [{ reward: "x".repeat(99), tw: { cost: -5, color: "red" }, steps: [{ type: "rm -rf" }, { type: "wait", seconds: 99999 }] }] }).list[0];
@@ -126,16 +126,18 @@ const card = (over) => ({ id: "c1", reward: "Hydrate-toi", enabled: true, tw: { 
   check("nouveau live : stats remises à zéro, l'ancien live gardé", st.stats.live.count === 0 && st.stats.last.count === 3);
 
   // --- Actions des autres plugins ----------------------------------------------------------------
-  const votes = [], joined = [];
+  const votes = [], joined = [], played = [];
   h = fakeHark({ deps: {
     compteurs: { "/counters": [{ id: "morts", name: "Morts" }], "/bump": (b) => ({ ok: b }) },
     sondages: { "/vote": (b) => { votes.push(b); return { ok: b.choice !== "9" }; } },
     "file-attente": { "/join": (b) => { joined.push(b); return { ok: true }; } },
-  }, files: { "rewards.json": { list: [card({ steps: [{ type: "counter", counter: "morts", delta: 2 }, { type: "vote", choice: "" }, { type: "queue" }] })] } } });
+    jeux: { "/play": (b) => { played.push(b); return { ok: true }; } },
+  }, files: { "rewards.json": { list: [card({ steps: [{ type: "counter", counter: "morts", delta: 2 }, { type: "vote", choice: "" }, { type: "queue" }, { type: "game", game: "jetons", tokens: 50 }, { type: "game", game: "poker" }] })] } } });
   await h.redeem("Hydrate-toi", { user_input: "2" });
   check("compteur + 2 (Compteurs)", h.calls.some(([id, r, b]) => id === "compteurs" && r === "/bump" && b.id === "morts" && b.delta === 2));
   check("vote avec le texte du viewer (Sondages)", votes[0]?.user_id === "42" && votes[0].choice === "2");
   check("rejoindre la file (File d'attente)", joined[0]?.user_name === "Mira" && joined[0].input === "2" && joined[0].test === false);
+  check("jouer à un jeu (Jeux des viewers), jeu inconnu = roue", played.length === 2 && played[0].user_id === "42" && played[0].game === "jetons" && played[0].tokens === 50 && played[0].test === false && played[1].game === "roue");
   check("liste des compteurs pour le panel", (await h.get("/counters"))[0].id === "morts");
   h.calls.length = 0;
   await h.post("/try", { id: "c1" });

@@ -95,7 +95,8 @@ module.exports = function createQueue({ play, length, stop, changed = () => {}, 
   // Demande d'un autre plugin : "wait" (pas encore son tour), "go" (à lui), "gone" (finie ou passée).
   function ask({ id, ms, test, start }) {
     id = String(id || "").slice(0, 60);
-    let it = current?.id === id ? current : items.find((x) => x.id === id);
+    // « foreign » : une alerte d'ici, créée à la même milliseconde, peut porter le même identifiant.
+    let it = [current, ...items].find((x) => x?.foreign && x.id === id);
     if (!it) {
       if (!start || !id || items.length >= T.max) return "gone";
       it = { id, foreign: true, test: !!test, seen: Date.now() };

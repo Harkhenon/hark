@@ -236,8 +236,13 @@ function fakeHark(id, { settings = {}, files: init = {}, stream = null, deps = {
   }
   al = fakeHark("alertes");
   let tp2 = await tipeee({ deps: { alertes: al } });
+  // Les deux à la même milliseconde : elles ont le même identifiant, et le tip doit quand même attendre.
+  const realNow = Date.now, frozen = realNow();
+  Date.now = () => frozen;
   follow("Follow1");
-  await don(tp2, "Tip1", 5);
+  const tip1 = don(tp2, "Tip1", 5);
+  Date.now = realNow;
+  await tip1;
   follow("Follow2");
   check("file commune : le tip attend l'alerte Twitch", tp2.alerts().length === 0 && (await al.get("/file")).waiting === 2);
   await tp2.post("/file", { action: "skip" });
