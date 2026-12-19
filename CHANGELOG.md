@@ -12,6 +12,8 @@
   pendant une attaque. Démarre en mode essai : il signale sans toucher au chat. **Reconnecte ton compte Twitch** depuis
   l'accueil : trois autorisations de modération s'ajoutent.
 - Points de chaîne 1.2.0 : action « Jouer à un jeu » (partie offerte, participation au tirage, ou jetons).
+- Alertes et Tipeee : un tip reçu à la même milliseconde qu'une alerte Twitch s'affichait par-dessus au lieu d'attendre son
+  tour.
 
 ## 0.7.9 — plugins enrichis et sécurité (19 décembre 2026)
 
