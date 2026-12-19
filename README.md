@@ -92,7 +92,7 @@ Hark/
 │   ├── badges-twitch/
 │   ├── chillhop/
 │   └── …                    objectifs, points-de-chaine, raids, compteurs, fin-de-live, sondages, file-attente, tipeee,
-│                            infos-stream
+│                            infos-stream, jeux
 │                            (dans les archives : seulement dans server/plugins-officiels, à installer depuis l'accueil)
 ├── themes/                  les thèmes installés, un dossier chacun (neon/…)
 ├── output/                  fichiers texte des plugins pour les sources « Texte » d'OBS (follower.txt…)

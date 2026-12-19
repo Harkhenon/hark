@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.7.10 — (en cours)
+
+- Nouveau plugin **Jeux des viewers** (à installer depuis l'accueil) : roue de la fortune à remplir soi-même, tirage au
+  sort, dés, duels, pile ou face, machine à sous, roulette, course d'animaux et dernier survivant. Les viewers jouent
+  depuis le chat, tout est animé et sonorisé à l'écran, avec des jetons fictifs à gagner et à miser.
+- Points de chaîne 1.2.0 : action « Jouer à un jeu » (partie offerte, participation au tirage, ou jetons).
+
 ## 0.7.9 — plugins enrichis et sécurité (19 décembre 2026)
 
 - Sécurité (audit) : une adresse de média visant un dossier (`/plugins/<id>/media/..%2f`) faisait planter Hark!

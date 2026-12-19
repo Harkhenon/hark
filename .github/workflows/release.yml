@@ -66,6 +66,8 @@ jobs:
         run: node tools/test-points-de-chaine.js
       - name: Tests du plugin Raids
         run: node tools/test-raids.js
+      - name: Tests du plugin Jeux des viewers
+        run: node tools/test-jeux.js
       - name: Tests du plugin Sondages
         run: node tools/test-sondages.js
       - name: Tests des thèmes

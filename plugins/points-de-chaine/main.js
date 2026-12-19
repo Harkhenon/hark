@@ -2,7 +2,7 @@
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
 // Plugin « Points de chaîne » : quand un viewer utilise une récompense, ses actions s'enchaînent (message, OBS, son /
-// image, attente, compteur, vote, file d'attente). Les récompenses se créent et se règlent aussi depuis Hark! :
+// image, attente, compteur, vote, file d'attente, jeu). Les récompenses se créent et se règlent aussi depuis Hark! :
 // coût, couleur, délai, limites, activées selon la scène ou le moment du live, en pause sur la scène « Pause ».
 // Validation à la main (file « à valider ») ou automatique, remboursement si une action échoue.
 // Carte « X a utilisé Y » à l'écran, et statistiques du live.
@@ -12,7 +12,8 @@
 // Récompense de test (bouton « Essayer », test de l'accueil) : tout se fait, sauf les messages du chat et Twitch.
 
 const OBS_ACTIONS = ["scene", "show", "hide", "toggle", "mute", "unmute", "togglemute"];
-const STEP_TYPES = ["chat", "obs", "media", "wait", "counter", "vote", "queue"];
+const STEP_TYPES = ["chat", "obs", "media", "wait", "counter", "vote", "queue", "game"];
+const GAMES = ["roue", "des", "slot", "course", "survie", "roulette", "tirage", "jetons"]; // plugin Jeux des viewers
 const MANAGE_SCOPE = "channel:manage:redemptions";
 const clean = (v, max) => String(v ?? "").trim().slice(0, max);
 const key = (title) => clean(title, 45).toLowerCase();
@@ -29,6 +30,7 @@ function sanitizeStep(s) {
     case "wait": return { type, seconds: num(s.seconds, 1, 600, 5) };
     case "counter": return { type, counter: clean(s.counter, 60), delta: num(s.delta, -1000, 1000, 1) || 1 };
     case "vote": return { type, choice: clean(s.choice, 60) };
+    case "game": return { type, game: GAMES.includes(s.game) ? s.game : "roue", tokens: num(s.tokens, 1, 1e6, 100) };
     default: return { type };
   }
 }
@@ -164,8 +166,12 @@ module.exports = {
             needDep("file-attente");
             const res = await hark.dependencies.call("file-attente", "/join", { user_id: e.user_id, user_name: e.user_name, input: e.user_input || "", test: !!e._test });
             if (!res?.ok) throw new Error(res?.reason || "inscription refusée");
+          } else if (step.type === "game") {
+            needDep("jeux");
+            const res = await hark.dependencies.call("jeux", "/play", { user_id: e.user_id, user_name: e.user_name, game: step.game, tokens: step.tokens, input: e.user_input || "", test: !!e._test });
+            if (!res?.ok) throw new Error(res?.reason || "partie refusée");
           }
-        } catch (err) { fail({ chat: "message", obs: "action OBS", media: "son / image", counter: "compteur", vote: "vote", queue: "file d'attente" }[step.type] || step.type, err); }
+        } catch (err) { fail({ chat: "message", obs: "action OBS", media: "son / image", counter: "compteur", vote: "vote", queue: "file d'attente", game: "jeu" }[step.type] || step.type, err); }
       }
       return ok;
     }
