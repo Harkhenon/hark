@@ -206,10 +206,14 @@ module.exports = {
     async function readInfo() {
       const b = me();
       if (!b) return null;
+      // Gardées 10 s : une page web qui appellerait /state en boucle n'use pas le quota de l'API Twitch.
+      // (channel.update, « connected » et applyInfo les oublient : un vrai changement est relu tout de suite.)
+      if (current && Date.now() - current.at < 10000) return current;
       const r = await hark.twitch.helix("GET", "/channels?broadcaster_id=" + encodeURIComponent(b.id));
       const c = r?.data?.[0];
       if (!c) return null;
       current = {
+        at: Date.now(),
         login: c.broadcaster_login,
         title: c.title || "",
         game: c.game_id ? (await gameInfo(c.game_id).catch(() => null)) || { id: c.game_id, name: c.game_name, boxArt: "" } : null,
@@ -321,9 +325,21 @@ module.exports = {
       try { return { json: await state() }; } catch (err) { return twitchError(err); }
     });
 
+    // Recherches : 30 par minute au plus (jusqu'à 21 appels à l'API Twitch chacune), et le même mot
+    // n'est pas recherché deux fois en une minute. Quelqu'un qui tape n'atteint jamais la limite ;
+    // une page web qui appellerait /search en boucle n'use pas le quota de l'API Twitch.
+    const searches = new Map(); // mot -> { at, results }
+    let searchTimes = [];
     hark.http.get("/search", async ({ query }) => {
       const q = String(query.q || "").trim().slice(0, 100);
       if (!q || !me()) return { json: { results: [] } };
+      const now = Date.now();
+      const key = q.toLowerCase();
+      const known = searches.get(key);
+      if (known && now - known.at < 60000) return { json: { results: known.results } };
+      searchTimes = searchTimes.filter((t) => now - t < 60000);
+      if (searchTimes.length >= 30) return { status: 429, text: "Trop de recherches : attends un instant." };
+      searchTimes.push(now);
       try {
         // Comme sur Twitch : les catégories les plus regardées d'abord (l'API les classe seulement par ressemblance du nom).
         const r = await hark.twitch.helix("GET", "/search/categories?first=20&query=" + encodeURIComponent(q));
@@ -332,7 +348,10 @@ module.exports = {
           try { const s = await stats(g.id); g.viewers = s.total; g.capped = s.capped; } catch {}
         }));
         games.sort((a, b) => (b.viewers || 0) - (a.viewers || 0) || a.rank - b.rank);
-        return { json: { results: games.slice(0, 8).map(({ rank, ...g }) => g) } };
+        const results = games.slice(0, 8).map(({ rank, ...g }) => g);
+        if (searches.size >= 200) searches.clear();
+        searches.set(key, { at: now, results });
+        return { json: { results } };
       } catch (err) { return twitchError(err); }
     });
 
@@ -410,6 +429,7 @@ module.exports = {
         const used = [...new Set([...body.tags, ...(hark.storage.read("tags-utilises.json", []) || [])])].slice(0, 100);
         hark.storage.write("tags-utilises.json", used);
       }
+      current = null; // relu sur Twitch juste après
       const s = await state();
       hark.broadcast("info", s);
       return { changed: true, ...s };
@@ -491,9 +511,11 @@ module.exports = {
     // Changement fait ailleurs (Twitch, OBS, autre outil) : toutes les pages ouvertes se mettent à jour.
     hark.on("twitch:channel.update", async (e) => {
       if (e && e._test) return;
+      current = null;
       try { hark.broadcast("info", await state()); } catch (err) { hark.log("Relecture des infos impossible :", err.message); }
     });
     hark.on("connected", async () => {
+      current = null;
       try { hark.broadcast("info", await state()); } catch {}
     });
   },

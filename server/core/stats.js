@@ -35,8 +35,9 @@ function createStats({ pluginStats }) {
   }
 
   // « Derniers événements » de l'accueil : le plus récent d'abord, réduit à ce qui s'affiche. Les tests y sont marqués.
+  // Pas les raids lancés par la chaîne elle-même.
   function remember(type, e) {
-    if (type === CHAT || !e) return;
+    if (type === CHAT || type === "channel.raid.out" || !e) return;
     eventStats.latest.unshift({
       type, at: Date.now(), test: !!e._test,
       name: e.is_anonymous ? "Anonyme" : e.user_name || e.from_broadcaster_user_name || "",

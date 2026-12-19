@@ -243,7 +243,8 @@ Le HTML est **entièrement réécrit** à partir d'une liste fermée ; tout le r
 - **Liens** : `https://…` (ouverts dans un nouvel onglet) ou ancres `#…`. Le reste est retiré.
 - **Images** : chemin relatif dans le dossier du thème (`images/logo.png`, servi depuis `/theme/`) ou image en
   `data:image/…;base64`. Pas d'adresse externe, pas de `..`.
-- **`style="…"`** : accepté sauf s'il contient `url(`, `@import`, `expression` ou `\`.
+- **`style="…"`** : accepté sauf s'il contient `url(`, `image(`, `image-set(`, `cross-fade(`, `element(`, `paint(`, `@import`,
+  `expression`, `\`, `position: fixed` / `absolute` ou un `z-index` de 100 ou plus (pour la mise en page, utilise le CSS du thème).
 
 ### Ce qui est retiré
 

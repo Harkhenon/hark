@@ -5,8 +5,14 @@
 
 const { TEST_TYPES, makeTestEvent } = require("../core/test-events");
 
-module.exports = ({ http, pluginManager, twitch, stats, log }) => {
+module.exports = ({ http, home, pluginManager, twitch, stats, log }) => {
   const { send, sendJson, readJsonBody, readZip, fromHome, isJson, isZip } = http;
+
+  // Contrôle d'origine pour les GET : liste des plugins et types de test réservés aux pages du cœur.
+  const coreOnly = (req, res) => {
+    if (req.headers.origin && req.headers.origin !== home) { send(res, 403, "text/plain", "Réservé aux pages de Hark!"); return false; }
+    return true;
+  };
 
   // Actions sur les plugins depuis l'accueil (POST JSON, page du cœur uniquement).
   async function pluginAction(req, res, action) {
@@ -65,8 +71,8 @@ module.exports = ({ http, pluginManager, twitch, stats, log }) => {
 
   return {
     exact: {
-      "/api/plugins": (req, res) => sendJson(res, pluginManager.list()),
-      "/api/test/types": testTypes,
+      "/api/plugins": (req, res) => { if (!coreOnly(req, res)) return; return sendJson(res, pluginManager.list()); },
+      "/api/test/types": (req, res, url) => { if (!coreOnly(req, res)) return; return testTypes(req, res, url); },
       "/api/test/event": testEvent,
     },
     under: { "/api/plugins/": pluginAction },

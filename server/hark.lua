@@ -8,7 +8,8 @@
 -- Le fichier doit rester dans le même dossier que server.js.
 --
 -- Moteur JavaScript : le script utilise d'abord Deno fourni avec Hark! (dossier "runtime" à côté
--- du dossier de ce script), sinon un Node.js fourni ou installé sur l'ordinateur (ancien mode).
+-- du dossier de ce script), sinon un Node.js fourni ou installé sur l'ordinateur (ancien mode :
+-- le cœur démarre, mais les plugins refusent de se lancer sans Deno).
 -- Sous Deno, chaque plugin tourne sans réseau ni accès hors de ses dossiers.
 -- Le serveur reçoit le numéro de processus d'OBS (HARK_PARENT_PID) et s'arrête tout seul
 -- si OBS se ferme, même après un plantage.

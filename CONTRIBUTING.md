@@ -61,7 +61,8 @@ Sans compte Twitch connecté, le bouton **Tester** en haut des réglages d'un pl
 - **Pas de dépendance** (npm, CDN, module distant). Les plugins sont lancés avec `--no-remote --cached-only` :
   une dépendance ne marcherait de toute façon pas pour eux.
 - **JavaScript simple** : CommonJS (`require`) côté serveur, scripts classiques côté pages, sans étape de compilation.
-  Le serveur doit tourner sous Deno 2.9+ et rester compatible avec Node.js 22+ (ancien mode).
+  Le serveur doit tourner sous Deno 2.9+. Les tests le font tourner sous Node.js 22+ : le cœur doit y rester
+  compatible (les plugins n'y sont lancés que pour les tests, voir `HARK_TEST_NODE_PLUGINS` dans `tools/test-lib.js`).
 - **Français** pour les commentaires, les messages affichés et la documentation, en tutoyant l'utilisateur.
   Les textes s'adressent à des streamers, pas à des développeurs : simples, sans jargon.
 - **Sécurité d'abord** :

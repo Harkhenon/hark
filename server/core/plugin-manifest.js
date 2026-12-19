@@ -27,6 +27,8 @@ const EVENT_TYPES = {
   "channel.subscription.gift": { label: "les subs offerts", version: "1" },
   "channel.cheer": { label: "les bits (cheers)", version: "1" },
   "channel.raid": { label: "les raids reçus", version: "1", condition: (id) => ({ to_broadcaster_user_id: id }) },
+  // Même abonnement Twitch (« twitch »), dans l'autre sens : les raids lancés par la chaîne.
+  "channel.raid.out": { label: "les raids que tu lances", version: "1", twitch: "channel.raid", condition: (id) => ({ from_broadcaster_user_id: id }) },
   "channel.channel_points_custom_reward_redemption.add": { label: "les récompenses de points de chaîne", version: "1" },
   "channel.chat.message": { label: "les messages du chat", version: "1", condition: (id) => ({ broadcaster_user_id: id, user_id: id }) },
   "stream.online": { label: "le début du live", version: "1" },
@@ -37,6 +39,14 @@ const EVENT_TYPES = {
   "channel.goal.begin": { label: "le début d'un objectif Twitch", version: "1", scope: "channel:read:goals" },
   "channel.goal.progress": { label: "l'avancée d'un objectif Twitch", version: "1", scope: "channel:read:goals" },
   "channel.goal.end": { label: "la fin d'un objectif Twitch", version: "1", scope: "channel:read:goals" },
+  // Sondages et prédictions de Twitch (chaînes affiliées ou partenaires), lancés depuis Hark! ou sur Twitch.
+  "channel.poll.begin": { label: "le début d'un sondage Twitch", version: "1", scope: "channel:manage:polls" },
+  "channel.poll.progress": { label: "les votes d'un sondage Twitch", version: "1", scope: "channel:manage:polls" },
+  "channel.poll.end": { label: "la fin d'un sondage Twitch", version: "1", scope: "channel:manage:polls" },
+  "channel.prediction.begin": { label: "le début d'une prédiction Twitch", version: "1", scope: "channel:manage:predictions" },
+  "channel.prediction.progress": { label: "les mises d'une prédiction Twitch", version: "1", scope: "channel:manage:predictions" },
+  "channel.prediction.lock": { label: "le verrouillage d'une prédiction Twitch", version: "1", scope: "channel:manage:predictions" },
+  "channel.prediction.end": { label: "la fin d'une prédiction Twitch", version: "1", scope: "channel:manage:predictions" },
 };
 
 const CATEGORIES = ["ecran", "chat", "interaction", "musique", "dons", "autre"];
@@ -153,7 +163,8 @@ const fingerprint = (m) => crypto.createHash("sha1").update(JSON.stringify({ mai
 function describePermissions(m) {
   const out = [];
   if (m.main) {
-    const offline = typeof Deno !== "undefined" && !m.permissions.network;
+    // Deno est obligatoire : l'isolation réseau est toujours active. « offline » = pas de permission réseau déclarée.
+    const offline = !m.permissions.network;
     out.push({ icon: "settings", text: "Exécute du code, isolé : il ne peut écrire que dans son propre dossier de données" + (offline ? ", sans accès à Internet" : "") });
   }
   if (m.permissions.events.length) out.push({ icon: "satellite-dish", text: "Reçoit " + m.permissions.events.map((e) => EVENT_TYPES[e].label).join(", ") });

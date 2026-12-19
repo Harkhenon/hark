@@ -7,31 +7,61 @@
 <title>Points de chaîne — réglages</title>
 <link rel="stylesheet" href="/core/forms.css">
 <style>
-  .rw-card { margin-bottom: 12px; }
+  .rw-card { margin-bottom: 14px; }
   .rw-head { display: flex; gap: 8px; align-items: center; }
   .rw-head input[type=text], .rw-head .rw-pick { flex: 1; font-weight: 700; min-width: 0; }
   .rw-when { color: var(--muted); font-size: 13px; white-space: nowrap; }
-  .rw-state { display: block; margin: 6px 0 0 28px; font-size: 12px; color: var(--muted); }
-  .rw-state.ok { color: var(--ok, #3ddc84); }
-  .rw-state.warn { color: #ffb74d; }
+  .rw-state { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0 4px 28px; font-size: 12px; color: var(--muted); }
+  .rw-state-text.ok { color: var(--ok, #3ddc84); }
+  .rw-state-text.warn, .rw-warn { color: #ffb74d; }
+  .rw-twtools { display: inline-flex; gap: 6px; }
+  .btn.small { padding: 3px 10px; font-size: 12px; }
   .rw-intro { margin: 0 0 10px; color: var(--muted); font-size: 13px; line-height: 1.5; }
   .rw-card.off { opacity: .55; }
-  .rw-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; }
-  .rw-grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
-  .rw-grid .wide { grid-column: 1 / -1; }
+  .rw-sec { margin-top: 8px; border-top: 1px solid var(--border, rgba(255,255,255,.08)); padding-top: 6px; }
+  .rw-sec > summary { cursor: pointer; font-weight: 600; font-size: 13px; padding: 2px 0; }
+  .rw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px 12px; margin-top: 8px; }
+  .rw-grid label, .rw-step-fields label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+  .wide { grid-column: 1 / -1; }
+  .rw-grid p, .rw-step-fields p { margin: 0; }
+  label.rw-check { flex-direction: row !important; align-items: center; gap: 6px; color: inherit; font-size: 13px; }
+  .rw-scenes { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+  .rw-row { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; align-items: center; }
   .rw-media { display: flex; gap: 6px; }
   .rw-media input { flex: 1; }
   .rw-tools { display: flex; gap: 8px; margin: 4px 0 14px; align-items: center; flex-wrap: wrap; }
+  .rw-steps { display: grid; gap: 8px; margin: 8px 0; }
+  .rw-step { border: 1px solid var(--border, rgba(255,255,255,.1)); border-radius: 10px; padding: 8px 10px; background: rgba(255,255,255,.02); }
+  .rw-step-head { display: flex; gap: 6px; align-items: center; font-size: 13px; }
+  .rw-step-n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent, #9147ff); color: #fff; font-size: 12px; font-weight: 700; }
+  .rw-step-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 12px; margin-top: 8px; }
+  .rw-step-fields label[hidden] { display: none; }
+  .rw-add { width: auto; }
+  .grow { flex: 1; min-width: 0; }
+  .rw-pend { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border, rgba(255,255,255,.08)); }
+  .rw-bar { position: relative; display: flex; gap: 10px; align-items: baseline; padding: 5px 8px; margin: 3px 0; border-radius: 6px; overflow: hidden; }
+  .rw-bar > * { position: relative; }
+  .rw-bar i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--accent, #9147ff) 25%, transparent); }
+  .stage iframe { width: 100%; height: 300px; border: 0; border-radius: 10px; }
 </style>
 </head>
 <body>
 <div class="hark-page">
   <div>
     <span class="hark-status" id="status">Chargement…</span>
+    <div data-section="À valider">
+      <div id="pending"></div>
+      <p class="help" id="pending-empty">Aucune demande en attente. Les récompenses réglées sur « Après validation à la main » arrivent ici (et sur l'accueil).</p>
+      <div class="rw-tools"><button type="button" class="btn" id="pending-clear" data-icon="trash" hidden>Vider la liste</button></div>
+    </div>
+    <div data-section="Ce live">
+      <div id="stats"></div>
+      <div class="rw-tools"><button type="button" class="btn" id="stats-reset" data-icon="rotate-ccw">Remettre à zéro</button></div>
+    </div>
     <div data-section="Récompenses">
-    <p class="rw-intro"><b>Une carte = une récompense de ta chaîne.</b> Crée d'abord la récompense sur Twitch (tableau de bord du créateur →
-      Points de chaîne → Gérer les récompenses), puis ajoute une carte ici et choisis-la dans la liste « Quand un viewer utilise ».
-      Chaque carte décide de ce qui se passe pour sa récompense : message, action OBS, son, image, texte.</p>
+    <p class="rw-intro"><b>Une carte = une récompense de ta chaîne.</b> Choisis une récompense existante, ou crée-en une nouvelle depuis Hark!
+      (titre, coût, couleur, délai, limites) avec « Créer sur Twitch ». Puis ajoute ses actions : elles s'enchaînent dans l'ordre.
+      Twitch ne laisse Hark! modifier, mettre en pause, valider ou rembourser <b>que les récompenses créées depuis Hark!</b>.</p>
     <div class="rw-tools">
       <button type="button" class="btn primary" id="add">+ Ajouter une récompense</button>
       <span class="help" id="twitch-note"></span>
@@ -43,15 +73,16 @@
   <div class="previews">
     <section class="preview">
       <h2><span>Source OBS — <code class="obs-url" data-page="overlay.html"></code></span></h2>
-      <p class="preview-help">Ajoute cette page comme source « Navigateur » (800 × 600) et coche <b>« Contrôler l'audio via OBS »</b> pour entendre les sons.
-        Elle ne sert que pour les sons, images et textes : les messages du chat et les actions OBS n'en ont pas besoin.</p>
-      <h2><span>Variables du message</span></h2>
+      <div class="stage"><iframe id="frame" src="overlay.html?preview=1" title="Aperçu de la carte"></iframe></div>
+      <p class="preview-help">Ajoute cette page comme source « Navigateur » (800 × 600, ou la taille de ton écran) et coche <b>« Contrôler l'audio via OBS »</b> pour entendre les sons.
+        La carte « X a utilisé Y » s'affiche dans un coin ; les sons, images et textes des actions au centre.</p>
+      <h2><span>Variables des messages</span></h2>
       <p class="preview-help"><code>{user}</code> qui a utilisé la récompense · <code>{reward}</code> son titre · <code>{input}</code> le texte saisi par le viewer ·
-        <code>{cost}</code> son prix.</p>
+        <code>{cost}</code> son prix · <code>{fois}</code> combien de fois pendant ce live. Conditions : <code>{si input}« {input} »{sinon}sans texte{fin}</code>.</p>
       <h2><span>Actions OBS</span></h2>
       <p class="preview-help" id="obs-note">Chargement…</p>
-      <p class="preview-help">« Essayer » fait tout comme une vraie récompense (son, image, action OBS) sauf le message dans le chat.
-        Une récompense est reconnue par son titre sur Twitch (les majuscules ne comptent pas) : si tu la renommes sur Twitch, choisis-la à nouveau ici.</p>
+      <p class="preview-help">« Essayer » fait tout comme une vraie récompense (son, image, action OBS, file d'attente…) sauf le message dans le chat, le compteur et le vote ; rien n'est envoyé à Twitch.
+        Une récompense est reconnue par son titre sur Twitch (les majuscules ne comptent pas).</p>
     </section>
   </div>
 </div>

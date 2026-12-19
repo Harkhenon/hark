@@ -41,6 +41,9 @@ Le bouton **✕** vide le champ. Le fichier reste dans `media/` : supprime-le à
 - Les subs, les bits et les points de chaîne n'existent que pour les chaînes **affiliées ou partenaires**.
 - Un pack de subs offerts ne déclenche qu'une alerte (pour la personne qui offre), pas une par bénéficiaire.
 - Les alertes s'affichent l'une après l'autre (file d'attente) : aucune n'est perdue pendant un raid ou une pluie de subs.
+- **Pause** et **Passer**, sur l'accueil et en haut de l'onglet : en pause, les alertes attendent (200 au plus, oubliées si Hark!
+  s'arrête) ; « Vider » oublie celles qui attendent. Les alertes de test passent même en pause.
+- Les alertes du plugin **Tipeee** peuvent passer dans la même file : elles ne se superposent alors jamais à celles-ci.
 - Les alertes ne sont reçues que pendant que Hark! tourne (il démarre avec OBS).
 - Plugin désactivé : la source reste en place dans OBS mais n'affiche plus rien.
 
@@ -50,3 +53,5 @@ Le bouton **✕** vide le champ. Le fichier reste dans `media/` : supprime-le à
 |---|---|
 | `/plugins/alertes/api/sample?type=follow` | exemple d'alerte (pour l'aperçu) |
 | `/plugins/alertes/api/test` | POST JSON `{ "type": "follow" }` : envoie une alerte de test à OBS |
+| `/plugins/alertes/api/file` | état de la file ; POST JSON `{ "action": "pause" }` (`resume`, `skip`, `clear`) |
+| `/plugins/alertes/api/turn` | partagée : un plugin qui dépend d'Alertes y demande son tour |

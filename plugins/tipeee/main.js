@@ -1,8 +1,8 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Plugin « Tipeee » : écoute les tips en direct et les envoie en alertes à l'overlay alerts.html, qui gère la file
-// d'attente, l'image, le son et l'animation. Deux services, qui utilisent le même serveur temps réel (socket.io) :
+// Plugin « Tipeee » : écoute les tips en direct et les envoie en alertes à l'overlay alerts.html, qui gère l'image, le son,
+// la voix et l'animation. La file d'attente est ici (queue.js), commune avec le plugin Alertes s'il est actif. Deux services, qui utilisent le même serveur temps réel (socket.io) :
 //
 // • Tipeee (fr.tipeee.com), d'après le code public de ses widgets (vérifié le 11/12/2026) :
 //   - adresse d'un widget : https://fr.tipeee.com/widgets/<jeton>?api_key=<clé API du projet> ;
@@ -20,9 +20,14 @@
 // sauvegardes de Hark! ne copient jamais. Elle n'est ni dans les réglages (diffusés aux pages et aux sources OBS),
 // ni renvoyée aux pages, ni écrite dans le journal.
 
+const createQueue = require("./queue.js");
+
 const SECRET_FILE = "cle-api.secret.json";
 // Dons reçus (hors tests), pour les totaux lus par les autres plugins (Objectifs) : 13 mois, 2000 dons au plus.
 const DONATIONS_FILE = "dons.json";
+const SESSION_FILE = "live.json"; // { startedAt, streamAt, endedAt } : début du live en cours (ou du dernier)
+const SINCE_FILE = "depuis.json"; // { date: "2026-01-31" }
+const SAME_LIVE_MS = 15 * 60000; // coupure plus courte : c'est le même live
 const KEEP_MS = 400 * 24 * 3600 * 1000;
 const KEEP_MAX = 2000;
 const TYPES = ["donation", "follow", "subscription", "hosting"];
@@ -45,7 +50,17 @@ const SAMPLES = {
   subscription: { name: "NouvelAbonne", months: 3 },
   hosting: { name: "StreamerAmi", amount: 42 },
 };
-const sample = (type) => (SAMPLES[type] ? { type, test: true, ...SAMPLES[type] } : null);
+const TIERS = ["tier1", "tier2", "tier3"];
+
+// Mots à ne pas lire ni montrer : un par ligne ou séparés par des virgules ; « mot* » = tout ce qui commence par « mot ».
+const plain = (s) => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^\p{L}\p{N}*]+/gu, " ").trim();
+function hasBlocked(text, list) {
+  const t = " " + plain(text).replace(/\*/g, "") + " ";
+  return String(list || "").split(/[,\n]/).map(plain).filter((w) => w.replace(/\*/g, ""))
+    .some((w) => t.includes(" " + (w.endsWith("*") ? w.slice(0, -1) : w + " ").replace(/\*/g, "")));
+}
+const num = (n) => (Number.isInteger(n) ? String(n) : n.toFixed(2).replace(".", ",")); // « 25 » ou « 12,50 »
+const round = (n) => Math.round(n * 100) / 100;
 
 // Montant lisible : « 5,00 € » (à la française).
 function money(amount, currency) {
@@ -89,12 +104,129 @@ module.exports = {
     const seen = []; // identifiants des derniers événements (pas d'alerte en double après une reconnexion)
     let donations = hark.storage.read(DONATIONS_FILE, []);
     if (!Array.isArray(donations)) donations = [];
+    const S = () => hark.settings.get() || {};
+    let live = hark.storage.read(SESSION_FILE, {}) || {};
+    let since = hark.storage.read(SINCE_FILE, {})?.date || "";
+
+    // --- File, voix et texte des alertes --------------------------------------------------------------
+    const ignored = (a) => a.type === "donation" && Number(a.value) < Number(S().minAmount || 0);
+    // Palier d'un don : le plus haut dont le minimum est atteint (même calcul dans alerts.js).
+    const tierOf = (a) => a.tier || TIERS.filter((t) => S()[t + "Enabled"] && a.value >= Number(S()[t + "Min"])).sort((x, y) => S()[y + "Min"] - S()[x + "Min"])[0] || "";
+    const queue = createQueue({
+      play: (alert) => hark.broadcast("alert", alert),
+      stop: () => hark.broadcast("skip", {}),
+      length: (a) => {
+        const s = S();
+        if (!s[a.type + "Enabled"] || ignored(a)) return 0;
+        const shown = Math.max(1, Number(a.type === "donation" && s[tierOf(a) + "Duration"]) || Number(s.duration) || 7) * 1000;
+        return Math.max(shown, a.speak ? 1000 + a.speak.max : 0) + 1250; // + animation de sortie
+      },
+      changed: (q) => { hark.broadcast("file", q); card(); },
+      turn: {
+        on: () => S().sharedQueue !== false && !!hark.dependencies?.has("alertes"),
+        ask: async (b) => (await hark.dependencies.call("alertes", "/turn", b)).state,
+        done: (id) => hark.dependencies.call("alertes", "/turn", { id, done: true }),
+      },
+    });
+
+    // Message et pseudo filtrés, puis texte à lire : à faire au moment d'envoyer, avec les réglages actuels.
+    function dress(alert) {
+      const s = S(), a = { ...alert };
+      const badName = hasBlocked(a.name, s.blockedWords), badText = hasBlocked(a.message, s.blockedWords);
+      const read = a.type === "donation" && s.ttsEnabled && a.message && !badName && !badText && (a.test || a.value >= Number(s.ttsMin || 0));
+      if (read) {
+        const message = a.message.replace(/(https?:\/\/|www\.)\S+/gi, "lien").replace(/(.)\1{4,}/gu, "$1$1$1");
+        const max = Math.max(20, Number(s.ttsMax) || 200);
+        const text = hark.template.fill(s.ttsText || "{message}", { name: a.name, amount: a.amount, periode: a.periode, message: message.length > max ? message.slice(0, max).replace(/\s+\S*$/, "") : message }).trim().slice(0, 600);
+        const rate = Math.min(2, Math.max(0.5, Number(s.ttsRate) || 1));
+        // max : temps laissé à la voix (large : une voix dit environ 14 signes par seconde).
+        if (text) a.speak = { text, voice: s.ttsVoice || "", rate, volume: s.ttsVolume ?? 80, max: Math.round(2000 + (text.length * 110) / rate) };
+      }
+      if (s.blockedHide !== false) { if (badText) a.message = ""; if (badName) a.name = "Anonyme"; }
+      return a;
+    }
+
+    // --- Totaux ---------------------------------------------------------------------------------------
+    const sumFrom = (from) => round(donations.reduce((t, d) => (Date.parse(d.at) >= from ? t + d.amount : t), 0));
+    function totals() {
+      const d = new Date();
+      return {
+        live: live.startedAt ? sumFrom(Date.parse(live.startedAt)) : 0,
+        month: sumFrom(new Date(d.getFullYear(), d.getMonth(), 1).getTime()),
+        since: since ? sumFrom(Date.parse(since + "T00:00:00")) : 0,
+        total: sumFrom(0),
+      };
+    }
+    const biggest = () => donations.reduce((b, d) => (!b || d.amount > b.amount ? d : b), null);
+    const words = (d) => (d ? `${d.name} (${money(d.amount, d.currency)})` : "");
+    function vars() {
+      const t = totals();
+      return { live: num(t.live), mois: num(t.month), depuis: num(t.since), total: num(t.total), dernier: words(donations.at(-1)), record: words(biggest()) };
+    }
+
+    // --- Début du live ------------------------------------------------------------------------------------
+    function online(at) {
+      const t = Date.parse(at) || Date.now();
+      if (live.startedAt && !live.endedAt && live.streamAt === at) return;
+      const same = live.startedAt && live.endedAt && t - Date.parse(live.endedAt) < SAME_LIVE_MS;
+      live = { startedAt: same ? live.startedAt : new Date(t).toISOString(), streamAt: at, endedAt: null };
+      hark.storage.write(SESSION_FILE, live);
+      hark.broadcast("dons", {});
+    }
+    hark.on("twitch:stream.online", (e) => { if (!e._test) online(e.started_at || new Date().toISOString()); });
+    hark.on("twitch:stream.offline", (e) => {
+      if (e._test || !live.startedAt) return;
+      live.endedAt = new Date().toISOString();
+      hark.storage.write(SESSION_FILE, live);
+    });
+    // Hark! démarré pendant le live : le début est lu sur Twitch.
+    async function checkLive() {
+      const b = hark.twitch?.broadcaster;
+      if (!b) return;
+      try { const s = (await hark.twitch.helix("GET", "/streams?user_id=" + b.id)).data?.[0]; if (s) online(s.started_at); } catch (err) { hark.log("Début du live :", err.message); }
+    }
+    hark.on("connected", checkLive);
+    checkLive();
+
+    // --- Accueil ---------------------------------------------------------------------------------------------
+    const CARD_STATES = { idle: "À connecter", connecting: "Connexion…", connected: "Connecté", refused: "Clé refusée", error: "Injoignable" };
+    function card() {
+      if (stopped) return;
+      if (!hasKey()) return hark.home.set([]);
+      const q = queue.state(), l = donations.at(-1), bad = status.state === "refused" || status.state === "error";
+      const when = l ? new Date(l.at) : null;
+      const time = when && (Date.now() - when < 18 * 3600000 ? when.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }) : when.toLocaleDateString("fr-FR", { day: "numeric", month: "long" }));
+      hark.home.set([{
+        icon: "💸", label: "Tipeee", value: q.paused && !bad ? "En pause" : CARD_STATES[status.state], highlight: bad || q.paused,
+        sub: [q.waiting ? `${q.waiting} en attente` : "", l ? `Dernier : ${l.name}, ${money(l.amount, l.currency)} (${time})` : "Aucun don reçu"].filter(Boolean).join(" · ").slice(0, 80),
+        buttons: [
+          q.paused ? { label: "Reprendre", title: "Les alertes en attente passent l'une après l'autre", action: "resume" } : { label: "Pause", title: "Les alertes Tipeee attendent, aucune n'est perdue", action: "pause" },
+          ...(q.playing ? [{ label: "Passer", title: "Retirer de l'écran l'alerte en cours", action: "skip" }] : []),
+        ],
+      }]);
+    }
+    hark.on("home:action", (action) => queue.act(action));
+
+    function thank(alert) {
+      const s = S();
+      if (!s.chatEnabled || !s.chatText || alert.test || alert.type !== "donation" || alert.value < Number(s.chatMin || 0)) return;
+      const bad = (t) => hasBlocked(t, s.blockedWords);
+      const v = vars();
+      const text = hark.template.fill(s.chatText, { name: bad(alert.name) ? "Anonyme" : alert.name, amount: alert.amount, periode: alert.periode, message: bad(alert.message) ? "" : alert.message, live: v.live, mois: v.mois, depuis: v.depuis, total: v.total }).trim().slice(0, 500);
+      if (text) Promise.resolve(hark.chat.send(text)).catch((err) => hark.log("Remerciement impossible :", err.message));
+    }
+
     function record(alert) {
       if (alert.test || alert.type !== "donation" || !(alert.value > 0)) return;
       const now = Date.now();
-      donations.push({ at: new Date(now).toISOString(), name: alert.name, amount: Math.round(alert.value * 100) / 100, currency: alert.currency || "EUR" });
+      donations.push({
+        id: now.toString(36) + Math.random().toString(36).slice(2, 6), at: new Date(now).toISOString(), name: alert.name, amount: round(alert.value), currency: alert.currency || "EUR",
+        ...(alert.message ? { message: alert.message } : {}), ...(alert.periode ? { periode: alert.periode } : {}),
+      });
       donations = donations.filter((d) => now - (Date.parse(d.at) || 0) < KEEP_MS).slice(-KEEP_MAX);
       hark.storage.write(DONATIONS_FILE, donations);
+      hark.broadcast("dons", {}); // (le panel relit /historique)
+      card();
     }
 
     const service = () => SERVICES[secret.service] || SERVICES.tipeee;
@@ -114,11 +246,12 @@ module.exports = {
       else if (state === "error" || state === "refused") hark.log(service().label + " :", detail);
       // Le flux des pages est lisible par tous les sites : seulement l'état, le panel relit le reste (/etat).
       hark.broadcast("status", { state });
+      card();
     }
 
     function send(alert) {
       hark.log("Alerte :", alert.type, alert.name, alert.amount ?? "");
-      hark.broadcast("alert", alert);
+      queue.add(dress(alert));
     }
 
     // Événement reçu → alerte.
@@ -152,9 +285,11 @@ module.exports = {
       } else if (type === "hosting") {
         alert.amount = Number(p.viewers) || 0;
       }
-      status.last = { type, name, amount: alert.amount ?? "", at: new Date().toISOString() };
+      status.last = { type, name, amount: alert.amount ?? "", at: new Date().toISOString(), test: !!alert.test };
       record(alert);
       send(alert);
+      thank(alert);
+      hark.broadcast("status", { state: status.state });
     }
 
     function clearTimers() {
@@ -208,7 +343,7 @@ module.exports = {
       // (message d'erreur jamais repris : il pourrait contenir l'adresse, donc la clé)
       try { socket = new WebSocket(url); } catch { attempt++; return retry("connexion impossible, nouvel essai…"); }
       ws = socket;
-      let joined = false;
+      let joined = false, heard = Date.now();
       const ready = () => {
         if (joined) return;
         joined = true;
@@ -219,15 +354,19 @@ module.exports = {
       socket.onmessage = (m) => {
         if (ws !== socket) return;
         const s = typeof m.data === "string" ? m.data : "";
+        status.heardAt = new Date(heard = Date.now()).toISOString();
         if (s[0] === "0") { // ouverture Engine.IO
           let info = {};
           try { info = JSON.parse(s.slice(1)); } catch {}
           if (eio === 4) socket.send("40"); // socket.io v3+ : on demande la connexion à « / »
-          else {
-            // Engine.IO 3 : c'est le client qui envoie les pings.
-            const every = Math.max(5000, Number(info.pingInterval) || 25000);
-            pingTimer = setInterval(() => { try { socket.send("2"); } catch {} }, every);
-          }
+          // Engine.IO 3 : c'est le client qui envoie les pings. Plus rien reçu pendant 3 tours : connexion morte (PC sorti
+          // de veille, box redémarrée…), on recommence.
+          const every = Math.max(5000, Number(info.pingInterval) || 25000);
+          clearInterval(pingTimer);
+          pingTimer = setInterval(() => {
+            if (Date.now() - heard > every * 3) { disconnect(); return retry("connexion perdue, nouvel essai…"); }
+            if (eio === 3) { try { socket.send("2"); } catch {} }
+          }, every);
           return;
         }
         if (s === "2") { try { socket.send("3"); } catch {} return; } // ping du serveur (Engine.IO 4)
@@ -275,12 +414,31 @@ module.exports = {
     // --- Routes du panel ----------------------------------------------------------------------
     hark.http.get("/etat", () => ({ json: publicStatus() }));
     // Dons reçus (sans les tests) : lisible par les plugins qui dépendent de Tipeee (Objectifs).
-    // { donations: [{ at, name, amount, currency }], total, last, biggest }
+    // { donations: [{ at, name, amount, currency }], total, last, biggest, totals: { live, month, since, total }, vars }
     hark.http.get("/donations", () => {
-      const total = Math.round(donations.reduce((s, d) => s + d.amount, 0) * 100) / 100;
-      const biggest = donations.reduce((b, d) => (!b || d.amount > b.amount ? d : b), null);
-      return { json: { donations, total, last: donations[donations.length - 1] || null, biggest } };
+      const short = (d) => (d ? { at: d.at, name: d.name, amount: d.amount, currency: d.currency } : null);
+      const t = totals();
+      return { json: { donations: donations.map(short), total: t.total, last: short(donations.at(-1)), biggest: short(biggest()), totals: t, vars: vars() } };
     }, { shared: true });
+    // Historique du panel : les 200 derniers dons, avec leur message public.
+    const history = () => ({ donations: donations.slice(-200).reverse(), count: donations.length, totals: totals(), since, liveAt: live.startedAt || null, last: words(donations.at(-1)), biggest: words(biggest()) });
+    hark.http.get("/historique", () => ({ json: history() }));
+    hark.http.post("/depuis", ({ json }) => {
+      const date = String(json?.date || "");
+      if (date && (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(date)))) return { status: 400, text: "Date illisible." };
+      since = date;
+      hark.storage.write(SINCE_FILE, { date });
+      return { json: history() };
+    });
+    // Rejouer l'alerte d'un don : à l'écran seulement (ni compté une 2e fois, ni remercié dans le chat).
+    hark.http.post("/rejouer", ({ json }) => {
+      const d = donations.find((x) => (x.id || x.at) === json?.id);
+      if (!d) return { status: 404, text: "Ce don n'est plus dans l'historique." };
+      send({ type: "donation", name: d.name, value: d.amount, currency: d.currency, amount: money(d.amount, d.currency), periode: d.periode || "", message: d.message || "" });
+      return { json: queue.state() };
+    });
+    hark.http.get("/file", () => ({ json: queue.state() }));
+    hark.http.post("/file", ({ json }) => (queue.act(json?.action) ? { json: queue.state() } : { status: 400, text: "Action inconnue" }));
     hark.http.post("/cle", async ({ json }) => {
       const body = json && typeof json === "object" ? json : {};
       if (body.clear === true) {
@@ -321,7 +479,15 @@ module.exports = {
     });
     hark.http.post("/reconnecter", () => { retryDelay = 5000; connect(); return { json: publicStatus() }; });
 
-    hark.http.get("/sample", (req) => ({ json: sample(req.query.type) }));
+    // Exemple d'un type d'alerte, ou d'un palier (montant = son minimum).
+    function sample(type) {
+      if (TIERS.includes(type)) {
+        const value = Math.max(1, Number(S()[type + "Min"]) || 0);
+        return { type: "donation", test: true, ...SAMPLES.donation, value, amount: money(value, "EUR"), tier: type };
+      }
+      return Object.hasOwn(SAMPLES, type || "") ? { type, test: true, ...SAMPLES[type] } : null;
+    }
+    hark.http.get("/sample", (req) => { const a = sample(req.query.type); return { json: a && dress(a) }; });
     hark.http.post("/test", (req) => {
       const alert = sample(req.json?.type);
       if (!alert) return { status: 400, text: "Type d'alerte inconnu" };
@@ -331,7 +497,7 @@ module.exports = {
 
     connect();
 
-    stopFn = () => { stopped = true; disconnect(); };
+    stopFn = () => { stopped = true; queue.close(); disconnect(); };
   },
   stop() {
     if (stopFn) stopFn();

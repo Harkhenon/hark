@@ -36,7 +36,11 @@ const state = () => readJson(path.join(dataDir, "plugins.json"), { plugins: {} }
 
 // Version 1 : trois plugins installés, identiques à leur copie officielle ; un quatrième installé « avant le suivi ».
 for (const id of ["suivi", "modifie", "ancien"]) { writePlugin(bundled, id, "v1"); writePlugin(installed, id, "v1"); }
+// Même plugin.json qu'un plugin officiel, mais un autre contenu : pas accepté tout seul au premier lancement.
+writePlugin(bundled, "imite", "v1"); writePlugin(installed, "imite", "autre code");
 start(); // premier lancement : plugins vus et acceptés
+check("premier lancement : copie officielle acceptée", state().suivi?.enabled === true);
+check("premier lancement : fiche officielle sur un autre contenu, en attente", state().imite?.enabled === false && !state().imite?.approved);
 start(); // empreintes retenues
 check("empreinte retenue pour une copie identique", typeof state().suivi?.official === "string");
 

@@ -239,15 +239,17 @@ module.exports = {
       publish();
       return { json: counters };
     });
+    // Aussi appelée par les plugins qui dépendent de Compteurs (Points de chaîne) : seulement ajouter / retirer.
     hark.http.post("/bump", (req) => {
       const c = counters.find((x) => x.id === req.json?.id);
       if (!c) return { status: 404, text: "Compteur introuvable" };
-      if (req.json.undo) undoLast(c);
+      if (req.from) change(c, { delta: Math.max(-1000, Math.min(1000, Math.round(Number(req.json.delta) || 0))) });
+      else if (req.json.undo) undoLast(c);
       else if (req.json.resetSession) { c.session = 0; publish(); }
       else if ("set" in req.json) change(c, { set: req.json.set });
       else change(c, { delta: Math.round(Number(req.json.delta) || 0) });
       return { json: counters };
-    });
+    }, { shared: true });
     hark.http.post("/session/reset", () => {
       counters.forEach((c) => { c.session = 0; });
       publish();

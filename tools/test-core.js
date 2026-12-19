@@ -90,6 +90,18 @@ const { createHttp } = require("../server/core/http");
   check("requête : limite comptée en octets (240 000 caractères, 360 000 octets : refusée)", !r.ok, JSON.stringify(r));
   server.close();
 
+  // --- Sauvegarde : un nom que Windows raccourcirait (point ou espace final) est refusé
+  const { checkBackup } = require("../server/core/backup");
+  const b64 = Buffer.from("{}").toString("base64");
+  const backupError = (rel) => { try { checkBackup({ format: "hark-sauvegarde", files: { [rel]: b64 } }); return null; } catch (err) { return err.message; } };
+  check("sauvegarde : *.secret.json. refusé", /refusé/.test(backupError("plugins/tipeee/cle.secret.json.") || "") && /refusé/.test(backupError("plugins/tipeee/cle.secret.json ") || ""));
+
+  // --- Gabarits des thèmes : style sans adresse ni superposition
+  const { sanitizeHtml } = require("../server/core/sanitize-html");
+  const kept = (style) => sanitizeHtml(`<div style="${style}">x</div>`).includes("style=");
+  check("gabarit : style simple gardé", kept("color: red; padding: 4px"));
+  check("gabarit : image-set, position fixe et z-index élevé retirés", !kept("background-image: image-set('https://x.example/a' 1x)") && !kept("position: fixed; inset: 0") && !kept("z-index: 9999"));
+
   fs.rmSync(dir, { recursive: true, force: true });
   finish();
 })().catch(interrupted);

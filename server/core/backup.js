@@ -20,7 +20,10 @@ const SEGMENT_RE = /^[\w.\- ()]{1,120}$/; // morceau de chemin sûr (pas de « .
 // Chemin relatif autorisé ? (à l'export comme à la restauration)
 function allowed(rel) {
   const parts = rel.split("/");
-  if (parts.some((p) => !SEGMENT_RE.test(p) || p === "." || p === "..")) return false;
+  // Windows supprime les points et espaces finaux de chaque segment : les refuser évite
+  // que « config.secret.json. » (point final) soit normalisé en « config.secret.json »,
+  // contournant l'exclusion des secrets ci-dessous.
+  if (parts.some((p) => !SEGMENT_RE.test(p) || p === "." || p === ".." || /[.\s]$/.test(p))) return false;
   if (parts.length === 1) return ROOT_FILES.includes(parts[0]);
   const last = parts[parts.length - 1];
   return parts[0] === "plugins" && parts.length >= 3 && !last.endsWith(".tmp") && !/\.secret\.json$/i.test(last);

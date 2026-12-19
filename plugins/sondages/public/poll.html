@@ -5,23 +5,59 @@
 <head>
 <meta charset="UTF-8">
 <title>Sondage</title>
-<!-- Réglages : onglet « Sondages » du panel. ?preview=1 : sondage d'exemple. -->
+<!-- Réglages : onglet « Sondages » du panel. ?preview=1 : sondage d'exemple (&show=fin : résultat, &show=prediction). -->
 <style>
   html, body { margin: 0; background: transparent; overflow: hidden; }
-  body { font-family: var(--font, "Segoe UI"), system-ui, sans-serif; color: var(--text, #fff); padding: 10px; font-size: var(--size, 26px); }
+  body { font-family: var(--font, "Segoe UI"), system-ui, sans-serif; color: var(--text, #fff); padding: 10px; font-size: var(--size, 26px); display: grid; gap: .5em; }
   .preview-bg { background: repeating-conic-gradient(#1b1b24 0% 25%, #23232e 0% 50%) 50% / 24px 24px; }
-  .poll { background: var(--card-bg, var(--card, rgba(15,15,20,.88))); border-radius: 18px; padding: .8em 1em; border-top: 4px solid var(--accent, #9147ff);
+  .poll { position: relative; overflow: hidden; background: var(--card-bg, var(--card, rgba(15,15,20,.88))); border-radius: 18px; padding: .8em 1em; border-top: 4px solid var(--accent, #9147ff);
     opacity: 0; transform: translateY(20px); transition: opacity .4s, transform .4s; }
+  .poll:empty { display: none; }
+  .anim-zoom .poll { transform: scale(.7); }
+  .anim-cote .poll { transform: translateX(-60px); }
+  .anim-fondu .poll { transform: none; }
+  .anim-aucune .poll { transform: none; transition: none; }
   .poll.on { opacity: 1; transform: none; }
   .q { font-weight: 800; font-size: 1.1em; margin-bottom: .2em; }
   .meta { font-size: .6em; opacity: .7; margin-bottom: .6em; }
-  .opt { position: relative; margin: .35em 0; border-radius: 10px; overflow: hidden; background: rgba(255,255,255,.07); }
-  .bar { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--accent-bg, var(--accent, #9147ff)); opacity: .55; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+  .opts { display: grid; gap: .35em; }
+  .opt { position: relative; border-radius: 10px; overflow: hidden; background: rgba(255,255,255,.07); transition: opacity .4s, transform .4s; }
+  .bar { position: absolute; inset: 0 auto 0 0; width: calc(var(--pct, 0) * 1%); background: var(--accent-bg, var(--accent, #9147ff)); opacity: .55; transition: width .6s cubic-bezier(.2,.8,.2,1); }
+  .bars-rebond .bar { transition: width .8s cubic-bezier(.3,1.9,.5,1), height .8s cubic-bezier(.3,1.9,.5,1); }
+  .bars-aucune .bar { transition: none; }
+  .bars-reflet .bar::after { content: ""; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.45) 50%, transparent 70%) 150% 0 / 250% 100% no-repeat; animation: shine 2.6s linear infinite; }
+  @keyframes shine { to { background-position: -100% 0; } }
   .row { position: relative; display: flex; justify-content: space-between; gap: 1em; padding: .3em .6em; font-weight: 700; }
+  .row .label { min-width: 0; overflow-wrap: anywhere; }
   .row .n { opacity: .65; margin-right: .4em; }
-  .row .pct { font-variant-numeric: tabular-nums; }
+  .row .pct { margin-left: auto; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .opt.win .bar { background: var(--winner-bg, var(--winner, #00c27a)); opacity: .8; }
   .opt.win .row::after { content: " 🏆"; }
+
+  /* Compte à rebours en barre */
+  .time { position: absolute; left: 0; right: 0; bottom: 0; height: 5px; background: rgba(255,255,255,.1); }
+  .time i { display: block; height: 100%; background: var(--accent-bg, var(--accent, #9147ff)); transform-origin: left; }
+  .time.soon i { background: #ff5252; }
+  .time[hidden] { display: none; }
+
+  /* Mise en avant du gagnant */
+  .won .opt:not(.win) { opacity: .45; }
+  .fx-aucun .won .opt { opacity: 1; }
+  .fx-lumiere .opt.win { animation: glow 1.2s ease-in-out infinite; }
+  @keyframes glow { 50% { box-shadow: 0 0 24px var(--winner, #00c27a); } }
+  .fx-grossit .won .opts { padding: 0 .5em; }
+  .fx-grossit .opt.win { animation: grow .7s cubic-bezier(.3,1.9,.5,1) both; }
+  @keyframes grow { to { transform: scale(1.04); } }
+  .confetti { position: absolute; top: -12px; width: 8px; height: 14px; border-radius: 2px; animation: fall 2.4s ease-in forwards; pointer-events: none; }
+  @keyframes fall { to { transform: translateY(var(--fall, 500px)) rotate(720deg); opacity: 0; } }
+
+  /* Disposition en cartes : une carte par choix, la barre monte */
+  .layout-cartes .opts { grid-template-columns: repeat(auto-fit, minmax(5.2em, 1fr)); gap: .4em; }
+  .layout-cartes .bar { inset: auto 0 0 0; width: auto; height: calc(var(--pct, 0) * 1%); transition-property: height; }
+  .layout-cartes .row { flex-direction: column; align-items: center; justify-content: flex-end; gap: .1em; min-height: 4.6em; padding: .4em; text-align: center; box-sizing: border-box; }
+  .layout-cartes .row .pct { margin-left: 0; font-size: 1.15em; font-weight: 800; white-space: normal; }
+  .layout-cartes .opt.win .row::after { content: "🏆"; order: -1; }
+
   /* Couleur du texte unie ou en dégradé (Hark.fill), posée sur chaque texte (le fond de la carte cacherait un
      dégradé posé sur la page). En dégradé, la question et l'info prennent la largeur de leur texte. */
   .q, .meta, .row .label, .row .pct {
@@ -33,16 +69,29 @@
 <style id="custom-css"></style>
 </head>
 <body>
+<div class="poll prediction" id="prediction"></div>
 <div class="poll" id="poll"></div>
 <script src="/core/client.js"></script>
 <script>
-// Classes pour le CSS personnalisé : .poll, .q, .meta, .opt, .opt.win, .bar, .row, .pct
+// Classes pour le CSS personnalisé : .poll (.prediction, .won), .q, .meta, .opts, .opt, .opt.win, .bar, .row, .label, .pct, .time
 (() => {
-  const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
+  const params = new URLSearchParams(location.search);
+  const PREVIEW = params.get("preview") === "1";
   if (PREVIEW) document.documentElement.classList.add("preview-bg");
-  const box = document.getElementById("poll");
-  let S = {}, v = PREVIEW ? { poll: { question: "On joue à quoi ensuite ?", options: ["Minecraft", "Mario Kart", "Discussion"], counts: [12, 7, 3], total: 22, endsAt: Date.now() + 45000, ended: false, winners: [] }, voteCommand: "!vote" } : null;
+  const boxes = { poll: document.getElementById("poll"), prediction: document.getElementById("prediction") };
+  const nf = new Intl.NumberFormat("fr-FR");
+
+  function sample() {
+    const show = params.get("show"), start = Date.now() - 15000;
+    const base = { question: "On joue à quoi ensuite ?", options: ["Plateforme", "Course", "Discussion"], startedAt: start, endsAt: start + 60000, ended: false, winners: [], hideAt: null };
+    const poll = { ...base, kind: "chat", counts: [12, 7, 3], total: 22 };
+    if (show === "fin") Object.assign(poll, { ended: true, winners: [0] });
+    const prediction = { ...base, kind: "prediction", question: "Je bats le boss du premier coup ?", options: ["Oui", "Non"], counts: [18500, 42300], users: [14, 23], total: 60800, voters: 37, locked: false };
+    return { voteCommand: "!vote", poll: show === "prediction" ? null : poll, prediction: show === "prediction" ? prediction : null };
+  }
+  let S = {}, v = PREVIEW ? sample() : null;
   let hideTimer = null;
+  const celebrated = new Set(); // confettis : une seule fois par résultat
 
   function apply(s) {
     S = s || {};
@@ -55,49 +104,102 @@
     r.setProperty("--size", (Number(S.textSize) || 26) + "px");
     r.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
     Hark.look(S, "600;700;800");
+    document.body.className = `layout-${S.layout || "vertical"} anim-${S.cardAnim || "glisse"} bars-${S.barAnim || "fluide"} fx-${S.winnerFx || "lumiere"}`;
+    if (PREVIEW) celebrated.clear();
     render();
   }
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const plural = (n, word) => `${nf.format(n)} ${word}${n > 1 ? "s" : ""}`;
+  const left = (p) => (p.endsAt ? Math.max(0, Math.ceil((p.endsAt - Date.now()) / 1000)) : null);
 
   function meta(p) {
-    if (p.ended) return p.total ? `Terminé · ${p.total} vote${p.total > 1 ? "s" : ""}` : "Terminé · aucun vote";
-    const left = p.endsAt ? Math.max(0, Math.ceil((p.endsAt - Date.now()) / 1000)) : null;
-    return `Vote avec ${v.voteCommand || "!vote"} 1, 2… · ${p.total} vote${p.total > 1 ? "s" : ""}` + (left != null ? ` · ${left} s` : "");
+    const l = left(p), clock = l == null ? "" : l >= 60 ? ` · ${Math.floor(l / 60)} min ${String(l % 60).padStart(2, "0")}` : ` · ${l} s`;
+    if (p.kind === "prediction") {
+      const who = `${plural(p.voters, "participant")} · ${plural(p.total, "point")}`;
+      if (p.ended) return (p.winners.length ? "Terminée · " : "Annulée, points rendus · ") + who;
+      return p.locked ? "Mises fermées, résultat à venir · " + who : "Prédis dans le chat de Twitch · " + who + clock;
+    }
+    if (p.ended) return p.total ? `Terminé · ${plural(p.total, "vote")}` : "Terminé · aucun vote";
+    return (p.kind === "twitch" ? "Vote dans le chat de Twitch" : `Vote avec ${v.voteCommand || "!vote"} 1, 2…`) + ` · ${plural(p.total, "vote")}` + clock;
   }
 
-  function render() {
-    const p = v && v.poll;
-    clearTimeout(hideTimer);
-    if (!p || (!PREVIEW && p.hideAt && Date.now() > p.hideAt)) { box.classList.remove("on"); return; }
-    if (!PREVIEW && p.hideAt) hideTimer = setTimeout(render, p.hideAt - Date.now() + 50);
-    const q = box.querySelector(".q") || box.appendChild(el("div", "q"));
-    q.textContent = p.question;
-    const m = box.querySelector(".meta") || box.appendChild(el("div", "meta"));
-    m.textContent = meta(p);
-    const opts = [...box.querySelectorAll(".opt")];
+  function confetti(box) {
+    const colors = ["#ffd166", "#ef476f", "#06d6a0", "#118ab2", "#9147ff"];
+    box.style.setProperty("--fall", box.offsetHeight + 30 + "px");
+    for (let i = 0; i < 50; i++) {
+      const c = el("i", "confetti");
+      c.style.cssText = `left:${Math.random() * 100}%;background:${colors[i % colors.length]};animation-delay:${Math.random() * .9}s`;
+      c.addEventListener("animationend", () => c.remove());
+      box.append(c);
+    }
+  }
+
+  function time(box, p) {
+    const bar = box.querySelector(".time");
+    const l = left(p), total = (p.endsAt - p.startedAt) / 1000;
+    bar.hidden = S.timerBar === false || l == null || p.ended || (p.kind === "prediction" && p.locked);
+    if (bar.hidden) return;
+    bar.classList.toggle("soon", l <= 10);
+    bar.firstChild.style.transform = `scaleX(${Math.min(1, Math.max(0, (p.endsAt - Date.now()) / 1000 / total))})`;
+  }
+
+  function draw(box, p) {
+    if (!box.firstChild) {
+      const t = el("div", "time");
+      t.append(el("i"));
+      box.append(el("div", "q"), el("div", "meta"), el("div", "opts"), t);
+      void box.offsetWidth; // l'animation d'arrivée part de l'état caché
+    }
+    box.querySelector(".q").textContent = p.question;
+    box.querySelector(".meta").textContent = meta(p);
+    const list = box.querySelector(".opts"), opts = [...list.children];
     p.options.forEach((o, i) => {
       let node = opts[i];
       if (!node) {
         node = el("div", "opt");
-        node.append(el("div", "bar"));
         const row = el("div", "row");
         row.append(el("span", "label"), el("span", "pct"));
-        node.append(row);
-        box.append(node);
+        node.append(el("div", "bar"), row);
+        list.append(node);
+        void node.offsetWidth; // la barre part de 0
       }
       const pct = p.total ? Math.round((p.counts[i] / p.total) * 100) : 0;
-      node.querySelector(".bar").style.width = pct + "%";
-      const label = node.querySelector(".label");
-      label.replaceChildren(el("span", "n", i + 1 + "."), o);
-      node.querySelector(".pct").textContent = pct + " %";
+      node.style.setProperty("--pct", pct);
+      node.querySelector(".label").replaceChildren(...(p.kind === "chat" ? [el("span", "n", i + 1 + ".")] : []), o);
+      node.querySelector(".pct").textContent = pct + " %" + (S.showVotes ? ` (${nf.format(p.counts[i])})` : "");
       node.classList.toggle("win", p.winners.includes(i));
     });
     opts.slice(p.options.length).forEach((n) => n.remove());
+    box.classList.toggle("won", p.winners.length > 0);
+    time(box, p);
     box.classList.add("on");
+    const key = p.kind + p.startedAt;
+    if (p.winners.length && S.winnerFx === "confettis" && !celebrated.has(key)) { celebrated.add(key); confetti(box); }
   }
 
-  setInterval(() => { const p = v && v.poll; if (p && !p.ended && p.endsAt) { const m = box.querySelector(".meta"); if (m) m.textContent = meta(p); } }, 1000);
+  const visible = (p) => p && (PREVIEW || !p.hideAt || Date.now() < p.hideAt);
+  function render() {
+    clearTimeout(hideTimer);
+    const shown = { poll: v?.poll, prediction: S.showPredictions === false && !PREVIEW ? null : v?.prediction };
+    let next = Infinity;
+    for (const [id, box] of Object.entries(boxes)) {
+      const p = shown[id];
+      if (visible(p)) { draw(box, p); if (p.hideAt) next = Math.min(next, p.hideAt); }
+      else if (box.classList.contains("on")) { box.classList.remove("on"); setTimeout(() => { if (!box.classList.contains("on")) box.replaceChildren(); }, 500); }
+    }
+    if (!PREVIEW && next < Infinity) hideTimer = setTimeout(render, next - Date.now() + 50);
+  }
+
+  setInterval(() => {
+    for (const [id, box] of Object.entries(boxes)) {
+      const p = v?.[id];
+      if (!p || p.ended || !p.endsAt || !box.classList.contains("on")) continue;
+      if (PREVIEW && p.endsAt < Date.now()) { p.startedAt = Date.now(); p.endsAt = p.startedAt + 60000; }
+      box.querySelector(".meta").textContent = meta(p);
+      time(box, p);
+    }
+  }, 250);
   Hark.overlay(apply);
   Hark.on("poll", (d) => { if (!PREVIEW) { v = d; render(); } });
   if (!PREVIEW) Hark.api("poll").then((d) => { v = d; render(); }).catch(() => {});

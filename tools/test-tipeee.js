@@ -3,7 +3,8 @@
 
 // Tests du plugin Tipeee (plugins/tipeee/main.js) avec un faux TipeeeStream (fetch et socket.io simulés) :
 // connexion (protocole récent, et repli sur l'ancien), don reçu → alerte, doublon ignoré, clé refusée, et la clé API
-// jamais dans le journal, les cartes de l'accueil ni ce qui part vers les pages.
+// jamais dans le journal, les cartes de l'accueil ni ce qui part vers les pages. Puis la file (pause, passer, file commune avec
+// Alertes), les paliers, la voix, le filtre de mots, le remerciement, les totaux et l'historique.
 //   node tools/test-tipeee.js
 
 const { check, finish, interrupted } = require("./test-lib");
@@ -65,6 +66,35 @@ const hark = {
   settings: { get: () => ({}) },
   on: () => {},
 };
+
+// Deuxième faux « hark », avec de vrais réglages : pour la file, les totaux, la voix et le chat.
+const template = require("../server/assets/core/template.js");
+const manifests = { tipeee: require("../plugins/tipeee/plugin.json"), alertes: require("../plugins/alertes/plugin.json") };
+function fakeHark(id, { settings = {}, files: init = {}, stream = null, deps = {} } = {}) {
+  const f = structuredClone(init), r = {}, handlers = {}, said = [], sent = [], home = [], isShared = new Set();
+  const S = { ...manifests[id].settings, ...settings };
+  const h = {
+    log: () => {}, template,
+    settings: { get: () => S },
+    storage: { read: (n, d = null) => (n in f ? structuredClone(f[n]) : d), write: (n, v) => { f[n] = structuredClone(v); } },
+    http: { get: (x, fn, o) => { r["GET " + x] = fn; if (o?.shared) isShared.add("GET " + x); }, post: (x, fn, o) => { r["POST " + x] = fn; if (o?.shared) isShared.add("POST " + x); } },
+    broadcast: (e, d) => sent.push([e, structuredClone(d)]),
+    home: { set: (c) => home.push(c) },
+    chat: { send: async (t) => { said.push(t); } },
+    twitch: { broadcaster: stream ? { id: "1" } : null, helix: async () => ({ data: [stream] }) },
+    dependencies: {
+      has: (x) => !!deps[x],
+      call: async (x, route, body) => { if (!deps[x] || !deps[x].isShared.has("POST " + route)) throw new Error("pas partagée"); return (await deps[x].r["POST " + route]({ json: body })).json; },
+    },
+    on: (e, fn) => { handlers[e] = fn; },
+  };
+  delete require.cache[require.resolve(`../plugins/${id}/main.js`)];
+  const plugin = require(`../plugins/${id}/main.js`);
+  plugin.start(h);
+  return { S, f, r, handlers, said, sent, home, isShared, plugin,
+    get: async (x) => (await r["GET " + x]({ query: {} })).json, post: (x, json) => r["POST " + x]({ json }),
+    alerts: () => sent.filter(([e]) => e === "alert").map(([, d]) => d), skips: () => sent.filter(([e]) => e === "skip").length };
+}
 
 (async () => {
   const plugin = require("../plugins/tipeee/main.js");
@@ -156,5 +186,131 @@ const hark = {
   check("« Effacer la clé »", cleared.json.configured === false && !JSON.parse(files["cle-api.secret.json"]).apiKey);
 
   plugin.stop();
+
+  // --- File des alertes (plugin Alertes) ---------------------------------------------------------------
+  const fs = require("fs"), path = require("path");
+  const read = (x) => fs.readFileSync(path.join(__dirname, "..", x), "utf8");
+  check("queue.js identique dans Alertes et Tipeee", read("plugins/alertes/queue.js") === read("plugins/tipeee/queue.js"));
+  Object.assign(require("../plugins/alertes/queue.js").T, { gap: 30, claim: 300, stale: 400, poll: 10 });
+  Object.assign(require("../plugins/tipeee/queue.js").T, { gap: 30, claim: 300, stale: 400, poll: 10 });
+
+  let al = fakeHark("alertes", { settings: { subEnabled: false } });
+  const follow = (n, x = al) => x.handlers["twitch:channel.follow"]({ user_name: n });
+  follow("A"); follow("B");
+  check("une alerte à la fois, la suivante attend", al.alerts().map((a) => a.name).join() === "A" && (await al.get("/file")).waiting === 1);
+  al.handlers["twitch:channel.subscribe"]({ user_name: "S", tier: "1000" });
+  await al.post("/file", { action: "skip" });
+  check("passer : la page est prévenue", al.skips() === 1);
+  await sleep(60);
+  check("puis la suivante arrive", al.alerts().map((a) => a.name).join() === "A,B");
+  await al.handlers["home:action"]("pause");
+  await al.post("/file", { action: "skip" });
+  await sleep(60);
+  follow("C");
+  let q = await al.get("/file");
+  check("en pause : les alertes attendent", q.paused && q.waiting === 2 && al.alerts().length === 2 && al.home.at(-1)[0].value === "En pause", JSON.stringify(q));
+  await al.post("/test", { type: "raid" });
+  check("un test passe même en pause", al.alerts().at(-1).type === "raid");
+  await al.post("/file", { action: "skip" });
+  await sleep(60);
+  await al.post("/file", { action: "resume" });
+  check("reprise : une alerte désactivée ne fait pas attendre les autres", al.alerts().slice(-2).map((a) => a.name).join() === "S,C", JSON.stringify(al.alerts()));
+  follow("D"); follow("E");
+  await al.post("/file", { action: "clear" });
+  check("vider : seules celles qui attendent sont oubliées", (await al.get("/file")).waiting === 0 && (await al.get("/file")).playing);
+  check("action inconnue refusée", (await al.post("/file", { action: "rm" })).status === 400);
+  al.plugin.stop();
+
+  // --- File commune -----------------------------------------------------------------------------------------
+  const don = (h, name, amount, extra = {}) => h.receive({ event: { id: Math.random(), parameters: { username: name, amount, message: extra.message || "", publicMessage: !extra.secret }, ...extra } });
+  // Un don arrive comme en vrai : par la connexion (clé déjà enregistrée).
+  async function tipeee(opts = {}) {
+    server.eio4 = true;
+    const n = sockets.length;
+    const h = fakeHark("tipeee", { ...opts, files: { "cle-api.secret.json": { service: "tipeee", apiKey: KEY }, ...opts.files } });
+    while (sockets.length === n) await sleep(5);
+    const sock = sockets.at(-1);
+    while ((await h.get("/etat")).state !== "connected") await sleep(5);
+    h.receive = async (d) => { sock.onmessage({ data: "42" + JSON.stringify(["new-event", d]) }); await sleep(40); };
+    return h;
+  }
+  al = fakeHark("alertes");
+  let tp2 = await tipeee({ deps: { alertes: al } });
+  follow("Follow1");
+  await don(tp2, "Tip1", 5);
+  follow("Follow2");
+  check("file commune : le tip attend l'alerte Twitch", tp2.alerts().length === 0 && (await al.get("/file")).waiting === 2);
+  await tp2.post("/file", { action: "skip" });
+  check("« Passer » de Tipeee ne touche pas l'alerte de Twitch", al.skips() === 0);
+  await al.post("/file", { action: "skip" });
+  await sleep(80);
+  check("puis c'est à lui, et Follow2 attend", tp2.alerts().length === 1 && al.alerts().length === 1 && (await al.get("/file")).playing);
+  await al.post("/file", { action: "skip" });
+  await sleep(120);
+  check("alerte Tipeee passée depuis Alertes", tp2.skips() === 1 && al.alerts().at(-1).name === "Follow2");
+  await tp2.handlers["home:action"]("pause");
+  await don(tp2, "Tip2", 5);
+  await al.post("/file", { action: "skip" });
+  await sleep(80);
+  follow("Follow3");
+  check("Tipeee en pause : ne bloque pas Alertes", tp2.alerts().length === 1 && al.alerts().at(-1).name === "Follow3");
+  al.plugin.stop();
+  await tp2.post("/file", { action: "resume" });
+  al.isShared.clear(); // Alertes ne répond plus
+  await sleep(60);
+  check("Alertes absent : le tip s'affiche quand même", tp2.alerts().at(-1).name === "Tip2");
+  tp2.plugin.stop();
+
+  // --- Paliers, voix, filtre, chat --------------------------------------------------------------------------
+  tp2 = await tipeee({ settings: { tier1Enabled: true, tier3Enabled: true, tier3Duration: 20, ttsEnabled: true, ttsMin: 5, blockedWords: "idiot, Zu*", chatEnabled: true, chatMin: 2, chatText: "Merci {name} : {amount} !{si live >= 10} Déjà {live} €{fin}" },
+    stream: { started_at: new Date(Date.now() - 3600000).toISOString() },
+    files: { "dons.json": [{ at: new Date(Date.now() - 2 * 3600000).toISOString(), name: "Avant", amount: 100, currency: "EUR" }] } });
+  const last = async (...a) => { await don(tp2, ...a); await tp2.post("/file", { action: "skip" }); await sleep(50); return tp2.alerts().at(-1); };
+  let a = await last("Léa", 6, { message: "Va voir https://exemple.fr/x siiiiiiiiiii bien" });
+  check("message lu à voix haute, adresse et répétitions raccourcies", a.speak && /^Léa donne 6,00\s€\. Va voir lien siii bien$/.test(a.speak.text) && a.speak.max > 2000, JSON.stringify(a.speak));
+  check("remerciement dans le chat", /^Merci Léa : 6,00\s€ !$/.test(tp2.said[0]), tp2.said);
+  a = await last("Tom", 4.5, { message: "Bonjour" });
+  check("sous le minimum : pas lu", !a.speak && a.message === "Bonjour" && /Déjà 10,50 €$/.test(tp2.said[1]), tp2.said);
+  a = await last("Tom", 10, { message: "Espèce d'ÏDIOT !" });
+  check("mot bloqué (accents, majuscules) : ni lu ni affiché", !a.speak && a.message === "");
+  a = await last("Zut_alors", 10, { message: "Les idiots" });
+  check("pseudo bloqué : Anonyme, à l'écran et dans le chat ; « idiots » n'est pas « idiot »", a.name === "Anonyme" && a.message === "Les idiots" && /Merci Anonyme/.test(tp2.said.at(-1)));
+  a = await last("Muet", 10, { message: "chut", secret: true });
+  check("message privé : jamais lu", !a.speak && a.message === "");
+  const n1 = tp2.said.length;
+  await last("Petit", 1);
+  await last("Simu", 50, { simulation: true });
+  check("pas de merci sous le minimum, ni pour un test", tp2.said.length === n1);
+
+  // --- Totaux, historique, rejouer ---------------------------------------------------------------------------
+  let h1 = await tp2.get("/historique");
+  check("totaux : live (début lu sur Twitch), en tout ; tests exclus", h1.totals.live === 41.5 && h1.totals.total === 141.5 && h1.count === 7, JSON.stringify(h1.totals));
+  const d = await tp2.get("/donations");
+  check("variables pour Commandes", d.vars.live === "41,50" && /^Petit \(1,00\s€\)$/.test(d.vars.dernier) && /^Avant \(100,00\s€\)$/.test(d.vars.record), JSON.stringify(d.vars));
+  check("messages absents de la route partagée", !JSON.stringify(d).includes("Bonjour") && h1.donations.some((x) => x.message === "Bonjour"));
+  h1 = (await tp2.post("/depuis", { date: "2020-01-01" })).json;
+  check("total depuis une date ; date fausse refusée", h1.totals.since === 141.5 && (await tp2.post("/depuis", { date: "hier" })).status === 400 && tp2.f["depuis.json"].date === "2020-01-01");
+  const before2 = tp2.said.length;
+  await tp2.post("/rejouer", { id: h1.donations.find((x) => x.name === "Léa").id });
+  h1 = await tp2.get("/historique");
+  check("rejouer : à l'écran seulement", tp2.alerts().at(-1).name === "Léa" && h1.count === 7 && tp2.said.length === before2);
+  check("ancien don sans identifiant : rejouable par sa date", !(await tp2.post("/rejouer", { id: h1.donations.at(-1).at })).status && (await tp2.post("/rejouer", { id: "x" })).status === 404);
+  tp2.handlers["twitch:stream.offline"]({});
+  tp2.handlers["twitch:stream.online"]({ started_at: new Date().toISOString() });
+  check("coupure de quelques minutes : même live", (await tp2.get("/historique")).totals.live === 41.5);
+  tp2.f["live.json"].endedAt = null;
+  tp2.handlers["twitch:stream.online"]({ started_at: new Date(Date.now() + 5000).toISOString() });
+  check("nouveau live : total à zéro", (await tp2.get("/historique")).totals.live === 0);
+  const s3 = (await tp2.r["GET /sample"]({ query: { type: "tier3" } })).json;
+  check("exemple d'un palier : montant = son minimum", s3.tier === "tier3" && s3.value === 50 && s3.test);
+  check("accueil : état et dernier don", tp2.home.at(-1)[0].value === "Connecté" && /Dernier : Petit/.test(tp2.home.at(-1)[0].sub), JSON.stringify(tp2.home.at(-1)));
+  const etat = await tp2.get("/etat");
+  check("connexion d'un coup d'œil : dernier signe et dernier événement", Date.now() - Date.parse(etat.heardAt) < 10000 && etat.last.name === "Simu" && etat.last.test === true);
+  tp2.plugin.stop();
+
+  // --- Pages --------------------------------------------------------------------------------------------------
+  const icons = read("server/assets/core/icons.css");
+  const used = [...(read("plugins/tipeee/public/panel.html") + read("plugins/tipeee/public/panel.js")).matchAll(/data-icon"?[=:] ?"([\w-]+)"/g), ...read("server/assets/core/alerts-panel.js").matchAll(/button\("[^"]+", "([\w-]+)"/g)].map((m) => m[1]);
+  check("icônes des panels présentes dans le cœur", used.length >= 6 && used.every((i) => icons.includes(`"${i}"`)), used.join());
   finish();
 })().catch(interrupted);

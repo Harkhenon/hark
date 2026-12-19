@@ -35,11 +35,17 @@ function folderDigest(dir) {
 // state : contenu de plugins.json (partagé avec le gestionnaire), enregistré par saveState.
 function createOfficialPlugins({ pluginsDir, bundledDir, dataRoot, dataDir, state, saveState, log }) {
   // Une fiche identique à sa copie officielle ? (toujours oui sans copies officielles : dépôt de développement)
-  function isOfficial(id, manifest) {
+  // installedDir : dossier du plugin installé dans plugins/ — comparé en contenu (folderDigest) pour qu'un
+  // plugin.json copié seul ne suffise pas à usurper l'identité d'un plugin officiel.
+  function isOfficial(id, manifest, installedDir) {
     if (!fs.existsSync(bundledDir)) return true;
     try {
       const dir = path.join(bundledDir, id);
-      return fingerprint(validateManifest(readJson(path.join(dir, "plugin.json"), null), dir)) === fingerprint(manifest);
+      if (fingerprint(validateManifest(readJson(path.join(dir, "plugin.json"), null), dir)) !== fingerprint(manifest)) return false;
+      // Le contenu du dossier doit aussi correspondre : sinon n'importe qui pourrait deposer
+      // un plugin.json officiel avec du code malveillant dans plugins/ avant le premier lancement.
+      if (installedDir && fs.existsSync(installedDir) && folderDigest(installedDir) !== folderDigest(dir)) return false;
+      return true;
     } catch { return false; }
   }
 

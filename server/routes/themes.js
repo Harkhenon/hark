@@ -91,7 +91,11 @@ module.exports = ({ http, home, assetsDir, themeManager, log }) => {
   return {
     serveTheme, // /theme/… : appelé par server.js avant le tri par origine
     exact: {
-      "/api/themes": (req, res) => sendJson(res, themeManager.list()),
+      "/api/themes": (req, res) => {
+        // Liste des thèmes (installés, actifs, réglages) : réservée aux pages du cœur.
+        if (req.headers.origin && req.headers.origin !== home) return send(res, 403, "text/plain", "Réservé aux pages de Hark!");
+        return sendJson(res, themeManager.list());
+      },
       "/api/themes/license": license,
       "/api/themes/preview": preview,
     },

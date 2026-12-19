@@ -118,7 +118,12 @@ function createPluginManager(deps) {
       const route = String(args.route || "").replace(/^\/+/, "");
       if (!/^[\w./-]{1,100}$/.test(route) || route.includes("..")) throw new Error("Route invalide : " + route);
       const query = Object.fromEntries(Object.entries(args.query || {}).slice(0, 20).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 200)]));
-      const r = await pages.ask(q, { route, query, from: p.id });
+      let body = "";
+      if (args.post) {
+        body = JSON.stringify(args.body ?? {});
+        if (body.length > 100000) throw new Error("Demande trop grande");
+      }
+      const r = await pages.ask(q, { method: args.post ? "POST" : "GET", route, query, body, from: p.id });
       if (r.status >= 400) throw new Error(id + " : " + r.text.slice(0, 200));
       if (!/json/.test(r.type)) return r.text;
       try { return JSON.parse(r.text); } catch { return null; }
@@ -176,7 +181,7 @@ function createPluginManager(deps) {
       if (existing) stop(id);
       let st = state.plugins[id];
       if (!st && manifest) {
-        const ok = autoApprove && official.isOfficial(id, manifest);
+        const ok = autoApprove && official.isOfficial(id, manifest, dir);
         st = state.plugins[id] = ok ? { enabled: true, approved: fingerprint(manifest) } : { enabled: false, approved: null };
         if (!ok) log(`Plugin trouvé : ${manifest.name} (${id}), en attente de ton accord sur l'accueil.`);
       }

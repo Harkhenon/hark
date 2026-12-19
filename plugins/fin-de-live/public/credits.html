@@ -5,60 +5,155 @@
 <head>
 <meta charset="UTF-8">
 <title>Générique de fin</title>
-<!-- Réglages : onglet « Fin de live » du panel. ?preview=1 : données d'exemple. -->
+<!-- Réglages : onglet « Fin de live » du panel. ?preview=1 : données d'exemple ; ?preview=live : le live en cours,
+     sans musique ni changement de scène. -->
 <style>
   html, body { margin: 0; height: 100%; overflow: hidden; }
   html { background: var(--bg-bg, var(--bg, transparent)); }
-  body { font-family: var(--font, "Segoe UI"), system-ui, sans-serif; color: var(--text, #fff); text-align: center; }
-  .roll { position: absolute; left: 0; right: 0; top: 100%; padding: 0 5vw; will-change: transform; }
-  .roll.go { animation: roll var(--duration, 30s) linear forwards; }
-  .roll.loop { animation-iteration-count: infinite; }
-  @keyframes roll { to { transform: translateY(calc(-100% - 100vh)); } }
+  html.mode-bandeau { background: none; }
+  body { font-family: var(--font, "Segoe UI"), system-ui, sans-serif; color: var(--text, #fff); text-align: center; transition: opacity 1.2s; }
+  body.hidden { opacity: 0; }
   h1 { font-size: var(--title, 72px); margin: 0 0 .2em; }
   .sub { font-size: calc(var(--size, 34px) * 1.1); opacity: .85; margin-bottom: 2.2em; }
   h2 { font-size: calc(var(--size, 34px) * .8); letter-spacing: .2em; text-transform: uppercase; color: var(--heading, #bf94ff); margin: 2em 0 .6em; }
   .names { font-size: var(--size, 34px); line-height: 1.55; }
   .names span { display: block; }
-  .names small { opacity: .7; font-size: .7em; }
+  .names small, .card small { opacity: .7; font-size: .7em; }
   .stats { display: flex; justify-content: center; flex-wrap: wrap; gap: 1em 2.5em; font-size: var(--size, 34px); }
   .stats b { display: block; font-size: 1.5em; color: var(--heading, #bf94ff); }
+  .roll *, .page *, .ticker * { text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+
+  /* Défilement vertical */
+  .roll { position: absolute; left: 0; right: 0; top: 100%; padding: 0 5vw; will-change: transform; }
+  .roll.go { animation: roll var(--duration, 30s) linear forwards; }
+  .roll.go.stop { animation-name: roll-stop; }
+  .roll.loop { animation-iteration-count: infinite; }
+  @keyframes roll { to { transform: translateY(calc(-100% - 100vh)); } }
+  @keyframes roll-stop { to { transform: translateY(calc(-100% - 8vh)); } }
   .end { height: 30vh; }
-  .roll * { text-shadow: 0 2px 6px rgba(0,0,0,.7); }
+
+  /* Pages, mur de noms, cartes : une section à la fois */
+  .page { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 6vh 6vw; box-sizing: border-box; }
+  .page h2 { margin-top: 0; }
+  .page .sub { margin-bottom: 0; }
+  .page .names.grid { display: grid; grid-template-columns: repeat(var(--cols, 1), auto); gap: 0 3em; justify-content: center; }
+  .page .names span, .wall span, .card { opacity: 0; animation: name-in .5s ease-out forwards; animation-delay: var(--d, 0s); }
+  @keyframes name-in { from { opacity: 0; transform: translateY(.4em); } to { opacity: 1; transform: none; } }
+  .t-fondu.in { animation: fade-in .8s ease-out both; } .t-fondu.out { animation: fade-out .6s ease-in both; }
+  .t-glisse.in { animation: slide-in .8s cubic-bezier(.2,.8,.3,1) both; } .t-glisse.out { animation: slide-out .6s ease-in both; }
+  @keyframes fade-in { from { opacity: 0; } } @keyframes fade-out { to { opacity: 0; } }
+  @keyframes slide-in { from { opacity: 0; transform: translateX(12vw); } } @keyframes slide-out { to { opacity: 0; transform: translateX(-12vw); } }
+  .wall { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: .25em 1.1em; max-width: 86vw; font-size: var(--size, 34px); }
+  .wall span { animation-name: wall-in; }
+  .wall span:nth-child(3n) { font-size: 1.3em; } .wall span:nth-child(4n+1) { font-size: .85em; opacity: .9; }
+  @keyframes wall-in { from { opacity: 0; transform: scale(.5); } to { opacity: 1; transform: none; } }
+  .cards { display: flex; flex-wrap: wrap; justify-content: center; gap: .6em; max-width: 90vw; font-size: var(--size, 34px); }
+  .card { display: flex; align-items: center; gap: .45em; padding: .3em .9em .3em .3em; border-radius: 1.2em; background: rgba(255,255,255,.1);
+    box-shadow: 0 4px 14px rgba(0,0,0,.35); animation-name: card-in; animation-timing-function: cubic-bezier(.2,.9,.3,1.3); }
+  .card .av { width: 1.6em; height: 1.6em; border-radius: 50%; object-fit: cover; flex: none; background: var(--heading, #bf94ff);
+    display: grid; place-items: center; font-weight: 800; font-size: .9em; color: #fff; }
+  @keyframes card-in { from { opacity: 0; transform: translateY(1em) scale(.8); } to { opacity: 1; transform: none; } }
+
+  /* Bandeau horizontal */
+  .ticker { position: absolute; left: 0; right: 0; bottom: 5vh; overflow: hidden; white-space: nowrap; font-size: var(--size, 34px); padding: .35em 0;
+    background: var(--bg-bg, var(--bg, transparent)); }
+  .ticker.top { bottom: auto; top: 5vh; }
+  .ticker .track { display: inline-block; padding-left: 100%; animation: tick var(--duration, 30s) linear forwards; }
+  .ticker .track.loop { animation-iteration-count: infinite; }
+  .ticker .track.stop { animation-name: tick-stop; }
+  @keyframes tick { to { transform: translateX(-100%); } }
+  @keyframes tick-stop { to { transform: translateX(calc(-100% + 100vw - 4vw)); } }
+  .ticker b { color: var(--heading, #bf94ff); margin-right: .4em; }
+  .ticker .t-title { font-weight: 800; }
+  .ticker .sep { opacity: .5; margin: 0 1em; }
+
+  /* Machine à écrire */
+  .typing::after { content: "▌"; margin-left: .05em; animation: blink .8s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+
   /* Couleurs unies ou en dégradé (Hark.fill), posées sur chaque texte. En dégradé, chaque ligne prend la largeur
      de son texte (le dégradé va d'un bout à l'autre du texte) et l'ombre devient une ombre portée. */
-  h1, .sub, .names span, .stats > div, h2, .stats b { -webkit-background-clip: text; background-clip: text; }
-  h1, .sub, .names span, .stats > div { color: var(--text-ink, var(--text, #fff)); background-image: var(--text-fill, none); }
+  h1, .sub, .names span, .stats > div, h2, .stats b, .wall span, .card .nm { -webkit-background-clip: text; background-clip: text; }
+  h1, .sub, .names span, .stats > div, .wall span, .card .nm { color: var(--text-ink, var(--text, #fff)); background-image: var(--text-fill, none); }
   h2, .stats b { color: var(--heading-ink, var(--heading, #bf94ff)); background-image: var(--heading-fill, none); }
   .fill-text h1, .fill-text .sub, .fill-text .names span { width: fit-content; margin-left: auto; margin-right: auto; }
   .fill-heading h2 { width: fit-content; margin-left: auto; margin-right: auto; }
-  .fill-text h1, .fill-text .sub, .fill-text .names span, .fill-text .stats > div { text-shadow: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
+  .fill-text h1, .fill-text .sub, .fill-text .names span, .fill-text .stats > div, .fill-text .wall span { text-shadow: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
   .fill-heading h2, .fill-heading .stats b { text-shadow: none; filter: drop-shadow(0 2px 3px rgba(0,0,0,.7)); }
   .fill-text .names small, .fill-text .stats > div > * { text-shadow: none; }
 </style>
 <style id="custom-css"></style>
 </head>
 <body>
-<div class="roll" id="roll"></div>
+<div id="stage"></div>
 <script src="/core/client.js"></script>
 <script>
-// Classes pour le CSS personnalisé : .roll, h1, .sub, h2, .names, .stats
+// Classes pour le CSS personnalisé : .roll, .page, .wall, .cards, .card, .ticker, h1, .sub, h2, .names, .stats, .typing
 (() => {
-  const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
+  const MODE = new URLSearchParams(location.search).get("preview");
+  const PREVIEW = MODE === "1" || MODE === "live";
   const SAMPLE = {
-    follows: ["Alice", "Bob_42", "Chloé", "DarkKnight"], subs: [{ name: "Emma", months: 12 }, { name: "Félix" }],
+    startedAt: new Date(Date.now() - 3 * 3600000 - 12 * 60000).toISOString(), duration: "3 h 12",
+    follows: ["Alice", "Bob_42", "Chloé", "DarkKnight", "Elodie", "Fanfan", "GigaChad", "Hélène"], subs: [{ name: "Emma", months: 12 }, { name: "Félix" }],
     gifts: [{ name: "Gaspard", count: 5 }], bits: [{ name: "Hugo", amount: 1000 }, { name: "Inès", amount: 250 }],
-    raids: [{ name: "PseudoAmi", viewers: 42 }], redemptions: 17, messages: 834, chatters: ["Alice", "Bob_42", "Chloé", "Jules"], chatterCount: 4, peakViewers: 58,
+    raids: [{ name: "PseudoAmi", viewers: 42 }], redemptions: 17, rewardsTop: [{ title: "Hydrate-toi", count: 9 }, { title: "Choisis la musique", count: 5 }],
+    messages: 834, chatters: ["Alice", "Bob_42", "Chloé", "Jules", "Karim", "Léa", "Mathis", "Nina", "Oscar"], chatterCount: 9,
+    first: ["Jules", "Alice", "Karim"], top: [{ name: "Bob_42", count: 152 }, { name: "Chloé", count: 98 }, { name: "Jules", count: 61 }],
+    counters: [{ name: "Morts", icon: "💀", value: 12 }, { name: "Victoires", icon: "🏆", value: 3 }], polls: [{ question: "On joue à quoi ensuite ?", winner: "Mario Kart" }], peakViewers: 58,
   };
-  const roll = document.getElementById("roll");
+  const DEFAULT_SECTIONS = [
+    ["follows", "Nouveaux followers", "💜"], ["subs", "Abonnés", "⭐"], ["gifts", "Subs offerts", "🎁"], ["bits", "Bits", "💎"], ["raids", "Raids", "🚀"],
+    ["first", "Premiers arrivés", "🥇"], ["top", "Top chatteurs", "💬"], ["chatters", "Dans le chat", ""], ["rewards", "Récompenses", "🏆"],
+    ["counters", "Compteurs", "🔢"], ["polls", "Sondages", "🗳️"], ["stats", "En chiffres", "📊"],
+  ].map(([id, label, emoji]) => ({ id, label, emoji, show: true }));
+  const stage = document.getElementById("stage");
   const nf = new Intl.NumberFormat("fr-FR");
-  let S = {}, data = PREVIEW ? SAMPLE : null;
+  const audio = new Audio();
+  let S = {}, data = MODE === "1" ? SAMPLE : null, avatars = {}, avatarsAt = 0, run = 0, timers = [], ended = false;
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
-  function section(title, items) {
-    if (!items.length) return [];
-    const box = el("div", "names");
-    for (const [name, extra] of items) { const s = el("span", null, name); if (extra) s.append(" ", el("small", null, extra)); box.append(s); }
-    return [el("h2", null, title), box];
+  const later = (fn, ms) => timers.push(setTimeout(fn, ms));
+  const endAction = () => (["boucle", "arret", "masquer"].includes(S.endAction) ? S.endAction : "boucle");
+
+  // Sections rangées et renommées par le streamer ; les nouvelles (mise à jour du plugin) à la fin.
+  function sections() {
+    const out = [];
+    for (const s of Array.isArray(S.sections) ? S.sections : []) {
+      const d = DEFAULT_SECTIONS.find((x) => x.id === s?.id);
+      if (d && !out.some((o) => o.id === d.id)) out.push({ ...d, ...s, id: d.id });
+    }
+    for (const d of DEFAULT_SECTIONS) if (!out.some((o) => o.id === d.id)) out.push({ ...d });
+    return out.filter((s) => s.show !== false);
+  }
+  const ord = (i) => (i === 0 ? "1er" : i + 1 + "e");
+  // Le contenu de chaque section : { title, items: [{ name, extra, avatar }] } ou { title, stats: [[valeur, libellé]] }.
+  function blocks(d) {
+    const items = {
+      follows: () => d.follows.map((n) => ({ name: n, avatar: true })),
+      subs: () => d.subs.map((s) => ({ name: s.name, extra: s.months > 1 ? s.months + " mois" : "", avatar: true })),
+      gifts: () => d.gifts.map((g) => ({ name: g.name, extra: "× " + (g.count || 1), avatar: true })),
+      bits: () => [...d.bits].sort((a, b) => b.amount - a.amount).map((b) => ({ name: b.name, extra: nf.format(b.amount), avatar: true })),
+      raids: () => d.raids.map((r) => ({ name: r.name, extra: r.viewers + " viewers", avatar: true })),
+      first: () => (d.first || []).map((n, i) => ({ name: n, extra: ord(i), avatar: true })),
+      top: () => (d.top || []).map((t) => ({ name: t.name, extra: nf.format(t.count) + " messages", avatar: true })),
+      chatters: () => d.chatters.map((n) => ({ name: n, avatar: true })),
+      rewards: () => (d.rewardsTop || []).map((r) => ({ name: r.title, extra: "× " + r.count })),
+      counters: () => (d.counters || []).map((c) => ({ name: (c.icon ? c.icon + " " : "") + c.name, extra: nf.format(c.value) })),
+      polls: () => (d.polls || []).map((p) => ({ name: p.question, extra: p.winner })),
+    };
+    const out = [];
+    for (const s of sections()) {
+      const title = (s.emoji ? s.emoji + " " : "") + (s.label || "");
+      if (s.id === "stats") {
+        const st = [[d.duration, "de live"], [d.messages, "messages"], [d.chatterCount, "viewers dans le chat"], [d.peakViewers, "spectateurs au plus haut"], [d.redemptions, "récompenses"]]
+          .filter(([v]) => v).map(([v, l]) => [typeof v === "number" ? nf.format(v) : v, l]);
+        if (st.length) out.push({ title, stats: st });
+      } else {
+        const list = items[s.id]();
+        if (list.length) out.push({ title, items: list });
+      }
+    }
+    return out;
   }
 
   function apply(s) {
@@ -76,41 +171,184 @@
     build();
   }
 
-  function build() {
-    if (!data) return;
-    const d = data;
-    const parts = [el("h1", null, S.title || ""), el("div", "sub", S.subtitle || "")];
-    if (S.showFollows !== false) parts.push(...section("Nouveaux followers", d.follows.map((n) => [n])));
-    if (S.showSubs !== false) parts.push(...section("Abonnés", d.subs.map((s) => [s.name, s.months > 1 ? s.months + " mois" : ""])));
-    if (S.showGifts !== false) parts.push(...section("Subs offerts", d.gifts.map((g) => [g.name, "× " + (g.count || 1)])));
-    if (S.showBits !== false) parts.push(...section("Bits", [...d.bits].sort((a, b) => b.amount - a.amount).map((b) => [b.name, nf.format(b.amount)])));
-    if (S.showRaids !== false) parts.push(...section("Raids", d.raids.map((r) => [r.name, r.viewers + " viewers"])));
-    if (S.showChatters !== false) parts.push(...section("Dans le chat", d.chatters.map((n) => [n])));
-    if (S.showStats !== false) {
-      const stats = el("div", "stats");
-      const add = (v, label) => { if (v) { const s = el("div"); s.append(el("b", null, nf.format(v)), label); stats.append(s); } };
-      add(d.messages, "messages"); add(d.chatterCount, "viewers dans le chat"); add(d.peakViewers, "spectateurs au plus haut"); add(d.redemptions, "récompenses");
-      if (stats.children.length) parts.push(el("h2", null, "En chiffres"), stats);
+  // Machine à écrire : le texte s'écrit lettre par lettre (durée renvoyée en ms).
+  function type(node, text, delay = 0) {
+    if (!S.typewriter || !text) { node.textContent = text; return 0; }
+    node.textContent = "";
+    const chars = [...text], step = Math.min(70, 1600 / chars.length);
+    later(() => node.classList.add("typing"), delay);
+    chars.forEach((c, i) => later(() => { node.textContent += c; }, delay + i * step));
+    later(() => node.classList.remove("typing"), delay + chars.length * step + 400);
+    return chars.length * step;
+  }
+  const head = () => { const h = el("h1"), sub = el("div", "sub"); const t = type(h, S.title || ""); type(sub, S.subtitle || "", t + 150); return [h, sub]; };
+
+  // --- Défilement vertical ----------------------------------------------------------------------
+  function scroll(list) {
+    const roll = el("div", "roll");
+    roll.append(...head());
+    for (const b of list) {
+      const h = el("h2", null, b.title);
+      if (b.stats) roll.append(h, statsBox(b.stats));
+      else { const box = el("div", "names"); for (const x of b.items) box.append(nameLine(x)); roll.append(h, box); }
     }
-    parts.push(el("div", "end"));
-    roll.replaceChildren(...parts);
-    start();
+    if (endAction() === "boucle") roll.append(el("div", "end"));
+    stage.replaceChildren(roll);
+    const distance = roll.offsetHeight + innerHeight;
+    const sec = Math.max(5, distance / Math.max(10, Number(S.speed) || 60));
+    roll.style.setProperty("--duration", sec + "s");
+    roll.classList.toggle("loop", endAction() === "boucle");
+    roll.classList.toggle("stop", endAction() === "arret");
+    roll.classList.add("go");
+    roll.addEventListener("animationend", finished);
+    return sec;
+  }
+  function nameLine(x) { const s = el("span", null, x.name); if (x.extra) s.append(" ", el("small", null, x.extra)); return s; }
+  function statsBox(st) { const box = el("div", "stats"); for (const [v, l] of st) { const s = el("div"); s.append(el("b", null, v), l); box.append(s); } return box; }
+
+  // --- Bandeau horizontal -----------------------------------------------------------------------
+  function ticker(list) {
+    const band = el("div", "ticker" + (S.tickerPos === "haut" ? " top" : "")), track = el("div", "track");
+    const sep = () => el("span", "sep", "•");
+    track.append(el("span", "t-title", [S.title, S.subtitle].filter(Boolean).join(" — ")));
+    for (const b of list) {
+      track.append(sep(), el("b", null, b.title));
+      const text = b.stats ? b.stats.map(([v, l]) => `${v} ${l}`).join(" · ") : b.items.map((x) => x.name + (x.extra ? ` (${x.extra})` : "")).join(", ");
+      track.append(el("span", null, text));
+    }
+    band.append(track);
+    stage.replaceChildren(band);
+    const sec = Math.max(5, (track.offsetWidth + innerWidth) / Math.max(10, Number(S.speed) || 60));
+    track.style.setProperty("--duration", sec + "s");
+    track.classList.toggle("loop", endAction() === "boucle");
+    track.classList.toggle("stop", endAction() === "arret");
+    track.addEventListener("animationend", finished);
+    return sec;
   }
 
-  function start() {
-    // Vitesse en pixels par seconde : la durée dépend de la longueur du générique.
-    const distance = roll.offsetHeight + innerHeight;
-    roll.style.setProperty("--duration", Math.max(5, distance / Math.max(10, Number(S.speed) || 60)) + "s");
-    roll.classList.remove("go");
-    void roll.offsetWidth;
-    roll.classList.toggle("loop", S.loop !== false);
-    roll.classList.add("go");
+  // --- Pages (une section à la fois) ------------------------------------------------------------
+  const PER_PAGE = { pages: 30, mur: 60, cartes: 24 };
+  function pagesOf(list, mode) {
+    const pages = [{ head: true }];
+    for (const b of list) {
+      if (b.stats) { pages.push({ title: b.title, stats: b.stats }); continue; }
+      for (let i = 0; i < b.items.length; i += PER_PAGE[mode]) pages.push({ title: b.title, items: b.items.slice(i, i + PER_PAGE[mode]) });
+    }
+    return pages;
+  }
+  function pageNode(p, mode) {
+    const node = el("div", "page t-" + (S.transition === "glisse" ? "glisse" : "fondu") + " in");
+    if (p.head) { node.append(...head()); return [node, 0]; }
+    const h = el("h2");
+    const typed = type(h, p.title);
+    node.append(h);
+    if (p.stats) { node.append(statsBox(p.stats)); return [node, typed]; }
+    const gap = mode === "pages" ? 0.06 : 0.12, start = typed / 1000 + 0.3;
+    let box;
+    if (mode === "mur") {
+      box = el("div", "wall");
+      p.items.forEach((x, i) => { const s = el("span", null, x.name); s.style.setProperty("--d", start + i * gap + "s"); box.append(s); });
+    } else if (mode === "cartes") {
+      box = el("div", "cards");
+      p.items.forEach((x, i) => {
+        const card = el("div", "card");
+        const url = x.avatar && avatars[x.name];
+        let av;
+        if (url) { av = el("img", "av"); av.src = url; av.alt = ""; } else av = el("span", "av", [...x.name][0]?.toUpperCase() || "?");
+        card.append(av, el("span", "nm", x.name));
+        if (x.extra) card.append(el("small", null, x.extra));
+        card.style.setProperty("--d", start + i * gap + "s");
+        box.append(card);
+      });
+    } else {
+      box = el("div", "names grid");
+      box.style.setProperty("--cols", p.items.length > 16 ? 3 : p.items.length > 6 ? 2 : 1);
+      p.items.forEach((x, i) => { const s = nameLine(x); s.style.setProperty("--d", start + i * gap + "s"); box.append(s); });
+    }
+    node.append(box);
+    return [node, typed + (start + p.items.length * gap) * 1000];
+  }
+  function pagesMode(list, mode) {
+    const pages = pagesOf(list, mode), id = run;
+    const base = Math.max(2, Number(S.pageSeconds) || 6) * 1000;
+    let i = 0, total = 0;
+    // Durée de chaque page : la durée réglée, ou plus si les noms mettent plus longtemps à arriver.
+    const show = () => {
+      if (id !== run) return;
+      const old = stage.lastElementChild;
+      if (old) { old.classList.replace("in", "out"); setTimeout(() => old.remove(), 700); }
+      const [node, intro] = pageNode(pages[i], mode);
+      stage.append(node);
+      later(() => {
+        if (i < pages.length - 1) { i++; show(); return; }
+        if (endAction() === "boucle") { i = 0; show(); return; }
+        finished();
+      }, Math.max(base, intro + 2500));
+    };
+    show();
+    // Durée totale estimée (pour la musique) : sans les noms qui arrivent un à un.
+    for (const p of pages) total += Math.max(base, ((p.items?.length || 0) * (mode === "pages" ? 0.06 : 0.12) + 0.3) * 1000 + 2500);
+    return total / 1000;
+  }
+
+  // --- Fin et musique ---------------------------------------------------------------------------
+  function finished() {
+    if (ended) return;
+    ended = true;
+    if (endAction() === "masquer") document.body.classList.add("hidden");
+    fadeMusic(Math.max(0.5, Number(S.musicFade) || 0));
+    if (!PREVIEW) Hark.api("ended", {}).catch(() => {});
+  }
+  let fader = null;
+  function startMusic(total) {
+    clearInterval(fader);
+    if (PREVIEW || !S.music) { audio.pause(); return; }
+    if (audio.dataset.src !== S.music) { audio.src = S.music; audio.dataset.src = S.music; }
+    audio.loop = true;
+    audio.volume = Math.min(1, Math.max(0, (Number(S.musicVolume) || 0) / 100));
+    audio.currentTime = 0;
+    audio.play().catch(() => {});
+    // Fondu de la musique pour qu'elle s'arrête avec le générique.
+    const fade = Math.max(0, Number(S.musicFade) || 0);
+    if (endAction() !== "boucle" && total > fade) later(() => fadeMusic(fade), (total - fade) * 1000);
+  }
+  function fadeMusic(sec) {
+    if (audio.paused || fader) return;
+    const from = audio.volume, steps = Math.max(1, Math.round(sec * 10));
+    let n = 0;
+    fader = setInterval(() => {
+      n++;
+      audio.volume = Math.max(0, from * (1 - n / steps));
+      if (n >= steps) { clearInterval(fader); fader = null; audio.pause(); }
+    }, 100);
+  }
+
+  async function build() {
+    if (!data) return;
+    const id = ++run;
+    timers.forEach(clearTimeout);
+    timers = [];
+    clearInterval(fader);
+    fader = null;
+    ended = false;
+    document.body.classList.remove("hidden");
+    const mode = ["defilement", "pages", "mur", "bandeau", "cartes"].includes(S.anim) ? S.anim : "defilement";
+    document.documentElement.classList.toggle("mode-bandeau", mode === "bandeau");
+    if (mode === "cartes" && MODE !== "1" && Date.now() - avatarsAt > 60000) {
+      avatars = await Hark.api("avatars").catch(() => ({}));
+      avatarsAt = Date.now();
+      if (id !== run) return;
+    }
+    stage.replaceChildren();
+    const list = blocks(data);
+    const total = mode === "defilement" ? scroll(list) : mode === "bandeau" ? ticker(list) : pagesMode(list, mode);
+    startMusic(total);
   }
 
   Hark.overlay(apply);
-  Hark.on("recap", (d) => { if (!PREVIEW) { data = d; if (!roll.children.length) build(); } });
-  Hark.on("restart", (d) => { if (!PREVIEW) { data = d; build(); } });
-  if (!PREVIEW) Hark.api("recap").then((d) => { data = d; build(); }).catch(() => {});
+  Hark.on("recap", (d) => { if (MODE !== "1") { const first = !data; data = d; if (first) build(); } });
+  Hark.on("restart", (d) => { if (MODE !== "1") { data = d; avatarsAt = 0; build(); } });
+  if (MODE !== "1") Hark.api("recap").then((d) => { data = d; build(); }).catch(() => {});
 })();
 </script>
 </body>

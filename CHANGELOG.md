@@ -1,5 +1,92 @@
 # Journal des versions
 
+## 0.7.9 — (en cours)
+
+- Sécurité (audit) : une adresse de média visant un dossier (`/plugins/<id>/media/..%2f`) faisait planter Hark!
+  depuis n'importe quelle page web ouverte dans le navigateur ; elle répond maintenant « Introuvable ».
+- Sécurité : l'état d'OBS, la liste des outils et des thèmes, le compte Twitch, le bot, les chemins des dossiers et
+  les mises à jour ne sont plus lisibles par les pages des plugins (accueil et panel seulement).
+- Sécurité : les pages des plugins reçoivent une politique de contenu (CSP) : aucun script venu d'un site, pas
+  d'objet ni de formulaire vers un site, affichage en cadre réservé à Hark!. Voir DOC-PLUGINS.md.
+- Sécurité : sans Deno (Hark! lancé avec Node.js), les plugins ne se lancent plus, car Node ne sait pas leur couper
+  le réseau. Le cœur démarre quand même et l'explique dans le journal.
+- Sécurité : au tout premier lancement, un plugin n'est accepté d'office que si tout son dossier est identique à la
+  copie officielle (et plus seulement son plugin.json).
+- Sécurité : une sauvegarde ne peut plus glisser un fichier `….secret.json.` (point ou espace final) que Windows
+  aurait enregistré comme un vrai `….secret.json`.
+- Sécurité : les gabarits des thèmes ne peuvent plus appeler une adresse par `image-set(`, `image(`… ni se
+  superposer à l'accueil (`position: fixed` / `absolute`, `z-index` de 100 ou plus).
+- File d'attente, refonte : la file se pilote en direct depuis le panel (barre toujours visible avec Suivant, Terminer
+  la partie, Ouvrir / Fermer, Vider ; chaque nom avec son rang, son temps d'attente, Appeler, Monter, Retirer, et le
+  glisser-déposer pour changer l'ordre). La carte de l'accueil a ses boutons Suivant et Ouvrir / Fermer.
+- File d'attente : plusieurs joueurs à la fois (« joueurs par partie », ou « !next 3 ») ; pseudo de jeu avec
+  « !join Pseudo#1234 », montré au streamer seulement ; règles d'inscription (tout le monde, followers depuis N jours,
+  abonnés), une participation par live, délai avant de revenir ; absents remis en fin de file (ou retirés) s'ils
+  n'écrivent rien dans le chat en N minutes, et remplacés ; historique de ceux qui ont joué pendant le live.
+- File d'attente : tous les messages se règlent, avec les variables et conditions de Hark! (`{user}`, `{place}`,
+  `{taille}`, `{suivant}`… `{si}…{fin}`). À l'écran : joueurs en cours mis en avant, étoile des abonnés, temps
+  d'attente au choix, noms qui arrivent et partent en glissé ou en fondu. Nouvelles autorisations : début du live
+  (historique) et lecture des follows (règle « followers »).
+- Fin de live : quatre nouvelles animations en plus du défilement : pages (une section à la fois, en fondu ou en
+  glissé), mur de noms, cartes avec l'avatar Twitch de chacun, bandeau horizontal ; machine à écrire pour les titres. À la
+  fin : boucle, arrêt sur la fin ou fondu, puis changement de scène OBS si tu veux.
+- Fin de live : les sections se rangent par glisser-déposer, se renomment et ont leur emoji. Nouvelles sections :
+  premiers arrivés, top chatteurs, récompenses les plus utilisées, compteurs du live (plugin Compteurs) ; durée du live
+  dans les chiffres.
+- Fin de live : musique de fond (volume, fondu avec la fin du générique) ; le générique repart quand OBS passe sur la
+  scène choisie ; message de remerciement avec les variables et conditions de Hark! (`{duree}`, `{pic}`, `{top}`…) et
+  message quand tu lances un raid ; aperçu avec des noms fictifs tant que le live est vide. Tes anciens réglages
+  (sections masquées, boucle) sont repris.
+- Points de chaîne : les récompenses se créent et se règlent depuis Hark! (titre, coût, couleur, délai, limites par
+  live et par viewer, texte demandé), et s'activent, se désactivent ou se mettent en pause en un clic. Twitch ne
+  laisse Hark! modifier que les récompenses qu'il a créées : celles faites sur Twitch restent réglables sur Twitch.
+  **Reconnecte ton compte Twitch** (accueil) pour donner la nouvelle autorisation « gérer les récompenses ».
+- Points de chaîne : une récompense peut n'être active que sur certaines scènes OBS ou pendant les N premières
+  minutes du live ; toutes se mettent en pause sur la scène « Pause » de ton choix.
+- Points de chaîne : chaque récompense enchaîne ses actions dans l'ordre (message, scène ou source OBS avec retour
+  arrière, son / image / texte, attente, compteur + 1, vote au sondage, rejoindre la file d'attente). Validation à la
+  main (panel et accueil, Refuser rembourse), et remboursement automatique si une action échoue.
+- Points de chaîne : messages avec les variables et conditions de Hark! (`{user}`, `{reward}`, `{input}`, `{cost}`,
+  `{fois}`, `{si}…{fin}`) ; carte « X a utilisé Y » à l'écran (avatar, coût, texte du viewer ; position, animation,
+  couleurs) ; statistiques du live (utilisations, points dépensés, récompenses les plus utilisées) sur le panel et
+  l'accueil. Tes anciennes cartes sont reprises telles quelles.
+- Raids : message de bienvenue avec les variables et conditions de Hark! (`{si viewers >= 50}…{fin}`, `{fois}` pour un
+  habitué, `{titre}` de son live) ; grand raid à partir de N viewers : grande carte qui pulse, titre, texte et son à part.
+- Raids : la carte du raideur montre le titre de son live et son dernier clip, en trois styles (carte, bannière, minimal)
+  et quatre animations.
+- Raids : historique des raids reçus avec le nombre de raids de chacun et les fidèles ; boutons « Shoutout » et « Raid
+  retour ». Les shoutouts attendent leur tour (Twitch : un toutes les 2 minutes) au lieu d'être perdus, et les modos
+  ont « !so pseudo ».
+- Raids : lance tes raids depuis Hark! (habitués en live, même jeu, recherche), avec un message dans le chat et un compte
+  à rebours à l'écran ; annulation depuis le panel ou l'accueil.
+- Raids : mode protection (désactivé par défaut) : après un raid suspect (chaîne du raideur ou premiers à écrire aux
+  comptes tout neufs), le chat passe en mode followers N minutes. **Reconnecte ton compte Twitch** pour les nouvelles
+  autorisations (lancer un raid, modes du chat).
+- Sondages : en plus des sondages du chat, vrais sondages de Twitch (avec points de chaîne au choix) et prédictions
+  (verrouiller, choisir le gagnant, annuler), lancés depuis le panel ; l'overlay suit aussi ceux lancés sur Twitch. Pour
+  les chaînes affiliées ou partenaires ; **reconnecte ton compte Twitch** pour les nouvelles autorisations.
+- Sondages : sondages préparés, lancés en un clic depuis le panel ou l'accueil ; boutons de l'accueil pour arrêter,
+  prolonger d'une minute, relancer le dernier ; les abonnés peuvent compter plus ; résultats gardés.
+- Sondages : à l'écran, temps restant en barre, disposition en cartes, animations d'arrivée et des barres, gagnant mis en
+  avant (halo, grossit, confettis).
+- Fin de live : section « Sondages » du générique (questions et gagnants du live).
+- Tipeee : jusqu'à trois paliers d'alerte selon le montant (texte, image, son et durée à part) ; lecture des messages à
+  voix haute avec les voix de Windows (montant minimum, filtre de mots) ; remerciement dans le chat.
+- Tipeee : onglet « Dons reçus » (totaux du live, du mois, depuis une date, plus gros don ; historique avec « Rejouer »)
+  et variables `{tipeee:live}`, `{tipeee:dernier}`… dans Commandes. État de la connexion et dernier événement reçu visibles
+  dans l'onglet et sur l'accueil ; une connexion morte sans prévenir (PC sorti de veille) est maintenant relancée.
+- Alertes et Tipeee : pause, passer l'alerte en cours et vider la file, depuis l'onglet et l'accueil. Les alertes des deux
+  plugins passent dans la même file et ne se superposent plus (réglage dans Tipeee).
+- Plugins : un plugin peut proposer des actions à ceux qui dépendent de lui (route POST `{ shared: true }`, appelée avec
+  `hark.dependencies.call`) ; Compteurs (ajouter), Sondages (voter) et File d'attente (rejoindre) en proposent. Les
+  erreurs de `hark.twitch.helix` portent le code HTTP de Twitch (`err.status`). Voir DOC-PLUGINS.md.
+- Plugins : nouvel événement `channel.raid.out`, les raids lancés par la chaîne (voir DOC-PLUGINS.md).
+- Réglages des plugins : un champ de message peut afficher ses erreurs (`{si}` sans `{fin}`…) et ses variables
+  inconnues pendant la saisie (option `vars` de HarkForms, voir DOC-PLUGINS.md).
+- Infos de stream : les infos lues sont gardées 10 secondes et une même recherche de catégorie une minute
+  (30 recherches par minute au plus) : une page web qui appellerait ces adresses en boucle n'use plus le quota de
+  l'API Twitch. Un changement fait sur Twitch ou depuis Hark! est toujours relu tout de suite.
+
 ## 0.7.8 — plus fluide (18 décembre 2026)
 
 - Couleurs : un seul aperçu cliquable par couleur (la couleur, ou le dégradé). Il ouvre une fenêtre avec Uni ou

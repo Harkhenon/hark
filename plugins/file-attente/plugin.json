@@ -1,37 +1,108 @@
 {
   "id": "file-attente",
   "name": "File d'attente",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Harkhenon",
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "🙋",
   "category": "interaction",
-  "description": "File d'attente pour jouer avec les viewers : !join, !leave, !file, et !next pour les modos. Affichée à l'écran.",
+  "description": "File d'attente pour jouer avec les viewers : !join (avec son pseudo de jeu), !leave, !file, et !next pour les modos. Groupes de joueurs, règles d'inscription, absents, historique du live. Affichée à l'écran.",
   "main": "main.js",
   "permissions": {
-    "events": ["channel.chat.message"],
-    "chat": ["send"]
+    "events": [
+      "channel.chat.message",
+      "stream.online"
+    ],
+    "helix": [
+      "GET /channels/followers"
+    ],
+    "chat": [
+      "send"
+    ]
   },
   "panel": [
-    { "id": "file-attente", "label": "File d'attente", "page": "panel.html" }
+    {
+      "id": "file-attente",
+      "label": "File d'attente",
+      "page": "panel.html"
+    }
   ],
   "sources": [
-    { "label": "File d'attente", "icon": "🙋", "description": "Joueur en cours et prochains de la file", "page": "queue.html", "width": 400, "height": 500 }
+    {
+      "label": "File d'attente",
+      "icon": "🙋",
+      "description": "Joueur en cours et prochains de la file",
+      "page": "queue.html",
+      "width": 400,
+      "height": 500
+    }
   ],
-  "sharedSettings": ["joinCommand", "leaveCommand", "listCommand", "nextCommand", "maxSize", "subPriority", "announceNext", "nextText", "confirmJoin"],
+  "sharedSettings": [
+    "joinCommand",
+    "leaveCommand",
+    "listCommand",
+    "nextCommand",
+    "maxSize",
+    "groupSize",
+    "subPriority",
+    "allowGameName",
+    "joinRule",
+    "followDays",
+    "oncePerLive",
+    "rejoinMinutes",
+    "noShowMinutes",
+    "noShowAction",
+    "announceNext",
+    "nextText",
+    "confirmJoin",
+    "joinText",
+    "placeText",
+    "sizeText",
+    "closedText",
+    "fullText",
+    "ruleText",
+    "openText",
+    "closeText",
+    "clearText",
+    "emptyText",
+    "noShowText"
+  ],
   "settings": {
     "joinCommand": "!join",
     "leaveCommand": "!leave",
     "listCommand": "!file",
     "nextCommand": "!next",
     "maxSize": 50,
+    "groupSize": 1,
     "subPriority": false,
+    "allowGameName": true,
+    "joinRule": "tous",
+    "followDays": 0,
+    "oncePerLive": false,
+    "rejoinMinutes": 0,
+    "noShowMinutes": 0,
+    "noShowAction": "fin",
     "announceNext": true,
-    "nextText": "🎮 À toi de jouer {user} ! (encore {left} dans la file)",
+    "nextText": "🎮 À toi de jouer {user} !{si taille} (encore {taille} dans la file){fin}",
     "confirmJoin": false,
+    "joinText": "@{user} tu es n°{place} dans la file.",
+    "placeText": "@{user} tu es n°{place} sur {taille}.",
+    "sizeText": "{taille} personne(s) dans la file{si ouverte} ({commande} pour t'inscrire){sinon} (fermée){fin}.",
+    "closedText": "@{user} la file d'attente est fermée.",
+    "fullText": "@{user} la file est pleine.",
+    "ruleText": "@{user} {raison}",
+    "openText": "La file d'attente est ouverte : {commande} pour t'inscrire !",
+    "closeText": "La file d'attente est fermée.",
+    "clearText": "La file d'attente est vidée.",
+    "emptyText": "La file d'attente est vide.",
+    "noShowText": "⏱ {user} n'a pas répondu à temps{si action = fin} : retour en fin de file{fin}.",
     "title": "File d'attente",
     "showCount": 8,
+    "showCurrent": true,
+    "showSubIcon": true,
+    "showSince": false,
+    "anim": "glisse",
     "fontFamily": "Segoe UI",
     "googleFont": false,
     "textSize": 22,

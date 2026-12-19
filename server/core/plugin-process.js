@@ -21,48 +21,46 @@ const SHARED_MEMORY = 35 * 1048576;
 // rpc(p, action, args) : demande d'un plugin ; pages : pages ouvertes des plugins ; getBroadcaster() : compte Twitch ;
 // isWanted(p) : outil toujours installé et activé (relance après un plantage).
 function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted, onPluginsChanged, dependenciesOf }) {
-  // Lance l'hôte d'un plugin dans un processus séparé, avec le strict nécessaire :
+  // Lance l'hôte d'un plugin dans un processus Deno séparé, avec le strict nécessaire :
   // lecture de son dossier et de son dossier de données, écriture dans ses données, rien d'autre.
-  // Sous Deno : aucun réseau, aucun programme, aucune variable d'environnement, aucun module
-  // téléchargé (distant ou npm), et jamais de question posée (--no-prompt : ce qui n'est pas autorisé est refusé).
-  // Sous Node (ancien mode) : permissions de Node, qui ne savent pas couper le réseau.
+  // Aucun réseau (sauf les hôtes déclarés en HTTPS), aucun programme, aucune variable d'environnement,
+  // aucun module téléchargé (distant ou npm), et jamais de question posée (--no-prompt).
+  // Deno est obligatoire : les permissions de Node ne savent pas couper le réseau (un plugin pourrait
+  // joindre l'API de Hark! en imitant l'accueil, ou envoyer des données n'importe où). Seule exception :
+  // les tests automatiques (HARK_TEST_NODE_PLUGINS=1, voir tools/test-lib.js), qui tournent sous Node.
   function launchHost(p, id) {
     const dataDir = dataDirOf(id);
-    const env = { SystemRoot: process.env.SystemRoot || "", HARK_PLUGIN: id };
-    const options = { cwd: dataDir, env, stdio: ["ignore", "pipe", "pipe", "ipc"], serialization: "json" };
-    if (typeof Deno !== "undefined") {
-      Object.assign(env, { NO_COLOR: "1", DENO_NO_UPDATE_CHECK: "1" });
-      if (process.env.DENO_DIR) env.DENO_DIR = process.env.DENO_DIR;
-      // Lancé depuis server/core, où le plugin ne peut rien écrire : il ne peut pas y glisser
-      // de fichier de configuration Deno (deno.json) pour changer la façon dont il est chargé.
-      options.cwd = path.dirname(HOST_FILE);
-      return spawn(Deno.execPath(), [
-        "run",
-        "--no-prompt",
-        "--no-remote",
-        // Rien n'est téléchargé (paquets npm compris) : « --no-npm » désactiverait aussi le CommonJS.
-        "--cached-only",
-        "--allow-read=" + [HOST_FILE, PACKAGE_FILE, TEMPLATE_FILE, p.dir, dataDir].join(","),
-        "--allow-write=" + dataDir,
-        // Réseau : seulement les sites déclarés dans plugin.json, et seulement le port HTTPS. Même un
-        // domaine qui pointerait vers cet ordinateur ne peut donc pas joindre le serveur de Hark!.
-        ...(p.manifest.permissions.network ? ["--allow-net=" + p.manifest.permissions.network.map((h) => h + ":443").join(",")] : []),
-        "--v8-flags=--max-old-space-size=256",
-        HOST_FILE,
-      ], options);
+    if (typeof Deno === "undefined") {
+      if (process.env.HARK_TEST_NODE_PLUGINS !== "1") {
+        throw new Error("les plugins ont besoin de Deno (fourni dans le dossier runtime/ de Hark!) : lance Hark! avec start.bat ou start.sh.");
+      }
+      return fork(HOST_FILE, [], {
+        cwd: dataDir,
+        env: { SystemRoot: process.env.SystemRoot || "", HARK_PLUGIN: id },
+        stdio: ["ignore", "pipe", "pipe", "ipc"],
+        serialization: "json",
+        execArgv: ["--permission", ...[HOST_FILE, TEMPLATE_FILE, p.dir, dataDir].map((f) => "--allow-fs-read=" + f), "--allow-fs-write=" + dataDir, "--max-old-space-size=256"],
+      });
     }
-    return fork(HOST_FILE, [], {
-      ...options,
-      execArgv: [
-        "--permission",
-        "--allow-fs-read=" + HOST_FILE,
-        "--allow-fs-read=" + TEMPLATE_FILE,
-        "--allow-fs-read=" + p.dir,
-        "--allow-fs-read=" + dataDir,
-        "--allow-fs-write=" + dataDir,
-        "--max-old-space-size=256",
-      ],
-    });
+    const env = { SystemRoot: process.env.SystemRoot || "", HARK_PLUGIN: id, NO_COLOR: "1", DENO_NO_UPDATE_CHECK: "1" };
+    if (process.env.DENO_DIR) env.DENO_DIR = process.env.DENO_DIR;
+    const options = { cwd: path.dirname(HOST_FILE), env, stdio: ["ignore", "pipe", "pipe", "ipc"], serialization: "json" };
+    // Lancé depuis server/core, où le plugin ne peut rien écrire : il ne peut pas y glisser
+    // de fichier de configuration Deno (deno.json) pour changer la façon dont il est chargé.
+    return spawn(Deno.execPath(), [
+      "run",
+      "--no-prompt",
+      "--no-remote",
+      // Rien n'est téléchargé (paquets npm compris) : « --no-npm » désactiverait aussi le CommonJS.
+      "--cached-only",
+      "--allow-read=" + [HOST_FILE, PACKAGE_FILE, TEMPLATE_FILE, p.dir, dataDir].join(","),
+      "--allow-write=" + dataDir,
+      // Réseau : seulement les sites déclarés dans plugin.json, et seulement le port HTTPS. Même un
+      // domaine qui pointerait vers cet ordinateur ne peut donc pas joindre le serveur de Hark!.
+      ...(p.manifest.permissions.network ? ["--allow-net=" + p.manifest.permissions.network.map((h) => h + ":443").join(",")] : []),
+      "--v8-flags=--max-old-space-size=256",
+      HOST_FILE,
+    ], options);
   }
 
   function start(p) {
@@ -74,7 +72,17 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
       return;
     }
     p.status = "starting";
-    const child = launchHost(p, id);
+    let child;
+    try {
+      child = launchHost(p, id);
+    } catch (err) {
+      // Deno absent ou erreur de lancement : le plugin échoue proprement sans faire planter le cœur.
+      p.status = "error";
+      p.error = err.message;
+      log(`[${id}]`, "démarrage impossible :", err.message);
+      onPluginsChanged();
+      return;
+    }
     p.child = child;
     p.stopping = false;
     const prefix = `[${id}]`;
@@ -194,13 +202,14 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
         pages.answer(p, msg);
         break;
       case "rpc": {
-        let result, error;
+        let result, error, status;
         try {
           result = await rpc(p, msg.action, msg.args || {});
         } catch (err) {
           error = err.message;
+          if (Number.isInteger(err.status)) status = err.status; // réponse de Twitch (403 : pas le droit, etc.)
         }
-        if (p.child === child) child.send({ type: "rpc-res", id: msg.id, result, error });
+        if (p.child === child) child.send({ type: "rpc-res", id: msg.id, result, error, ...(status ? { status } : {}) });
         break;
       }
     }

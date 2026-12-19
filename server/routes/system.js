@@ -95,18 +95,26 @@ module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logF
   }
 
   // État court (accueil), et relevés du tableau de bord.
+  // Contrôle d'origine pour les GET sensibles : pseudos, chemins locaux, statistiques de live.
+  // Autorise les requêtes sans en-tête Origin (OBS, navigation directe) et depuis l'accueil.
+  const coreOnly = (req, res) => {
+    if (req.headers.origin && req.headers.origin !== home) { send(res, 403, "text/plain", "Réservé aux pages de Hark!"); return false; }
+    return true;
+  };
   function status(req, res) {
+    if (!coreOnly(req, res)) return;
     const { connected, login, eventSub, missing, refused } = twitch.state();
     return sendJson(res, { connected, login, eventSub, missingScopes: missing, refused, bot: chat.state(), crash: crashGuard.notice() });
   }
   function dashboard(req, res) {
+    if (!coreOnly(req, res)) return;
     const { connected, login, eventSub, refused } = twitch.state();
     return sendJson(res, { ...stats.state(), twitch: { connected, login, eventSub, refused: refused.length }, obs: obs.snapshot() });
   }
 
   // « Ce live » et « Derniers événements » de l'accueil : pseudos des viewers, donc fermé aux pages des plugins.
   async function channel(req, res) {
-    if (req.headers.origin && req.headers.origin !== home) return send(res, 403, "text/plain", "Réservé aux pages de Hark!");
+    if (!coreOnly(req, res)) return;
     return sendJson(res, { ...(await channelStats.state()), ...stats.live() });
   }
 
@@ -146,13 +154,20 @@ module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logF
       "/api/home-layout": homeLayout,
       "/api/stats": dashboard,
       "/api/channel": channel,
-      "/api/server": (req, res) => sendJson(res, {
-        version: readJson(path.join(rootDir, "package.json"), {}).version || "?",
-        port,
-        dataDir,
-        pluginsDir: pluginManager.PLUGINS_DIR,
-      }),
-      "/api/update": (req, res) => { updates.refreshIfStale(); return sendJson(res, updateState()); },
+      "/api/server": (req, res) => {
+        if (!coreOnly(req, res)) return;
+        return sendJson(res, {
+          version: readJson(path.join(rootDir, "package.json"), {}).version || "?",
+          port,
+          dataDir,
+          pluginsDir: pluginManager.PLUGINS_DIR,
+        });
+      },
+      "/api/update": (req, res) => {
+        if (!coreOnly(req, res)) return;
+        updates.refreshIfStale();
+        return sendJson(res, updateState());
+      },
       "/api/report": reportAction,
       "/api/crash/dismiss": (req, res) => {
         if (!fromHome(req, res)) return;

@@ -15,17 +15,30 @@
   .title small { font-weight: 600; opacity: .7; }
   .now { margin: .5em 0; padding: .35em .6em; border-radius: 10px; background: var(--accent-bg, var(--accent, #9147ff)); font-weight: 800; }
   .now:empty { display: none; }
+  .now .player + .player::before { content: " · "; opacity: .7; }
   ol { margin: .4em 0 0; padding-left: 1.6em; }
   li { padding: .12em 0; }
-  li.sub::after { content: " ⭐"; font-size: .8em; }
+  li.sub.star::before { content: "⭐ "; font-size: .8em; }
+  li .since { font-size: .7em; opacity: .65; margin-left: .4em; font-weight: 400; }
+  /* Entrées et sorties (réglage « Animation des noms ») */
+  .anim-glisse li.enter { animation: q-in-slide .45s ease-out both; }
+  .anim-glisse li.leave { animation: q-out-slide .35s ease-in both; }
+  .anim-fondu li.enter { animation: q-in-fade .45s ease-out both; }
+  .anim-fondu li.leave { animation: q-out-fade .35s ease-in both; }
+  .anim-glisse .now.enter, .anim-fondu .now.enter { animation: q-pop .5s ease-out both; }
+  @keyframes q-in-slide { from { opacity: 0; transform: translateX(-1.2em); } }
+  @keyframes q-out-slide { to { opacity: 0; transform: translateX(1.2em); } }
+  @keyframes q-in-fade { from { opacity: 0; } }
+  @keyframes q-out-fade { to { opacity: 0; } }
+  @keyframes q-pop { from { opacity: 0; transform: scale(.92); } }
   .more, .empty { opacity: .7; font-size: .85em; margin-top: .3em; }
   /* Couleur du texte unie ou en dégradé (Hark.fill), appliquée à chaque texte (un dégradé sur le corps de la page
      serait caché par le fond de la carte). */
-  #title, #count, .now > span, li, #more {
+  #title, #count, .now > span, li > span, #more {
     -webkit-background-clip: text; background-clip: text;
     color: var(--text-ink, var(--text, #fff)); background-image: var(--text-fill, none);
   }
-  .fill-text li, .fill-text #more { width: fit-content; } /* le dégradé suit la longueur du texte */
+  .fill-text li > span, .fill-text #more { width: fit-content; } /* le dégradé suit la longueur du texte */
   li::marker { color: var(--text, #fff); }
   li::after { color: #fff; }
 </style>
@@ -35,12 +48,16 @@
 <div class="box"><div class="title"><span id="title"></span><small id="count"></small></div><div class="now" id="now"></div><ol id="list"></ol><div class="more" id="more"></div></div>
 <script src="/core/client.js"></script>
 <script>
-// Classes pour le CSS personnalisé : .box, .title, .now, ol, li, li.sub, .more
+// Classes pour le CSS personnalisé : .box, .title, .now, .now .player, ol, li, li.sub, li .since, .more, .enter, .leave
 (() => {
   const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
   if (PREVIEW) document.documentElement.classList.add("preview-bg");
   const $ = (id) => document.getElementById(id);
-  let S = {}, q = PREVIEW ? { open: true, current: { name: "Alice" }, list: [{ name: "Bob_42", sub: true }, { name: "Chloé" }, { name: "DarkKnight" }] } : null;
+  const t = Date.now();
+  let S = {}, q = PREVIEW ? { open: true, current: [{ id: "a", name: "Alice" }],
+    list: [{ id: "b", name: "Bob_42", sub: true, at: t - 9 * 60000 }, { id: "c", name: "Chloé", at: t - 4 * 60000 }, { id: "d", name: "DarkKnight", at: t - 60000 }] } : null;
+  let shown = new Map(); // id -> <li> affiché (entrées et sorties animées)
+  let lastNow = "";
 
   function apply(s) {
     S = s || {};
@@ -55,18 +72,53 @@
     render();
   }
 
+  const since = (at) => { const m = Math.floor((Date.now() - at) / 60000); return m < 1 ? "" : m < 60 ? m + " min" : Math.floor(m / 60) + " h"; };
+  // Ancien format (un seul joueur en cours) ou nouveau (groupe).
+  const currentOf = (d) => (Array.isArray(d.current) ? d.current : d.current ? [d.current] : []);
+
   function render() {
     if (!q) return;
+    document.documentElement.classList.remove("anim-glisse", "anim-fondu");
+    if (S.anim !== "aucune") document.documentElement.classList.add("anim-" + (S.anim || "glisse"));
     $("title").textContent = S.title || "File d'attente";
     $("count").textContent = q.open ? `${q.list.length} · ${S.joinCommand || "!join"}` : "fermée";
-    // Le pseudo dans son propre <span> : il peut recevoir le dégradé sans toucher au fond de la pastille.
-    const who = document.createElement("span");
-    who.textContent = q.current ? q.current.name : "";
-    $("now").replaceChildren(...(q.current ? ["🎮 ", who] : []));
+    // Chaque pseudo dans son propre <span> : il peut recevoir le dégradé sans toucher au fond de la pastille.
+    const cur = S.showCurrent === false ? [] : currentOf(q);
+    const nowKey = cur.map((x) => x.id || x.name).join();
+    $("now").replaceChildren(...(cur.length ? ["🎮 ", ...cur.map((x) => Object.assign(document.createElement("span"), { className: "player", textContent: x.name }))] : []));
+    if (nowKey && nowKey !== lastNow) { $("now").classList.remove("enter"); void $("now").offsetWidth; $("now").classList.add("enter"); }
+    lastNow = nowKey;
+
     const n = Math.max(1, Number(S.showCount) || 8);
-    $("list").replaceChildren(...q.list.slice(0, n).map((x) => { const li = document.createElement("li"); li.textContent = x.name; if (x.sub && S.subPriority) li.className = "sub"; return li; }));
+    const visible = q.list.slice(0, n);
+    const next = new Map();
+    const items = visible.map((x) => {
+      const key = x.id || x.name;
+      let li = shown.get(key);
+      const fresh = !li || li.classList.contains("leave");
+      if (fresh) li = document.createElement("li");
+      li.className = (x.sub ? "sub" : "") + (x.sub && S.showSubIcon !== false ? " star" : "") + (fresh && shown.size ? " enter" : "");
+      const name = document.createElement("span");
+      name.textContent = x.name;
+      li.replaceChildren(name, ...(S.showSince && x.at && since(x.at) ? [Object.assign(document.createElement("small"), { className: "since", textContent: since(x.at) })] : []));
+      next.set(key, li);
+      return li;
+    });
+    // Sortants : animés puis retirés.
+    const leaving = [];
+    for (const [key, li] of shown) {
+      if (next.has(key) || li.classList.contains("leave")) continue;
+      if (S.anim === "aucune") continue;
+      li.classList.remove("enter");
+      li.classList.add("leave");
+      leaving.push(li);
+      setTimeout(() => li.remove(), 380);
+    }
+    $("list").replaceChildren(...items, ...leaving);
+    shown = next;
     $("more").textContent = q.list.length > n ? `+ ${q.list.length - n} autre(s)` : q.list.length ? "" : "Personne pour l'instant";
   }
+  setInterval(() => { if (S.showSince) render(); }, 30000);
 
   Hark.overlay(apply);
   Hark.on("queue", (d) => { if (!PREVIEW) { q = d; render(); } });

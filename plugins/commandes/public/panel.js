@@ -281,6 +281,12 @@ const VAR_GROUPS = [
     ["{place}", "Place dans la file", "Place de l'auteur dans la file (vide s'il n'y est pas)", "file-attente"],
     ["{musique}", "Morceau en cours", "Titre du morceau (vide en pause)", "chillhop"],
     ["{artiste}", "Artiste", "Artiste du morceau en cours", "chillhop"],
+    ["{tipeee:live}", "Dons du live", "Total des dons Tipeee depuis le début du live (nombre, sans le €)", "tipeee"],
+    ["{tipeee:mois}", "Dons du mois", "Total des dons Tipeee de ce mois-ci", "tipeee"],
+    ["{tipeee:depuis}", "Dons depuis la date", "Total des dons Tipeee depuis la date choisie dans l'onglet Tipeee", "tipeee"],
+    ["{tipeee:total}", "Total des dons", "Total des dons Tipeee gardés par Hark! (13 mois)", "tipeee"],
+    ["{tipeee:dernier}", "Dernier don", "Pseudo et montant du dernier don Tipeee", "tipeee"],
+    ["{tipeee:record}", "Plus gros don", "Pseudo et montant du plus gros don Tipeee", "tipeee"],
   ]],
 ];
 const KNOWN_VARS = new Set(VAR_GROUPS.flatMap(([, list]) => list.map(([code]) => code.slice(1, -1).split(":")[0])));

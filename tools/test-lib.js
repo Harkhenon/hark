@@ -5,6 +5,9 @@
 
 const fs = require("fs");
 
+// Les tests tournent sous Node : on y autorise le lancement des plugins sans Deno (jamais en vrai, voir plugin-process.js).
+process.env.HARK_TEST_NODE_PLUGINS = "1";
+
 let passed = 0, failed = 0;
 
 function check(name, ok, detail = "") {

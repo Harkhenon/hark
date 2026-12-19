@@ -1,7 +1,7 @@
 {
   "id": "commandes",
   "name": "Commandes",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "Harkhenon",
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
@@ -18,7 +18,8 @@
   "dependencies": [
     { "plugin": "compteurs", "name": "Compteurs", "features": "Variable {compteur:nom} dans les réponses" },
     { "plugin": "file-attente", "name": "File d'attente", "features": "Variables {file} et {place}" },
-    { "plugin": "chillhop", "name": "Chillhop", "features": "Variables {musique} et {artiste}" }
+    { "plugin": "chillhop", "name": "Chillhop", "features": "Variables {musique} et {artiste}" },
+    { "plugin": "tipeee", "name": "Tipeee", "features": "Variables {tipeee:live}, {tipeee:mois}, {tipeee:dernier}…" }
   ],
   "panel": [
     { "id": "commandes", "label": "Commandes", "page": "commands.html" },

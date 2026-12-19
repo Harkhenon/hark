@@ -446,6 +446,19 @@
         const [before, after] = f.help.split("{}");
         row.append(el("div", { class: "help" }, [before, inlineNumber(f.helpInput.key, f.helpInput, f.label), after]));
       } else if (f.help) row.append(el("div", { class: "help", text: f.help }));
+      // Message avec variables (f.vars = noms connus) : erreurs ({si} sans {fin}…) et variables inconnues pendant la
+      // saisie, si la page charge /core/template.js.
+      if (f.vars && window.HarkTemplate && (f.type === "text" || f.type === "textarea")) {
+        const box = el("div", { class: "help tpl-check" });
+        const validate = () => {
+          const { errors, unknown } = HarkTemplate.check(control.value, f.vars);
+          box.replaceChildren(...errors.map((e) => el("div", { class: "tpl-err", text: "⚠ " + e })),
+            ...(unknown.length ? [el("div", { class: "tpl-warn", text: "Inconnu (écrit tel quel) : " + unknown.join(" ") })] : []));
+        };
+        control.addEventListener("input", validate);
+        validate();
+        row.append(box);
+      }
       if (current) {
         // Réglage et ses réglages liés (dégradé) : pastille s'ils diffèrent de la Principale.
         const keys = [f.key, ...(f.helpInput ? [f.helpInput.key] : []), ...(f.lines ? linesKeys(f) : []),

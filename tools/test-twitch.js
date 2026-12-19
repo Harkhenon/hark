@@ -32,7 +32,7 @@ if (!scenario) {
 const { check, wait, until } = require("./test-lib");
 
 // --- Faux Twitch ---------------------------------------------------------------------------------------------------
-const ALL = "moderator:read:followers channel:read:subscriptions bits:read channel:read:redemptions user:read:chat user:write:chat chat:edit moderator:manage:shoutouts channel:manage:broadcast channel:read:goals".split(" ");
+const ALL = "moderator:read:followers channel:read:subscriptions bits:read channel:read:redemptions user:read:chat user:write:chat chat:edit moderator:manage:shoutouts channel:manage:broadcast channel:read:goals channel:manage:redemptions channel:manage:raids moderator:manage:chat_settings channel:manage:polls channel:manage:predictions".split(" ");
 const tw = {
   calls: [],          // { method, url, body, token }
   valid: new Set(),   // jetons acceptés par l'API
@@ -287,7 +287,10 @@ const posted = () => callsTo("/helix/chat/messages").map((c) => c.body);
   s.welcome("s1");
   check("EventSub : connecté", !!await until(async () => (await json("/api/status")).eventSub === "connecté"));
   const types = subs("POST").map((c) => c.body.type);
-  check("EventSub : abonné aux événements des outils, une fois chacun", types.includes("channel.chat.message") && types.includes("channel.follow") && new Set(types).size === types.length, types.join());
+  const keys = subs("POST").map((c) => c.body.type + JSON.stringify(c.body.condition));
+  check("EventSub : abonné aux événements des outils, une fois chacun", types.includes("channel.chat.message") && types.includes("channel.follow") && new Set(keys).size === keys.length, types.join());
+  const raids = subs("POST").filter((c) => c.body.type === "channel.raid").map((c) => JSON.stringify(c.body.condition)).sort().join();
+  check("EventSub : raids reçus et raids lancés (Fin de live)", raids === '{"from_broadcaster_user_id":"100"},{"to_broadcaster_user_id":"100"}', raids);
   const follow = subs("POST").find((c) => c.body.type === "channel.follow")?.body;
   check("EventSub : version, condition et session du follow", follow?.version === "2" && follow.condition.moderator_user_id === "100" && follow.transport.session_id === "s1", JSON.stringify(follow));
 
@@ -298,13 +301,17 @@ const posted = () => callsTo("/helix/chat/messages").map((c) => c.body);
   s.event("channel.chat.message", chatLine(r.body.id, "Test de Hark!"));
   const after = await until(async () => { const e = await seen(); return e.total > before.total && e; }, 12000);
   check("chat : message reçu transmis, message de Hark! ignoré", after && after.byType["channel.chat.message"] === 1, JSON.stringify(after));
+  s.event("channel.raid", { from_broadcaster_user_id: "100", from_broadcaster_user_name: "streameuse", to_broadcaster_user_id: "7", to_broadcaster_user_name: "Amie", viewers: 12 });
+  s.event("channel.raid", { from_broadcaster_user_id: "8", from_broadcaster_user_name: "Visiteur", to_broadcaster_user_id: "100", to_broadcaster_user_name: "streameuse", viewers: 5 });
+  const raidSeen = await until(async () => { const e = await seen(); return e.byType["channel.raid.out"] && e; }, 12000);
+  check("raid lancé : transmis à part (channel.raid.out), le raid reçu reste channel.raid", raidSeen && raidSeen.byType["channel.raid.out"] === 1 && raidSeen.byType["channel.raid"] === 1, JSON.stringify(raidSeen));
 
   // --- Accueil : chiffres de la chaîne et derniers événements
   s.event("channel.follow", { user_name: "Luna", user_login: "luna", user_id: "5" });
   await post("/api/test/event", { type: "channel.raid", name: "Mira", amount: 23 });
   const ch = await json("/api/channel");
   check("accueil : chiffres lus sur Twitch, inconnu sans erreur", ch.online && ch.viewers === 42 && ch.followers === 1234 && ch.subscribers === null && ch.chatPerMinute === 1, JSON.stringify(ch));
-  check("accueil : derniers événements, le test est marqué et le chat n'y est pas", ch.latest.map((e) => e.name + e.amount + e.test).join() === "Mira23true,Luna0false", JSON.stringify(ch.latest));
+  check("accueil : derniers événements, le test est marqué et le chat n'y est pas", ch.latest.map((e) => e.name + e.amount + e.test).join() === "Mira23true,Luna0false,Visiteur5false", JSON.stringify(ch.latest));
   const asked = callsTo("/helix/subscriptions").length + callsTo("/helix/streams").length;
   await json("/api/channel");
   check("accueil : Twitch interrogé une fois par minute au plus", asked > 0 && callsTo("/helix/subscriptions").length + callsTo("/helix/streams").length === asked);

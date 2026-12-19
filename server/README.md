@@ -22,8 +22,8 @@ La connexion se renouvelle toute seule, mais expire après 30 jours sans lancer 
 
 Il faut [Deno](https://deno.com) 2.9 ou plus récent installé sur l'ordinateur.
 
-- Avec OBS : comme ci-dessus. Sans dossier `runtime/`, le script utilise Node.js s'il est installé (ancien mode :
-  les plugins y sont isolés, mais gardent l'accès au réseau).
+- Avec OBS : comme ci-dessus. Sans dossier `runtime/`, le script utilise Node.js s'il est installé, mais les plugins
+  ne s'y lancent pas : sans Deno, ils ne peuvent pas être coupés du réseau.
 - Sans OBS : lance `start.bat` (Windows), ou `deno run --no-prompt --no-remote -A server.js` dans ce dossier,
   ou `npm start` à la racine de Hark!.
   Ouvre ensuite http://localhost:3000.
