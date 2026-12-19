@@ -1,0 +1,86 @@
+{
+  "id": "securite",
+  "name": "Sécurité du chat",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "icon": "🛡️",
+  "category": "chat",
+  "description": "Modère le chat (mots interdits, propos haineux, menaces, arnaques, liens, infos privées, spam) et te prévient, ferme le chat aux non-followers ou aux non-abonnés à la fin du live, et le verrouille en un clic ou tout seul pendant une attaque.",
+  "main": "main.js",
+  "permissions": {
+    "events": [
+      "channel.chat.message",
+      "channel.follow",
+      "stream.online",
+      "stream.offline"
+    ],
+    "helix": [
+      "GET /users",
+      "GET /streams",
+      "GET /chat/settings",
+      "PATCH /chat/settings",
+      "DELETE /moderation/chat",
+      "POST /moderation/warnings",
+      "POST /moderation/bans",
+      "DELETE /moderation/bans"
+    ],
+    "chat": [
+      "send"
+    ]
+  },
+  "panel": [
+    {
+      "id": "securite",
+      "label": "Sécurité du chat",
+      "page": "panel.html"
+    }
+  ],
+  "settings": {
+    "trial": true,
+    "closeMode": "none",
+    "closeFollowMinutes": 0,
+    "closeDelay": 60,
+    "openRestore": true,
+    "msgClosed": "",
+    "hateAction": "timeout",
+    "threatAction": "timeout",
+    "wordsAction": "delete",
+    "insultAction": "alert",
+    "scamAction": "delete",
+    "privateAction": "delete",
+    "contactAction": "delete",
+    "linkAction": "delete",
+    "floodAction": "delete",
+    "repeatAction": "delete",
+    "capsAction": "off",
+    "emotesAction": "off",
+    "zalgoAction": "delete",
+    "youngAction": "alert",
+    "floodMax": 7,
+    "repeatMax": 4,
+    "capsPercent": 80,
+    "emotesMax": 15,
+    "youngDays": 7,
+    "exemptVip": true,
+    "exemptSubs": false,
+    "timeoutMinutes": 10,
+    "strikes": 3,
+    "msgRemoved": "@{user} message retiré ({raison}).",
+    "fortMinutes": 10,
+    "fortFollowMinutes": 10,
+    "fortSlow": 10,
+    "fortUnique": true,
+    "fortSubs": false,
+    "msgFort": "🛡️ Chat protégé pendant {minutes} min, merci de votre patience !",
+    "attackCount": 5,
+    "followBurst": 20,
+    "attackFort": true,
+    "permitCommand": "!permettre",
+    "fortCommand": "!forteresse",
+    "peaceCommand": "!paix",
+    "dockSound": true,
+    "dockVolume": 50
+  }
+}

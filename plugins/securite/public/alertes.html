@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<!-- Page d'alertes pour le streamer : à mettre dans un dock d'OBS (jamais dans une scène, elle montre les messages retirés). -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alertes du chat</title>
+<link rel="stylesheet" href="journal.css">
+<style>
+  :root { color-scheme: dark; --muted: #a3a3ad; --accent: #9147ff; --border: rgba(255,255,255,.1); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #18181b; color: #efeff1; font: 14px/1.45 system-ui, "Segoe UI", sans-serif; }
+  #top { position: sticky; top: 0; z-index: 1; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; padding: 8px 10px; background: #1f1f23; border-bottom: 1px solid var(--border); }
+  #state { flex: 1 1 130px; min-width: 0; font-weight: 700; }
+  #state.fort { color: #ff9d9f; }
+  .btn { border: 0; border-radius: 7px; padding: 5px 11px; background: #3a3a42; color: inherit; font: inherit; font-size: 13px; cursor: pointer; }
+  .btn:hover { background: #4a4a54; }
+  .btn:focus-visible { outline: 2px solid #bf94ff; outline-offset: 1px; }
+  .btn.danger { background: #a3282c; }
+  #msg { padding: 6px 12px; color: #ffb74d; font-size: 13px; }
+  #msg:empty { display: none; }
+  .empty { padding: 24px 12px; text-align: center; color: var(--muted); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div id="top">
+  <span id="state">Connexion…</span>
+  <button type="button" class="btn danger" id="fort">Forteresse</button>
+  <button type="button" class="btn" id="seen">Tout vu</button>
+  <button type="button" class="btn" id="sound" hidden>🔈 Activer le son</button>
+</div>
+<div id="msg" role="status"></div>
+<div id="list"></div>
+<script src="/core/client.js"></script>
+<script src="journal.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  let s = null, settings = {}, ctx = null;
+  async function call(route, body) {
+    try { show(await Hark.api(route, body)); $("msg").textContent = ""; } catch (err) { $("msg").textContent = err.message; }
+  }
+  function show(next) {
+    s = next;
+    $("state").textContent = s.fort ? "🛡️ Forteresse" : s.closed ? "🔒 Chat fermé" : s.trial ? "🧪 Mode essai" : "✓ Chat surveillé";
+    $("state").className = s.fort ? "fort" : "";
+    $("fort").textContent = s.fort ? "Lever" : "Forteresse";
+    $("seen").hidden = !s.unseen;
+    const rows = s.journal.slice(0, 60).map((e) => Journal.row(e, (id, what) => call("journal", { id, what }), s.timeout));
+    if (!rows.length) { const p = document.createElement("div"); p.className = "empty"; p.textContent = "Rien à signaler."; rows.push(p); }
+    $("list").replaceChildren(...rows);
+  }
+  const load = () => Hark.api("state").then(show, (err) => { $("msg").textContent = err.message; });
+  $("fort").addEventListener("click", () => call("action", { action: s?.fort ? "peace" : "fort" }));
+  $("seen").addEventListener("click", () => call("action", { action: "seen" }));
+
+  // Deux notes pour une alerte grave, une seule sinon. Un son par seconde au plus.
+  let last = 0;
+  function ring(level) {
+    if (settings.dockSound === false || Date.now() - last < 1000) return;
+    last = Date.now();
+    ctx ||= new AudioContext();
+    if (ctx.state === "suspended") { ctx.resume(); $("sound").hidden = false; }
+    const volume = Math.max(0, Math.min(100, Number(settings.dockVolume ?? 50))) / 250;
+    for (const [i, f] of (level === "high" ? [880, 660] : [660]).entries()) {
+      const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime + i * 0.18;
+      o.frequency.value = f;
+      g.gain.setValueAtTime(volume, t);
+      g.gain.linearRampToValueAtTime(0, t + 0.16);
+      o.connect(g).connect(ctx.destination);
+      o.start(t);
+      o.stop(t + 0.17);
+    }
+  }
+  $("sound").addEventListener("click", async () => { ctx ||= new AudioContext(); await ctx.resume(); $("sound").hidden = true; last = 0; ring("low"); });
+
+  Hark.on("settings", (v) => { settings = v; load(); });
+  Hark.on("changed", load);
+  Hark.on("alert", (a) => ring(a?.level));
+  load();
+</script>
+</body>
+</html>

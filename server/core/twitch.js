@@ -27,9 +27,12 @@ const OPTIONAL_SCOPES = [
   "channel:read:goals",         // objectifs créés sur Twitch (plugin Objectifs)
   "channel:manage:redemptions", // créer les récompenses, valider ou rembourser (plugin Points de chaîne)
   "channel:manage:raids",       // lancer ou annuler un raid depuis Hark! (plugin Raids)
-  "moderator:manage:chat_settings", // mode followers après un raid suspect (plugin Raids)
+  "moderator:manage:chat_settings", // modes du chat (plugins Raids et Sécurité du chat)
   "channel:manage:polls",       // sondages de Twitch (plugin Sondages)
   "channel:manage:predictions", // prédictions de Twitch (plugin Sondages)
+  "moderator:manage:chat_messages", // effacer un message ou vider le chat (plugin Sécurité du chat)
+  "moderator:manage:banned_users", // exclure, bannir, pardonner (plugin Sécurité du chat)
+  "moderator:manage:warnings",  // avertissement officiel de Twitch (plugin Sécurité du chat)
 ];
 const ALL_SCOPES = [...SCOPES, ...OPTIONAL_SCOPES];
 const START_RETRY = Number(process.env.HARK_TEST_TWITCH_RETRY) || 10000; // premier nouvel essai du démarrage (tests : plus court)

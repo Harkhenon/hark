@@ -1,0 +1,16 @@
+/* Hark! — Copyright (c) 2026 Harkhenon
+   Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. */
+.jr { padding: 8px 12px; border-left: 3px solid transparent; border-bottom: 1px solid var(--border, rgba(128,128,128,.2)); font-size: 13px; }
+.jr.low { border-left-color: #e0a030; }
+.jr.high { border-left-color: #e5484d; }
+.jr.new { background: color-mix(in srgb, var(--accent, #9147ff) 10%, transparent); }
+.jr-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.jr-user { overflow-wrap: anywhere; }
+.jr-label, .jr-status { padding: 0 7px; border-radius: 99px; font-size: 12px; background: rgba(128,128,128,.2); }
+.jr-status.bad { background: #e5484d; color: #fff; }
+.jr time { margin-left: auto; color: var(--muted, #999); font-size: 12px; white-space: nowrap; }
+.jr-text { margin-top: 3px; overflow-wrap: anywhere; }
+.jr-found, .jr-error { margin-top: 2px; font-size: 12px; color: var(--muted, #999); overflow-wrap: anywhere; }
+.jr-error { color: inherit; }
+.jr-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.btn.small { padding: 3px 10px; font-size: 12px; }

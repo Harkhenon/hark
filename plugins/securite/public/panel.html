@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Sécurité du chat — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+<link rel="stylesheet" href="journal.css">
+<style>
+  .sc-help { color: var(--muted); font-size: 13px; margin: 0 0 10px; line-height: 1.5; }
+  .sc-box { padding: 10px 14px; border-radius: 12px; margin-bottom: 12px; border: 1px solid var(--border, rgba(128,128,128,.3)); display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .sc-box[hidden] { display: none; }
+  .sc-box.warn { border-color: #e0a030; background: color-mix(in srgb, #e0a030 12%, transparent); }
+  .sc-box.fort { border-color: #e5484d; background: color-mix(in srgb, #e5484d 14%, transparent); }
+  .grow { flex: 1 1 220px; min-width: 0; }
+  .sc-box .muted { color: var(--muted); font-size: 13px; }
+  .sc-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
+  .sc-lists label { display: grid; gap: 5px; font-weight: 600; align-content: start; }
+  .sc-lists small { font-weight: 400; color: var(--muted); line-height: 1.45; min-height: 4.4em; }
+  .sc-lists textarea { width: 100%; min-height: 170px; resize: vertical; box-sizing: border-box; }
+  .sc-line { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+  .sc-line input { flex: 1 1 200px; min-width: 0; }
+  .sc-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .sc-tabs .on { outline: 2px solid var(--accent, #9147ff); }
+  .sc-journal { border: 1px solid var(--border, rgba(128,128,128,.3)); border-radius: 12px; overflow: hidden; }
+  .preview > .sc-line, .preview > p:not(.preview-help), #stats { margin-left: 16px; margin-right: 16px; }
+  #stats .preview-help { margin-left: 0; padding-left: 0; }
+  .preview .obs-url { overflow-wrap: anywhere; }
+  #result { min-height: 1.5em; font-size: 14px; overflow-wrap: anywhere; }
+  .sc-stat { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; font-size: 13px; border-bottom: 1px solid var(--border, rgba(128,128,128,.2)); }
+</style>
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <div data-section="Surveillance">
+      <div class="sc-box warn" id="scopes" hidden></div>
+      <div class="sc-box warn" id="trial" hidden>
+        <div class="grow"><b>🧪 Mode essai</b><div class="muted">Les filtres notent ce qu'ils auraient fait, sans toucher au chat. Regarde le journal pendant un live ou deux, puis active la modération.</div></div>
+        <button type="button" class="btn primary" id="arm" data-icon="check">Activer la modération</button>
+      </div>
+      <div id="live"></div>
+    </div>
+    <div data-section="Journal">
+      <p class="sc-help">Les 300 dernières lignes, visibles par toi seul. Tes boutons agissent vraiment sur Twitch, même en mode essai.</p>
+      <div class="sc-tabs" id="tabs"></div>
+      <div class="sc-journal" id="journal"></div>
+    </div>
+    <div data-section="Mes listes">
+      <p class="sc-help">Une entrée par ligne. Les accents, majuscules, lettres répétées ou séparées et chiffres à la place des lettres sont déjà pris en compte :
+        <code>patate</code> trouve aussi « P4T4TE » et « p.a.t.a.t.e ». Le mot doit être entier ; ajoute <code>*</code> pour accepter une suite (<code>patat*</code>).</p>
+      <div class="sc-lists">
+        <label>Mots et phrases interdits<small>Les tiens, en plus des listes fournies (propos haineux, menaces, insultes, arnaques).</small><textarea id="l-words" spellcheck="false"></textarea></label>
+        <label>Mots et phrases permis<small>Jamais comptés, même s'ils sont dans une liste. Pour un nom de jeu, un pseudo, une blague de la chaîne…</small><textarea id="l-allowed" spellcheck="false"></textarea></label>
+        <label>Sites permis<small>Leurs liens passent, sous-domaines compris. Exemple : <code>youtube.com</code></small><textarea id="l-domains" spellcheck="false"></textarea></label>
+        <label>Personnes de confiance<small>Pseudos jamais filtrés (tes autres bots, par exemple). Toi et tes modérateurs l'êtes déjà.</small><textarea id="l-trusted" spellcheck="false"></textarea></label>
+      </div>
+      <div class="sc-line"><button type="button" class="btn primary" id="l-save" data-icon="save">Enregistrer les listes</button></div>
+    </div>
+    <div data-section="Infos privées">
+      <p class="sc-help">Ton vrai nom, ta ville, ta rue, ton numéro… Tout message qui en contient un est traité avant tout le reste, et son texte n'est montré nulle part.
+        Ces mots restent sur ton ordinateur, hors des sauvegardes, et ne s'affichent plus une fois ajoutés : tu peux ouvrir cette page en live.</p>
+      <p id="secrets"></p>
+      <div class="sc-line">
+        <input type="password" id="secret" autocomplete="off" maxlength="100" placeholder="À protéger" aria-label="Info à protéger">
+        <button type="button" class="btn primary" id="secret-add" data-icon="plus">Ajouter</button>
+        <button type="button" class="btn" id="secret-clear" data-icon="trash">Tout effacer</button>
+      </div>
+    </div>
+    <form id="form"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>Essayer un message</span></h2>
+      <div class="sc-line" style="margin-top:0"><input type="text" id="try" maxlength="500" placeholder="Écris comme dans le chat…" aria-label="Message à essayer" spellcheck="false"></div>
+      <p id="result" role="status"></p>
+      <p class="preview-help">Rien n'est envoyé : c'est juste ce que les filtres décideraient.</p>
+      <h2><span>Alertes dans OBS</span></h2>
+      <p class="preview-help">Dans OBS, menu <b>Docks → Docks de navigateur personnalisés</b>, colle cette adresse : tu vois les alertes avec un son, et tu agis en un clic.</p>
+      <p><code class="obs-url" data-page="alertes.html"></code></p>
+      <p class="preview-help">⚠️ Ne la mets pas dans une scène : elle montre les messages retirés.</p>
+      <h2><span>Dernières 24 heures</span></h2>
+      <div id="stats"></div>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script src="journal.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
