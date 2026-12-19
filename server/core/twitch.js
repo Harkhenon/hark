@@ -28,6 +28,8 @@ const OPTIONAL_SCOPES = [
   "channel:manage:redemptions", // créer les récompenses, valider ou rembourser (plugin Points de chaîne)
   "channel:manage:raids",       // lancer ou annuler un raid depuis Hark! (plugin Raids)
   "moderator:manage:chat_settings", // mode followers après un raid suspect (plugin Raids)
+  "channel:manage:polls",       // sondages de Twitch (plugin Sondages)
+  "channel:manage:predictions", // prédictions de Twitch (plugin Sondages)
 ];
 const ALL_SCOPES = [...SCOPES, ...OPTIONAL_SCOPES];
 const START_RETRY = Number(process.env.HARK_TEST_TWITCH_RETRY) || 10000; // premier nouvel essai du démarrage (tests : plus court)

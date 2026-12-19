@@ -2,7 +2,7 @@
 
 Le récap de ton live, remis à zéro au début de chaque live : nouveaux followers, abonnés, subs offerts, bits, raids,
 premiers arrivés, top chatteurs, viewers qui ont écrit dans le chat, récompenses les plus utilisées, ce qui a été compté
-avec le plugin **Compteurs**, et les chiffres du live (durée, messages, pic de spectateurs).
+avec le plugin **Compteurs**, les résultats du plugin **Sondages**, et les chiffres du live (durée, messages, pic de spectateurs).
 
 ## Le générique
 

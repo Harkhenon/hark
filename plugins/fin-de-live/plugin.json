@@ -41,6 +41,11 @@
       "plugin": "compteurs",
       "name": "Compteurs",
       "features": "Section « Compteurs » du générique (ce qui a été compté pendant le live)"
+    },
+    {
+      "plugin": "sondages",
+      "name": "Sondages",
+      "features": "Section « Sondages » du générique (résultats des sondages et prédictions du live)"
     }
   ],
   "panel": [
@@ -137,6 +142,12 @@
         "id": "counters",
         "label": "Compteurs",
         "emoji": "🔢",
+        "show": true
+      },
+      {
+        "id": "polls",
+        "label": "Sondages",
+        "emoji": "🗳️",
         "show": true
       },
       {

@@ -13,6 +13,7 @@ const SECTIONS = [
   ["bits", "Bits", "💎", "du plus généreux au moins"], ["raids", "Raids", "🚀", "chaîne et viewers"], ["first", "Premiers arrivés", "🥇", "les 3 premiers à écrire"],
   ["top", "Top chatteurs", "💬", "les 3 qui ont le plus écrit"], ["chatters", "Dans le chat", "", "tous ceux qui ont écrit"],
   ["rewards", "Récompenses", "🏆", "les plus utilisées"], ["counters", "Compteurs", "🔢", "plugin Compteurs : ce qui a été compté"],
+  ["polls", "Sondages", "🗳️", "plugin Sondages : questions et gagnants"],
   ["stats", "En chiffres", "📊", "durée, messages, pic de spectateurs…"],
 ].map(([id, label, emoji, what]) => ({ id, label, emoji, what }));
 function sectionsOf(s) {

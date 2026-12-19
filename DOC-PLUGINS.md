@@ -259,7 +259,9 @@ Format exact :
 `channel:read:goals` (`GET /goals` et événements `channel.goal.*` : objectifs créés sur Twitch) et
 `channel:manage:redemptions` (créer, modifier, supprimer les récompenses de points de chaîne, valider ou rembourser une
 demande ; Twitch ne l'accepte que pour les récompenses créées par Hark!), `channel:manage:raids` (`POST` / `DELETE /raids` :
-lancer ou annuler un raid) et `moderator:manage:chat_settings` (`PATCH /chat/settings` : modes du chat).
+lancer ou annuler un raid), `moderator:manage:chat_settings` (`PATCH /chat/settings` : modes du chat),
+`channel:manage:polls` (`GET` / `POST` / `PATCH /polls`) et `channel:manage:predictions` (`GET` / `POST` / `PATCH /predictions`),
+que Twitch réserve aux chaînes affiliées ou partenaires.
 `hark.twitch.broadcaster.scopes` donne les autorisations accordées : propose de reconnecter Twitch s'il en manque une. Une route Helix qui exige un autre scope échouera avec une erreur `401/403`
 (dans ce cas, il faut faire évoluer le cœur, pas le plugin). Les routes publiques (utilisateurs, chaînes, streams,
 badges, cheermotes, emotes…) fonctionnent.
@@ -492,6 +494,8 @@ Le plugin reçoit l'objet `event` **brut** de Twitch (voir la doc officielle « 
 | `stream.offline` | `twitch:stream.offline` | 1 | (identité de la chaîne) |
 | `channel.update` | `twitch:channel.update` | 2 | `title`, `language`, `category_id`, `category_name`, `content_classification_labels` (changement fait sur Twitch, dans OBS ou par un plugin) |
 | `channel.goal.begin` / `.progress` / `.end` | `twitch:channel.goal.begin`… | 1 | `id`, `type` (`follow`, `subscription`, `new_bit`…), `description`, `current_amount`, `target_amount`, `is_achieved` (fin) — objectifs créés sur Twitch ; autorisation facultative `channel:read:goals` : sans elle, Hark! ne s'y abonne pas |
+| `channel.poll.begin` / `.progress` / `.end` | `twitch:channel.poll.begin`… | 1 | `id`, `title`, `choices` (`id`, `title`, `votes`, `channel_points_votes`), `started_at`, `ends_at`, `status` (fin : `completed`, `terminated`, `archived`) ; autorisation facultative `channel:manage:polls` |
+| `channel.prediction.begin` / `.progress` / `.lock` / `.end` | `twitch:channel.prediction.begin`… | 1 | `id`, `title`, `outcomes` (`id`, `title`, `users`, `channel_points`), `locks_at`, `winning_outcome_id` et `status` (fin : `resolved`, `canceled`) ; autorisation facultative `channel:manage:predictions` |
 
 Particularités :
 

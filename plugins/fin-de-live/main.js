@@ -14,7 +14,7 @@ const empty = () => ({
 });
 
 // Sections du générique, dans l'ordre par défaut (le streamer les range, les renomme, les masque).
-const SECTIONS = ["follows", "subs", "gifts", "bits", "raids", "first", "top", "chatters", "rewards", "counters", "stats"];
+const SECTIONS = ["follows", "subs", "gifts", "bits", "raids", "first", "top", "chatters", "rewards", "counters", "polls", "stats"];
 const LEGACY = { follows: "showFollows", subs: "showSubs", gifts: "showGifts", bits: "showBits", raids: "showRaids", chatters: "showChatters", stats: "showStats" };
 
 // « 3 h 05 », « 47 min ».
@@ -30,7 +30,7 @@ module.exports = {
     const S = () => hark.settings.get();
     let session = { ...empty(), ...hark.storage.read("session.json", {}) };
     const chatters = new Set(session.chatters);
-    let counters = [];
+    let counters = [], polls = [];
     let saveTimer = null;
 
     // Anciens réglages (une case par section, « Recommencer en boucle ») : repris dans les nouveaux, une seule fois.
@@ -54,6 +54,19 @@ module.exports = {
       } catch { counters = []; }
     }
 
+    // Résultats des sondages et prédictions terminés pendant le live (plugin Sondages).
+    async function readPolls() {
+      polls = [];
+      if (!session.startedAt || !hark.dependencies.has("sondages")) return;
+      const from = Date.parse(session.startedAt), to = session.endedAt ? Date.parse(session.endedAt) + 60000 : Infinity;
+      try {
+        const list = await hark.dependencies.read("sondages", "/history");
+        polls = (Array.isArray(list) ? list : []).filter((p) => p.endedAt >= from && p.endedAt <= to && p.winners?.length)
+          .map((p) => ({ question: String(p.question || ""), winner: p.winners.map((i) => p.options?.[i]).filter(Boolean).join(" / ") })).slice(0, 20).reverse();
+      } catch {}
+    }
+    const readOthers = () => Promise.all([readCounters(), readPolls()]);
+
     function recap() {
       const end = session.endedAt ? Date.parse(session.endedAt) : Date.now();
       const top = Object.entries(session.chatCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, count]) => ({ name, count }));
@@ -61,7 +74,7 @@ module.exports = {
       const list = [...chatters];
       return {
         ...session, chatCounts: undefined, logins: undefined,
-        chatters: list.slice(0, 300), chatterCount: chatters.size, first: list.slice(0, 3), top, rewardsTop, counters,
+        chatters: list.slice(0, 300), chatterCount: chatters.size, first: list.slice(0, 3), top, rewardsTop, counters, polls,
         duration: session.startedAt ? duration(Date.parse(session.startedAt), end) : "",
       };
     }
@@ -70,7 +83,7 @@ module.exports = {
       saveTimer = setTimeout(async () => {
         session.chatters = [...chatters].slice(0, 2000);
         hark.storage.write("session.json", session);
-        await readCounters();
+        await readOthers();
         hark.broadcast("recap", recap());
       }, 1000);
     }
@@ -217,7 +230,7 @@ module.exports = {
       return { json: { ok: true } };
     });
 
-    hark.http.get("/recap", async () => { await readCounters(); return { json: recap() }; });
+    hark.http.get("/recap", async () => { await readOthers(); return { json: recap() }; });
     hark.http.get("/avatars", async () => {
       const r = recap();
       return { json: await avatarsOf([...r.follows, ...r.subs.map((x) => x.name), ...r.gifts.map((x) => x.name), ...r.bits.map((x) => x.name),

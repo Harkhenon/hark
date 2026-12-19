@@ -62,6 +62,14 @@
 - Raids : mode protection (désactivé par défaut) : après un raid suspect (chaîne du raideur ou premiers à écrire aux
   comptes tout neufs), le chat passe en mode followers N minutes. **Reconnecte ton compte Twitch** pour les nouvelles
   autorisations (lancer un raid, modes du chat).
+- Sondages : en plus des sondages du chat, vrais sondages de Twitch (avec points de chaîne au choix) et prédictions
+  (verrouiller, choisir le gagnant, annuler), lancés depuis le panel ; l'overlay suit aussi ceux lancés sur Twitch. Pour
+  les chaînes affiliées ou partenaires ; **reconnecte ton compte Twitch** pour les nouvelles autorisations.
+- Sondages : sondages préparés, lancés en un clic depuis le panel ou l'accueil ; boutons de l'accueil pour arrêter,
+  prolonger d'une minute, relancer le dernier ; les abonnés peuvent compter plus ; résultats gardés.
+- Sondages : à l'écran, temps restant en barre, disposition en cartes, animations d'arrivée et des barres, gagnant mis en
+  avant (halo, grossit, confettis).
+- Fin de live : section « Sondages » du générique (questions et gagnants du live).
 - Plugins : un plugin peut proposer des actions à ceux qui dépendent de lui (route POST `{ shared: true }`, appelée avec
   `hark.dependencies.call`) ; Compteurs (ajouter), Sondages (voter) et File d'attente (rejoindre) en proposent. Les
   erreurs de `hark.twitch.helix` portent le code HTTP de Twitch (`err.status`). Voir DOC-PLUGINS.md.

@@ -99,12 +99,12 @@
     raids: [{ name: "PseudoAmi", viewers: 42 }], redemptions: 17, rewardsTop: [{ title: "Hydrate-toi", count: 9 }, { title: "Choisis la musique", count: 5 }],
     messages: 834, chatters: ["Alice", "Bob_42", "Chloé", "Jules", "Karim", "Léa", "Mathis", "Nina", "Oscar"], chatterCount: 9,
     first: ["Jules", "Alice", "Karim"], top: [{ name: "Bob_42", count: 152 }, { name: "Chloé", count: 98 }, { name: "Jules", count: 61 }],
-    counters: [{ name: "Morts", icon: "💀", value: 12 }, { name: "Victoires", icon: "🏆", value: 3 }], peakViewers: 58,
+    counters: [{ name: "Morts", icon: "💀", value: 12 }, { name: "Victoires", icon: "🏆", value: 3 }], polls: [{ question: "On joue à quoi ensuite ?", winner: "Mario Kart" }], peakViewers: 58,
   };
   const DEFAULT_SECTIONS = [
     ["follows", "Nouveaux followers", "💜"], ["subs", "Abonnés", "⭐"], ["gifts", "Subs offerts", "🎁"], ["bits", "Bits", "💎"], ["raids", "Raids", "🚀"],
     ["first", "Premiers arrivés", "🥇"], ["top", "Top chatteurs", "💬"], ["chatters", "Dans le chat", ""], ["rewards", "Récompenses", "🏆"],
-    ["counters", "Compteurs", "🔢"], ["stats", "En chiffres", "📊"],
+    ["counters", "Compteurs", "🔢"], ["polls", "Sondages", "🗳️"], ["stats", "En chiffres", "📊"],
   ].map(([id, label, emoji]) => ({ id, label, emoji, show: true }));
   const stage = document.getElementById("stage");
   const nf = new Intl.NumberFormat("fr-FR");
@@ -139,6 +139,7 @@
       chatters: () => d.chatters.map((n) => ({ name: n, avatar: true })),
       rewards: () => (d.rewardsTop || []).map((r) => ({ name: r.title, extra: "× " + r.count })),
       counters: () => (d.counters || []).map((c) => ({ name: (c.icon ? c.icon + " " : "") + c.name, extra: nf.format(c.value) })),
+      polls: () => (d.polls || []).map((p) => ({ name: p.question, extra: p.winner })),
     };
     const out = [];
     for (const s of sections()) {

@@ -51,7 +51,8 @@ function fakeHark({ settings = {}, files: init = {}, deps = {}, avatarsFail = fa
   check("durée : minutes, puis heures", plugin.duration(0, 47 * 60000) === "47 min" && plugin.duration(0, 185 * 60000) === "3 h 05");
 
   // --- Récap ------------------------------------------------------------------------------------
-  let h = fakeHark({ deps: { compteurs: [{ name: "Morts", icon: "💀", value: 40, session: 12 }, { name: "Pompes", value: 5, session: 0 }] } });
+  const poll = (question, winners, min) => ({ question, options: ["A", "B"], winners, endedAt: Date.now() - min * 60000 });
+  let h = fakeHark({ deps: { sondages: [poll("Second", [0, 1], 5), poll("Sans vote", [], 8), poll("Premier", [1], 10), poll("Live d'avant", [0], 300)], compteurs: [{ name: "Morts", icon: "💀", value: 40, session: 12 }, { name: "Pompes", value: 5, session: 0 }] } });
   h.emit("stream.online", { started_at: new Date(Date.now() - 95 * 60000).toISOString() });
   for (const [who, n] of [["Jules", 1], ["Alice", 5], ["Karim", 2], ["Bob", 9]]) for (let i = 0; i < n; i++) h.chat(who);
   h.chat("100");
@@ -67,6 +68,7 @@ function fakeHark({ settings = {}, files: init = {}, deps = {}, avatarsFail = fa
   check("récompenses les plus utilisées", r.rewardsTop.map((x) => x.title + x.count).join() === "Hydrate-toi2,Musique1" && r.redemptions === 3);
   check("durée du live", r.duration === "1 h 35", r.duration);
   check("compteurs du live (plugin Compteurs), sans ceux à zéro", r.counters.length === 1 && r.counters[0].name === "Morts" && r.counters[0].value === 12, JSON.stringify(r.counters));
+  check("sondages du live (plugin Sondages), dans l'ordre, sans ceux d'avant ni ceux sans vote", r.polls.map((p) => p.question + ":" + p.winner).join() === "Premier:B,Second:A / B", JSON.stringify(r.polls));
   check("événements de test ignorés", r.follows.join() === "Luna");
   check("données internes absentes du récap", r.chatCounts === undefined && r.logins === undefined);
 

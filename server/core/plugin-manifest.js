@@ -39,6 +39,14 @@ const EVENT_TYPES = {
   "channel.goal.begin": { label: "le début d'un objectif Twitch", version: "1", scope: "channel:read:goals" },
   "channel.goal.progress": { label: "l'avancée d'un objectif Twitch", version: "1", scope: "channel:read:goals" },
   "channel.goal.end": { label: "la fin d'un objectif Twitch", version: "1", scope: "channel:read:goals" },
+  // Sondages et prédictions de Twitch (chaînes affiliées ou partenaires), lancés depuis Hark! ou sur Twitch.
+  "channel.poll.begin": { label: "le début d'un sondage Twitch", version: "1", scope: "channel:manage:polls" },
+  "channel.poll.progress": { label: "les votes d'un sondage Twitch", version: "1", scope: "channel:manage:polls" },
+  "channel.poll.end": { label: "la fin d'un sondage Twitch", version: "1", scope: "channel:manage:polls" },
+  "channel.prediction.begin": { label: "le début d'une prédiction Twitch", version: "1", scope: "channel:manage:predictions" },
+  "channel.prediction.progress": { label: "les mises d'une prédiction Twitch", version: "1", scope: "channel:manage:predictions" },
+  "channel.prediction.lock": { label: "le verrouillage d'une prédiction Twitch", version: "1", scope: "channel:manage:predictions" },
+  "channel.prediction.end": { label: "la fin d'une prédiction Twitch", version: "1", scope: "channel:manage:predictions" },
 };
 
 const CATEGORIES = ["ecran", "chat", "interaction", "musique", "dons", "autre"];
