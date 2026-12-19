@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.10 — (en cours)
+## 0.7.10 — jeux des viewers et sécurité du chat (19 décembre 2026)
 
 - Nouveau plugin **Jeux des viewers** (à installer depuis l'accueil) : roue de la fortune à remplir soi-même, tirage au
   sort, dés, duels, pile ou face, machine à sous, roulette, course d'animaux et dernier survivant. Les viewers jouent
