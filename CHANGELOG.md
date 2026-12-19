@@ -70,6 +70,13 @@
 - Sondages : à l'écran, temps restant en barre, disposition en cartes, animations d'arrivée et des barres, gagnant mis en
   avant (halo, grossit, confettis).
 - Fin de live : section « Sondages » du générique (questions et gagnants du live).
+- Tipeee : jusqu'à trois paliers d'alerte selon le montant (texte, image, son et durée à part) ; lecture des messages à
+  voix haute avec les voix de Windows (montant minimum, filtre de mots) ; remerciement dans le chat.
+- Tipeee : onglet « Dons reçus » (totaux du live, du mois, depuis une date, plus gros don ; historique avec « Rejouer »)
+  et variables `{tipeee:live}`, `{tipeee:dernier}`… dans Commandes. État de la connexion et dernier événement reçu visibles
+  dans l'onglet et sur l'accueil ; une connexion morte sans prévenir (PC sorti de veille) est maintenant relancée.
+- Alertes et Tipeee : pause, passer l'alerte en cours et vider la file, depuis l'onglet et l'accueil. Les alertes des deux
+  plugins passent dans la même file et ne se superposent plus (réglage dans Tipeee).
 - Plugins : un plugin peut proposer des actions à ceux qui dépendent de lui (route POST `{ shared: true }`, appelée avec
   `hark.dependencies.call`) ; Compteurs (ajouter), Sondages (voter) et File d'attente (rejoindre) en proposent. Les
   erreurs de `hark.twitch.helix` portent le code HTTP de Twitch (`err.status`). Voir DOC-PLUGINS.md.

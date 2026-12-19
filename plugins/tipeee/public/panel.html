@@ -23,6 +23,18 @@
   .tp-detail { color: var(--muted); font-size: 12.5px; }
   .tp-detail.err { color: var(--err); }
   .tp-safe { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+  .tp-live { display: grid; gap: 8px; padding: 12px 14px 4px; font-size: 13.5px; }
+  .tp-live p { margin: 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  .tp-live .muted, .tp-don .muted { color: var(--muted); font-size: 12.5px; }
+  .tp-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 12px; }
+  .tp-totals div { padding: 10px 12px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .tp-totals b { display: block; font-size: 18px; }
+  .tp-totals span { color: var(--muted); font-size: 12.5px; }
+  .tp-since { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; margin-bottom: 12px; }
+  .tp-don { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+  .tp-don .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .tp-don .grow > * { display: block; }
+  .btn.small { padding: 3px 10px; font-size: 12px; }
   @media (max-width: 640px) { .tp-grid { grid-template-columns: 1fr; } }
 </style>
 </head>
@@ -66,10 +78,25 @@
       <p class="tp-safe">🔒 La clé reste sur ce PC : elle n'est plus jamais affichée après l'enregistrement, n'est pas copiée dans
         les sauvegardes de Hark! et ne part que vers Tipeee. Ne montre pas l'adresse du widget en live : elle contient ta clé.</p>
     </section>
+    <div data-section="Dons reçus">
+      <div class="tp-totals" id="tp-totals"></div>
+      <div class="tp-since"><label>Compter aussi depuis le <input type="date" id="tp-since"></label>
+        <span class="tp-detail">pour <code>{tipeee:depuis}</code> dans Commandes</span></div>
+      <p class="tp-detail" id="tp-count"></p>
+      <div id="tp-dons"></div>
+    </div>
     <span class="hark-status" id="status">Chargement…</span>
     <form id="form"></form>
   </div>
   <div class="previews">
+    <section class="preview">
+      <h2><span>En direct</span></h2>
+      <div class="tp-live">
+        <p><span class="tp-state" id="tp-live-state">…</span> <span class="muted" id="tp-heard"></span></p>
+        <p id="tp-last"></p>
+      </div>
+      <div id="queue"></div>
+    </section>
     <section class="preview">
       <h2><span>Aperçu des alertes — <code class="obs-url" data-page="alerts.html"></code></span></h2>
       <div class="stage"><iframe id="alerts-frame" src="alerts.html?preview=1" title="Aperçu des alertes Tipeee" style="height:420px"></iframe></div>
@@ -81,6 +108,7 @@
   </div>
 </div>
 <script src="/core/client.js"></script>
+<script src="/core/template.js"></script>
 <script src="/core/forms.js"></script>
 <script src="/core/alerts-panel.js"></script>
 <script src="panel.js"></script>

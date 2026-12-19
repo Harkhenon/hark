@@ -22,7 +22,9 @@ Variables : `{user}`, `{touser}` (pseudo cité, ex. `!so @pseudo`), `{role}` (st
 
 Avec d'autres plugins (vides tant qu'ils ne sont pas installés et actifs ; « Fonctionnalités limitées » dans Mes outils) :
 `{compteur:morts}` (valeur d'un compteur de **Compteurs**, par son nom, sa commande ou son identifiant), `{file}` et `{place}`
-(taille de la **File d'attente** et place de l'auteur), `{musique}` et `{artiste}` (morceau en cours de **Chillhop**).
+(taille de la **File d'attente** et place de l'auteur), `{musique}` et `{artiste}` (morceau en cours de **Chillhop**),
+`{tipeee:live}`, `{tipeee:mois}`, `{tipeee:depuis}`, `{tipeee:total}` (dons de **Tipeee**, en nombre : écris « € » après),
+`{tipeee:dernier}` et `{tipeee:record}` (pseudo et montant).
 
 **Builder** : au-dessus de la réponse, les variables les plus utilisées s'ajoutent d'un clic à l'endroit du curseur. « { } Variables »
 ouvre la liste complète, rangée par catégorie (une par plugin), avec une recherche. Tu peux aussi taper `{` dans le texte : les

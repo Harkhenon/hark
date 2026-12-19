@@ -2,7 +2,9 @@
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
 // Page de réglages d'un plugin d'alertes (overlay : /core/alerts.js). À charger après /core/forms.js :
-//   HarkAlertsPanel.mount({ general: [champs], types: [[type, titre, variables du texte, aide?]] });
+//   HarkAlertsPanel.mount({ general: [champs], types: [[type, titre, variables du texte, aide?, champs en plus?]], groups: [groupes] });
+//   HarkAlertsPanel.controls(élément) : boutons Pause, Passer, Vider (routes « file » et événement « file » du plugin).
+// groups : autres groupes de réglages, placés après les alertes.
 // general : réglages propres au plugin, rangés dans l'encadré « Messages et montants » de la partie Général.
 // La page contient #form, #status et l'aperçu <iframe id="alerts-frame"> ; le code du plugin répond à « sample?type= »
 // (alerte d'exemple) et « test » (alerte envoyée à OBS).
@@ -11,7 +13,9 @@
   const frame = document.getElementById("alerts-frame");
   document.head.append(el("style", { text:
     ".alert-hold-label { display: inline-flex; align-items: center; gap: 10px; margin-left: auto; font-size: 13.5px; color: var(--muted); cursor: pointer; }" +
-    ".alert-hold-label:has(:checked) { color: var(--text); }" }));
+    ".alert-hold-label:has(:checked) { color: var(--text); }" +
+    ".alert-queue { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 14px; }" +
+    ".alert-queue-state { flex: 1; min-width: 120px; font-size: 13.5px; }" }));
 
   // Alerte gardée à l'écran dans l'aperçu (un seul type à la fois) : pratique pour régler son apparence.
   let heldType = null;
@@ -58,9 +62,38 @@
     };
   }
 
-  const fields = ([type, legend, vars, info]) => ({ legend, footer: testButtons(type), fields: [
+  // File des alertes : état, pause, passer, vider.
+  function controls(box) {
+    const text = el("span", { class: "alert-queue-state" });
+    const button = (label, icon, action, title) => {
+      const b = el("button", { type: "button", class: "btn", "data-icon": icon, title, text: label });
+      b.addEventListener("click", async () => { try { show(await Hark.api("file", { action: action() })); } catch (err) { text.textContent = err.message; } });
+      return b;
+    };
+    let now = {};
+    const pause = button("Pause", "pause", () => (now.paused ? "resume" : "pause"), "Les alertes attendent, aucune n'est perdue");
+    const resume = button("Reprendre", "play", () => "resume", "Les alertes en attente passent l'une après l'autre");
+    const skip = button("Passer", "x", () => "skip", "Retirer de l'écran l'alerte en cours");
+    const clear = button("Vider", "trash", () => "clear", "Oublier les alertes en attente");
+    function show(s) {
+      now = s || {};
+      text.textContent = (now.paused ? "En pause" : now.playing ? "Alerte à l'écran" : "Prêt") + (now.waiting ? ` · ${now.waiting} en attente` : "");
+      pause.hidden = !!now.paused;
+      resume.hidden = !now.paused;
+      skip.disabled = !now.playing;
+      clear.hidden = !now.waiting;
+    }
+    box.classList.add("alert-queue");
+    box.append(text, pause, resume, skip, clear);
+    show({});
+    Hark.api("file").then(show).catch(() => {});
+    Hark.on("file", show);
+  }
+
+  const fields = ([type, legend, vars, info, extra = []]) => ({ legend, footer: testButtons(type), fields: [
     ...(info ? [{ key: type + "Help", type: "info", help: info }] : []),
     { key: type + "Enabled", label: "Activer", type: "checkbox", wide: true },
+    ...extra,
     { box: "Texte et image", fields: [
       { key: type + "Text", label: "Texte", type: "text", help: "Variables : " + vars, showIf: (s) => s[type + "Enabled"] },
       { key: type + "Image", label: "Image / GIF / vidéo", type: "media", showIf: (s) => s[type + "Enabled"],
@@ -74,7 +107,7 @@
     ]},
   ] });
 
-  const mount = ({ general, types }) => HarkForms.mount({
+  const mount = ({ general, types, groups = [] }) => HarkForms.mount({
     form: document.getElementById("form"),
     status: document.getElementById("status"),
     collapsible: true, // un menu déroulant par groupe de réglages
@@ -115,6 +148,7 @@
         ]},
       ]},
       ...types.map(fields),
+      ...groups,
       { legend: "CSS personnalisé", fields: [
         { box: "CSS", fields: [
           { key: "customCss", type: "textarea", wide: true, placeholder: ".text { text-transform: uppercase; }",
@@ -124,5 +158,5 @@
     ],
   });
 
-  window.HarkAlertsPanel = Object.freeze({ mount });
+  window.HarkAlertsPanel = Object.freeze({ mount, controls });
 })();

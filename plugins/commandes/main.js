@@ -274,7 +274,7 @@ module.exports = {
       const used = new Set(hark.template.vars(nodes).map((v) => v.name));
       const uses = (...names) => names.some((n) => used.has(n));
       const tasks = [];
-      let counters = null;
+      let counters = null, tips = null;
 
       if (uses("count")) {
         commands.counts[cmd.id] = (commands.counts[cmd.id] || 0) + (ctx.dryRun ? 0 : 1);
@@ -307,6 +307,7 @@ module.exports = {
         values.togame = r.data[0]?.game_name || "un jeu mystère";
       })());
       if (uses("compteur")) tasks.push(fromPlugin("compteurs", "/counters").then((r) => { counters = Array.isArray(r) ? r : []; }));
+      if (uses("tipeee")) tasks.push(fromPlugin("tipeee", "/donations").then((r) => { tips = r?.vars || null; }));
       if (uses("musique", "artiste")) tasks.push(fromPlugin("chillhop", "/now").then((r) => {
         const t = r?.playing ? r.track : null;
         values.musique = t ? t.title : "";
@@ -331,6 +332,7 @@ module.exports = {
           return choices.length ? choices[Math.floor(Math.random() * choices.length)] : "";
         }
         if (name === "compteur") return counters ? String(findCounter(counters, arg)?.value ?? "") : "";
+        if (name === "tipeee") return String(tips?.[String(arg ?? "live").trim().toLowerCase()] ?? "");
         if (arg !== null) return undefined;
         return name in values ? values[name] ?? "" : undefined;
       };

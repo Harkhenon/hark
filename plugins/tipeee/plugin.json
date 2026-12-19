@@ -1,15 +1,25 @@
 {
   "id": "tipeee",
   "name": "Tipeee",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "Harkhenon",
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "💸",
   "category": "dons",
-  "description": "Alertes animées pour les tips Tipeee (et TipeeeStream), avec image, son et texte.",
+  "description": "Alertes animées pour les tips Tipeee (et TipeeeStream) selon leur montant, lecture des messages à voix haute, remerciement dans le chat, totaux et historique des dons.",
   "main": "main.js",
   "permissions": {
+    "events": [
+      "stream.online",
+      "stream.offline"
+    ],
+    "helix": [
+      "GET /streams"
+    ],
+    "chat": [
+      "send"
+    ],
     "network": [
       "sso.tipeee.com",
       "api.tipeee.com",
@@ -19,6 +29,13 @@
     ],
     "media": true
   },
+  "dependencies": [
+    {
+      "plugin": "alertes",
+      "name": "Alertes",
+      "features": "Même file que les alertes Twitch : elles ne se superposent pas"
+    }
+  ],
   "panel": [
     {
       "id": "reglages",
@@ -36,12 +53,28 @@
       "height": 600
     }
   ],
+  "sharedSettings": [
+    "sharedQueue",
+    "ttsEnabled",
+    "ttsMin",
+    "ttsText",
+    "ttsMax",
+    "ttsVoice",
+    "ttsRate",
+    "ttsVolume",
+    "blockedWords",
+    "blockedHide",
+    "chatEnabled",
+    "chatMin",
+    "chatText"
+  ],
   "settings": {
     "duration": 7,
     "animation": "zoom",
     "volume": 60,
     "showMessage": true,
     "minAmount": 0,
+    "sharedQueue": true,
     "fontFamily": "Segoe UI",
     "googleFont": false,
     "textSize": 40,
@@ -62,6 +95,24 @@
     "donationText": "{name} vient de faire un tip de {amount}{periode} !",
     "donationImage": "",
     "donationSound": "",
+    "tier1Enabled": false,
+    "tier1Min": 5,
+    "tier1Duration": 0,
+    "tier1Text": "",
+    "tier1Image": "",
+    "tier1Sound": "",
+    "tier2Enabled": false,
+    "tier2Min": 20,
+    "tier2Duration": 0,
+    "tier2Text": "",
+    "tier2Image": "",
+    "tier2Sound": "",
+    "tier3Enabled": false,
+    "tier3Min": 50,
+    "tier3Duration": 0,
+    "tier3Text": "",
+    "tier3Image": "",
+    "tier3Sound": "",
     "followEnabled": false,
     "followText": "{name} vient de follow !",
     "followImage": "",
@@ -73,6 +124,18 @@
     "hostingEnabled": false,
     "hostingText": "{name} arrive avec {amount} viewers !",
     "hostingImage": "",
-    "hostingSound": ""
+    "hostingSound": "",
+    "ttsEnabled": false,
+    "ttsMin": 1,
+    "ttsText": "{name} donne {amount}. {message}",
+    "ttsMax": 200,
+    "ttsVoice": "",
+    "ttsRate": 1,
+    "ttsVolume": 80,
+    "blockedWords": "",
+    "blockedHide": true,
+    "chatEnabled": false,
+    "chatMin": 0,
+    "chatText": "💸 Merci {name} pour ton tip de {amount} !"
   }
 }

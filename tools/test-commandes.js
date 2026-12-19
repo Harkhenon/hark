@@ -51,7 +51,7 @@ function fakeHark(stored) {
     storage: { read: (f, def) => (f in files ? structuredClone(files[f]) : def), write: (f, v) => { files[f] = structuredClone(v); } },
     chat: { commands: () => {}, allCommands: async () => [], send: async (text) => { sent.push({ text, at: Date.now() }); return { sent: true }; } },
     twitch: { broadcaster: { id: "1", login: "streamer" }, helix: async () => ({ data: [] }) },
-    dependencies: { has: () => false, read: async () => null },
+    dependencies: { has: (id) => id === "tipeee", read: async (id, route) => (id === "tipeee" && route === "/donations" ? { vars: { live: "12,50", dernier: "Léa (5 €)" } } : null) },
     obs: { status: async () => ({ connected: true, scene: "Pause" }) },
     http: { get: (r, fn) => { routes["GET " + r] = fn; }, post: (r, fn) => { routes["POST " + r] = fn; } },
     on: (ev, fn) => { handlers[ev] = fn; },
@@ -69,7 +69,8 @@ function fakeHark(stored) {
   const cmd = (id, response, extra = {}) => ({ id, name: "!" + id, aliases: "", response, permission: "everyone", cooldown: 0, userCooldown: 0, enabled: true, ...extra });
   const h = fakeHark({
     enabled: true, sendGap: 0.3, rateMax: 3, queueMax: 2, timersEnabled: true, timersMode: "rotation", rotationInterval: 15,
-    list: [cmd("a", "réponse a"), cmd("b", "réponse b", { cooldown: 60 })],
+    list: [cmd("a", "réponse a"), cmd("b", "réponse b", { cooldown: 60 }),
+      cmd("t", "{tipeee}|{tipeee:live}|{tipeee:Dernier}|{tipeee:rien}|{si tipeee:live >= 10}ok{fin}")],
     timers: [
       { id: "t1", message: "un", interval: 15, minLines: 0, enabled: true },
       { id: "t2", message: "deux", interval: 15, minLines: 0, enabled: true, scene: "Jeu" },
@@ -102,6 +103,10 @@ function fakeHark(stored) {
   ts = await h.call("GET /timers/status");
   check("rotation : reprend au début après le dernier", ts.rotation.nextId === "t1", ts.rotation);
   check("statistiques : messages auto envoyés", (await h.call("GET /stats")).timers.t1?.sent === 1);
+
+  // Totaux du plugin Tipeee.
+  const tried = JSON.stringify(await h.call("POST /try", { text: "!t" }));
+  check("variables {tipeee:…}", tried.includes("12,50|12,50|Léa (5 €)||ok"), tried);
 
   const reset = await h.call("POST /stats/reset", {});
   check("statistiques : remise à zéro", !Object.keys(reset.commands).length && h.files["stats.json"] && !Object.keys(h.files["stats.json"].commands).length);
