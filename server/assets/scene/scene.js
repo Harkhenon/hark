@@ -76,6 +76,15 @@
     if (e.origin === location.origin && e.data && e.data.type === "hark:scene-preview" && e.data.scene) { seq++; render(e.data.scene); }
   });
 
+  // OBS montre (ou cache) la scène Hark! à l'antenne : chaque overlay est prévenu (Hark.onShown), par exemple pour
+  // relancer le générique de fin.
+  addEventListener("obsSourceActiveChanged", (e) => {
+    for (const el of frames.values()) {
+      if (!el.dataset.src) continue;
+      try { el.contentWindow?.postMessage({ type: "hark:obs-active", active: !!e.detail?.active }, new URL(el.dataset.src).origin); } catch {}
+    }
+  });
+
   load();
   const events = new EventSource("/api/events");
   events.addEventListener("hark-scene", (e) => {

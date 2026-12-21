@@ -28,7 +28,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: var(--justify);
-  padding: 14px;
+  padding: 32px; /* l'ombre (style « carte ») et le halo ne sont pas coupés par le bord de la source */
   font-family: var(--font);
   -webkit-font-smoothing: antialiased;
 }

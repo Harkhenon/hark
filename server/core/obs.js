@@ -372,7 +372,9 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
       sceneName,
       inputName,
       inputKind: "browser_source",
-      inputSettings: { url, width: Math.round(width) || 800, height: Math.round(height) || 600 },
+      // « Rafraîchir le navigateur quand la scène devient active » : chaque passage à l'antenne recharge la page
+      // (générique de fin qui repart du début, overlay remis d'aplomb).
+      inputSettings: { url, width: Math.round(width) || 800, height: Math.round(height) || 600, restart_when_active: true },
       sceneItemEnabled: true,
     });
     return { scene: sceneName, source: inputName, created: true };

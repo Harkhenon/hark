@@ -18,18 +18,18 @@
     { "id": "reglages", "label": "Badges Twitch", "page": "panel.html" }
   ],
   "sources": [
-    { "label": "Badge · Dernier follower", "icon": "💜", "description": "Le pseudo du dernier follow", "page": "follower.html", "width": 520, "height": 140 },
-    { "label": "Badge · Dernier abonné", "icon": "⭐", "description": "Le pseudo du dernier sub", "page": "subscriber.html", "width": 520, "height": 140 },
-    { "label": "Badge · Spectateurs", "icon": "👀", "description": "Le nombre de spectateurs en direct", "page": "viewers.html", "width": 420, "height": 140 },
-    { "label": "Badge · Followers", "icon": "💜", "description": "Le nombre total de followers, avec un objectif facultatif", "page": "followers.html", "width": 420, "height": 160 },
-    { "label": "Badge · Abonnés", "icon": "⭐", "description": "Le nombre d'abonnés, avec un objectif facultatif", "page": "subscribers.html", "width": 420, "height": 160 },
-    { "label": "Badge · Nouveaux followers", "icon": "✨", "description": "Les nouveaux followers depuis le dernier live", "page": "new-followers.html", "width": 420, "height": 140 },
-    { "label": "Badge · Temps de live", "icon": "⏱️", "description": "La durée du live, et « en live » / « hors live »", "page": "uptime.html", "width": 420, "height": 150 },
-    { "label": "Badge · Infos du stream", "icon": "🎮", "description": "Le titre du live et le jeu en dessous", "page": "stream.html", "width": 700, "height": 170 },
-    { "label": "Badge · Horloge", "icon": "🕐", "description": "L'heure, et la date en dessous", "page": "clock.html", "width": 420, "height": 150 },
-    { "label": "Badge · Compte à rebours", "icon": "⏳", "description": "Lancé et arrêté depuis le panel", "page": "countdown.html", "width": 460, "height": 150 },
-    { "label": "Badge · Texte libre", "icon": "📝", "description": "Ton propre texte", "page": "text.html", "width": 600, "height": 150 },
-    { "label": "Badge · Réseaux sociaux", "icon": "🌐", "description": "Tes réseaux, un par un ou tous ensemble", "page": "socials.html", "width": 600, "height": 140 }
+    { "label": "Badge · Dernier follower", "icon": "💜", "description": "Le pseudo du dernier follow", "page": "follower.html", "width": 540, "height": 190 },
+    { "label": "Badge · Dernier abonné", "icon": "⭐", "description": "Le pseudo du dernier sub", "page": "subscriber.html", "width": 540, "height": 190 },
+    { "label": "Badge · Spectateurs", "icon": "👀", "description": "Le nombre de spectateurs en direct", "page": "viewers.html", "width": 440, "height": 190 },
+    { "label": "Badge · Followers", "icon": "💜", "description": "Le nombre total de followers, avec un objectif facultatif", "page": "followers.html", "width": 440, "height": 210 },
+    { "label": "Badge · Abonnés", "icon": "⭐", "description": "Le nombre d'abonnés, avec un objectif facultatif", "page": "subscribers.html", "width": 440, "height": 210 },
+    { "label": "Badge · Nouveaux followers", "icon": "✨", "description": "Les nouveaux followers depuis le dernier live", "page": "new-followers.html", "width": 440, "height": 190 },
+    { "label": "Badge · Temps de live", "icon": "⏱️", "description": "La durée du live, et « en live » / « hors live »", "page": "uptime.html", "width": 440, "height": 190 },
+    { "label": "Badge · Infos du stream", "icon": "🎮", "description": "Le titre du live et le jeu en dessous", "page": "stream.html", "width": 720, "height": 210 },
+    { "label": "Badge · Horloge", "icon": "🕐", "description": "L'heure, et la date en dessous", "page": "clock.html", "width": 440, "height": 190 },
+    { "label": "Badge · Compte à rebours", "icon": "⏳", "description": "Lancé et arrêté depuis le panel", "page": "countdown.html", "width": 480, "height": 190 },
+    { "label": "Badge · Texte libre", "icon": "📝", "description": "Ton propre texte", "page": "text.html", "width": 620, "height": 190 },
+    { "label": "Badge · Réseaux sociaux", "icon": "🌐", "description": "Tes réseaux, un par un ou tous ensemble", "page": "socials.html", "width": 620, "height": 190 }
   ],
   "sharedSettings": ["countdownMode", "countdownTarget", "countdownMinutes"],
   "settings": {

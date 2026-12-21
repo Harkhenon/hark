@@ -20,6 +20,8 @@
 //   Hark.fill, Hark.paint, Hark.radius -> couleurs unies ou en dégradé (animé ou non), arrondis (variables CSS, voir plus bas)
 //   Hark.gradient({ from, to, angle, anim, speed }) -> image CSS d'un dégradé, animé ou non (voir plus bas)
 //   Hark.fromPanel(type, fn)   -> messages de la page de réglages qui affiche cet overlay en aperçu
+//   Hark.onShown(fn)           -> fn() quand OBS se met à montrer l'overlay à l'antenne (sa scène passe au programme),
+//                                 qu'il soit une source à lui seul ou dans une scène Hark!
 (() => {
   // Cartes qui se replient en douceur (voir /core/details.js), comme sur l'accueil et le panel.
   if (!window.__harkDetails && document.head) {
@@ -319,6 +321,16 @@
     handlers[event].push(fn);
   }
 
+  // Overlay montré à l'antenne. Source OBS à lui seul : événement du navigateur d'OBS. Dans une scène Hark! : la page
+  // de la scène (sur l'adresse de Hark!) le reçoit et le relaie à ses cadres.
+  function onShown(fn) {
+    addEventListener("obsSourceActiveChanged", (e) => { if (e.detail?.active) fn(); });
+    const core = location.protocol + "//localhost" + (location.port ? ":" + location.port : "");
+    addEventListener("message", (e) => {
+      if (e.source === window.parent && e.origin === core && e.data?.type === "hark:obs-active" && e.data.active) fn();
+    });
+  }
+
   // Promesse : réglages appliqués une première fois (ou serveur injoignable).
   function overlay(apply) {
     on("settings", apply);
@@ -337,6 +349,7 @@
     look,
     overlay,
     fromPanel,
+    onShown,
     on,
     version: VERSION || null,
     settings,

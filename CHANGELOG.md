@@ -4,6 +4,17 @@
 
 - Bouton I/O dans la barre du haut (accueil et panel) : arrête Hark! sans le relancer. Dans OBS, le script a un
   nouveau bouton « Démarrer Hark! » (Outils › Scripts › hark.lua) pour le rallumer sans redémarrer OBS.
+- Halos et ombres coupés par le bord de leur cadre (scène Hark! et sources OBS) : la grande carte des raids a un cadre
+  plus grand (1200×520) et son halo ne dépasse plus la place libre ; badges un peu plus hauts avec plus de marge pour
+  l'ombre du style « carte » ; ombre de la carte des points de chaîne ajustée. Les tailles s'appliquent aux overlays
+  ajoutés ensuite : agrandis les cadres déjà placés si leur halo est coupé.
+- Raids : dans l'aperçu du panel, une nouvelle animation de la carte ne se joue plus deux fois.
+- Raids : le décompte d'un raid lancé depuis Hark! s'affiche aussi sur une carte chargée (ou rechargée) après le
+  lancement, au lieu de n'apparaître que sur les cartes déjà ouvertes à ce moment-là.
+- Fin de live : le générique repart du début, avec le récap à jour, chaque fois que sa scène passe à l'antenne, seul ou
+  dans une scène Hark!.
+- Les sources ajoutées dans OBS par Hark! (overlays et scènes Hark!) ont d'office « Rafraîchir le navigateur quand la
+  scène devient active ». Pour les sources déjà en place, coche-la dans leurs propriétés.
 
 ## 0.7.10 — jeux des viewers et sécurité du chat (19 décembre 2026)
 

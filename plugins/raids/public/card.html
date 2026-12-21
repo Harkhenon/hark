@@ -15,7 +15,7 @@
   .card {
     position: relative; display: flex; align-items: center; gap: 22px; padding: 18px 30px 18px 18px; border-radius: 22px;
     background: var(--card-bg, var(--card, rgba(15,15,20,.92))); border: 2px solid var(--accent, #9147ff);
-    box-shadow: 0 0 30px color-mix(in srgb, var(--accent, #9147ff) 60%, transparent);
+    box-shadow: 0 0 min(30px, var(--room, 30px)) color-mix(in srgb, var(--accent, #9147ff) 60%, transparent);
     max-width: 92vw; opacity: 0;
   }
   .card[hidden] { display: none; }
@@ -49,12 +49,13 @@
   .style-minimal .avatar { width: 90px; height: 90px; }
   .style-minimal .name, .style-minimal .text { text-shadow: 0 2px 8px rgba(0,0,0,.85); }
   .style-minimal .clip { display: none; }
-  /* Grande carte (raid important) */
-  .card.big { transform-origin: center; box-shadow: 0 0 60px var(--accent, #9147ff), 0 0 120px color-mix(in srgb, var(--accent, #9147ff) 50%, transparent); }
+  /* Grande carte (raid important). Halo jamais plus large que la place libre autour de la carte (--room) : sinon le
+     cadre de la source le coupe net. */
+  .card.big { transform-origin: center; box-shadow: 0 0 min(60px, calc(var(--room, 120px) * .5)) var(--accent, #9147ff), 0 0 min(120px, var(--room, 120px)) color-mix(in srgb, var(--accent, #9147ff) 50%, transparent); }
   .card.big .name { font-size: 54px; }
   .card.big .avatar { width: 150px; height: 150px; }
   .card.big.on { animation-name: var(--in), pulse; animation-duration: .7s, 1.6s; animation-delay: 0s, .7s; animation-iteration-count: 1, infinite; }
-  @keyframes pulse { 50% { box-shadow: 0 0 90px var(--accent, #9147ff), 0 0 160px color-mix(in srgb, var(--accent, #9147ff) 70%, transparent); } }
+  @keyframes pulse { 50% { box-shadow: 0 0 min(90px, calc(var(--room, 160px) * .55)) var(--accent, #9147ff), 0 0 min(160px, var(--room, 160px)) color-mix(in srgb, var(--accent, #9147ff) 70%, transparent); } }
 
   /* Animations */
   .card.on { opacity: 1; animation: var(--in) .7s cubic-bezier(.2, 1.1, .3, 1) both; }
@@ -109,8 +110,13 @@
     document.documentElement.style.setProperty("--font", `"${S.fontFamily || "Segoe UI"}"`);
     Hark.look(S, "600;800;900");
     draw();
-    if (PREVIEW && !params.get("countdown")) { const card = $("card"); card.classList.remove("on"); void card.offsetWidth; card.classList.add("on"); }
+    // Aperçu : la carte rejoue son animation quand un réglage change. Les mêmes réglages arrivent deux fois (essai envoyé
+    // par le panel, puis enregistrés) : une seule fois.
+    const sig = JSON.stringify(S);
+    if (PREVIEW && !params.get("countdown") && sig !== lastSig) { const card = $("card"); card.classList.remove("on"); void card.offsetWidth; card.classList.add("on"); }
+    lastSig = sig;
   }
+  let lastSig = "";
 
   // Pas de photo (aperçu, raid de test, profil introuvable) : pastille avec l'initiale du pseudo.
   function initial(name) {
@@ -139,7 +145,16 @@
       $("clip-img").src = twitchImg(c.clip.thumbnail) || initial(c.raider);
       $("clip-title").textContent = "🎬 " + c.clip.title;
     }
+    room();
   }
+
+  // Place libre autour de la carte (sans l'animation) : le halo s'y limite. 10 % de marge pour le rebond.
+  function room() {
+    const card = $("card");
+    const free = Math.min(innerWidth - card.offsetWidth, innerHeight - card.offsetHeight) / 2;
+    card.style.setProperty("--room", Math.max(0, Math.floor(free * 0.9)) + "px");
+  }
+  addEventListener("resize", room);
 
   async function show(info) {
     current = info;
@@ -176,8 +191,22 @@
 
   Hark.on("raid", (i) => { $("count").hidden = true; show(i); });
   Hark.on("countdown", countdown);
+  // Raid en préparation, d'après l'état du plugin : au chargement de l'overlay (source chargée ou rechargée après le
+  // lancement du raid) et à chaque changement. L'envoi « countdown » seul n'arrive qu'aux pages déjà ouvertes.
+  let counting = "";
+  function fromState(st) {
+    const p = st && st.pending;
+    const key = p && S.countdownEnabled !== false && p.endsAt > Date.now() ? p.id + ":" + p.endsAt : "";
+    if (key === counting) return;
+    counting = key;
+    countdown(key ? { name: p.name, avatar: p.avatar, endsAt: p.endsAt, text: S.countdownText } : null);
+  }
   Hark.overlay(apply).then(() => {
-    if (!PREVIEW) return;
+    if (!PREVIEW) {
+      Hark.on("state", fromState);
+      Hark.api("state").then(fromState).catch(() => {});
+      return;
+    }
     if (params.get("countdown")) countdown({ name: "ChaîneAmie", avatar: "", endsAt: Date.now() + 74000, text: S.countdownText });
     else show(current);
   });
