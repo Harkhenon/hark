@@ -163,9 +163,11 @@ body {
 }
 .style-vinyle .np-cover img { position: absolute; inset: 22%; width: 56%; height: 56%; border-radius: 50%; }
 .style-vinyle .np-disc { display: block; position: absolute; left: 50%; top: 50%; width: 8%; height: 8%; transform: translate(-50%, -50%); border-radius: 50%; background: #0c0c10; }
-.style-vinyle.paused .np-cover { animation-play-state: paused; }
 .anim.style-vinyle .np.change .np-cover { animation: cover-in 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.2) both, spin 6s linear 0.7s infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
+.style-vinyle.paused .np-cover, .anim.style-vinyle.paused .np.change .np-cover { animation-play-state: paused; }
+/* « rotate » et non « transform » : l'entrée de la pochette (cover-in, maintenue à sa fin) tient « transform » et
+   empêchait la rotation dès qu'un titre changeait. */
+@keyframes spin { from { rotate: 0deg; } to { rotate: 360deg; } }
 
 /* Minimal : pas de fond, texte ombré. */
 .style-minimal .np { background: none; padding: 4px; box-shadow: none !important; }

@@ -13,6 +13,7 @@
   lancement, au lieu de n'apparaître que sur les cartes déjà ouvertes à ce moment-là.
 - Fin de live : le générique repart du début, avec le récap à jour, chaque fois que sa scène passe à l'antenne, seul ou
   dans une scène Hark!.
+- Chillhop : dans le style « Vinyle », la pochette tourne de nouveau (elle restait immobile après l'animation d'entrée).
 - Les sources ajoutées dans OBS par Hark! (overlays et scènes Hark!) ont d'office « Rafraîchir le navigateur quand la
   scène devient active ». Pour les sources déjà en place, coche-la dans leurs propriétés.
 
