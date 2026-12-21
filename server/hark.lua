@@ -373,6 +373,17 @@ function script_properties()
     open_home()
     return false
   end)
+  -- Après le bouton I/O de l'accueil, Hark! reste arrêté : ce bouton le relance sans redémarrer OBS.
+  obs.obs_properties_add_button(props, "start_server_now", "Démarrer Hark! (s'il a été arrêté)", function()
+    if server_running() then
+      obs.script_log(obs.LOG_INFO, "Hark! tourne déjà.")
+    else
+      obs.script_log(obs.LOG_INFO, "Démarrage de Hark! demandé.")
+      start_server()
+      obs.timer_add(refresh_browser_sources, 3000)
+    end
+    return false
+  end)
   return props
 end
 

@@ -124,7 +124,7 @@ globalThis.WebSocket = class {
     "/api/plugins/": "scan", "/api/themes/": "scan", "/api/obs/": "settings", "/api/bot/": "enabled", "/api/backup/": "save", "/api/sources/": "add",
     "/api/update/": "dismiss", "/api/hark-scenes/": "save",
   };
-  const single = ["/api/restart", "/api/crash/dismiss", "/api/report", "/api/test/event"];
+  const single = ["/api/restart", "/api/stop", "/api/crash/dismiss", "/api/report", "/api/test/event"];
   for (const p of [...Object.entries(actions).map(([a, b]) => a + b), ...single]) {
     const st = [
       (await get(p)).status,
@@ -184,6 +184,18 @@ globalThis.WebSocket = class {
   check("avis de plantage fermé", (await post("/api/crash/dismiss")).json?.ok === true);
   check("mises à jour : réglage gardé", (await post("/api/update/enabled", { enabled: false })).status === 200 && (await post("/api/update/install")).status === 409);
   check("redémarrage : refusé sans lanceur", (await post("/api/restart")).status === 409);
+  // Arrêt (bouton I/O) : process.exit est remplacé le temps de l'essai, le serveur de test continue.
+  {
+    const fs = require("fs"), path = require("path"), marks = ["redemarrer", "plantage"].map((f) => path.join(__dirname, "..", "server", f));
+    const exit = process.exit;
+    let code = null;
+    process.exit = (c) => { code = c; };
+    try {
+      r = await post("/api/stop");
+      await until(() => code !== null, 3000);
+    } finally { process.exit = exit; }
+    check("arrêt : accepté, sans relance par le lanceur", r.json?.ok === true && code === 0 && marks.every((m) => !fs.existsSync(m)), `${r.status} ${code}`);
+  }
 
   // --- Sources et scène Hark! dans OBS
   const cat = (await get("/api/sources")).json;

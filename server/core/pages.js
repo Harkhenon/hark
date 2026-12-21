@@ -55,11 +55,15 @@ function createPages({ assetsDir, port, version, session, pluginManager, themeMa
 
   const backgroundSlot = () => themeManager.slot("background", {}, "").replace(/^<div class="theme-slot"/, '<div class="theme-slot theme-background" aria-hidden="true"');
 
-  // Bouton « Redémarrer » de la barre du haut (accueil et panel) : seulement quand un lanceur (script OBS,
-  // Lancer Hark.bat, lancer-hark.sh) relance Hark! ; sans lanceur, Hark! resterait arrêté. Voir /api/restart.
+  // Boutons « Redémarrer » et I/O de la barre du haut (accueil et panel). « Redémarrer » seulement quand un lanceur
+  // (script OBS, Lancer Hark.bat, lancer-hark.sh) relance Hark! ; sans lanceur, Hark! resterait arrêté. Voir
+  // /api/restart et /api/stop.
+  // Bouton I/O (accueil et panel) : arrête Hark!, toujours présent. data-launcher dit comment le relancer.
+  const stopButton = () => `<button type="button" class="btn small icon" id="hark-stop" data-launcher="${escapeHtml(process.env.HARK_LAUNCHER || "")}"`
+    + ` title="Arrêter Hark! (overlays, alertes et bot s'arrêtent jusqu'à sa relance)" aria-label="Arrêter Hark!" data-icon="power"></button>`;
   const restartButton = () => (process.env.HARK_LAUNCHER
     ? `<button type="button" class="btn small icon" id="hark-restart" title="Redémarrer Hark! (les overlays se coupent quelques secondes)" aria-label="Redémarrer Hark!" data-icon="refresh-cw"></button>`
-    : "");
+    : "") + stopButton();
 
   // Crédit du thème actif, affiché avec ceux de Hark!.
   function themeCredit() {

@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.7.11 — (en cours)
+
+- Bouton I/O dans la barre du haut (accueil et panel) : arrête Hark! sans le relancer. Dans OBS, le script a un
+  nouveau bouton « Démarrer Hark! » (Outils › Scripts › hark.lua) pour le rallumer sans redémarrer OBS.
+
 ## 0.7.10 — jeux des viewers et sécurité du chat (19 décembre 2026)
 
 - Nouveau plugin **Jeux des viewers** (à installer depuis l'accueil) : roue de la fortune à remplir soi-même, tirage au
