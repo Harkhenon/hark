@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.11 — (en cours)
+## 0.7.11 — bouton I/O, halos, raids et générique de fin (21 décembre 2026)
 
 - Bouton I/O dans la barre du haut (accueil et panel) : arrête Hark! sans le relancer. Dans OBS, le script a un
   nouveau bouton « Démarrer Hark! » (Outils › Scripts › hark.lua) pour le rallumer sans redémarrer OBS.
