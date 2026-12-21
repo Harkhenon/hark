@@ -347,7 +347,12 @@
 
   Hark.overlay(apply);
   Hark.on("recap", (d) => { if (MODE !== "1") { const first = !data; data = d; if (first) build(); } });
-  Hark.on("restart", (d) => { if (MODE !== "1") { data = d; avatarsAt = 0; build(); } });
+  let restartedAt = 0;
+  const restart = (d) => { if (MODE === "1" || Date.now() - restartedAt < 3000) return; restartedAt = Date.now(); data = d; avatarsAt = 0; build(); };
+  Hark.on("restart", restart);
+  // Sa scène passe à l'antenne dans OBS : le générique repart du début, avec le récap à jour (sans attendre l'option
+  // « scène qui relance le générique », et même si la source est restée chargée depuis le début du live).
+  Hark.onShown(() => { if (!PREVIEW) Hark.api("recap").then(restart).catch(() => {}); });
   if (MODE !== "1") Hark.api("recap").then((d) => { data = d; build(); }).catch(() => {});
 })();
 </script>

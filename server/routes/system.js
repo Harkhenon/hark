@@ -94,6 +94,17 @@ module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logF
     setTimeout(() => process.exit(0), 600);
   }
 
+  // POST /api/stop : bouton I/O de la barre du haut. Hark! s'arrête pour de bon : sans fichier « redemarrer »
+  // ni « plantage », aucun lanceur ne le relance (script OBS : bouton « Démarrer Hark! » dans Outils › Scripts).
+  async function stopAction(req, res) {
+    if (!fromHome(req, res)) return;
+    if (updater.isBusy()) return send(res, 409, "text/plain", "Une mise à jour est en cours : attends qu'elle se termine.");
+    for (const f of ["redemarrer", "plantage"]) fs.rmSync(path.join(serverDir, f), { force: true });
+    log("Arrêt demandé depuis l'accueil.");
+    sendJson(res, { ok: true });
+    setTimeout(() => process.exit(0), 600);
+  }
+
   // État court (accueil), et relevés du tableau de bord.
   // Contrôle d'origine pour les GET sensibles : pseudos, chemins locaux, statistiques de live.
   // Autorise les requêtes sans en-tête Origin (OBS, navigation directe) et depuis l'accueil.
@@ -175,6 +186,7 @@ module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logF
         return sendJson(res, { ok: true });
       },
       "/api/restart": restartAction,
+      "/api/stop": stopAction,
     },
     under: { "/api/backup/": backupAction, "/api/update/": updateAction },
   };

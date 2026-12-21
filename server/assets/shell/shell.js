@@ -198,6 +198,25 @@
     setTimeout(tick, 700);
   });
 
+  // --- Bouton I/O : arrête Hark! pour de bon (aucun lanceur ne le relance) ---
+  const stopBtn = document.getElementById("hark-stop");
+  const relaunch = {
+    obs: "Pour le relancer : dans OBS, Outils › Scripts › hark.lua › « Démarrer Hark! », ou redémarre OBS.",
+    sh: "Pour le relancer : lance de nouveau Hark! (Lancer Hark.bat ou lancer-hark.sh).",
+  }[stopBtn?.dataset.launcher] || "Pour le relancer : lance de nouveau Hark!.";
+  if (stopBtn) stopBtn.addEventListener("click", async () => {
+    if (!confirm("Arrêter Hark! ?\n\nLes overlays, les alertes, le bot et tous les outils s'arrêtent, pendant un live aussi.\n\n" + relaunch)) return;
+    stopBtn.disabled = true;
+    try {
+      const r = await fetch("/api/stop", { method: "POST" });
+      if (!r.ok) throw new Error(await r.text());
+    } catch (err) {
+      stopBtn.disabled = false;
+      return toast("triangle-exclamation-point", "Arrêt impossible", err.message);
+    }
+    toast("power", "Hark! s'arrête", relaunch);
+  });
+
   // Un seul flux d'événements du cœur (/api/events) pour tous les scripts de la page (le navigateur limite le nombre
   // de connexions ouvertes vers Hark!).
   let stream = null;

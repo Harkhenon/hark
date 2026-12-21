@@ -124,7 +124,7 @@ globalThis.WebSocket = class {
     "/api/plugins/": "scan", "/api/themes/": "scan", "/api/obs/": "settings", "/api/bot/": "enabled", "/api/backup/": "save", "/api/sources/": "add",
     "/api/update/": "dismiss", "/api/hark-scenes/": "save",
   };
-  const single = ["/api/restart", "/api/crash/dismiss", "/api/report", "/api/test/event"];
+  const single = ["/api/restart", "/api/stop", "/api/crash/dismiss", "/api/report", "/api/test/event"];
   for (const p of [...Object.entries(actions).map(([a, b]) => a + b), ...single]) {
     const st = [
       (await get(p)).status,
@@ -184,13 +184,25 @@ globalThis.WebSocket = class {
   check("avis de plantage fermé", (await post("/api/crash/dismiss")).json?.ok === true);
   check("mises à jour : réglage gardé", (await post("/api/update/enabled", { enabled: false })).status === 200 && (await post("/api/update/install")).status === 409);
   check("redémarrage : refusé sans lanceur", (await post("/api/restart")).status === 409);
+  // Arrêt (bouton I/O) : process.exit est remplacé le temps de l'essai, le serveur de test continue.
+  {
+    const fs = require("fs"), path = require("path"), marks = ["redemarrer", "plantage"].map((f) => path.join(__dirname, "..", "server", f));
+    const exit = process.exit;
+    let code = null;
+    process.exit = (c) => { code = c; };
+    try {
+      r = await post("/api/stop");
+      await until(() => code !== null, 3000);
+    } finally { process.exit = exit; }
+    check("arrêt : accepté, sans relance par le lanceur", r.json?.ok === true && code === 0 && marks.every((m) => !fs.existsSync(m)), `${r.status} ${code}`);
+  }
 
   // --- Sources et scène Hark! dans OBS
   const cat = (await get("/api/sources")).json;
   check("sources : OBS connecté, scènes dans l'ordre", cat.obs.connected && cat.obs.scenes.join() === "Jeu,Discussion", JSON.stringify(cat.obs));
   const src = cat.plugins.find((p) => p.id === "alertes").sources[0];
   r = await post("/api/sources/add", { plugin: "alertes", page: src.page, scene: "Jeu" });
-  check("source ajoutée dans OBS, à la bonne taille", r.json?.created && Object.values(obs.inputs)[0].width === src.width && Object.values(obs.inputs)[0].url === src.url, r.text);
+  check("source ajoutée dans OBS, à la bonne taille", r.json?.created && Object.values(obs.inputs)[0].width === src.width && Object.values(obs.inputs)[0].url === src.url && Object.values(obs.inputs)[0].restart_when_active === true, r.text);
   check("source déjà là : pas de doublon", (await post("/api/sources/add", { plugin: "alertes", page: src.page, scene: "Jeu" })).json?.already === true);
   obs.inputs["Vieux chat"] = { url: `http://localhost:${port}/chat` };
   obs.inputs["Ailleurs"] = { url: "http://localhost:1/chat" };
@@ -206,7 +218,7 @@ globalThis.WebSocket = class {
   check("scène Hark! : enregistrée, adresses prêtes, outil absent signalé", l && l.id === "jeu" && l.width === 1080 && l.items[0].url.startsWith(src.url) && l.items[1].missing === true, r.text);
   check("scène Hark! : lue", (await get("/api/hark-scenes/jeu")).json?.name === "Jeu" && (await get("/api/hark-scenes")).json.layouts.length === 1);
   r = await post("/api/hark-scenes/obs", { id: "jeu", scene: "Jeu" });
-  check("scène Hark! : ajoutée à OBS au bon format", r.json?.created && obs.inputs[r.json.source].height === 1920, r.text);
+  check("scène Hark! : ajoutée à OBS au bon format, rafraîchie au changement de scène", r.json?.created && obs.inputs[r.json.source].height === 1920 && obs.inputs[r.json.source].restart_when_active === true, r.text);
   check("scène Hark! : image de la scène d'OBS", (await post("/api/hark-scenes/capture", { scene: "Jeu" })).json?.image === "data:image/jpg;base64,AAAA");
   r = await post("/api/hark-scenes/capture", { scene: "Jeu", source: "Partie" });
   check("scène Hark! : source absente, toute la scène et la liste des sources", r.json?.source === "" && r.json.place === null && Array.isArray(r.json.sources), r.text);

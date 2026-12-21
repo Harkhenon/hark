@@ -45,8 +45,8 @@
       "icon": "🚀",
       "description": "Carte du raideur (avatar, live, dernier clip) et compte à rebours de tes raids",
       "page": "card.html",
-      "width": 900,
-      "height": 300
+      "width": 1200,
+      "height": 520
     }
   ],
   "sharedSettings": [
