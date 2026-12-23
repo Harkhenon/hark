@@ -9,7 +9,7 @@ const { createBackup, restoreBackup, checkBackup } = require("../core/backup");
 const { buildReport } = require("../core/report");
 const { readJson, writeJson } = require("../core/files");
 
-module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logFile, previousLogFile, launcher, crashGuard, stats, channelStats, twitch, chat, obs, updates, updater, updateState, pluginManager, log }) => {
+module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logFile, previousLogFile, launcher, crashGuard, stats, channelStats, twitch, chat, obs, updates, updater, updateState, pluginManager, autoBackup, log }) => {
   const { send, sendJson, readJsonBody, readBuffer, fromHome } = http;
 
   // Sauvegarde des réglages. La réponse n'a pas d'en-tête CORS : une autre page ne peut pas la lire.
@@ -22,8 +22,13 @@ module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logF
         log("Sauvegarde des réglages téléchargée.");
         return res.end(body);
       }
-      if (action === "restore") {
-        const obj = JSON.parse((await readBuffer(req, 220 * 1024 * 1024)).toString("utf8"));
+      if (action === "auto") { // sauvegarde automatique activée ou non
+        autoBackup.setEnabled((await readJsonBody(req, 2000)).enabled === true);
+        return sendJson(res, autoBackup.state());
+      }
+      if (action === "restore" || action === "auto-restore") {
+        const obj = action === "restore" ? JSON.parse((await readBuffer(req, 220 * 1024 * 1024)).toString("utf8"))
+          : autoBackup.read((await readJsonBody(req, 2000)).name);
         // Les plugins gardent leurs données en mémoire : on les arrête pour qu'ils n'écrasent pas les fichiers restaurés.
         // Ils repartent au redémarrage de Hark!.
         checkBackup(obj); // fichier refusé : les plugins continuent de tourner
@@ -178,6 +183,10 @@ module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logF
         if (!coreOnly(req, res)) return;
         updates.refreshIfStale();
         return sendJson(res, updateState());
+      },
+      "/api/auto-backup": (req, res) => {
+        if (!coreOnly(req, res)) return;
+        return sendJson(res, autoBackup.state());
       },
       "/api/report": reportAction,
       "/api/crash/dismiss": (req, res) => {

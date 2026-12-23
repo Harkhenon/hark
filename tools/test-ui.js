@@ -8,6 +8,7 @@
 //   node tools/test-ui.js http://localhost:3198
 // L'adresse est obligatoire : sans elle, le test écrirait dans le Hark! de tous les jours (port 3000).
 // Hark! doit déjà tourner à cette adresse (données de test : la mise en page créée est supprimée à la fin).
+// Une seule partie, pour les lancer en même temps : node tools/test-ui.js http://localhost:3198 accueil|pages|reprise|scene
 // CHROME=<chemin> pour choisir le navigateur.
 
 const { spawn } = require("child_process");
@@ -19,6 +20,9 @@ const { check, finish, wait, interrupted } = require("./test-lib");
 if (!/^https?:\/\/./.test(process.argv[2] || "")) { console.error("Adresse du Hark! de test à donner : node tools/test-ui.js http://localhost:3198"); process.exit(2); }
 const BASE = process.argv[2].replace(/\/$/, "");
 const PORT = new URL(BASE).port || "80";
+const PART = process.argv[3] || "";
+if (PART && !["accueil", "pages", "reprise", "scene"].includes(PART)) { console.error("Partie inconnue : " + PART); process.exit(2); }
+const want = (part) => !PART || PART === part;
 
 function findBrowser() {
   const list = [
@@ -130,6 +134,7 @@ class Cdp {
     method: "POST", headers: { "Content-Type": "application/json", Origin: BASE }, body: JSON.stringify(body),
   });
 
+  if (want("accueil")) {
   // --- Accueil et ses onglets ------------------------------------------------------------------
   await open(BASE + "/");
   noErrors("accueil");
@@ -160,6 +165,11 @@ class Cdp {
     return { h0, mid, end, closed, back: d.open };`);
   check("accueil : une carte se replie en douceur puis se rouvre", fold && fold.closed && fold.back && fold.mid < fold.h0 && fold.mid > fold.end, JSON.stringify(fold));
 
+  // Avant le live : la carte se remplit, problèmes d'abord. (Rien n'est cliqué : « Cocher pour moi » règle le vrai OBS.)
+  const bilan = await evaluate(`const li = [...document.querySelectorAll("#bilan-list li")];
+    return { n: li.length, sum: document.getElementById("bilan-sum").textContent, order: li.map((x) => ({ "lvl-ko": 0, "lvl-warn": 1, "lvl-ok": 2 })[x.className]), todo: li.filter((x) => x.className !== "lvl-ok").length };`);
+  check("accueil : carte « Avant le live » remplie, points à voir d'abord", bilan.n >= 4 && bilan.order.every((v, i, a) => !i || a[i - 1] <= v) && (bilan.todo ? bilan.sum.startsWith(bilan.todo + " point") : bilan.sum === "Tout est prêt"), JSON.stringify(bilan));
+
   // Accueil : grille de conteneurs, chacun avec la liste de ses visuels. Disposition d'origine : les trois cartes du haut
   // ont la même taille, les détails techniques dessous, sur toute la largeur.
   const top = await evaluate(`const layout = await (await fetch("/api/home-layout", { cache: "no-store" })).json();
@@ -173,12 +183,38 @@ class Cdp {
   check("accueil : conteneurs avec liste des visuels" + (top.custom ? " (disposition personnalisée)" : ", cartes du haut de même taille, détails techniques dessous"),
     top.n >= 3 && top.picks && top.bar && !top.quick && (top.custom || (top.sizes.length === 1 && top.techWide)), JSON.stringify(top));
 
+  // Cartes étroites (demi-écran, trois par ligne) : ni texte qui déborde, ni textes l'un sur l'autre.
+  const narrow = await evaluate(`const grid = document.getElementById("home-grid"), bad = [];
+    const cards = document.getElementById("home-cards"), { el } = HarkDom, before = [...cards.children];
+    // Lignes d'essai, quels que soient les outils utilisés sur ce Hark!.
+    const line = (label, value, names) => el("div", { class: "info with-buttons" }, [el("span", { class: "info-icon", text: "🎲" }), el("a", { class: "info-label", text: label }), el("b", { class: "info-value", text: value }),
+      el("span", { class: "info-buttons" }, names.map((n) => el("button", { type: "button", class: "btn small", text: n }))), el("span", { class: "info-sub", text: "prochain : Quelqu'un" })]);
+    cards.replaceChildren(line("Alertes", "En marche", ["Pause"]), line("File d'attente (fermée)", "12 en attente", ["Suivant", "Ouvrir"]), line("Jeux des viewers", "Fermés", ["Roue", "Course", "Roulette", "Ouvrir"]));
+    const boxes = ["live", "plugins-info"].map((id) => grid.querySelector('[data-box="' + id + '"]')).filter(Boolean);
+    for (const w of [230, 320, 440]) for (const b of boxes) {
+      b.style.width = w + "px";
+      for (const row of b.querySelectorAll(".figures, .info")) {
+        if (row.scrollWidth > row.clientWidth + 1) bad.push(w + " déborde : " + row.textContent.slice(0, 40));
+        // Place réelle des textes, pas celle de leur case.
+        const r = [...row.children].map((c) => { const g = document.createRange(); g.selectNodeContents(c); return g.getBoundingClientRect(); });
+        r.forEach((x, i) => r.slice(i + 1).forEach((y) => { if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 3) bad.push(w + " se touchent : " + row.textContent.slice(0, 40)); }));
+      }
+      for (const v of b.querySelectorAll(".info-value")) if (v.getBoundingClientRect().height > 50) bad.push(w + " écrasé : " + v.textContent);
+      b.style.width = "";
+    }
+    cards.replaceChildren(...before);
+    return { n: boxes.length, bad };`);
+  check("accueil : cartes étroites lisibles", !narrow.bad.length, JSON.stringify(narrow));
+
   // --- Panel -----------------------------------------------------------------------------------
   await open(BASE + "/panel", 2500);
   noErrors("panel");
   const frame = await evaluate(`return document.querySelector("main iframe")?.src || "";`);
   check("panel : page d'un outil affichée", /\.localhost:\d+\/plugins\//.test(frame), frame);
 
+  }
+
+  if (want("pages")) {
   // --- Pages des outils (onglets du panel et sources OBS), chacune dans sa propre origine -----------
   const plugins = await (await coreFetch("/api/plugins")).json();
   const pages = [];
@@ -191,7 +227,71 @@ class Cdp {
     await open(url, 1200);
     noErrors(name);
   }
+  }
 
+  if (want("reprise")) {
+  // --- Overlay rechargé en plein milieu (changement de scène dans OBS) : il reprend où il en était ----------------
+  // Tout est simulé dans la page : faux chat Twitch, fausses réponses de /en-cours. Rien ne passe par le serveur.
+  const plug = (id, page) => BASE.replace(/\/\/[^/:]+/, `//${id}.localhost`) + `/plugins/${id}/${page}`;
+  const mock = await S("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+    const real = window.fetch.bind(window), json = (d) => new Response(JSON.stringify(d), { headers: { "Content-Type": "application/json" } });
+    window.fetch = async (u, ...a) => {
+      const url = String(u?.url || u);
+      if (/7tv\\.io|betterttv/.test(url)) return json([]);
+      if (url.includes("/en-cours") && location.hostname.startsWith("alertes")) {
+        const s = (await (await real(url.replace(/api\\/en-cours.*/, "settings"))).json()).settings;
+        const type = ["follow", "sub", "raid", "resub", "gift"].find((t) => s[t + "Enabled"]);
+        window.__left = 2500;
+        return json(type ? { id: "x1", alert: { type, name: "ReprisePseudo", amount: 3 }, elapsed: Math.max(1, Number(s.duration) || 6) * 1000 - 2500, left: 3750 } : { alert: null });
+      }
+      if (url.includes("/en-cours")) return json({ plays: [], cards: [{ user: "ReprisePseudo", reward: "Essai", text: "ReprisePseudo a utilisé Essai", cost: 5, showId: "c1", from: 1 }] });
+      if (url.includes("/api/card")) return json({ card: { raider: "ReprisePseudo", viewers: 5, at: 1, text: "Bonjour" }, from: 1000 });
+      return real(u, ...a);
+    };
+    if (!location.hostname.startsWith("chat")) return;
+    window.WebSocket = class { constructor() { window.__irc = this; setTimeout(() => { this.onopen?.(); this.say("@room-id=1 :tmi.twitch.tv ROOMSTATE #essai"); }, 20); } send() {} close() {} say(l) { this.onmessage?.({ data: l + "\\r\\n" }); } };
+  })();` });
+  const line = (id, user, text) => `@id=${id};display-name=${user};color=#1E90FF :${user}!${user}@x PRIVMSG #essai :${text}`;
+  const say = (...lines) => evaluate(`for (const l of ${JSON.stringify(lines)}) __irc.say(l); return 1;`);
+  const chatIds = () => evaluate(`return [...document.querySelectorAll("#chat .msg")].map((e) => e.dataset.id).join();`);
+  const chatUrl = plug("chat", "chat.html?channel=essai&max=10");
+  await open(chatUrl, 600);
+  await say(line("m1", "ana", "un"), line("m2", "bob", "deux"), line("m3", "ana", "trois"), line("m4", "eve", "quatre"));
+  await say("@target-msg-id=m1 :tmi.twitch.tv CLEARMSG #essai :un", ":tmi.twitch.tv CLEARCHAT #essai :eve");
+  check("chat : messages reçus, ceux effacés par la modération partis", await chatIds() === "m2,m3", await chatIds());
+  await open(chatUrl, 100);
+  await say(line("m5", "bob", "cinq")); // arrive pendant la reprise
+  await wait(1800);
+  const again = await evaluate(`const e = [...document.querySelectorAll("#chat .msg")]; return { ids: e.map((x) => x.dataset.id).join(), quiet: e.slice(0, 2).every((x) => getComputedStyle(x).animationName === "none") };`);
+  check("chat rechargé : messages repris sans animation, dans l'ordre, sans ceux effacés", again.ids === "m2,m3,m5" && again.quiet, JSON.stringify(again));
+  noErrors("chat rechargé");
+  await evaluate(`addEventListener("pagehide", () => { const k = JSON.parse(localStorage.getItem("hark-chat")); k.at -= 60000; localStorage.setItem("hark-chat", JSON.stringify(k)); }); return 1;`);
+  await open(chatUrl, 1800);
+  check("chat fermé depuis une minute : on repart de zéro", await chatIds() === "", await chatIds());
+
+  await open(plug("alertes", "alerts.html"), 700);
+  const alertOf = () => evaluate(`const a = document.getElementById("alert"); return { on: !a.hidden, name: a.textContent.includes("ReprisePseudo"), still: getComputedStyle(a).animationName === "none" };`);
+  const a1 = await alertOf();
+  await wait(3300);
+  const a2 = await alertOf();
+  check("alerte en cours : reprise, sans rejouer son entrée, puis partie à l'heure", a1.on && a1.name && a1.still && !a2.on, JSON.stringify([a1, a2]));
+  noErrors("alerte reprise");
+  // L'archive de base n'installe pas tous les outils : seuls ceux qui tournent sont essayés.
+  const active = (await (await coreFetch("/api/plugins")).json()).filter((p) => p.status === "active").map((p) => p.id);
+  if (active.includes("points-de-chaine")) {
+  await open(plug("points-de-chaine", "overlay.html"), 700);
+  check("points de chaîne : carte reprise", await evaluate(`const c = document.getElementById("card"); return !c.hidden && c.textContent.includes("ReprisePseudo");`));
+  noErrors("carte des points de chaîne reprise");
+  }
+  if (active.includes("raids")) {
+  await open(plug("raids", "card.html"), 700);
+  check("raids : carte reprise", await evaluate(`return document.getElementById("card").classList.contains("on") && document.getElementById("name").textContent === "ReprisePseudo";`));
+  noErrors("carte de raid reprise");
+  }
+  await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: mock.identifier });
+  }
+
+  if (want("scene")) {
   // --- Scène Hark! : éditeur et page de la scène ------------------------------------------------
   await open(BASE + "/#scene", 2000);
   noErrors("éditeur de la scène Hark!");
@@ -227,6 +327,7 @@ class Cdp {
   // Ménage : la mise en page d'essai.
   const after = (await (await coreFetch("/api/hark-scenes")).json()).layouts.map((l) => l.id);
   for (const id of after.filter((x) => !before.includes(x))) await coreFetch("/api/hark-scenes/delete", { id });
+  }
 
   ws.close();
   quit();

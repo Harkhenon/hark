@@ -80,6 +80,14 @@ function fakeHark({ settings = {}, files: init = {}, scopes = ALL, users = {}, s
   check("petite / grande carte : titre, texte et son différents", !cards[0].big && cards[1].big && cards[1].heading === "ÉNORME RAID !" && cards[1].text === "U6 débarque avec 80 viewers !" && cards[0].text === "U5 arrive avec 12 viewers");
   h.S.bigSound = "/media/gros.mp3"; h.S.smallSound = "/media/petit.mp3";
   await h.raid("7", 2); await h.raid("8", 60);
+  const cur = await h.get("/card");
+  check("overlay rechargé : la dernière carte et le temps écoulé", cur.card?.at === h.sent.filter(([ev]) => ev === "raid").at(-1)[1].at && cur.from >= 0 && cur.from < 3000, JSON.stringify(cur));
+  h.S.cardSeconds = 3;
+  const real = Date.now;
+  Date.now = () => real() + 3500;
+  const over = await h.get("/card");
+  Date.now = real;
+  check("carte finie : rien à reprendre", over.card === null);
   const c2 = h.sent.filter(([ev]) => ev === "raid").slice(-2).map(([, d]) => d.sound);
   check("son selon la taille du raid", c2.join() === "/media/petit.mp3,/media/gros.mp3", c2);
   h.S.minViewers = 5;

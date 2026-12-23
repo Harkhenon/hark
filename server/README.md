@@ -90,6 +90,9 @@ Hark! peut lire l'état d'OBS par **obs-websocket**, intégré à OBS depuis la 
 enregistrement, débit (courbe des 5 dernières minutes), congestion, images perdues (réseau, encodeur, rendu), images par
 seconde, processeur et mémoire d'OBS, scène affichée. Tout apparaît sur le tableau de bord.
 
+Pendant le live, `core/stream-health.js` juge les 30 dernières secondes et affiche une alerte en haut de l'accueil : images
+perdues (réseau dès 1 %, encodeur et rendu dès 3 %), débit sous 70 % de l'habituel avec congestion, débit nul, reconnexion.
+
 - **Lecture seule** : Hark! n'envoie aucune commande à OBS (ni scène, ni démarrage ou arrêt du live).
 - La connexion reste dans le cœur : les plugins n'y ont pas accès, et le mot de passe n'est jamais renvoyé au navigateur.
   Il est enregistré dans `obs.json`, dans le dossier de données (comme `tokens.json`).
@@ -125,6 +128,9 @@ Page **Sauvegarde** de l'accueil pour les réglages, page **À propos** pour les
   compteurs, médias…). Jamais `tokens.json`, `bot.json`, `config.json` ni `server.log`. 150 Mo au plus.
 - **Restaurer** : copie d'abord les réglages actuels dans `sauvegardes/avant-restauration-<date>.json`, puis écrit les fichiers
   du fichier (liste fermée de chemins, rien en dehors du dossier de données). Redémarrer Hark! ensuite.
+- **Sauvegardes automatiques** (désactivables) : une par jour au plus, si un réglage a changé, dans
+  `sauvegardes/auto/hark-auto-<date>.json`. Les sept dernières sont gardées ; les autres fichiers de `sauvegardes/` ne sont
+  jamais effacés. Même contenu et mêmes exclusions que le fichier téléchargé.
 - **Avis de mise à jour** : `package.json` contient `harkUpdateUrl` (liste des versions publiées sur GitHub, bêtas comprises).
   Hark! regarde au démarrage puis toutes les 12 h si une version plus récente existe, et l'indique (point dans le menu).
   Requête anonyme à `api.github.com`, désactivable dans la page À propos. Sans `harkUpdateUrl`, rien n'est demandé.

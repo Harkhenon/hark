@@ -22,6 +22,10 @@
     customCss: "",
   };
 
+  // Ce que les messages gardés attendent pour réapparaître (réglages, images) : voir « Messages gardés » plus bas.
+  const ready = {};
+  const readiness = Object.fromEntries(["settings", "assets", "global", "channel"].map((k) => [k, new Promise((r) => { ready[k] = r; })]));
+
   // Emotes 7TV / BTTV / FFZ : listes globales + listes de la chaîne (chargées quand on rejoint le chat).
   const thirdParty = { global: { ffz: {}, bttv: {}, seventv: {} }, channel: { ffz: {}, bttv: {}, seventv: {} } };
   const PROVIDER_SETTING = { ffz: "emotesFfz", bttv: "emotesBttv", seventv: "emotes7tv" };
@@ -68,6 +72,7 @@
     ]);
     thirdParty.global = { seventv: from7tv(seventv?.emotes), bttv: fromBttv(bttv), ffz: fromFfz(ffz) };
     rebuildThirdParty();
+    ready.global();
   }
 
   async function loadChannelEmotes(roomId) {
@@ -82,6 +87,7 @@
       ffz: fromFfz(ffz),
     };
     rebuildThirdParty();
+    ready.channel();
   }
 
   // Images des badges et cheermotes, fournies par le serveur (vide sans serveur : badges texte).
@@ -97,6 +103,7 @@
     } catch {
       retryIn = 60 * 1000; // serveur pas encore lancé
     }
+    ready.assets();
     setTimeout(loadAssets, retryIn);
   }
 
@@ -597,7 +604,9 @@
     appendMessage(el);
   }
 
+  let replayAge = -1; // message gardé en train de réapparaître : son âge en ms (-1 : message reçu en direct)
   function appendMessage(el) {
+    if (replayAge >= 0) el.style.setProperty("--enter", "none"); // déjà arrivé avant le rechargement
     chatEl.appendChild(el);
     trimMessages();
 
@@ -605,7 +614,97 @@
       setTimeout(() => {
         el.classList.add("fading");
         setTimeout(() => el.remove(), 600);
-      }, S.fade * 1000);
+      }, Math.max(0, S.fade * 1000 - Math.max(0, replayAge)));
+    }
+  }
+
+  // --- Messages gardés ---------------------------------------------------------------------------
+  // OBS recharge la page à chaque changement de scène (« Rafraîchir le navigateur quand la scène devient active ») : les
+  // derniers messages sont gardés dans le navigateur, et réapparaissent aussitôt. Ceux que la modération efface en
+  // sortent. Si aucune page du chat n'était ouverte (plus de FRESH ms), une suppression a pu être manquée : on repart de zéro.
+  const KEEP_KEY = "hark-chat", FRESH = 15000;
+  let kept = [], keptChannel = "";
+  let restored = DEMO; // avant la reprise, les messages en direct attendent dans « early »
+  const early = [];
+  let saveTimer = null;
+  const readKept = () => { try { return JSON.parse(localStorage.getItem(KEEP_KEY)) || {}; } catch { return {}; } };
+  function saveKept() {
+    clearTimeout(saveTimer);
+    saveTimer = null;
+    if (DEMO || !restored) return;
+    try { localStorage.setItem(KEEP_KEY, JSON.stringify({ at: Date.now(), channel: keptChannel, lines: kept })); } catch {}
+  }
+  const queueSave = () => { if (!saveTimer) saveTimer = setTimeout(saveKept, 400); };
+  function keep(line, msg, user) {
+    const chan = String(msg.params[0] || "").replace(/^#/, "").toLowerCase();
+    if (chan !== keptChannel) { keptChannel = chan; kept = []; }
+    kept.push({ line, at: Date.now(), id: msg.tags["id"] || "", user });
+    kept.splice(0, kept.length - Math.min(200, Math.max(50, Number(S.max) || 20)));
+    queueSave();
+  }
+  function forget(test) { kept = kept.filter((m) => !test(m)); queueSave(); }
+
+  const lastVisit = DEMO ? {} : readKept();
+  const fresh = Date.now() - (Number(lastVisit.at) || 0) < FRESH;
+  if (!DEMO) {
+    addEventListener("pagehide", saveKept);
+    setInterval(saveKept, 5000);
+  }
+  async function restore() {
+    const within = (p, ms) => Promise.race([p, new Promise((r) => setTimeout(r, ms))]);
+    const known = Array.isArray(lastVisit.lines) && lastVisit.lines.length > 0;
+    if (fresh && known) {
+      await within(readiness.settings, 4000);
+      // Images des emotes et des badges : on les attend un peu, sinon leur nom s'afficherait à la place.
+      await within(Promise.all([readiness.assets, readiness.global, readiness.channel]), 1500);
+      const last = readKept(); // relu : une autre page du chat a pu continuer entre-temps
+      if (last.channel && last.channel === channel() && Array.isArray(last.lines)) {
+        keptChannel = last.channel;
+        kept = last.lines.filter((m) => m && typeof m.line === "string");
+        for (const m of kept) {
+          replayAge = Math.max(0, Date.now() - (Number(m.at) || 0));
+          if (!(S.fade > 0 && replayAge >= S.fade * 1000)) showLine(parseLine(m.line));
+        }
+        replayAge = -1;
+      }
+    }
+    restored = true;
+    const have = new Set(kept.map((m) => m.id).filter(Boolean));
+    for (const line of early.splice(0)) {
+      const msg = parseLine(line);
+      if (!have.has(msg.tags["id"])) handleChat(line, msg);
+    }
+    saveKept();
+  }
+
+  // Affiche une ligne du chat (message ou événement). Pseudos masqués et commandes : non.
+  function showLine(msg) {
+    const notice = msg.command === "USERNOTICE";
+    const login = notice ? msg.tags["login"] || "" : msg.prefix.split("!")[0];
+    const text = msg.params[1] || "";
+    if (hiddenUsers().includes(login)) return;
+    if (notice) return addNotice(msg.tags, login, text);
+    if (S.hideCmd && text.startsWith("!")) return;
+    addMessage(msg.tags, login, text);
+  }
+
+  function handleChat(line, msg) {
+    if (!restored) { early.push(line); return; }
+    if (msg.command === "PRIVMSG" || msg.command === "USERNOTICE") {
+      keep(line, msg, msg.command === "PRIVMSG" ? msg.prefix.split("!")[0] : msg.tags["login"] || "");
+      showLine(msg);
+    } else if (msg.command === "CLEARMSG") {
+      // Un modérateur a supprimé un message précis.
+      const id = msg.tags["target-msg-id"];
+      if (!id) return;
+      chatEl.querySelectorAll(`.msg[data-id="${CSS.escape(id)}"]`).forEach(e => e.remove());
+      forget((m) => m.id === id);
+    } else {
+      // CLEARCHAT : timeout/ban d'un utilisateur, ou /clear complet.
+      const user = msg.params[1];
+      if (user) chatEl.querySelectorAll(`.msg[data-user="${CSS.escape(user)}"]`).forEach(e => e.remove());
+      else chatEl.innerHTML = "";
+      forget((m) => !user || m.user === user);
     }
   }
 
@@ -632,14 +731,12 @@
           case "PING":
             socket.send("PONG :" + (msg.params[0] || "tmi.twitch.tv"));
             break;
-          case "PRIVMSG": {
-            const login = msg.prefix.split("!")[0];
-            const text = msg.params[1] || "";
-            if (hiddenUsers().includes(login)) break;
-            if (S.hideCmd && text.startsWith("!")) break;
-            addMessage(msg.tags, login, text);
+          case "PRIVMSG":
+          case "USERNOTICE":
+          case "CLEARMSG":
+          case "CLEARCHAT":
+            handleChat(line, msg);
             break;
-          }
           case "ROOMSTATE": {
             // Envoyé en rejoignant le chat : donne l'identifiant de la chaîne pour ses emotes 7TV/BTTV/FFZ.
             const roomId = msg.tags["room-id"];
@@ -647,25 +744,6 @@
               currentRoomId = roomId;
               loadChannelEmotes(roomId);
             }
-            break;
-          }
-          case "USERNOTICE": {
-            const login = msg.tags["login"] || "";
-            if (hiddenUsers().includes(login)) break;
-            addNotice(msg.tags, login, msg.params[1] || "");
-            break;
-          }
-          case "CLEARMSG": {
-            // Un modérateur a supprimé un message précis.
-            const id = msg.tags["target-msg-id"];
-            if (id) chatEl.querySelectorAll(`.msg[data-id="${CSS.escape(id)}"]`).forEach(e => e.remove());
-            break;
-          }
-          case "CLEARCHAT": {
-            // Timeout/ban d'un utilisateur, ou /clear complet.
-            const user = msg.params[1];
-            if (user) chatEl.querySelectorAll(`.msg[data-user="${CSS.escape(user)}"]`).forEach(e => e.remove());
-            else chatEl.innerHTML = "";
             break;
           }
           case "RECONNECT":
@@ -722,14 +800,14 @@
     // Aperçu du panel : les réglages arrivent directement de la page de réglages.
     Hark.fromPanel("settings", (m) => applySettings(m.settings || {}));
   } else {
-    Hark.on("settings", (s) => applySettings(s || {}));
+    const account = Hark.api("channel").then(setAccountChannel).catch(() => {});
+    Hark.on("settings", (s) => { applySettings(s || {}); account.then(ready.settings); });
     Hark.on("channel", setAccountChannel);
-    Hark.api("channel").then(setAccountChannel).catch(() => {});
   }
 
   applySettings({});
   loadAssets();
   loadGlobalEmotes();
   if (DEMO) startDemo();
-  else connect();
+  else { connect(); restore(); }
 })();

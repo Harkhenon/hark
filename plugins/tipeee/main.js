@@ -113,7 +113,7 @@ module.exports = {
     // Palier d'un don : le plus haut dont le minimum est atteint (même calcul dans alerts.js).
     const tierOf = (a) => a.tier || TIERS.filter((t) => S()[t + "Enabled"] && a.value >= Number(S()[t + "Min"])).sort((x, y) => S()[y + "Min"] - S()[x + "Min"])[0] || "";
     const queue = createQueue({
-      play: (alert) => hark.broadcast("alert", alert),
+      play: (alert, playId) => hark.broadcast("alert", { ...alert, playId }),
       stop: () => hark.broadcast("skip", {}),
       length: (a) => {
         const s = S();
@@ -438,6 +438,7 @@ module.exports = {
       return { json: queue.state() };
     });
     hark.http.get("/file", () => ({ json: queue.state() }));
+    hark.http.get("/en-cours", () => ({ json: queue.now() })); // overlay rechargé pendant une alerte
     hark.http.post("/file", ({ json }) => (queue.act(json?.action) ? { json: queue.state() } : { status: 400, text: "Action inconnue" }));
     hark.http.post("/cle", async ({ json }) => {
       const body = json && typeof json === "object" ? json : {};

@@ -116,6 +116,17 @@ const card = (over) => ({ id: "c1", reward: "Hydrate-toi", enabled: true, tw: { 
   h.S.cardFor = "toutes";
   await h.redeem("Inconnue");
   check("« toutes les récompenses » : carte aussi pour les autres", h.sent.filter(([ev]) => ev === "card").length === 2);
+  // Overlay rechargé en plein milieu : la carte en cours, puis celle qui attend son tour ; plus rien une fois finies.
+  const real = Date.now;
+  Date.now = () => real() + 1000;
+  const cur = (await h.get("/en-cours")).cards;
+  Date.now = () => real() + 7500;
+  const later = (await h.get("/en-cours")).cards;
+  Date.now = () => real() + 60000;
+  const none = (await h.get("/en-cours")).cards;
+  Date.now = real;
+  check("overlay rechargé : carte en cours (temps écoulé), l'autre attend", cur.length === 2 && cur[0].from >= 1000 && cur[0].from < 3000 && cur[1].from === 0 && cur[0].showId !== cur[1].showId, JSON.stringify(cur));
+  check("overlay rechargé plus tard : seulement ce qui est encore à l'écran", later.length === 1 && later[0].showId === cur[1].showId && none.length === 0, JSON.stringify(later));
   let st = await h.get("/state");
   check("statistiques du live : utilisations, points, par récompense", st.stats.live.count === 3 && st.stats.live.points === 900 && st.stats.live.byReward["HYDRATE-TOI"].count === 1 && st.stats.live.byReward.Inconnue.count === 2, JSON.stringify(st.stats.live));
   check("accueil : carte des points de chaîne du live", h.home.at(-1).some((x) => x.label === "Points de chaîne ce live" && x.value === "3"));

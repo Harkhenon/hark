@@ -156,7 +156,10 @@
   }
   addEventListener("resize", room);
 
-  async function show(info) {
+  // from : page rechargée en plein milieu de la carte (changement de scène dans OBS), en ms depuis son arrivée.
+  let shownAt = 0;
+  async function show(info, from = 0) {
+    if (info.at) { if (info.at === shownAt) return; shownAt = info.at; }
     current = info;
     const card = $("card");
     card.classList.remove("on", "off");
@@ -164,10 +167,10 @@
     void card.offsetWidth;
     card.classList.add("on");
     if (info.sound && !PREVIEW) {
-      try { const a = new Audio(info.sound); a.volume = Math.min(100, Math.max(0, Number(info.volume) || 0)) / 100; a.play().catch(() => {}); } catch {}
+      try { Hark.sound(info.sound, info.volume, from); } catch {}
     }
     clearTimeout(timer);
-    if (!PREVIEW) timer = setTimeout(() => { card.classList.replace("on", "off"); }, Math.max(3, Number(S.cardSeconds) || 12) * 1000);
+    if (!PREVIEW) timer = setTimeout(() => { card.classList.replace("on", "off"); }, Math.max(300, Math.max(3, Number(S.cardSeconds) || 12) * 1000 - from));
   }
 
   // Compte à rebours d'un raid lancé depuis Hark! (Twitch part au bout de 90 s au plus).
@@ -204,7 +207,8 @@
   Hark.overlay(apply).then(() => {
     if (!PREVIEW) {
       Hark.on("state", fromState);
-      Hark.api("state").then(fromState).catch(() => {});
+      Hark.api("state").then(fromState).catch(() => {}).then(() => Hark.api("card"))
+        .then((r) => { if (r?.card) { $("count").hidden = true; show(r.card, r.from); } }).catch(() => {});
       return;
     }
     if (params.get("countdown")) countdown({ name: "ChaîneAmie", avatar: "", endsAt: Date.now() + 74000, text: S.countdownText });

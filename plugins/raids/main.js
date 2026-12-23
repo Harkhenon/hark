@@ -172,6 +172,7 @@ module.exports = {
     }
 
     // --- Raid reçu -----------------------------------------------------------------------------------
+    let shown = null; // dernière carte montrée : un overlay rechargé en plein milieu la reprend (GET /card)
     hark.on("twitch:channel.raid", async (e) => {
       const s = S();
       const viewers = Number(e.viewers) || 0;
@@ -183,8 +184,10 @@ module.exports = {
       const big = Number(s.bigRaid) > 0 && viewers >= Number(s.bigRaid);
       const values = { ...base, game: info.game, titre: info.title, fois, grand: big ? 1 : 0 };
       if (s.cardEnabled) {
-        hark.broadcast("raid", { ...info, fois, big, sound: big ? s.bigSound : s.smallSound, volume: s.soundVolume,
-          text: fill(big && s.bigText ? s.bigText : s.cardText, values), heading: big && s.bigTitle ? s.bigTitle : s.cardTitle });
+        const at = Math.max(Date.now(), (shown?.at || 0) + 1); // unique : la page y reconnaît une carte déjà montrée
+        shown = { at, card: { ...info, fois, big, sound: big ? s.bigSound : s.smallSound, volume: s.soundVolume, at,
+          text: fill(big && s.bigText ? s.bigText : s.cardText, values), heading: big && s.bigTitle ? s.bigTitle : s.cardTitle } };
+        hark.broadcast("raid", shown.card);
       }
       if (e._test) { hark.log("Raid de test : carte seulement (rien dans le chat ni sur Twitch)."); return; }
       history.unshift({ id, raider: base.raider, login: base.login, viewers, at: new Date().toISOString() });
@@ -309,6 +312,10 @@ module.exports = {
         fideles: [...count.entries()].filter(([, n]) => n > 1).sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, n]) => { const h = history.find((x) => key(x) === k); return { id: ids.get(k) || "", login: h.login, raider: h.raider, fois: n }; }) } };
     });
     hark.http.get("/state", () => ({ json: state() }));
+    hark.http.get("/card", () => {
+      const from = shown ? Math.max(0, Date.now() - shown.at) : 0;
+      return { json: shown && from < Math.max(3, Number(S().cardSeconds) || 12) * 1000 ? { card: shown.card, from } : { card: null } };
+    });
     hark.http.get("/suggest", async (req) => {
       try { return { json: await suggestions(["recherche", "jeu", "habitues"].includes(req.query.kind) ? req.query.kind : "habitues", req.query.q) }; }
       catch (err) { return { status: 502, text: err.message }; }

@@ -199,7 +199,11 @@ function fakeHark(id, { settings = {}, files: init = {}, stream = null, deps = {
   follow("A"); follow("B");
   check("une alerte à la fois, la suivante attend", al.alerts().map((a) => a.name).join() === "A" && (await al.get("/file")).waiting === 1);
   al.handlers["twitch:channel.subscribe"]({ user_name: "S", tier: "1000" });
+  await sleep(20);
+  const cur = await al.get("/en-cours");
+  check("overlay rechargé : l'alerte en cours, son identifiant et le temps écoulé", cur.alert?.name === "A" && cur.id && cur.id === al.alerts()[0].playId && cur.elapsed >= 10 && cur.elapsed < 2000 && cur.left > 1000, JSON.stringify(cur));
   await al.post("/file", { action: "skip" });
+  check("alerte passée : rien à reprendre", (await al.get("/en-cours")).alert === null);
   check("passer : la page est prévenue", al.skips() === 1);
   await sleep(60);
   check("puis la suivante arrive", al.alerts().map((a) => a.name).join() === "A,B");

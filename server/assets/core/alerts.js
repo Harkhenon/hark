@@ -11,6 +11,8 @@
 // qui sont vides (ou une durée à 0) reprennent ceux du type.
 // Événements du plugin : « alert », et « skip » (passer l'alerte en cours). alert.speak = { text, voice, rate, volume, max } :
 // texte lu à voix haute, en « max » ms au plus ; l'alerte reste affichée jusqu'à la fin de la lecture.
+// Page chargée (ou rechargée par OBS) pendant une alerte : GET /en-cours du plugin, facultatif, donne { id, alert, elapsed,
+// left } et l'alerte reprend où elle en est ; « alert » porte alors le même identifiant (playId).
 (() => {
   const alertEl = document.getElementById("alert");
   const mediaEl = document.getElementById("media");
@@ -52,7 +54,7 @@
   function silence() {
     try { if (spoken) synth.cancel(); } catch {}
     spoken = null;
-    if (audio) { audio.pause(); audio = null; }
+    if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); audio = null; }
   }
 
   function escapeHtml(s) {
@@ -93,8 +95,10 @@
 
   function isVideo(url) { return /\.(webm|mp4)(\?|$)/i.test(url); }
 
+  let lastId = ""; // dernière alerte reçue : pas deux fois la même, par l'événement et par /en-cours
   function enqueue(a) {
     if (!S || !S[a.type + "Enabled"]) return;
+    if (a.playId) { if (a.playId === lastId) return; lastId = a.playId; }
     if (ignore(a, S)) return;
     queue.push(a);
     if (!playing) playNext();
@@ -116,6 +120,25 @@
     }
     textEl.innerHTML = renderTemplate(pick(a, "Text") || "{name}", a);
     messageEl.textContent = S.showMessage ? messageOf(a) : "";
+  }
+
+  // Durée à l'écran d'une alerte, en ms (sans l'animation de sortie).
+  const lengthOf = (a) => Math.max(1, Number(pick(a, "Duration")) || Number(S.duration) || 6) * 1000;
+
+  // Alerte en cours au chargement de la page : la fin de son affichage, le son repris en route. La voix ne peut pas être
+  // reprise : le texte est relu s'il n'avait sûrement pas été dit en entier (environ 65 ms par caractère).
+  async function resume() {
+    let r;
+    try { r = await Hark.api("en-cours"); } catch { return; }
+    if (!r?.alert || playing || held) return;
+    const from = Math.max(0, Number(r.elapsed) || 0);
+    const a = { ...r.alert, playId: r.id, from };
+    if (a.speak) {
+      const said = from >= 1000 + String(a.speak.text || "").length * 65 / (Number(a.speak.rate) || 1);
+      const max = (Number(r.left) || 0) - 2250; // 1 s avant la voix, 1,25 s de sortie
+      a.speak = said || max < 1500 ? null : { ...a.speak, max };
+    }
+    if (a.speak || lengthOf(a) - from >= 500) enqueue(a);
   }
 
   // Aperçu du panel : alerte gardée à l'écran (levier « Garder l'alerte affichée »), redessinée à chaque réglage.
@@ -148,22 +171,20 @@
     render(a);
 
     if (sound) {
-      try {
-        audio = new Audio(sound);
-        audio.volume = Math.min(100, Math.max(0, S.volume)) / 100;
-        audio.play().catch(() => {}); // lecture bloquée (navigateur classique sans clic) : on ignore
-      } catch {}
+      try { audio = Hark.sound(sound, S.volume, a.from); } catch {}
     }
 
     const anim = S.animation || "zoom";
     alertEl.hidden = false;
+    alertEl.style.animation = a.from ? "none" : ""; // reprise : déjà entrée
     alertEl.className = `alert in ${anim}`;
     const skipped = new Promise((r) => { skipNow = () => r(true); });
     const talk = a.speak ? sleep(1000).then(() => (skipNow ? Promise.race([speak(a.speak), sleep(Number(a.speak.max) || 20000)]) : null)) : null;
-    const cut = await Promise.race([skipped, Promise.all([sleep(Math.max(1, Number(pick(a, "Duration")) || Number(S.duration) || 6) * 1000), talk])]);
+    const cut = await Promise.race([skipped, Promise.all([sleep(Math.max(0, lengthOf(a) - (a.from || 0))), talk])]);
     skipNow = null;
     if (cut === true) silence(); // passée : le son et la voix s'arrêtent aussi
     else if (a.speak) { try { synth?.cancel(); } catch {} }
+    alertEl.style.animation = "";
     if (held) { playing = false; return showHeld(); } // levier mis entre-temps : l'alerte gardée prend la place
     alertEl.className = `alert out ${anim}`;
     await sleep(600);
@@ -186,7 +207,8 @@
       Hark.fromPanel("alert", (m) => enqueue(m.alert));
       Hark.fromPanel("hold", (m) => hold(m.alert));
     } else {
-      Hark.on("settings", applySettings);
+      let ready = false;
+      Hark.on("settings", (s) => { applySettings(s); if (!ready) { ready = true; resume(); } });
       Hark.on("alert", enqueue);
       Hark.on("skip", () => skipNow?.());
     }

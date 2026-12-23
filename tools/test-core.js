@@ -96,6 +96,82 @@ const { createHttp } = require("../server/core/http");
   const backupError = (rel) => { try { checkBackup({ format: "hark-sauvegarde", files: { [rel]: b64 } }); return null; } catch (err) { return err.message; } };
   check("sauvegarde : *.secret.json. refusé", /refusé/.test(backupError("plugins/tipeee/cle.secret.json.") || "") && /refusé/.test(backupError("plugins/tipeee/cle.secret.json ") || ""));
 
+  // --- Sauvegardes automatiques
+  const { createAutoBackup } = require("../server/core/auto-backup");
+  const data = path.join(dir, "donnees"), autoDir = path.join(data, "sauvegardes", "auto");
+  const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(data, rel)), { recursive: true }); fs.writeFileSync(path.join(data, rel), text); };
+  let clock = new Date(2026, 0, 28, 12);
+  const nextDay = () => { clock = new Date(clock.getFullYear(), clock.getMonth(), clock.getDate() + 1, 12); };
+  const logged = [];
+  const make = () => createAutoBackup({ dataDir: data, version: "0", log: (...a) => logged.push(a.join(" ")), now: () => clock });
+  const names = () => { try { return fs.readdirSync(autoDir).sort(); } catch { return []; } };
+  fs.mkdirSync(data);
+  let auto = make();
+  auto.run();
+  check("sauvegarde auto : rien à garder, rien d'écrit", !names().length && !auto.state().error);
+  put("tokens.json", '{"t":"jeton-prive"}'); put("bot.json", '{"t":"jeton-prive"}'); put("obs.json", '{"password":"jeton-prive"}');
+  put("plugins/chat/cle.secret.json", '{"t":"jeton-prive"}'); put("plugins/chat/config.json", '{"n":0}');
+  auto.run(); auto.run();
+  const body = names().length ? fs.readFileSync(path.join(autoDir, names()[0]), "utf8") : "";
+  check("sauvegarde auto : une par jour, datée", names().join() === "hark-auto-2026-01-28.json", names().join());
+  check("sauvegarde auto : ni connexions, ni secrets, ni mot de passe", !!body && Object.keys(JSON.parse(body).files).sort().join() === "obs.json,plugins/chat/config.json" && Object.values(JSON.parse(body).files).every((f) => !Buffer.from(f, "base64").toString().includes("jeton-prive")));
+  nextDay(); auto.run(); auto = make(); auto.run();
+  check("sauvegarde auto : rien de neuf, pas de copie (même après un redémarrage)", names().length === 1);
+  put("sauvegardes/avant-restauration-x.json", "{}"); put("sauvegardes/auto/a-moi.json", "{}"); put("sauvegardes/auto/hark-auto-2020-01-01 - copie.json", "{}");
+  for (let i = 1; i <= 9; i++) { nextDay(); put("plugins/chat/config.json", `{"n":${i}}`); auto.run(); }
+  check("sauvegarde auto : sept gardées, la plus récente en tête", auto.state().list.length === 7 && auto.state().list[0].name === "hark-auto-2026-02-07.json", JSON.stringify(auto.state().list.map((b) => b.name)));
+  check("sauvegarde auto : fichiers de l'utilisateur intacts", names().includes("a-moi.json") && names().includes("hark-auto-2020-01-01 - copie.json") && fs.existsSync(path.join(data, "sauvegardes", "avant-restauration-x.json")));
+  const before = names().join();
+  nextDay(); put("plugins/chat/config.json", "{abîmé"); auto.run(); auto.run();
+  check("sauvegarde auto : fichier abîmé signalé, les bonnes copies restent", names().join() === before && /abîmé/.test(auto.state().error) && logged.filter((l) => /impossible/.test(l)).length === 1, auto.state().error);
+  put("plugins/chat/config.json", '{"n":10}'); auto.run();
+  check("sauvegarde auto : reprise dès que c'est réparé", !auto.state().error && auto.state().list[0].name === "hark-auto-2026-02-08.json");
+  nextDay(); put("sauvegardes/auto/hark-auto-2026-02-09.json", "{abîmé"); put("plugins/chat/config.json", '{"n":12}');
+  const kept7 = names().join(); auto.run();
+  check("sauvegarde auto : fichier du jour abîmé, aucune bonne copie effacée", names().join() === kept7, names().join());
+  fs.unlinkSync(path.join(autoDir, "hark-auto-2026-02-09.json"));
+  const refused = (n) => { try { auto.read(n); return false; } catch { return true; } };
+  check("sauvegarde auto : lecture limitée à ses propres fichiers", ["../../tokens.json", "a-moi.json", "hark-auto-2020-01-01.json", null].every(refused) && checkBackup(auto.read("hark-auto-2026-02-08.json")).length === 2);
+  auto.setEnabled(false); nextDay(); put("plugins/chat/config.json", '{"n":11}'); auto.run();
+  check("sauvegarde auto : désactivée, et le choix est retenu", auto.state().list[0].name === "hark-auto-2026-02-08.json" && make().state().enabled === false);
+
+  // --- Alertes du live
+  const { createStreamHealth } = require("../server/core/stream-health");
+  const liveRun = () => {
+    const said = [], health = createStreamHealth({ log: (t) => said.push(t) });
+    const s = { at: 0, active: true, reconnecting: false, duration: 0, kbps: 6000, congestion: 0, skipped: 0, total: 0, encoderSkipped: 0, encoderTotal: 0, renderSkipped: 0, renderTotal: 0 };
+    // seconds de live à 60 images/s ; lost : { compteur: part perdue }
+    const go = (seconds, change = {}, lost = {}) => {
+      Object.assign(s, change);
+      for (let i = 0; i < seconds; i += 2) {
+        s.at += 2000; s.duration += 2000; s.total += 120; s.encoderTotal += 120; s.renderTotal += 120;
+        for (const k in lost) s[k] += 120 * lost[k];
+        health.add({ ...s });
+      }
+      return health.alerts().map((a) => a.id + ":" + a.level).join();
+    };
+    return { go, said, health };
+  };
+  let live = liveRun();
+  check("live : tout va bien, aucune alerte", live.go(120) === "" && !live.said.length);
+  check("live : images perdues par le réseau, avertissement puis problème", live.go(30, {}, { skipped: 0.02 }) === "network:warn" && live.go(30, {}, { skipped: 0.2 }) === "network:ko");
+  check("live : l'alerte s'efface seule, le journal ne se répète pas", live.go(40) === "" && live.said.length === 2 && /normale/.test(live.said[1]), live.said.join(" | "));
+  check("live : encodeur et rendu distingués", live.go(30, {}, { encoderSkipped: 0.05 }) === "encoder:warn" && live.go(40, {}, { renderSkipped: 0.2 }) === "render:ko");
+  live = liveRun(); live.go(120);
+  check("live : image fixe (débit bas sans congestion), pas d'alerte", live.go(60, { kbps: 1500 }) === "");
+  live = liveRun(); live.go(120);
+  check("live : débit qui chute avec congestion", live.go(30, { kbps: 2500, congestion: 0.4 }) === "bitrate:warn");
+  check("live : débit encore bas, l'alerte reste même sans congestion", live.go(40, { congestion: 0 }) === "bitrate:warn" && live.go(40, { kbps: 6000 }) === "");
+  check("live : plus rien n'est envoyé", live.go(12, { kbps: 0 }) === "stall:ko");
+  check("live : reconnexion signalée tout de suite", live.go(2, { reconnecting: true }) === "reconnect:ko");
+  check("live : terminé, plus d'alerte", live.go(2, { active: false, reconnecting: false }) === "");
+  live = liveRun(); live.go(120); live.go(30, { kbps: 2500, congestion: 0.4 });
+  check("live : débit bas pendant dix minutes, l'alerte reste jusqu'au vrai retour", live.go(600) === "bitrate:warn" && live.said.length === 1 && live.go(40, { kbps: 6000, congestion: 0 }) === "", live.said.join(" | "));
+  live = liveRun(); live.go(120);
+  check("live : plus rien n'est envoyé pendant dix minutes, l'alerte reste", live.go(600, { kbps: 0 }) === "stall:ko");
+  live = liveRun();
+  check("live : démarrage et compteurs remis à zéro ignorés", live.go(16, { kbps: 100 }, { skipped: 0.5 }) === "" && live.go(8, { skipped: 0, total: 0, kbps: 6000 }) === "");
+
   // --- Gabarits des thèmes : style sans adresse ni superposition
   const { sanitizeHtml } = require("../server/core/sanitize-html");
   const kept = (style) => sanitizeHtml(`<div style="${style}">x</div>`).includes("style=");

@@ -27,7 +27,7 @@ let stopFn = null;
 module.exports = {
   start(hark) {
     const queue = createQueue({
-      play: (alert) => hark.broadcast("alert", alert),
+      play: (alert, playId) => hark.broadcast("alert", { ...alert, playId }),
       stop: () => hark.broadcast("skip", {}),
       // Temps à l'écran, animation de sortie comprise ; 0 : alerte désactivée.
       length: (a) => {
@@ -85,6 +85,7 @@ module.exports = {
 
     // File : boutons du panel, et tour des alertes de Tipeee ({ id, ms, start, test } → { state }, ou { id, done: true }).
     hark.http.get("/file", () => ({ json: queue.state() }));
+    hark.http.get("/en-cours", () => ({ json: queue.now() })); // overlay rechargé pendant une alerte
     hark.http.post("/file", (req) => (queue.act(req.json?.action) ? { json: queue.state() } : { status: 400, text: "Action inconnue" }));
     hark.http.post("/turn", (req) => {
       const b = req.json || {};

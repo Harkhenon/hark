@@ -22,6 +22,8 @@
 //   Hark.fromPanel(type, fn)   -> messages de la page de réglages qui affiche cet overlay en aperçu
 //   Hark.onShown(fn)           -> fn() quand OBS se met à montrer l'overlay à l'antenne (sa scène passe au programme),
 //                                 qu'il soit une source à lui seul ou dans une scène Hark!
+//   Hark.sound(url, volume, depuis) -> joue un son (volume 0-100) ; « depuis » (ms) : le reprend en route, ou ne joue rien
+//                                 s'il est déjà fini (« ended » part quand même)
 (() => {
   // Cartes qui se replient en douceur (voir /core/details.js), comme sur l'accueil et le panel.
   if (!window.__harkDetails && document.head) {
@@ -331,6 +333,20 @@
     });
   }
 
+  function sound(url, volume, from = 0) {
+    const a = new Audio(url);
+    a.volume = Math.min(100, Math.max(0, Number(volume) || 0)) / 100;
+    const play = () => a.play().catch(() => {}); // lecture bloquée (navigateur classique sans clic) : on ignore
+    if (!(from > 0)) { play(); return a; }
+    a.preload = "auto";
+    a.addEventListener("loadedmetadata", () => {
+      if (from / 1000 >= a.duration) return a.dispatchEvent(new Event("ended"));
+      a.currentTime = from / 1000;
+      play();
+    }, { once: true });
+    return a;
+  }
+
   // Promesse : réglages appliqués une première fois (ou serveur injoignable).
   function overlay(apply) {
     on("settings", apply);
@@ -350,6 +366,7 @@
     overlay,
     fromPanel,
     onShown,
+    sound,
     on,
     version: VERSION || null,
     settings,

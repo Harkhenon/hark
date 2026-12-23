@@ -57,6 +57,10 @@
     <button type="button" class="btn small" id="crash-ok">OK</button>
   </div>
 </div>
+<div class="obs-state" id="live-alert" role="alert" hidden>
+  <span class="ico" data-icon="triangle-exclamation-point"></span>
+  <div class="update-body"><b id="live-alert-title"></b><p id="live-alert-help"></p></div>
+</div>
 {{slot:home.hero}}
 {{slot:home.before-tabs}}
 <div class="setup" id="setup" role="status" hidden></div>
@@ -64,6 +68,11 @@
 <div id="home-pool" hidden><!-- visuels de l'accueil, rangés dans la grille par assets/home/layout.js -->
 <div id="plugin-boxes"></div>
 <div id="dashboard-cards"></div>
+<details class="home-box" data-box="bilan" open>
+  <summary><h2>Avant le live</h2><span id="bilan-sum" class="bilan-sum" role="status">Vérification…</span></summary>
+  <ul class="bilan" id="bilan-list"></ul>
+  <button type="button" class="btn small" id="bilan-again" data-icon="refresh-cw">Revérifier</button>
+</details>
 <details class="home-box" data-box="plugins-info" id="home-cards-section" open>
   <summary><h2>Infos des outils</h2></summary>
   <div id="home-cards"></div>
@@ -303,6 +312,13 @@
     <button type="button" class="btn" id="backup-restore" data-icon="folder-open">Choisir un fichier de sauvegarde…</button></div>
   <p class="sub" id="restore-note"></p>
 </div>
+<div class="panel-card obs-form">
+  <h3 class="bot-h">Sauvegardes automatiques</h3>
+  <label class="check"><input type="checkbox" role="switch" id="auto-backup-on"> Garder une copie de mes réglages chaque jour</label>
+  <p class="sub">Les sept dernières sont gardées sur ce PC. Pour te protéger d'une panne de disque, télécharge aussi une sauvegarde de temps en temps.</p>
+  <ul class="auto-backups" id="auto-backup-list"></ul>
+  <p class="sub" id="auto-backup-note" role="status"></p>
+</div>
 </div>
 </section>
 
@@ -444,6 +460,7 @@
 <script src="/assets/home/dashboard.js"></script>
 <script src="/assets/home/settings.js"></script>
 <script src="/assets/home/start.js"></script>
+<script src="/assets/home/bilan.js"></script>
 <script src="/assets/home/layout.js"></script>
 <script src="/assets/home/server-info.js"></script>
 <script src="/assets/home/report.js"></script>

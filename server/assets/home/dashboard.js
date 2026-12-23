@@ -243,7 +243,7 @@
       const perf = o.perf || {}, st = o.stream;
       if (st.active) { // hors live, le compte des images perdues d'OBS ne dit rien d'utile
         const lost = (st.skipped || 0) + (perf.encoderSkipped || 0) + (perf.renderSkipped || 0);
-        bad = pct(st.skipped, st.total) + pct(perf.encoderSkipped, perf.encoderTotal) + pct(perf.renderSkipped, perf.renderTotal) >= 1;
+        bad = (o.alerts || []).length > 0 || pct(st.skipped, st.total) + pct(perf.encoderSkipped, perf.encoderTotal) + pct(perf.renderSkipped, perf.renderTotal) >= 1;
         parts.push(kbps(o.bitrate.now), nf(lost, 0) + (lost > 1 ? " images perdues" : " image perdue"));
       }
       parts.push("OBS : " + nf(perf.cpu, 1) + " % du processeur");
@@ -261,7 +261,25 @@
   const pct = (a, b) => (b ? (100 * a) / b : 0);
   let obsWasLive = null, perfectShown = false, liveBase = null, recBase = null, helpKey = null;
 
+  // Alertes du live (core/stream-health.js) : la plus grave en haut de l'accueil, les autres à la suite.
+  let alertKey = "";
+  function renderAlerts(list) {
+    const key = JSON.stringify(list);
+    if (key === alertKey) return; // rien de neuf : pas relu par un lecteur d'écran
+    const known = alertKey ? JSON.parse(alertKey) : [];
+    alertKey = key;
+    const card = document.getElementById("live-alert"), a = list[0];
+    card.hidden = !a;
+    if (!a) return;
+    const detail = (x) => (x.value == null ? "" : x.id === "bitrate" ? ` : ${x.value} % du débit habituel` : ` : ${nf(x.value, 1)} % en 30 s`);
+    card.className = "obs-state tone-" + a.level;
+    document.getElementById("live-alert-title").textContent = a.title + detail(a);
+    document.getElementById("live-alert-help").textContent = a.help + (list.length > 1 ? " Aussi : " + list.slice(1).map((x) => "« " + x.title + " »" + detail(x)).join(", ") + "." : "");
+    if (!known.some((x) => x.id === a.id)) HarkDom.toast("triangle-exclamation-point", a.title, a.help);
+  }
+
   function renderObs(o) {
+    renderAlerts((o && o.alerts) || []);
     const S = (window.HarkObs && HarkObs.STATES) || {};
     const connected = o && o.state === "connected" && o.stream;
     const dot = document.getElementById("obs-alert");

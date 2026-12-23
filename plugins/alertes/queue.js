@@ -15,6 +15,10 @@ module.exports = function createQueue({ play, length, stop, changed = () => {}, 
   let paused = false, closed = false, count = 0;
 
   const state = () => ({ paused, waiting: items.length, playing: !!current?.playing });
+  // Alerte à l'écran et depuis combien de temps : un overlay rechargé en plein milieu (changement de scène) la reprend.
+  // Celles d'un autre plugin sont affichées par sa propre page.
+  const now = () => (current?.playing && !current.foreign && !current.gone
+    ? { id: current.id, alert: current.alert, elapsed: Date.now() - current.since, left: Math.max(0, current.since + current.ms - Date.now()) } : { alert: null });
 
   function add(alert) {
     if (items.length >= T.max) return false;
@@ -57,7 +61,9 @@ module.exports = function createQueue({ play, length, stop, changed = () => {}, 
       if (r === "alone") it.turn = false;
     }
     it.playing = true;
-    play(it.alert);
+    it.since = Date.now();
+    it.ms = ms;
+    play(it.alert, it.id);
     hold(it, ms);
     changed(state());
     if (it.turn) watch(it, ms);
@@ -130,6 +136,6 @@ module.exports = function createQueue({ play, length, stop, changed = () => {}, 
     else return false;
     return true;
   }
-  return { add, act, ask, done, state, close };
+  return { add, act, ask, done, state, now, close };
 };
 module.exports.T = T;

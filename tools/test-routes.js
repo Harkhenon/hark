@@ -12,13 +12,14 @@ const os = require("os");
 const path = require("path");
 const net = require("net");
 const http = require("http");
-const { check, finish, until, interrupted } = require("./test-lib");
+const { readJson, check, finish, until, interrupted } = require("./test-lib");
 
 // --- Ni Internet, ni le vrai OBS -------------------------------------------------------------------------------------
 globalThis.fetch = async () => { throw new Error("réseau coupé (test)"); };
 const obs = {
   scenes: ["Jeu", "Discussion"],
   inputs: {},                         // nom -> réglages de la source navigateur
+  sets: [],                           // réglages de sources modifiés après coup
   items: { Jeu: [], Discussion: [] }, // scène -> noms des sources
 };
 globalThis.WebSocket = class {
@@ -41,6 +42,7 @@ globalThis.WebSocket = class {
       GetInputSettings: () => ({ inputSettings: obs.inputs[q.inputName] }),
       GetSceneItemList: () => ({ sceneItems: obs.items[q.sceneName].map((sourceName) => ({ sourceName })) }),
       CreateInput: () => { obs.inputs[q.inputName] = q.inputSettings; obs.items[q.sceneName].push(q.inputName); return {}; },
+      SetInputSettings: () => { obs.sets.push(q); Object.assign(obs.inputs[q.inputName], q.inputSettings); return {}; },
       CreateSceneItem: () => { obs.items[q.sceneName].push(q.sourceName); return {}; },
       GetSourceScreenshot: () => ({ imageData: "data:image/jpg;base64,AAAA" }),
     };
@@ -102,7 +104,7 @@ globalThis.WebSocket = class {
     const r = await get(p); check(`introuvable : ${p}`, r.status === 404, r.status);
   }
   check("scène : page servie", (await get("/scene/jeu")).text.includes('data-scene="jeu"'));
-  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/channel", "/api/obs", "/api/bot", "/api/themes", "/api/update", "/api/test/types", "/api/test/types?plugin=alertes", "/api/auth/status", "/api/bot/auth-status", "/api/sources", "/api/hark-scenes"]) {
+  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/channel", "/api/obs", "/api/bot", "/api/themes", "/api/update", "/api/test/types", "/api/test/types?plugin=alertes", "/api/auth/status", "/api/bot/auth-status", "/api/sources", "/api/hark-scenes", "/api/bilan", "/api/auto-backup"]) {
     const r = await get(p); check(`lecture ${p}`, r.status === 200 && r.json !== null, r.status);
   }
   const types = (await get("/api/test/types?plugin=alertes")).json;
@@ -115,13 +117,13 @@ globalThis.WebSocket = class {
   let r = await get("/api/status", { origin: evil });
   check("autre site : réponse illisible", !r.headers["access-control-allow-origin"]);
   check("accueil : lecture permise", (await get("/api/status", { origin: home })).status === 200);
-  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/update", "/api/obs", "/api/sources", "/api/hark-scenes", "/api/channel", "/api/plugins", "/api/test/types", "/api/themes", "/api/auth/status", "/api/bot", "/api/bot/auth-status"]) {
+  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/update", "/api/obs", "/api/sources", "/api/hark-scenes", "/api/bilan", "/api/auto-backup", "/api/channel", "/api/plugins", "/api/test/types", "/api/themes", "/api/auth/status", "/api/bot", "/api/bot/auth-status"]) {
     check(`${p} : fermé aux pages des plugins`, (await get(p, { origin: plug })).status === 403);
   }
 
   // Toutes les actions : accueil seulement, en POST, en JSON, et action inconnue refusée.
   const actions = {
-    "/api/plugins/": "scan", "/api/themes/": "scan", "/api/obs/": "settings", "/api/bot/": "enabled", "/api/backup/": "save", "/api/sources/": "add",
+    "/api/plugins/": "scan", "/api/themes/": "scan", "/api/obs/": "settings", "/api/bot/": "enabled", "/api/backup/": "save", "/api/sources/": "add", "/api/bilan/": "rafraichir",
     "/api/update/": "dismiss", "/api/hark-scenes/": "save",
   };
   const single = ["/api/restart", "/api/stop", "/api/crash/dismiss", "/api/report", "/api/test/event"];
@@ -179,6 +181,10 @@ globalThis.WebSocket = class {
   r = await post("/api/backup/save");
   check("sauvegarde : téléchargée, sans les connexions, illisible ailleurs", r.status === 200 && r.json && !r.text.includes("bot.json") && !r.text.includes("tokens.json") && !r.headers["access-control-allow-origin"]);
   check("sauvegarde : mauvais fichier refusé", (await post("/api/backup/restore", "bla")).text === "Ce fichier n'est pas une sauvegarde de Hark!.");
+  r = await post("/api/backup/auto", { enabled: true });
+  check("sauvegarde automatique : faite et listée", r.json?.enabled && r.json.list.length === 1 && !r.json.error, r.text);
+  check("sauvegarde automatique : fichier hors de la liste refusé", (await post("/api/backup/auto-restore", { name: "../../bot.json" })).status === 400);
+  check("sauvegarde automatique : désactivée", (await post("/api/backup/auto", { enabled: false })).json?.enabled === false && (await get("/api/auto-backup")).json.list.length === 1);
   r = await post("/api/report", { problem: "essai" });
   check("rapport : préparé", r.json?.text.includes("essai"));
   check("avis de plantage fermé", (await post("/api/crash/dismiss")).json?.ok === true);
@@ -219,6 +225,18 @@ globalThis.WebSocket = class {
   check("scène Hark! : lue", (await get("/api/hark-scenes/jeu")).json?.name === "Jeu" && (await get("/api/hark-scenes")).json.layouts.length === 1);
   r = await post("/api/hark-scenes/obs", { id: "jeu", scene: "Jeu" });
   check("scène Hark! : ajoutée à OBS au bon format, rafraîchie au changement de scène", r.json?.created && obs.inputs[r.json.source].height === 1920 && obs.inputs[r.json.source].restart_when_active === true, r.text);
+
+  // --- Bilan avant le live
+  const point = (b, id) => b.points.find((x) => x.id === id);
+  let bilan = (await get("/api/bilan")).json;
+  check("bilan : Twitch non connecté, OBS connecté, overlays trouvés", point(bilan, "twitch").level === "ko" && point(bilan, "obs").level === "ok" && point(bilan, "overlays").level === "ok", JSON.stringify(bilan));
+  check("bilan : case manquante signalée, seulement pour les sources de ce Hark!", point(bilan, "rafraichir")?.sources.join() === "Vieux chat", JSON.stringify(point(bilan, "rafraichir")));
+  check("bilan : cadre trop petit (taille d'origine d'OBS), dans une source et dans une scène Hark!", point(bilan, "taille:Vieux chat")?.help.startsWith("800 × 600") && !!point(bilan, `cadre:jeu:alertes:${src.page}`)?.ignore, JSON.stringify(bilan.points.map((x) => x.id)));
+  r = await post("/api/bilan/rafraichir", { sources: ["Vieux chat", "Ailleurs", "Site", "Rien"] });
+  check("bilan : case cochée dans OBS, rien d'autre n'est modifié", r.json?.done === 1 && obs.sets.length === 1 && JSON.stringify(obs.sets[0]) === '{"inputName":"Vieux chat","inputSettings":{"restart_when_active":true},"overlay":true}', JSON.stringify(obs.sets));
+  bilan = (await get("/api/bilan")).json;
+  check("bilan : point réglé", !point(bilan, "rafraichir") && (await post("/api/bilan/rafraichir", { sources: ["Vieux chat"] })).json?.done === 0 && obs.sets.length === 1);
+
   check("scène Hark! : image de la scène d'OBS", (await post("/api/hark-scenes/capture", { scene: "Jeu" })).json?.image === "data:image/jpg;base64,AAAA");
   r = await post("/api/hark-scenes/capture", { scene: "Jeu", source: "Partie" });
   check("scène Hark! : source absente, toute la scène et la liste des sources", r.json?.source === "" && r.json.place === null && Array.isArray(r.json.sources), r.text);
@@ -229,6 +247,12 @@ globalThis.WebSocket = class {
   r = await post("/api/obs/settings", { password: "secret-obs", inconnu: 1 });
   check("OBS : mot de passe jamais renvoyé", r.json?.hasPassword === true && !r.text.includes("secret-obs"), r.text);
   check("OBS : nouvel essai", (await post("/api/obs/reconnect")).status === 200);
+
+  // En dernier : une restauration arrête les outils.
+  const autoFile = (await get("/api/auto-backup")).json.list[0].name;
+  await post("/api/themes/mode", { mode: "light" });
+  r = await post("/api/backup/auto-restore", { name: autoFile });
+  check("sauvegarde automatique : restaurée, copie de l'état d'avant gardée", r.json?.restored > 0 && readJson(path.join(dataDir, "appearance.json")).mode === "dark" && fs.existsSync(path.join(dataDir, r.json.before)), r.text);
 
   if (process.env.HARK_TEST_DUMP) fs.writeFileSync(process.env.HARK_TEST_DUMP, JSON.stringify(dump, null, 1).split(String(port)).join("<port>"));
   process.on("exit", () => { try { fs.rmSync(dataDir, { recursive: true, force: true }); } catch { /* journal encore ouvert */ } });
