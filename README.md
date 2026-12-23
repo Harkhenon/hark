@@ -139,8 +139,10 @@ node tools/build.js           # toutes les archives (télécharge et vérifie le
 ```
 
 Publier une version : mettre à jour `version` dans `package.json` et `CHANGELOG.md`, puis pousser un tag `vX.Y.Z`.
-GitHub Actions fabrique les archives, les teste sur Windows, macOS et Linux (démarrage, isolation des plugins face au
+GitHub Actions fabrique les archives, les teste sur Windows et Linux (démarrage, isolation des plugins face au
 plugin malveillant de test, mise à jour en un clic avec redémarrage et retour arrière), les **signe** et crée la Release.
+Le test sur macOS se lance à la main, sans rien publier : *Actions > Build & release > Run workflow*, ou
+`gh workflow run release.yml --ref <branche ou tag>`.
 
 Signature des versions (une seule fois) : `node tools/keygen.js <fichier hors du projet>` crée la paire de clés et ajoute
 la clé publique à `server/core/update-key.js` ; la clé privée va dans le secret GitHub `HARK_SIGNING_KEY`
