@@ -2,6 +2,10 @@
 
 ## 0.7.14 — à venir
 
+- Nouveau plugin **Macros** (page Mes outils, à installer) : « quand… » puis des actions dans l'ordre. Déclencheurs : raid,
+  follow, abonnement, réabonnement, abonnements offerts, bits, début et fin du live, scène affichée, ou un bouton sur
+  l'accueil. Actions : message, scène, source, son d'OBS, son / image / texte à l'écran, attente, compteur. Quatre modèles
+  pour commencer. « Essayer » n'écrit pas dans le chat, et un journal montre ce que chaque macro a fait.
 - Accueil, nouvelle carte **Répétition générale** : un faux live d'une minute (début, follow, abonnements, bits, points de
   chaîne, raid, fin) pour voir tes overlays réagir dans OBS sans passer en direct. Elle vérifie aussi l'historique des lives
   et montre l'annonce Discord prévue. Rien n'est envoyé sur Twitch ni sur Discord. Impossible à lancer en live, et elle

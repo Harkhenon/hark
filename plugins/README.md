@@ -27,6 +27,7 @@ Fournis avec Hark! mais **pas installés d'office** (page Mes outils de l'accuei
 | 🎲 Jeux des viewers | roue de la fortune, tirage au sort, dés, duels, roulette, course… animés à l'écran | `jeux/README.md` |
 | 🛡️ Sécurité du chat | mots interdits, arnaques, liens et spam, alertes au streamer, chat fermé à la fin du live, verrouillage pendant une attaque | `securite/README.md` |
 | 📣 Annonce Discord | annonce le début du live dans un salon Discord, une seule fois par live | `annonce-discord/README.md` |
+| ⚡ Macros | actions enchaînées sur un raid, un abonnement, une scène… ou d'un clic : message, OBS, son, image, texte, compteur | `macros/README.md` |
 | 📊 Sondages | votes dans le chat (`!vote 2`), résultats en direct | `sondages/README.md` |
 | 🙋 File d'attente | `!join` / `!next` pour jouer avec les viewers | `file-attente/README.md` |
 

@@ -1,0 +1,69 @@
+{
+  "id": "macros",
+  "name": "Macros",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "icon": "⚡",
+  "category": "interaction",
+  "description": "Enchaîne des actions toutes seules quand il se passe quelque chose : raid, abonnement, bits, début du live, changement de scène… ou d'un clic sur l'accueil. Message, scène, source, son, image, texte, compteur, attente.",
+  "main": "main.js",
+  "permissions": {
+    "events": [
+      "channel.follow",
+      "channel.subscribe",
+      "channel.subscription.message",
+      "channel.subscription.gift",
+      "channel.cheer",
+      "channel.raid",
+      "stream.online",
+      "stream.offline"
+    ],
+    "helix": [
+      "GET /streams"
+    ],
+    "chat": [
+      "send"
+    ],
+    "obs": [
+      "watch",
+      "scene",
+      "source",
+      "audio"
+    ],
+    "media": true
+  },
+  "panel": [
+    {
+      "id": "macros",
+      "label": "Macros",
+      "page": "panel.html"
+    }
+  ],
+  "sources": [
+    {
+      "label": "Macros",
+      "icon": "⚡",
+      "description": "Sons, images et textes des macros (cocher « Contrôler l'audio via OBS »)",
+      "page": "overlay.html",
+      "width": 800,
+      "height": 600
+    }
+  ],
+  "sharedSettings": [
+    "enabled"
+  ],
+  "settings": {
+    "enabled": true,
+    "volume": 70,
+    "textColor": "#ffffff"
+  },
+  "dependencies": [
+    {
+      "plugin": "compteurs",
+      "name": "Compteurs",
+      "features": "Action « Compteur » d'une macro"
+    }
+  ]
+}

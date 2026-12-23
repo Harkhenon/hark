@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Macros — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+<style>
+  .mc-intro { margin: 0 0 10px; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .mc-tools { display: flex; gap: 8px; margin: 4px 0 14px; align-items: center; flex-wrap: wrap; }
+  .mc-tools .btn, .mc-tools select { width: auto; }
+  .mc-card { margin-bottom: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .mc-head { display: flex; gap: 8px; align-items: center; }
+  .mc-head input[type=text] { flex: 1; min-width: 0; font-weight: 700; }
+  .mc-head .btn { width: auto; flex: none; }
+  .mc-sum { margin: 6px 0 0 28px; color: var(--muted); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+  .mc-warn { color: #ffb74d; font-size: 13px; }
+  .mc-body { margin-top: 12px; }
+  .mc-body h3 { margin: 14px 0 6px; font-size: 13px; }
+  .mc-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px 12px; }
+  .mc-grid label { display: flex; flex-direction: column; gap: 4px; color: var(--muted); font-size: 12px; }
+  .mc-grid label[hidden] { display: none; }
+  .mc-grid p { margin: 0; }
+  .mc-grid .wide { grid-column: 1 / -1; }
+  .mc-grid label.mc-check { flex-direction: row; align-items: center; gap: 6px; color: inherit; font-size: 13px; }
+  .mc-media { display: flex; gap: 6px; }
+  .mc-media input { flex: 1; min-width: 0; }
+  .mc-steps { display: grid; gap: 8px; margin: 8px 0; }
+  .mc-step { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; background: rgba(255,255,255,.02); }
+  .mc-step-head { display: flex; gap: 6px; align-items: center; font-size: 13px; margin-bottom: 8px; }
+  .mc-n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: var(--on-accent, #fff); font-size: 12px; font-weight: 700; flex: none; }
+  .mc-grow { flex: 1; min-width: 0; }
+  .mc-run { padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .mc-run-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .mc-run ul { margin: 4px 0 0; padding-left: 20px; color: var(--muted); overflow-wrap: anywhere; }
+  .mc-run li.ko { color: #ffb74d; }
+</style>
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <div data-section="Macros">
+      <p class="mc-intro"><b>Une macro = « quand… » puis des actions, dans l'ordre.</b> Pars d'un modèle ou d'une macro vide, essaie-la, puis coche sa case pour l'activer.</p>
+      <div class="mc-tools">
+        <button type="button" class="btn primary" id="add" data-icon="plus">Nouvelle macro</button>
+        <select id="models" aria-label="Partir d'un modèle"></select>
+        <button type="button" class="btn danger" id="stop" data-icon="circle-stop" hidden>Tout arrêter</button>
+      </div>
+      <div id="list"></div>
+    </div>
+    <div data-section="Journal">
+      <p class="mc-intro">Les 30 derniers lancements. Pendant une répétition générale ou un test de l'accueil, tu lis ici ce que chaque macro <b>aurait</b> fait : rien n'est exécuté.</p>
+      <div id="journal"></div>
+    </div>
+    <form id="form"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>Source OBS — <code class="obs-url" data-page="overlay.html"></code></span></h2>
+      <p class="preview-help">Utile seulement pour les actions « Son / image / texte ». Ajoute cette page comme source « Navigateur » (800 × 600) et coche <b>« Contrôler l'audio via OBS »</b>.</p>
+      <h2><span>Actions OBS</span></h2>
+      <p class="preview-help" id="obs-note">Chargement…</p>
+      <h2><span>Essayer ou lancer</span></h2>
+      <p class="preview-help"><b>Essayer</b> fait vraiment les actions OBS et à l'écran, mais n'écrit pas dans le chat et ne touche pas aux compteurs. <b>Lancer</b> fait tout pour de vrai.</p>
+      <h2><span>Variables des messages</span></h2>
+      <p class="preview-help"><code>{user}</code> le viewer ou le raideur · <code>{nombre}</code> viewers, bits, mois ou abonnements offerts · <code>{palier}</code> 1, 2 ou 3 · <code>{message}</code> son message · <code>{scene}</code> la scène en cours.
+        Conditions : <code>{si nombre > 100}Énorme !{fin}</code>.</p>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/forms.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
