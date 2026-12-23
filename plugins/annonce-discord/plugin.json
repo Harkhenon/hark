@@ -1,0 +1,40 @@
+{
+  "id": "annonce-discord",
+  "name": "Annonce Discord",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "icon": "📣",
+  "category": "autre",
+  "description": "Annonce le début de ton live dans un salon Discord, une seule fois par live, avec le titre, la catégorie et le lien.",
+  "main": "main.js",
+  "permissions": {
+    "events": [
+      "stream.online",
+      "stream.offline"
+    ],
+    "helix": [
+      "GET /channels",
+      "GET /streams"
+    ],
+    "network": [
+      "discord.com"
+    ]
+  },
+  "panel": [
+    {
+      "id": "annonce",
+      "label": "Annonce Discord",
+      "page": "panel.html"
+    }
+  ],
+  "settings": {
+    "enabled": true,
+    "text": "🔴 {chaine} est en live !{si jeu} On est sur {jeu}.{fin}",
+    "mention": "",
+    "role": "",
+    "card": true,
+    "pause": 30
+  }
+}

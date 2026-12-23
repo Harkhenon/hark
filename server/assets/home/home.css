@@ -420,6 +420,20 @@
   .bilan b { font-weight: 650; }
   .bilan p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
   .bilan .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  /* Tes lives : chiffres de la période, puis les derniers lives. */
+  #lives-period { margin: 0 0 14px; }
+  #lives-figures { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); }
+  .lives-notice { margin: 0 0 14px; color: var(--state-warn); font-size: 13px; line-height: 1.5; }
+  .lives { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .lives li { margin: 0; padding: 9px 0; border-top: 1px solid var(--line); color: var(--text); overflow-wrap: anywhere; }
+  .lives li:first-child { border: 0; padding-top: 0; }
+  .lives li.none { color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+  .lives .head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; }
+  .lives b { font-weight: 650; }
+  .lives .on { color: var(--state-ok); font-weight: 650; }
+  .lives p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .lives p.lvl-warn { color: var(--state-warn); }
+  #lives-more { margin-top: 10px; }
   .latest li.none { display: block; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
   .latest time { color: var(--muted); font-size: 13px; white-space: nowrap; }
 

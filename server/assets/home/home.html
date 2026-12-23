@@ -77,6 +77,16 @@
   <summary><h2>Infos des outils</h2></summary>
   <div id="home-cards"></div>
 </details>
+<details class="home-box" data-box="lives" id="lives-box" open>
+  <summary><h2>Tes lives</h2></summary>
+  <p class="lives-notice" id="lives-notice" hidden></p>
+  <select id="lives-period" aria-label="Période">
+    <option value="week">Cette semaine</option><option value="month" selected>Ce mois-ci</option><option value="all">Depuis le début</option>
+  </select>
+  <div class="figures" id="lives-figures"></div>
+  <ul class="lives" id="lives-list"></ul>
+  <button type="button" class="btn small" id="lives-more" hidden></button>
+</details>
 <div id="home-tech"></div>
 </div>
 </section>
@@ -461,6 +471,7 @@
 <script src="/assets/home/settings.js"></script>
 <script src="/assets/home/start.js"></script>
 <script src="/assets/home/bilan.js"></script>
+<script src="/assets/home/lives.js"></script>
 <script src="/assets/home/layout.js"></script>
 <script src="/assets/home/server-info.js"></script>
 <script src="/assets/home/report.js"></script>

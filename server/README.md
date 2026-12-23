@@ -124,10 +124,11 @@ réponse n'est pas écrite dans le chat. Marche aussi avant d'avoir connecté to
 Page **Sauvegarde** de l'accueil pour les réglages, page **À propos** pour les mises à jour :
 
 - **Télécharger une sauvegarde** : un fichier `.json` avec `appearance.json`, `chat-style.json`, `obs.json` (sans le mot de
-  passe), `plugins.json`, `migrations.json`, `updates.json`, `scenes-hark.json` (scènes Hark!) et le dossier `plugins/` des données (réglages, commandes,
+  passe), `plugins.json`, `migrations.json`, `updates.json`, `scenes-hark.json` (scènes Hark!), `live-history.json` (historique des lives) et le dossier `plugins/` des données (réglages, commandes,
   compteurs, médias…). Jamais `tokens.json`, `bot.json`, `config.json` ni `server.log`. 150 Mo au plus.
 - **Restaurer** : copie d'abord les réglages actuels dans `sauvegardes/avant-restauration-<date>.json`, puis écrit les fichiers
   du fichier (liste fermée de chemins, rien en dehors du dossier de données). Redémarrer Hark! ensuite.
+  L'historique des lives est fusionné : les lives récents restent, ceux de la sauvegarde s'y ajoutent.
 - **Sauvegardes automatiques** (désactivables) : une par jour au plus, si un réglage a changé, dans
   `sauvegardes/auto/hark-auto-<date>.json`. Les sept dernières sont gardées ; les autres fichiers de `sauvegardes/` ne sont
   jamais effacés. Même contenu et mêmes exclusions que le fichier téléchargé.

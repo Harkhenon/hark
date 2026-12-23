@@ -109,6 +109,7 @@ const APP_FILES = [
   "server/assets/home/backup.js",
   "server/core/backup.js",
   "server/core/auto-backup.js",
+  "server/core/live-history.js",
   "server/core/updates.js",
   "server/core/updater.js",
   "server/core/rollback.js",
@@ -124,6 +125,7 @@ const APP_FILES = [
   "server/assets/home/settings.js",
   "server/assets/home/start.js",
   "server/assets/home/bilan.js",
+  "server/assets/home/lives.js",
   "server/assets/home/layout.js",
   "server/assets/home/report.js",
   "server/assets/home/server-info.js",
@@ -150,7 +152,7 @@ const APP_FILES = [
 const OFFICIAL_PLUGINS = ["alertes", "chat", "commandes", "badges-twitch", "chillhop"];
 // Plugins officiels fournis sans être installés : seulement dans server/plugins-officiels, installables en un clic
 // depuis la page Plugins de l'accueil (pour ne pas tout activer d'office).
-const OPTIONAL_PLUGINS = ["objectifs", "points-de-chaine", "raids", "compteurs", "fin-de-live", "sondages", "file-attente", "tipeee", "infos-stream", "jeux", "securite"];
+const OPTIONAL_PLUGINS = ["objectifs", "points-de-chaine", "raids", "compteurs", "fin-de-live", "sondages", "file-attente", "tipeee", "infos-stream", "jeux", "securite", "annonce-discord"];
 
 // Thèmes fournis avec Hark! (dossiers de themes/). Même principe : liste fermée, le thème de test
 // de tools/test-themes n'est jamais embarqué.

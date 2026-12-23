@@ -72,6 +72,8 @@ jobs:
         run: node tools/test-jeux.js
       - name: Tests du plugin Sécurité du chat
         run: node tools/test-securite.js
+      - name: Tests du plugin Annonce Discord
+        run: node tools/test-annonce-discord.js
       - name: Tests du plugin Sondages
         run: node tools/test-sondages.js
       - name: Tests des thèmes
