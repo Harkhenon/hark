@@ -22,6 +22,6 @@ Discord et crées-en un autre.
 
 - Une seule fois par live, même si Hark! redémarre.
 - Pas de nouvelle annonce si le live reprend après une coupure courte (30 minutes, réglable).
-- Hark! doit être ouvert au début du live. Annonce manquée ou en échec : bouton **Annoncer maintenant**.
+- Hark! doit être ouvert au début du live. Annonce manquée ou en échec : bouton **Annoncer maintenant**. Un live déjà annoncé ne peut pas l'être deux fois ; si l'envoi est incertain, Hark! te demande d'abord de regarder dans ton salon.
 - Les événements de test de Hark! n'envoient rien.
 - N'active pas ce plugin dans deux Hark! ouverts en même temps : chacun enverrait son annonce.

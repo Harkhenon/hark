@@ -58,7 +58,12 @@ $("save").addEventListener("click", async () => {
 });
 $("url").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("save").click(); } });
 $("test").addEventListener("click", () => act("essai", {}, "Essai envoyé : regarde ton salon Discord."));
-$("now").addEventListener("click", () => { if (confirm("Envoyer l'annonce maintenant dans ton salon Discord, avec la mention choisie ?")) act("annoncer", {}, "Annonce envoyée."); });
+$("now").addEventListener("click", () => {
+  const maybe = ["unsure", "sending"].includes(state?.last?.state);
+  const ask = maybe ? "La dernière annonce est peut-être déjà arrivée : as-tu regardé dans ton salon ? L'envoyer quand même, avec la mention choisie ?"
+    : "Envoyer l'annonce maintenant dans ton salon Discord, avec la mention choisie ?";
+  if (confirm(ask)) act("annoncer", { confirm: maybe }, "Annonce envoyée.");
+});
 $("clear").addEventListener("click", () => { if (confirm("Oublier ce salon ? Tes lives n'y seront plus annoncés.")) act("webhook", { clear: true }, "Salon oublié."); });
 
 async function preview() {

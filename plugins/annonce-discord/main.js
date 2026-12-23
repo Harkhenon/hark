@@ -77,7 +77,12 @@ module.exports = {
       return body;
     }
 
+    let flying = null; // live dont l'annonce est en train de partir
     async function announce(live) {
+      flying = live.id;
+      try { return await deliver(live); } finally { flying = null; }
+    }
+    async function deliver(live) {
       const entry = { id: live.id, startedAt: live.startedAt, at: new Date().toISOString(), state: "sending", error: "" };
       sent = [...sent.filter((a) => a.id !== live.id), entry].slice(-KEPT);
       save(); // avant l'envoi : voir plus haut
@@ -162,13 +167,18 @@ module.exports = {
       return r.ok ? { json: state() } : refuse(r.error, 502);
     }));
     // Annonce manquée (Hark! lancé après le début du live, panne…) : à la demande, seulement si la chaîne est en live.
-    hark.http.post("/annoncer", alone(async () => {
+    hark.http.post("/annoncer", alone(async ({ json }) => {
       if (!configured()) return refuse("Colle d'abord l'adresse du webhook.");
       const b = hark.twitch.broadcaster;
       let live = null;
       try { live = b && (await hark.twitch.helix("GET", "/streams?user_id=" + b.id)).data?.[0]; } catch { return refuse("Twitch ne répond pas. Réessaie dans un instant.", 502); }
       if (!live) return refuse("Tu n'es pas en live. Twitch met parfois une minute ou deux à l'indiquer.", 409);
-      const r = await announce({ id: String(live.id), startedAt: live.started_at });
+      // Déjà partie, ou en train de partir : pas de doublon. Issue inconnue : seulement si on le confirme.
+      const id = String(live.id), known = sent.find((a) => a.id === id);
+      if (flying) return refuse("Un envoi est déjà en cours.", 409);
+      if (known?.state === "ok") return refuse("Ce live est déjà annoncé sur Discord.", 409);
+      if (known && known.state !== "failed" && json?.confirm !== true) return refuse("L'annonce est peut-être déjà arrivée : regarde dans ton salon avant de recommencer.", 409);
+      const r = await announce({ id, startedAt: live.started_at });
       return r.ok ? { json: state() } : refuse(r.error, 502);
     }));
     changed();

@@ -102,9 +102,24 @@ function open({ files = {}, settings = {}, live = null, title = "Titre @everyone
   check("Discord injoignable : pas de renvoi automatique, envoi dit incertain", posts().length === 1 && h.files["annonces.json"].sent.at(-1).state === "unsure");
   answer = () => reply(500); await h.ask("POST /essai"); answer = () => reply(404); await h.ask("POST /essai");
   asked = []; answer = null; r = await h.ask("POST /annoncer");
+  check("envoi incertain : « Annoncer maintenant » demande d'abord de vérifier le salon", r.status === 409 && !posts().length);
+  r = await h.ask("POST /annoncer", { confirm: true });
   check("« Annoncer maintenant » : rattrape l'annonce du live en cours", r.json?.last.state === "ok" && posts().length === 1 && posts()[0].body.content.startsWith("@everyone"));
   await h.online("30");
   check("annoncé à la main : l'événement de Twitch ne double pas", posts().length === 1);
+  r = await h.ask("POST /annoncer", { confirm: true });
+  check("live déjà annoncé : « Annoncer maintenant » refusé", r.status === 409 && posts().length === 1);
+  for (const manualFirst of [false, true]) {
+    asked = []; answer = () => new Promise((ok) => setTimeout(() => ok(reply(200)), 20));
+    const x = open({ files: files(), live: { id: "31", started_at: new Date().toISOString() } });
+    const go = [() => x.online("31"), () => x.ask("POST /annoncer", { confirm: true })];
+    if (manualFirst) go.reverse();
+    await Promise.all(go.map((f) => f()));
+    check(`événement et bouton en même temps (${manualFirst ? "bouton" : "événement"} d'abord) : un seul envoi`, posts().length === 1);
+  }
+  asked = []; answer = () => reply(404); const ko = open({ files: files(), live: { id: "32", started_at: new Date().toISOString() } });
+  await ko.online("32"); answer = null; r = await ko.ask("POST /annoncer");
+  check("annonce en échec : rattrapée sans confirmation", r.json?.last.state === "ok" && posts().length === 2);
   asked = []; r = await h.ask("POST /essai");
   check("essai : marqué comme tel, sans mention", posts()[0].body.content.startsWith("Essai de Hark! :") && !posts()[0].body.content.includes("@everyone") && !posts()[0].body.allowed_mentions.parse.length);
   asked = []; const twice = await Promise.all([h.ask("POST /essai"), h.ask("POST /essai")]);
