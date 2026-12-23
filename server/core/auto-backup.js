@@ -55,9 +55,10 @@ function createAutoBackup({ dataDir, version, log, now = () => new Date() }) {
           settings.hash = hash;
           writeJson(settingsFile, settings);
           log("Sauvegarde automatique des réglages faite.");
+          // Seulement après une copie vérifiée : un fichier du jour abîmé ne fait jamais partir une bonne copie.
+          for (const old of list().slice(KEEP)) fs.unlinkSync(path.join(dir, old.name));
         }
       }
-      for (const old of list().slice(KEEP)) fs.unlinkSync(path.join(dir, old.name));
       checkedDay = day;
       error = "";
     } catch (err) {

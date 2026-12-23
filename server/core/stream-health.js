@@ -30,6 +30,7 @@ const mean = (list) => list.reduce((n, v) => n + v, 0) / list.length;
 
 function createStreamHealth({ log = () => {} } = {}) {
   let samples = [], alerts = [];
+  let usual = 0; // débit habituel, figé tant que le débit est en alerte : une longue panne ne devient pas « l'habitude »
 
   const make = (id, level, value = null) => ({ id, level, title: TEXTS[id][0], help: TEXTS[id][1], value });
 
@@ -43,7 +44,7 @@ function createStreamHealth({ log = () => {} } = {}) {
       if (part >= LOST[id][0]) out.push(make(id, part >= LOST[id][1] ? "ko" : "warn", Math.round(part * 1000) / 10));
     }
     const before = samples.filter((x) => s.at - x.at > WINDOW).map((x) => x.kbps);
-    const usual = before.length >= MIN_SAMPLES * 3 ? median(before) : 0;
+    if (!usual || !alerts.some((a) => a.id === "bitrate" || a.id === "stall")) usual = before.length >= MIN_SAMPLES * 3 ? median(before) : 0;
     if (usual) {
       // Le son part toujours : un débit nul n'est jamais une image fixe.
       if (recent.slice(-MIN_SAMPLES).every((x) => x.kbps < usual * 0.02)) out.push(make("stall", "ko"));
@@ -59,7 +60,7 @@ function createStreamHealth({ log = () => {} } = {}) {
   return {
     // s : { at, active, reconnecting, duration (ms), kbps, congestion (0 à 1), skipped, total, encoderSkipped, … }
     add(s) {
-      if (!s.active) { samples = []; alerts = []; return alerts; }
+      if (!s.active) { samples = []; alerts = []; usual = 0; return alerts; }
       const last = samples[samples.length - 1];
       // Compteurs repartis de zéro (nouveau live, reconnexion) : rien à comparer avec avant.
       if (last && COUNTERS.some(([, lost, total]) => s[lost] < last[lost] || s[total] < last[total])) samples = [];
@@ -71,7 +72,7 @@ function createStreamHealth({ log = () => {} } = {}) {
       alerts = next;
       return alerts;
     },
-    reset() { samples = []; alerts = []; },
+    reset() { samples = []; alerts = []; usual = 0; },
     alerts: () => alerts,
   };
 }
