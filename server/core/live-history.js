@@ -58,13 +58,16 @@ function mergeHistory(currentRaw, incomingRaw) {
   return JSON.stringify({ version: VERSION, lives: sorted([...old, ...parse(currentRaw).lives]) }, null, 2);
 }
 
+// Historique d'une sauvegarde relu en entier ? Sinon, la restauration le dit.
+const isIntact = (raw) => !parse(raw).bad;
+
 function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
   const file = path.join(dataDir, FILE);
-  let lives = [], notice = "", readOnly = false, saveError = "";
+  let lives = [], notice = "", readOnly = false, saveError = "", unsaved = false;
   let first = null, timer = null, busy = false, stopped = false;
 
   function load() {
-    lives = []; notice = ""; readOnly = false;
+    lives = []; notice = ""; readOnly = false; saveError = ""; unsaved = false;
     let raw;
     try { raw = fs.readFileSync(file, "utf8"); } catch (err) {
       if (err.code === "ENOENT") return;
@@ -91,17 +94,19 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
 
   function save() {
     if (readOnly || stopped) return;
-    try { writeJson(file, { version: VERSION, lives }); saveError = ""; } catch (err) {
+    try { writeJson(file, { version: VERSION, lives }); saveError = ""; unsaved = false; } catch (err) {
       if (err.message !== saveError) log("Historique des lives non enregistré :", err.message);
-      saveError = err.message; // nouvel essai au prochain relevé
+      saveError = err.message;
+      unsaved = true; // nouvel essai au prochain relevé, même hors ligne
     }
   }
 
   const close = (live, at, seen) => { live.open = false; live.endSeen = seen && at - time(live.lastSeen) <= GAP; };
 
   // Un relevé réussi. stream : réponse de Twitch, ou null si la chaîne est hors ligne.
-  function record(channel, stream, followers) {
-    const at = now(), iso = new Date(at).toISOString();
+  // at : l'heure de cette réponse, pas celle de la fin des autres demandes.
+  function record(channel, stream, followers, at) {
+    const iso = new Date(at).toISOString();
     const id = stream && String(stream.id);
     let changed = false;
     for (const l of lives) if (l.open && l.id !== id) { close(l, at, l.channel === channel); changed = true; }
@@ -117,7 +122,7 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
       lives = sorted([...lives, live]);
     }
     const step = at - time(live.lastSeen);
-    if (step > 0 && step <= GAP) {
+    if (live.open && step > 0 && step <= GAP) { // dit hors ligne entre-temps : ce passage n'est pas mesuré
       live.measured += step;
       live.viewerTime += step * (live.viewers + viewers) / 2;
     }
@@ -132,14 +137,15 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
     const channel = twitch.user()?.id;
     if (busy || stopped || !channel) return;
     busy = true;
+    if (unsaved) save();
     try {
       const r = await twitch.helix("GET", "/streams?user_id=" + encodeURIComponent(channel));
       if (!Array.isArray(r?.data)) return; // réponse inattendue : on ne sait pas
-      const stream = r.data[0] || null;
-      if (stream && (stream.type !== "live" || !/^[\w-]{1,64}$/.test(String(stream.id)) || !isDate(stream.started_at) || count(stream.viewer_count) === null)) return;
+      const at = now(), stream = r.data.length ? r.data[0] : null; // seule une liste vide veut dire hors ligne
+      if (r.data.length && (!stream || String(stream.user_id) !== String(channel) || stream.type !== "live" || !/^[\w-]{1,64}$/.test(String(stream.id)) || !isDate(stream.started_at) || count(stream.viewer_count) === null)) return;
       const followers = stream ? await twitch.helix("GET", "/channels/followers?first=1&broadcaster_id=" + encodeURIComponent(channel)).then((f) => count(f?.total), () => null) : null;
       if (stopped || twitch.user()?.id !== channel) return; // compte changé entre-temps
-      record(channel, stream, followers);
+      record(channel, stream, followers, at);
     } catch {} // Twitch ne répond pas : état inconnu, surtout pas une fin de live
     finally { busy = false; }
   }
@@ -168,7 +174,8 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
     const d = new Date(now()); // semaine (du lundi) et mois du calendrier, à l'heure du PC ; un live compte au jour de son début
     const week = new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7), month = new Date(d.getFullYear(), d.getMonth(), 1);
     const since = (from) => all.filter((l) => time(l.startedAt) >= from.getTime());
-    return { notice, count: all.length, lives: all.slice(0, SHOWN), totals: { week: totals(since(week)), month: totals(since(month)), all: totals(all) } };
+    const unsavedNotice = unsaved ? "L'historique des lives n'a pas pu être enregistré sur le disque. Hark! réessaie chaque minute." : "";
+    return { notice: [notice, unsavedNotice].filter(Boolean).join(" "), count: all.length, lives: all.slice(0, SHOWN), totals: { week: totals(since(week)), month: totals(since(month)), all: totals(all) } };
   }
 
   return {
@@ -184,4 +191,4 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
   };
 }
 
-module.exports = { createLiveHistory, mergeHistory, FILE };
+module.exports = { createLiveHistory, mergeHistory, isIntact, FILE };

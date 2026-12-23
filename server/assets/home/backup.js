@@ -101,7 +101,7 @@
       if (!res.ok) throw new Error(await res.text());
       const r = await res.json();
       $("restore-note").textContent = `✓ ${r.restored} fichiers restaurés. Redémarre Hark! (ferme puis rouvre OBS) pour tout recharger. `
-        + `Copie de tes anciens réglages : ${r.before}.`;
+        + `Copie de tes anciens réglages : ${r.before}.` + (r.warning ? " ⚠️ " + r.warning : "");
     } catch (err) {
       $("restore-note").textContent = "Restauration impossible : " + err.message;
     }

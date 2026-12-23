@@ -11,7 +11,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const { mergeHistory, FILE: LIVES_FILE } = require("./live-history");
+const { mergeHistory, isIntact, FILE: LIVES_FILE } = require("./live-history");
 
 const FORMAT = "hark-sauvegarde";
 const ROOT_FILES = ["appearance.json", "chat-style.json", "obs.json", "plugins.json", "migrations.json", "updates.json", "scenes-hark.json", "home-layout.json", LIVES_FILE];
@@ -85,6 +85,7 @@ function restoreBackup(dataDir, obj, version) {
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
   const before = path.join(dir, "avant-restauration-" + stamp + ".json");
   fs.writeFileSync(before, JSON.stringify(createBackup(dataDir, version)));
+  let warning = "";
   for (const [rel, buf] of files) {
     const target = path.join(dataDir, ...rel.split("/"));
     if (!path.resolve(target).startsWith(path.resolve(dataDir) + path.sep)) continue;
@@ -100,13 +101,15 @@ function restoreBackup(dataDir, obj, version) {
     if (rel === LIVES_FILE) { // les lives d'aujourd'hui restent, ceux de la sauvegarde s'y ajoutent
       let current = "";
       try { current = fs.readFileSync(target, "utf8"); } catch {}
+      if (!isIntact(buf.toString("utf8"))) warning = "L'historique des lives de cette sauvegarde est abîmé ou vient d'une autre version de Hark! : ce qui n'a pas pu être lu n'a pas été restauré. Garde ce fichier de sauvegarde.";
+      if (current && !isIntact(current)) warning = [warning, "Une partie de ton historique actuel n'a pas pu être relue : elle reste dans la copie de tes anciens réglages."].filter(Boolean).join(" ");
       data = Buffer.from(mergeHistory(current, buf.toString("utf8")));
     }
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target + ".tmp", data);
     fs.renameSync(target + ".tmp", target);
   }
-  return { restored: files.length, before: path.relative(dataDir, before) };
+  return { restored: files.length, before: path.relative(dataDir, before), warning };
 }
 
 module.exports = { createBackup, restoreBackup, checkBackup };
