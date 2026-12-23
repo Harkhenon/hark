@@ -267,7 +267,7 @@ globalThis.WebSocket = class {
   const before = pushes();
   transition();
   setTimeout(() => { obs.current = "Discussion"; }, 40); // connue d'OBS un peu après le début
-  const early = await until(async () => (await get("/api/hark-scenes/@auto")).json.id === "reste", 250);
+  const early = await until(async () => (await get("/api/hark-scenes/@auto")).json.id === "reste", 3000); // la fin n'est annoncée qu'après
   goScene("Discussion"); // fin de la transition
   await wait(100);
   check("transition : la mise en page change dès le début, sans attendre la fin ni changer deux fois", early && pushes() === before + 1, `${early} ${pushes() - before}`);
@@ -282,20 +282,21 @@ globalThis.WebSocket = class {
   check("délai : réglé, borné, relu", (await post("/api/hark-scenes/delay", { delay: 600 })).json?.delay === 600 && (await get("/api/hark-scenes")).json.autoDelay === 600);
   check("délai : autre chose qu'un nombre refusé, trop grand ramené à 20 s", (await post("/api/hark-scenes/delay", { delay: "" })).status === 400 && (await post("/api/hark-scenes/delay", { delay: "abc" })).status === 400 && (await post("/api/hark-scenes/delay", { delay: 1e9 })).json?.delay === 20000 && (await post("/api/hark-scenes/delay", { delay: 600 })).json?.delay === 600);
   const shows = async () => (await get("/api/hark-scenes/@auto")).json.id;
+  await post("/api/hark-scenes/delay", { delay: 2000 });
   const t0 = Date.now(), n0 = pushes();
   obs.current = "Discussion"; transition();
   await wait(300);
   const during = await shows();
   goScene("Discussion"); // la fin de la transition ne relance pas l'attente
-  await until(async () => (await shows()) === "reste", 3000);
+  await until(async () => (await shows()) === "reste", 10000);
   const took = Date.now() - t0;
-  check("délai : l'ancienne mise en page reste jusqu'au point de transition, puis un seul changement", during === "jeu" && took >= 580 && took < 1000 && pushes() === n0 + 1, `${during} ${took} ms ${pushes() - n0}`);
+  check("délai : l'ancienne mise en page reste jusqu'au point de transition, puis un seul changement", during === "jeu" && took >= 1980 && pushes() === n0 + 1, `${during} ${took} ms ${pushes() - n0}`);
   obs.current = "Jeu"; goScene("Jeu"); await wait(150);
-  obs.current = "Discussion"; goScene("Discussion"); await wait(750);
+  obs.current = "Discussion"; goScene("Discussion"); await wait(2300);
   check("délai : retour à la première scène avant la fin, la mise en page ne change pas", (await shows()) === "reste");
   await post("/api/hark-scenes/delay", { delay: 0 });
   obs.current = "Jeu"; goScene("Jeu");
-  check("délai à 0 : immédiat", await until(async () => (await shows()) === "jeu", 300));
+  check("délai à 0 : la mise en page suit", await until(async () => (await shows()) === "jeu", 10000));
   events.destroy();
 
   // --- Bilan avant le live

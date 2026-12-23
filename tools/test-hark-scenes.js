@@ -89,6 +89,15 @@ check("enregistrement sans les liens (ancienne page ouverte) : gardés", hs.get(
 check("fichier modifié à la main : liens en double ignorés", ((l) => l[1].scenes.join() === "B" && !l[1].fallback)(cleanLayouts([{ name: "1", scenes: ["A"], fallback: true }, { name: "2", scenes: ["A", "B"], fallback: true }])));
 check("« auto » reste un nom possible, sans prendre l'adresse automatique", cleanLayouts([{ name: "Auto", id: "@auto" }])[0].id === "auto");
 
+const seen = [], late = createHarkScenes({ dataDir: dir, onAutoScene: (s) => seen.push(s) });
+late.follow("Jeu"); late.follow("Pause");
+check("scène automatique : sans délai, tout de suite", seen.join() === "Jeu,Pause" && late.autoScene() === "Pause");
+late.setAutoDelay(5000); late.follow("Jeu");
+check("scène automatique : avec un délai, l'ancienne reste en attendant", late.autoScene() === "Pause");
+late.follow("Pause");
+check("scène automatique : retour avant la fin du délai, sans attendre", late.autoScene() === "Pause" && seen.join() === "Jeu,Pause,Pause");
+late.setAutoDelay(0);
+
 r = hs.remove("ecran-d-accueil");
 check("suppression : image de fond effacée aussi", !hs.hasImage("ecran-d-accueil") && !fs.existsSync(path.join(dir, "scenes-hark", "ecran-d-accueil.jpg")));
 check("suppression", r.layouts.length === 2 && !hs.get("ecran-d-accueil") && !!hs.get("fin-de-live"));

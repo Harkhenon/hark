@@ -214,6 +214,9 @@ const { createHttp } = require("../server/core/http");
     on = null; t += 60000; await r.poll(); say("3"); t += 7200000; say("3");
     check("résumé : après la fin, le chat ne compte plus", c().messages === 4 && r.state().lives[0].open === false);
     check("résumé : ni pseudo ni identifiant de viewer dans le fichier", !/PseudoPrive|chatter/.test(fs.readFileSync(f2, "utf8").replace(/"chatters": \d+/g, "")));
+    say("5"); t += 2 * 3600000; on = { ...on ?? {}, id: "S", user_id: "42", type: "live", started_at: new Date(t - 3 * 3600000).toISOString(), viewer_count: 5, title: "", game_name: "" }; await r.poll();
+    check("résumé : événement gardé plus d'une heure en attente, oublié", c().messages === 0, JSON.stringify(c()));
+    on = null; fs.writeFileSync(f2, JSON.stringify({ version: 1, lives: JSON.parse(fs.readFileSync(f2, "utf8")).lives.filter((l) => l.id === "R") }));
     const old = JSON.parse(fs.readFileSync(f2, "utf8")); delete old.lives[0].counts; fs.writeFileSync(f2, JSON.stringify(old));
     r = open2(); check("résumé : ancien historique relu, chiffres inconnus", r.state().count === 1 && !r.state().notice && c().messages === null); }
   // Périodes : lundi 2 février 2026, les lives précédents sont de la semaine et du mois d'avant.

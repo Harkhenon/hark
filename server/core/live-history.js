@@ -183,7 +183,7 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
     live.followersEnd = followers ?? live.followersEnd;
     // Zéro seulement pour ce que Hark! reçoit vraiment ; le reste demeure inconnu.
     for (const [k, type] of Object.entries(COUNTS)) if (twitch.receives?.(type)) live.counts[k] ??= 0;
-    for (const w of waiting) if (w.channel === channel && w.at >= time(live.startedAt)) add(live, w);
+    for (const w of waiting) if (w.channel === channel && w.at >= time(live.startedAt) && at - w.at <= WAITING) add(live, w);
     waiting = [];
     save();
   }

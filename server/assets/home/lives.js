@@ -53,6 +53,9 @@
     if (l.chatPartial && known(c.chatters)) out.at(-1)[0] = "≥ " + out.at(-1)[0];
     return out;
   }
+  // Ce qui manque ou n'est qu'un minimum : dit dans le résumé, et dans le texte copié.
+  const notesOf = (l) => [...doubtsOf(l), known(l.counts.messages) ? null : "chat non compté",
+    l.chatPartial ? "Hark! a redémarré pendant le live : nombre de viewers du chat au minimum" : null].filter(Boolean);
   function renderRecap() {
     const last = data.lives[0];
     let seen = ""; try { seen = localStorage.getItem(SEEN) || ""; } catch {}
@@ -65,14 +68,12 @@
     $("recap-about").textContent = [`${day(l.startedAt)}, ${hour(l.startedAt)} – ${hour(l.endedAt)}`, l.title, l.category].filter(Boolean).join(" · ");
     $("recap-figures").replaceChildren(...facts(l).map(([value, label, mean, show]) => el("div", { class: "figure" }, [
       el("b", { text: value }), el("span", { text: label }), known(mean) ? el("small", { text: `d'habitude ${show(mean)}` }) : null])));
-    const notes = [...doubtsOf(l)];
-    if (!known(l.counts.messages)) notes.push("chat non compté");
-    if (l.chatPartial) notes.push("Hark! a redémarré pendant le live : nombre de viewers du chat au minimum");
+    const notes = notesOf(l);
     $("recap-note").textContent = notes.length ? notes.join(" · ").replace(/^./, (x) => x.toUpperCase()) + "." : "";
     $("recap-note").hidden = !notes.length;
   }
   const recapText = (l) => [`Live du ${new Date(l.startedAt).toLocaleDateString("fr-FR", { day: "numeric", month: "long" })}${l.category ? " · " + l.category : ""}`,
-    ...facts(l).map(([value, label]) => `• ${value} ${label}`)].join("\n");
+    ...facts(l).map(([value, label]) => `• ${value} ${label}`), notesOf(l).length ? `(${notesOf(l).join(" · ")})` : ""].filter(Boolean).join("\n");
   $("recap-copy").addEventListener("click", async () => {
     if (!summed) return;
     try { await navigator.clipboard.writeText(recapText(summed)); $("recap-status").textContent = "✓ Copié, prêt à coller"; }
@@ -80,7 +81,8 @@
     setTimeout(() => { $("recap-status").textContent = ""; }, 4000);
   });
   $("recap-close").addEventListener("click", () => {
-    if (summed && summed === data.lives[0]) try { localStorage.setItem(SEEN, summed.startedAt); } catch {}
+    const last = data.lives.find((x) => !x.open); // fermer un ancien résumé ne fait pas revenir le dernier
+    if (last) try { localStorage.setItem(SEEN, last.startedAt); } catch {}
     opened = null;
     renderRecap();
   });
@@ -116,9 +118,9 @@
 
   function render() {
     const sig = JSON.stringify([data, all, period.value]);
+    renderRecap(); // même sans rien de neuf : il disparaît au bout de 24 heures
     if (sig === shown) return;
     shown = sig;
-    renderRecap();
     notice.textContent = data.notice;
     notice.hidden = !data.notice;
     const empty = !data.count;
