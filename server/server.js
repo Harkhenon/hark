@@ -267,6 +267,7 @@ const routes = [
   require("./routes/plugins")(shared),
   require("./routes/obs")(shared),
   require("./routes/scenes")(shared),
+  require("./routes/bilan")(shared),
   require("./routes/twitch")(shared),
   require("./routes/system")(shared),
 ];

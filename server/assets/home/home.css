@@ -401,6 +401,18 @@
   .latest-ico { font-size: 16px; color: var(--accent2); }
   .latest li:first-child { border: 0; padding-top: 0; }
   .latest li:last-child { padding-bottom: 0; }
+  /* Avant le live : points à voir d'abord, puis ce qui est prêt. */
+  .bilan-sum { font-size: 13px; font-weight: 650; color: var(--muted); white-space: nowrap; }
+  .bilan-sum.lvl-ok { color: var(--state-ok); } .bilan-sum.lvl-warn { color: var(--state-warn); } .bilan-sum.lvl-ko { color: var(--state-ko); }
+  .bilan { list-style: none; margin: 0 0 14px; padding: 0; font-size: 14px; }
+  .bilan li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 10px; margin: 0; padding: 9px 0; border-top: 1px solid var(--line); color: var(--text); overflow-wrap: anywhere; }
+  .bilan li:first-child { border: 0; padding-top: 0; }
+  .bilan li.none { display: block; color: var(--muted); }
+  .bilan-ico { font-size: 16px; line-height: 1.4; }
+  .bilan .lvl-ok .bilan-ico { color: var(--state-ok); } .bilan .lvl-warn .bilan-ico { color: var(--state-warn); } .bilan .lvl-ko .bilan-ico { color: var(--state-ko); }
+  .bilan b { font-weight: 650; }
+  .bilan p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
+  .bilan .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .latest li.none { display: block; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
   .latest time { color: var(--muted); font-size: 13px; white-space: nowrap; }
 

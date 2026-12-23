@@ -331,7 +331,8 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
     const sources = await Promise.all(inputs.map(async (i) => {
       try {
         const s = (await request("GetInputSettings", { inputName: i.inputName })).inputSettings || {};
-        return { name: i.inputName, url: String(s.url || ""), local: !!s.is_local_file, scenes: [] };
+        // OBS ne renvoie que ce qui diffère de ses valeurs d'origine : 800 × 600, rafraîchissement décoché.
+        return { name: i.inputName, url: String(s.url || ""), local: !!s.is_local_file, width: Number(s.width) || 800, height: Number(s.height) || 600, refresh: s.restart_when_active === true, scenes: [] };
       } catch { return null; }
     }));
     const byName = new Map(sources.filter(Boolean).map((s) => [s.name, s]));
@@ -380,6 +381,9 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
     return { scene: sceneName, source: inputName, created: true };
   }
 
+  // Coche « Rafraîchir le navigateur quand la scène devient active » ; ses autres réglages ne changent pas (overlay).
+  const refreshOnShow = (inputName) => request("SetInputSettings", { inputName: name(inputName, "Nom de source"), inputSettings: { restart_when_active: true }, overlay: true });
+
   // Actualise (sans cache) les sources navigateur dont l'adresse passe le test : comme le bouton
   // « Actualiser le cache de la page actuelle » de leurs propriétés. Renvoie le nombre de sources actualisées.
   async function refreshBrowserSources(test) {
@@ -423,7 +427,7 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
     return { image, source: item.sourceName, place, sources };
   }
 
-  return { connect, snapshot, update, reconnect, stop, status, control, browserSources, addBrowserSource, refreshBrowserSources, sceneImage };
+  return { connect, snapshot, update, reconnect, stop, status, control, browserSources, addBrowserSource, refreshOnShow, refreshBrowserSources, sceneImage };
 }
 
 // Place d'une source dans une scène d'OBS de W×H, en fractions de la scène : { x, y, w, h, rotation, ox, oy (centre de la

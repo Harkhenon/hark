@@ -2,6 +2,9 @@
 
 ## 0.7.12 — (en cours)
 
+- Accueil, nouvelle carte **Avant le live** : Twitch, bot, OBS, outils et overlays vérifiés d'un coup d'œil, ce qui demande
+  ton attention en premier. « Cocher pour moi » active le rafraîchissement au changement de scène sur les sources de Hark!
+  déjà dans OBS. Un cadre nettement plus petit que conseillé est signalé, jamais modifié (« C'est voulu » pour le taire).
 - Changement de scène dans OBS : avec « Rafraîchir le navigateur quand la scène devient active » (cochée d'office depuis
   la 0.7.11), les overlays reprennent où ils en étaient au lieu de repartir vides.
   - Chat : les derniers messages réapparaissent aussitôt, sans rejouer leur animation ; ceux que la modération a effacés

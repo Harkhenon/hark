@@ -165,6 +165,11 @@ class Cdp {
     return { h0, mid, end, closed, back: d.open };`);
   check("accueil : une carte se replie en douceur puis se rouvre", fold && fold.closed && fold.back && fold.mid < fold.h0 && fold.mid > fold.end, JSON.stringify(fold));
 
+  // Avant le live : la carte se remplit, problèmes d'abord. (Rien n'est cliqué : « Cocher pour moi » règle le vrai OBS.)
+  const bilan = await evaluate(`const li = [...document.querySelectorAll("#bilan-list li")];
+    return { n: li.length, sum: document.getElementById("bilan-sum").textContent, order: li.map((x) => ({ "lvl-ko": 0, "lvl-warn": 1, "lvl-ok": 2 })[x.className]), todo: li.filter((x) => x.className !== "lvl-ok").length };`);
+  check("accueil : carte « Avant le live » remplie, points à voir d'abord", bilan.n >= 4 && bilan.order.every((v, i, a) => !i || a[i - 1] <= v) && (bilan.todo ? bilan.sum.startsWith(bilan.todo + " point") : bilan.sum === "Tout est prêt"), JSON.stringify(bilan));
+
   // Accueil : grille de conteneurs, chacun avec la liste de ses visuels. Disposition d'origine : les trois cartes du haut
   // ont la même taille, les détails techniques dessous, sur toute la largeur.
   const top = await evaluate(`const layout = await (await fetch("/api/home-layout", { cache: "no-store" })).json();
