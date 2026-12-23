@@ -6,6 +6,9 @@
 // - L'identifiant du live chez Twitch le suit à travers les coupures, les redémarrages de Hark! et minuit.
 // - Ce qui n'a pas été vu n'est pas inventé : pic « observé », temps sans relevé compté à part (missed), et fin
 //   incertaine signalée (endSeen: false) si Hark! ne tournait plus.
+// - Abonnements, bits, raids et chat : comptés au fil des événements de Twitch, null si Hark! ne les reçoit pas (aucun
+//   outil actif ne s'en sert). Les viewers du chat sont reconnus en mémoire seulement : après un redémarrage de Hark!
+//   en plein live, leur nombre est un minimum (chatPartial).
 // - Fichier abîmé : mis de côté sous un autre nom, jamais écrasé.
 
 const fs = require("fs");
@@ -19,6 +22,17 @@ const FIRST = 10 * 1000;        // le temps que Twitch se connecte
 const GAP = 3 * 60 * 1000;      // au-delà, le temps entre deux relevés n'est pas mesuré
 const MAX_LIVES = 2000;         // plus de dix ans à trois lives par semaine
 const SHOWN = 100;
+const WAITING = 60 * 60 * 1000; // événements reçus avant que Twitch dise le live en cours : gardés une heure au plus
+const MAX_WAITING = 20000;
+const MAX_CROWD = 50000;
+
+// Compteurs du live, et l'événement de Twitch qui nourrit chacun.
+const COUNTS = {
+  subs: "channel.subscribe", resubs: "channel.subscription.message", gifts: "channel.subscription.gift",
+  bits: "channel.cheer", raids: "channel.raid", messages: "channel.chat.message", chatters: "channel.chat.message",
+};
+const noCounts = () => Object.fromEntries(Object.keys(COUNTS).map((k) => [k, null]));
+const amount = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.min(1e9, Math.round(Number(v))) : 0);
 
 const time = (iso) => Date.parse(iso);
 const isDate = (v) => typeof v === "string" && Number.isFinite(time(v));
@@ -34,6 +48,7 @@ function cleanLive(l) {
     title: text(l.title), category: text(l.category),
     viewers: count(l.viewers) ?? 0, peak: l.peak, measured: l.measured, viewerTime: l.viewerTime, // millisecondes
     followersStart: count(l.followersStart), followersEnd: count(l.followersEnd),
+    counts: Object.fromEntries(Object.keys(COUNTS).map((k) => [k, count(l.counts?.[k])])), chatPartial: l.chatPartial === true,
   };
 }
 
@@ -65,6 +80,7 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
   const file = path.join(dataDir, FILE);
   let lives = [], notice = "", readOnly = false, saveError = "", unsaved = false;
   let first = null, timer = null, busy = false, stopped = false;
+  let waiting = [], crowd = null; // crowd : viewers du chat du live en cours, en mémoire seulement
 
   function load() {
     lives = []; notice = ""; readOnly = false; saveError = ""; unsaved = false;
@@ -103,6 +119,41 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
 
   const close = (live, at, seen) => { live.open = false; live.endSeen = seen && at - time(live.lastSeen) <= GAP; };
 
+  // Un événement de Twitch (les vrais seulement, jamais ceux de test). Enregistré avec le relevé suivant.
+  function add(live, { type, n, who }) {
+    const c = live.counts;
+    if (type === "channel.chat.message") {
+      if (crowd?.live !== live.id) {
+        crowd = { live: live.id, ids: new Set(), before: c.chatters || 0 };
+        if (crowd.before) live.chatPartial = true;
+      }
+      if (who && crowd.ids.size < MAX_CROWD) crowd.ids.add(who);
+      c.messages = (c.messages || 0) + 1;
+      c.chatters = Math.max(crowd.before, crowd.ids.size);
+      return;
+    }
+    const key = Object.keys(COUNTS).find((k) => COUNTS[k] === type);
+    c[key] = (c[key] || 0) + n;
+  }
+  function onEvent(type, e) {
+    const channel = twitch.user()?.id;
+    if (stopped || !channel || !e || !Object.values(COUNTS).includes(type)) return;
+    let n = 1, who = null;
+    if (type === "channel.subscribe" && e.is_gift) return; // déjà dans les abonnements offerts
+    if (type === "channel.subscription.gift") n = amount(e.total) || 1;
+    if (type === "channel.cheer") n = amount(e.bits);
+    if (type === "channel.chat.message") {
+      who = String(e.chatter_user_id || "");
+      if (who === String(channel)) return; // le streamer lui-même
+      if (e.source_broadcaster_user_id && String(e.source_broadcaster_user_id) !== String(channel)) return; // chat partagé
+    }
+    const at = now(), x = { at, channel, type, n, who };
+    const live = lives.find((l) => l.open && l.channel === channel && at - time(l.lastSeen) <= GAP);
+    if (live) return add(live, x);
+    waiting = waiting.filter((w) => at - w.at <= WAITING).slice(1 - MAX_WAITING);
+    waiting.push(x);
+  }
+
   // Un relevé réussi. stream : réponse de Twitch, ou null si la chaîne est hors ligne.
   // at : l'heure de cette réponse, pas celle de la fin des autres demandes.
   function record(channel, stream, followers, at) {
@@ -118,7 +169,7 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
       // Horloge du PC en retard sur Twitch : un live ne commence pas dans le futur.
       const start = Math.min(time(stream.started_at), at);
       live = { id, channel, startedAt: new Date(start).toISOString(), lastSeen: new Date(start).toISOString(), open: true, endSeen: false,
-        title: "", category: "", viewers, peak: viewers, measured: 0, viewerTime: 0, followersStart: followers, followersEnd: followers };
+        title: "", category: "", viewers, peak: viewers, measured: 0, viewerTime: 0, followersStart: followers, followersEnd: followers, counts: noCounts(), chatPartial: false };
       lives = sorted([...lives, live]);
     }
     const step = at - time(live.lastSeen);
@@ -130,6 +181,10 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
     if (step > 0) live.lastSeen = iso;
     live.followersStart ??= followers;
     live.followersEnd = followers ?? live.followersEnd;
+    // Zéro seulement pour ce que Hark! reçoit vraiment ; le reste demeure inconnu.
+    for (const [k, type] of Object.entries(COUNTS)) if (twitch.receives?.(type)) live.counts[k] ??= 0;
+    for (const w of waiting) if (w.channel === channel && w.at >= time(live.startedAt) && at - w.at <= WAITING) add(live, w);
+    waiting = [];
     save();
   }
 
@@ -159,6 +214,7 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
       seconds: Math.round(total / 1000), missed: Math.round(Math.max(0, total - l.measured) / 1000),
       peak: l.peak, average: l.measured ? Math.round(l.viewerTime / l.measured) : null,
       followers: l.followersStart === null || l.followersEnd === null ? null : l.followersEnd - l.followersStart,
+      counts: l.counts, chatPartial: l.chatPartial,
     };
   };
   const totals = (list) => ({
@@ -179,7 +235,7 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
   }
 
   return {
-    poll, state,
+    poll, state, onEvent,
     start() {
       if (stopped) { stopped = false; load(); } // reprise après une restauration ratée
       first = setTimeout(poll, FIRST);
@@ -187,7 +243,7 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
       first.unref?.();
       timer.unref?.();
     },
-    stop() { stopped = true; clearTimeout(first); clearInterval(timer); },
+    stop() { if (lives.some((l) => l.open)) save(); stopped = true; clearTimeout(first); clearInterval(timer); },
   };
 }
 

@@ -76,6 +76,28 @@ check("image de fond : mise en page inconnue refusée", /introuvable/.test(throw
 check("image de fond : trop lourde refusée", /lourde/.test(throws(() => hs.setImage("ecran-d-accueil", Buffer.concat([jpeg, Buffer.alloc(2 * 1024 * 1024)]))) || ""));
 check("image de fond : nom douteux jamais lu", !hs.hasImage("../scenes-hark"));
 
+// Scène automatique : une mise en page par scène d'OBS, une seule pour toutes les autres.
+check("anciennes mises en page : liées à rien, la scène automatique est vide", hs.list().every((l) => !l.scenes.length && !l.fallback) && hs.forScene("Jeu") === null);
+hs.save({ ...hs.get("fin"), scenes: ["Jeu", "Jeu", "", 3, "Pause"] });
+hs.save({ ...hs.get("fin-de-live"), scenes: ["Pause"], fallback: true });
+check("lien : la scène passe à la dernière mise en page choisie, valeurs douteuses écartées", hs.get("fin").scenes.join() === "Jeu" && hs.get("fin-de-live").scenes.join() === "Pause");
+check("scène en cours : sa mise en page, sinon celle de toutes les autres", hs.forScene("Jeu").id === "fin" && hs.forScene("Pause").id === "fin-de-live" && hs.forScene("Inconnue").id === "fin-de-live" && hs.forScene(null).id === "fin-de-live");
+hs.save({ ...hs.get("fin"), fallback: true });
+check("une seule mise en page pour toutes les autres scènes", hs.list().filter((l) => l.fallback).map((l) => l.id).join() === "fin");
+hs.save({ id: "fin", name: "Fin", items: [] });
+check("enregistrement sans les liens (ancienne page ouverte) : gardés", hs.get("fin").scenes.join() === "Jeu" && hs.get("fin").fallback);
+check("fichier modifié à la main : liens en double ignorés", ((l) => l[1].scenes.join() === "B" && !l[1].fallback)(cleanLayouts([{ name: "1", scenes: ["A"], fallback: true }, { name: "2", scenes: ["A", "B"], fallback: true }])));
+check("« auto » reste un nom possible, sans prendre l'adresse automatique", cleanLayouts([{ name: "Auto", id: "@auto" }])[0].id === "auto");
+
+const seen = [], late = createHarkScenes({ dataDir: dir, onAutoScene: (s) => seen.push(s) });
+late.follow("Jeu"); late.follow("Pause");
+check("scène automatique : sans délai, tout de suite", seen.join() === "Jeu,Pause" && late.autoScene() === "Pause");
+late.setAutoDelay(5000); late.follow("Jeu");
+check("scène automatique : avec un délai, l'ancienne reste en attendant", late.autoScene() === "Pause");
+late.follow("Pause");
+check("scène automatique : retour avant la fin du délai, sans attendre", late.autoScene() === "Pause" && seen.join() === "Jeu,Pause,Pause");
+late.setAutoDelay(0);
+
 r = hs.remove("ecran-d-accueil");
 check("suppression : image de fond effacée aussi", !hs.hasImage("ecran-d-accueil") && !fs.existsSync(path.join(dir, "scenes-hark", "ecran-d-accueil.jpg")));
 check("suppression", r.layouts.length === 2 && !hs.get("ecran-d-accueil") && !!hs.get("fin-de-live"));

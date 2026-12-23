@@ -7,7 +7,7 @@
 // Seule cette case est modifiée dans OBS, à la demande. Une taille ou une adresse a pu être choisie exprès : signalée,
 // jamais changée (« ignore » : clé retenue par la page quand l'utilisateur répond « C'est voulu »).
 
-const { formatOf } = require("../core/hark-scenes");
+const { formatOf, AUTO } = require("../core/hark-scenes");
 
 const SMALL = 0.85; // cadre signalé en dessous de 85 % de la taille conseillée : un léger écart ne coupe rien
 const STARTING = 30; // secondes
@@ -72,9 +72,12 @@ module.exports = ({ http, home, port, matchHarkUrl, obs, twitch, chat, pluginMan
   async function harkSources() {
     const catalog = pluginManager.catalog();
     const layouts = harkScenes.list();
+    const auto = layouts.filter((l) => l.scenes.length || l.fallback);
     const found = [];
     for (const s of (await obs.browserSources()).sources) {
       if (s.local || !s.scenes.length) continue;
+      // Scène automatique : elle reste chargée d'une scène à l'autre, le rafraîchissement ne la concerne pas.
+      if (s.url.split(/[?#]/)[0] === `${home}/scene/${encodeURIComponent(AUTO)}`) { found.push({ ...s, refresh: true, auto, want: formatOf(auto.find((l) => l.fallback) || auto[0]) }); continue; }
       const layout = layouts.find((l) => s.url.split(/[?#]/)[0] === `${home}/scene/${encodeURIComponent(l.id)}`);
       if (layout) { found.push({ ...s, layout, want: formatOf(layout) }); continue; }
       const m = matchHarkUrl(s.url, catalog);
@@ -104,6 +107,8 @@ module.exports = ({ http, home, port, matchHarkUrl, obs, twitch, chat, pluginMan
     if (off.length) points.push({ id: "eteints", level: "warn", title: plural(off.length, "Une source affiche un outil éteint", `${off.length} sources affichent un outil éteint`),
       help: off.map((s) => `« ${s.name} » (${s.off.name})`).join(", ") + ".", link: { href: "#plugins", label: "Voir" } });
 
+    if (active.some((s) => s.auto && !s.auto.length)) points.push({ id: "scene-auto", level: "warn", title: "Scène automatique vide", help: "Aucune mise en page n'est liée à une scène d'OBS : rien ne s'affiche.", link: { href: "#scene", label: "Régler" } });
+
     const stale = active.filter((s) => !s.refresh);
     if (stale.length) points.push({ id: "rafraichir", level: "warn", title: "Rafraîchissement au changement de scène à cocher", action: "refresh", sources: stale.map((s) => s.name),
       help: `Sans lui, le générique de fin et les animations peuvent ne pas repartir : ${quote(stale.map((s) => s.name))}.` });
@@ -114,7 +119,7 @@ module.exports = ({ http, home, port, matchHarkUrl, obs, twitch, chat, pluginMan
         help: `${s.width} × ${s.height} dans OBS, ${s.want.width} × ${s.want.height} conseillé. Vérifie que rien n'est coupé.` });
     }
     // Overlays d'une scène Hark! affichés à leur taille réelle (« Adapter le contenu » les réduirait sans rien couper).
-    for (const layout of new Set(active.map((s) => s.layout).filter(Boolean))) {
+    for (const layout of new Set(active.flatMap((s) => s.auto || s.layout || []))) {
       for (const it of layout.items) {
         const p = catalog.find((x) => x.id === it.plugin), want = p?.sources.find((x) => x.page === it.page);
         if (!want || it.hidden || it.fit || !tooSmall(it.w, it.h, want)) continue;

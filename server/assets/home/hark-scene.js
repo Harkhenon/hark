@@ -66,6 +66,7 @@
     renderObs();
     renderAddList();
     renderBg();
+    renderLinks();
     render();
   }
 
@@ -313,7 +314,7 @@
   function save() {
     clearTimeout(saveTimer);
     saveTimer = 0;
-    const layout = { id: cur.id, name: cur.name, format: cur.format, bg: cur.bg,
+    const layout = { id: cur.id, name: cur.name, format: cur.format, bg: cur.bg, scenes: cur.scenes, fallback: cur.fallback,
       items: cur.items.map(({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh }) => ({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh })) };
     saving = saving.then(async () => {
       try {
@@ -359,7 +360,7 @@
     let name = base ? base.name + " (copie)" : "Scène " + (data.layouts.length + 1);
     for (let n = 2; taken.has(name.toLowerCase()); n++) name = (base ? base.name + " (copie " + n + ")" : "Scène " + (data.layouts.length + n));
     try {
-      const r = await api("/save", { layout: { name, items: base ? base.items : [] } });
+      const r = await api("/save", { layout: { name, format: base?.format, items: base ? base.items : [] } });
       data.layouts = r.layouts;
       open(r.layout);
       $("hs-name").focus();
@@ -390,6 +391,59 @@
       const r = await api("/obs", { id: cur.id, scene: $("hs-obs-scene").value });
       status(r.already ? `Déjà dans « ${r.scene} »` : `✓ Ajoutée dans « ${r.scene} »`, "ok");
       toast("clapperboard", "Scène Hark!", r.already ? `« ${cur.name} » est déjà dans la scène « ${r.scene} ».` : `« ${r.source} » ajoutée dans la scène « ${r.scene} ».`);
+    } catch (err) { status(err.message, "err"); }
+  });
+
+  // --- Scène automatique : mises en page liées aux scènes d'OBS -------------------------------------
+  // Une scène n'est liée qu'à une mise en page : la cocher ici la retire de l'autre (le serveur fait de même).
+  function renderLinks() {
+    const o = data.obs;
+    const owner = (s) => data.layouts.find((l) => l.id !== cur.id && (l.scenes || []).includes(s));
+    const linked = data.layouts.flatMap((l) => (l.id === cur.id ? [] : l.scenes || [])).concat(cur.scenes);
+    const names = [...new Set([...o.scenes, ...linked])];
+    $("hs-links").replaceChildren(...(names.length ? names.map((s) => {
+      const c = el("input", { type: "checkbox" });
+      c.checked = cur.scenes.includes(s);
+      c.addEventListener("change", () => {
+        cur.scenes = c.checked ? [...cur.scenes, s] : cur.scenes.filter((x) => x !== s);
+        saveLinks();
+      });
+      const other = !c.checked && owner(s);
+      const note = o.connected && !o.scenes.includes(s) ? "absente d'OBS" : other ? `→ ${other.name}` : "";
+      return el("label", {}, [c, el("span", { text: s }), ...(note ? [el("small", { text: note })] : [])]);
+    }) : [el("p", { class: "sub", text: "OBS n'est pas connecté : ses scènes apparaîtront ici." })]));
+    $("hs-fallback").checked = !!cur.fallback;
+    $("hs-auto-add").disabled = !o.connected;
+    $("hs-delay").value = data.autoDelay || 0;
+  }
+  async function saveLinks() { const id = cur.id; await save(); if (cur?.id === id) renderLinks(); }
+  $("hs-fallback").addEventListener("change", () => { cur.fallback = $("hs-fallback").checked; saveLinks(); });
+  $("hs-delay").addEventListener("change", async () => {
+    try {
+      data.autoDelay = (await api("/delay", { delay: $("hs-delay").value })).delay;
+      status(data.autoDelay ? `✓ Changement ${data.autoDelay} ms après le début de la transition` : "✓ Changement dès le début de la transition", "ok");
+    } catch (err) { status(err.message, "err"); }
+    $("hs-delay").value = data.autoDelay || 0;
+  });
+  $("hs-auto-copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(data.autoUrl); status("✓ Adresse de la scène automatique copiée", "ok"); }
+    catch { status("Adresse : " + data.autoUrl); }
+  });
+  $("hs-auto-add").addEventListener("click", async () => {
+    await flush();
+    const scenes = data.obs.scenes.filter((s) => data.layouts.some((l) => (l.scenes || []).includes(s)));
+    if (!scenes.length) return status("Lie d'abord une mise en page à une scène d'OBS.", "err");
+    if (!confirm(`Ajouter la source « Scène automatique » dans OBS, dans ces scènes ?\n\n${scenes.join("\n")}\n\nTes autres sources ne changent pas.`)) return;
+    const fixed = [];
+    let added = 0;
+    try {
+      for (const scene of scenes) {
+        const r = await api("/obs", { id: "@auto", scene });
+        if (!r.already) added++;
+        for (const name of r.fixed) fixed.push(`« ${name} » dans « ${scene} »`);
+      }
+      status(added ? `✓ Ajoutée dans ${added} scène${added > 1 ? "s" : ""}` : "Déjà dans toutes ces scènes", "ok");
+      if (fixed.length) alert(`Ces scènes affichent aussi une scène Hark! fixe : tes overlays y seraient en double.\n\n${fixed.join("\n")}\n\nMasque ou retire ces sources dans OBS.`);
     } catch (err) { status(err.message, "err"); }
   });
 

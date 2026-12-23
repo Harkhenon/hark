@@ -4,7 +4,7 @@
 // Adresses de la scène Hark! : mises en page (core/hark-scenes.js), fond de l'aperçu, ajout à OBS, et page /scene/<id>.
 
 const fs = require("fs");
-const { FORMATS: SCENE_FORMATS, formatOf } = require("../core/hark-scenes");
+const { FORMATS: SCENE_FORMATS, formatOf, AUTO } = require("../core/hark-scenes");
 const { scenePage } = require("../core/pages");
 
 module.exports = ({ http, home, harkScenes, pluginManager, obs, broadcast, log }) => {
@@ -27,11 +27,20 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, broadcast, log }
       items.push({ ...it, version: v ? v.id : null, url, label, missing: false });
     }
     const f = formatOf(layout);
-    return { id: layout.id, name: layout.name, format: layout.format, width: f.width, height: f.height, url: sceneUrl(layout.id), items, bg: { ...layout.bg, image: harkScenes.hasImage(layout.id) } };
+    return { id: layout.id, name: layout.name, format: layout.format, width: f.width, height: f.height, url: sceneUrl(layout.id), scenes: layout.scenes, fallback: layout.fallback, items, bg: { ...layout.bg, image: harkScenes.hasImage(layout.id) } };
+  }
+
+  // Scène automatique : la mise en page de la scène d'OBS en cours. hold : scène inconnue (OBS ou Hark! redémarre), la
+  // page garde ce qu'elle montre déjà.
+  function resolveAuto() {
+    const st = obs.status();
+    const scene = harkScenes.autoScene();
+    const l = harkScenes.forScene(scene);
+    return { ...(l ? resolveScene(l) : { id: null, items: [] }), hold: !st.connected || !scene };
   }
 
   // GET /api/hark-scenes : mises en page et overlays possibles (accueil). GET /api/hark-scenes/<id> : une mise en page
-  // prête à afficher (page /scene/<id>). POST /api/hark-scenes/save | delete | obs : accueil seulement.
+  // prête à afficher (page /scene/<id>, « @auto » : selon la scène d'OBS). POST /api/hark-scenes/save | delete | obs : accueil seulement.
   async function harkSceneAction(req, res, rest) {
     if (req.headers.origin && req.headers.origin !== home) return send(res, 403, "text/plain", "Réservé aux pages de Hark!");
     if (req.method === "GET") {
@@ -40,7 +49,7 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, broadcast, log }
         const st = obs.status();
         let scenes = [];
         if (st.connected) try { scenes = (await obs.control("scene", "list")).scenes || []; } catch {}
-        return sendJson(res, { layouts: harkScenes.list().map((l) => resolveScene(l, catalog)), formats: SCENE_FORMATS, catalog, obs: { connected: !!st.connected, scenes, current: st.scene || null } });
+        return sendJson(res, { layouts: harkScenes.list().map((l) => resolveScene(l, catalog)), autoUrl: sceneUrl(AUTO), autoDelay: harkScenes.autoDelay(), formats: SCENE_FORMATS, catalog, obs: { connected: !!st.connected, scenes, current: st.scene || null } });
       }
       // Image de fond de l'aperçu : /api/hark-scenes/<id>/fond
       const m = /^(.+)\/fond$/.exec(rest);
@@ -50,6 +59,7 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, broadcast, log }
         res.writeHead(200, { "Content-Type": "image/jpeg", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" });
         return res.end(fs.readFileSync(harkScenes.imagePath(id)));
       }
+      if (decodeURIComponent(rest) === AUTO) return sendJson(res, resolveAuto());
       const l = harkScenes.get(decodeURIComponent(rest));
       return l ? sendJson(res, resolveScene(l)) : send(res, 404, "text/plain", "Mise en page introuvable");
     }
@@ -70,6 +80,7 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, broadcast, log }
         if (!obs.status().connected) throw new Error("OBS n'est pas connecté.");
         return sendJson(res, await obs.sceneImage(String(body.scene || ""), String(body.source || "")));
       }
+      if (rest === "delay") return sendJson(res, { delay: harkScenes.setAutoDelay(body.delay) });
       if (rest === "save") {
         const r = harkScenes.save(body.layout);
         broadcast("hark-scene", { id: r.layout.id });
@@ -79,6 +90,16 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, broadcast, log }
         const r = harkScenes.remove(String(body.id || ""));
         broadcast("hark-scene", { id: String(body.id || "") });
         return sendJson(res, { layouts: r.layouts.map((l) => resolveScene(l)) });
+      }
+      // Scène automatique, dans une scène d'OBS. fixed : scènes Hark! déjà posées là, qui feraient doublon.
+      if (rest === "obs" && body.id === AUTO) {
+        const all = harkScenes.list();
+        const f = formatOf(all.find((l) => l.scenes.includes(body.scene)) || all.find((l) => l.fallback));
+        const url = sceneUrl(AUTO);
+        const r = await obs.addBrowserSource({ scene: body.scene, name: "Hark! · Scène automatique", url, width: f.width, height: f.height, sameAs: (u) => u === url, refresh: false });
+        const fixed = (await obs.browserSources()).sources.filter((s) => s.scenes.includes(r.scene) && all.some((l) => s.url === sceneUrl(l.id))).map((s) => s.name);
+        log(`OBS : scène Hark! automatique ${r.already ? "déjà dans" : r.created ? "créée dans" : "ajoutée à"} la scène « ${r.scene} ».`);
+        return sendJson(res, { ...r, url, fixed });
       }
       if (rest === "obs") {
         const l = harkScenes.get(String(body.id || ""));
@@ -96,7 +117,7 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, broadcast, log }
 
   function showScene(req, res, rest) {
     const id = decodeURIComponent(rest);
-    if (!/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) return send(res, 404, "text/plain", "Introuvable");
+    if (id !== AUTO && !/^[a-z0-9][a-z0-9-]{0,39}$/.test(id)) return send(res, 404, "text/plain", "Introuvable");
     return sendPage(res, () => scenePage(id));
   }
 

@@ -1,5 +1,21 @@
 # Journal des versions
 
+## 0.7.15 — à venir
+
+- Scène Hark!, nouvelle **scène automatique** : une seule source dans OBS, qui change de mise en page selon la scène
+  affichée. Chaque mise en page se lie à une ou plusieurs scènes d'OBS, et l'une d'elles peut servir partout ailleurs. Un
+  overlay présent dans les deux mises en page est déplacé sans être rechargé : le chat garde ses messages. Les scènes
+  Hark! déjà posées dans OBS ne changent pas. Un délai en millisecondes cale le changement sur le point de transition
+  d'un stinger.
+- Changement de scène dans OBS suivi dès le début de la transition, et non plus à la fin (scène automatique, versions
+  « selon la scène », macros).
+- **Résumé de fin de live** en haut de l'accueil, pendant 24 heures ou jusqu'à « Fermer » : durée, spectateurs, followers,
+  abonnements, bits, raids et chat, comparés à tes derniers lives, avec un bouton pour le copier. Les lives précédents ont
+  le leur dans « Tes lives ». Hark! ne garde que des chiffres, aucun pseudo.
+- **Assistant de démarrage** : à la première ouverture, une seule fenêtre guide pas à pas (compte Twitch, OBS, choix des
+  outils, premier overlay, fausse alerte). On peut le quitter et le reprendre ; il revient depuis Paramètres › Connexions.
+- Dupliquer une mise en page garde son format (vertical, 1440p…).
+
 ## 0.7.14 — répétition générale et macros (23 décembre 2026)
 
 - Nouveau plugin **Macros** (page Mes outils, à installer) : « quand… » puis des actions dans l'ordre. Déclencheurs : raid,

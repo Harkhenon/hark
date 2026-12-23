@@ -64,6 +64,14 @@
 {{slot:home.hero}}
 {{slot:home.before-tabs}}
 <div class="setup" id="setup" role="status" hidden></div>
+<section class="recap" id="recap" aria-labelledby="recap-title" hidden>
+  <h2 id="recap-title"></h2>
+  <p id="recap-about"></p>
+  <div class="figures" id="recap-figures"></div>
+  <p class="recap-note" id="recap-note" hidden></p>
+  <div class="recap-row"><button type="button" class="btn small primary" id="recap-copy" data-icon="copy">Copier le résumé</button>
+    <button type="button" class="btn small" id="recap-close">Fermer</button><span class="hark-status" id="recap-status" role="status"></span></div>
+</section>
 <div class="home-grid" id="home-grid"></div>
 <div id="home-pool" hidden><!-- visuels de l'accueil, rangés dans la grille par assets/home/layout.js -->
 <div id="plugin-boxes"></div>
@@ -130,6 +138,16 @@
       <div class="hs-row"><input type="text" id="hs-url" readonly aria-label="Adresse de la scène"><button type="button" class="btn small" id="hs-copy">Copier</button></div>
       <div class="hs-row"><button type="button" class="btn small" id="hs-dup">Dupliquer</button><button type="button" class="btn small danger" id="hs-del">Supprimer</button></div>
     </section>
+    <section class="hs-sel" id="hs-auto">
+      <h2>Selon la scène d'OBS</h2>
+      <p class="sub">Une seule source dans OBS, la « scène automatique », affiche la mise en page liée à la scène en cours.</p>
+      <fieldset class="hs-links"><legend>Afficher cette mise en page sur</legend><div id="hs-links"></div></fieldset>
+      <label class="hs-switch"><span>Toutes les autres scènes<small>Celles qui ne sont liées à aucune mise en page.</small></span><input type="checkbox" role="switch" id="hs-fallback"></label>
+      <label class="hs-switch"><span>Délai (ms)</span><input type="number" id="hs-delay" min="0" max="20000" step="50" inputmode="numeric"></label>
+      <p class="sub">Avec un stinger : son point de transition dans OBS. Sinon : 0. Vaut pour toutes les mises en page.</p>
+      <div class="hs-row"><button type="button" class="btn small" id="hs-auto-add">Poser dans mes scènes…</button><button type="button" class="btn small" id="hs-auto-copy">Copier l'adresse</button></div>
+      <p class="sub">Pour une autre scène : copie la source dans OBS, puis « Coller (référence) ».</p>
+    </section>
   </aside>
   <div class="hs-plan">
     <div class="hs-bar">
@@ -183,6 +201,7 @@
 <section class="home-pane" data-pane="connexions" hidden>
 <p class="pane-help">Ce qui relie Hark! à ton live. Twitch est indispensable, OBS très conseillé, le bot facultatif.</p>
 <div class="conn-list" id="connexions-list"><div class="empty">Chargement…</div></div>
+<p class="pane-help assistant-again"><button type="button" class="btn small" id="assistant-open">Assistant de démarrage</button> Twitch, OBS, outils et premier overlay, pas à pas.</p>
 </section>
 
 <section class="home-pane" data-pane="obs" id="obs-pane" hidden>
@@ -475,6 +494,7 @@
 <script src="/assets/home/backup.js"></script>
 <script src="/assets/home/dashboard.js"></script>
 <script src="/assets/home/settings.js"></script>
+<script src="/assets/home/assistant.js"></script>
 <script src="/assets/home/start.js"></script>
 <script src="/assets/home/bilan.js"></script>
 <script src="/assets/home/lives.js"></script>

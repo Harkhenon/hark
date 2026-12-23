@@ -1,7 +1,7 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Accueil : « Mise en route » (la prochaine étape en une ligne, masquée une fois finie ou à la demande), boîtes
+// Accueil : « Mise en route » (la prochaine étape en une ligne, qui ouvre l'assistant ; masquée une fois finie ou à la demande), boîtes
 // des outils, et page « Connexions » (Twitch, OBS, bot du chat : état et lien vers leurs réglages).
 (() => {
   const { $, el, get, post, toast } = HarkDom;
@@ -35,17 +35,13 @@
     const box = $("setup");
     if (!box) return;
     if (store.get("hark-setup-hidden") === "1") { box.hidden = true; return; }
-    const [status, obs, sources] = await Promise.all([
-      get("/api/status").catch(() => null),
-      get("/api/obs").catch(() => null),
-      window.HarkSources ? HarkSources.state().catch(() => null) : null,
-    ]);
+    const { done: all } = await HarkAssistant.state();
     const steps = [
-      { done: !!status?.connected, title: "Connecter ton compte Twitch", help: "Pour recevoir les follows, subs, messages du chat…", action: ["Connecter Twitch", "/auth"] },
-      { done: obs?.state === "connected", title: "Relier OBS", help: "Pour voir ton live ici et ajouter les outils dans tes scènes en un clic.", action: ["Relier OBS", "#obs"] },
-      { done: store.get("hark-setup-tools") === "1", title: "Choisir tes outils", help: "Active ceux qui te servent, mets les autres en pause, épingle tes favoris.", action: ["Voir mes outils", "#plugins"] },
-      { done: !!sources?.plugins?.some((p) => p.used.length), title: "Ajouter un outil dans ta scène", help: "Les alertes, le chat… s'affichent dans OBS comme une source Navigateur.", action: ["Ajouter dans OBS", "#sources"] },
-    ];
+      { title: "Connecter ton compte Twitch", help: "Pour recevoir les follows, subs, messages du chat…" },
+      { title: "Relier OBS", help: "Pour voir ton live ici et ajouter les outils dans tes scènes en un clic." },
+      { title: "Choisir tes outils", help: "Active ceux qui te servent, mets les autres en pause, épingle tes favoris." },
+      { title: "Ajouter un outil dans ta scène", help: "Les alertes, le chat… s'affichent dans OBS comme une source Navigateur." },
+    ].map((s, i) => ({ ...s, done: all[i] }));
     const done = steps.filter((s) => s.done).length;
     // Le bouton « Connecter Twitch » de la barre du haut ferait doublon avec la première étape.
     const heroAuth = document.getElementById("top-auth");
@@ -54,12 +50,14 @@
     const next = steps.find((s) => !s.done), left = steps.length - done;
     const hide = el("button", { type: "button", class: "btn small ghost", text: "Masquer" });
     hide.addEventListener("click", () => { store.set("hark-setup-hidden", "1"); box.hidden = true; if (heroAuth) heroAuth.hidden = false; });
+    const go = el("button", { type: "button", class: "btn small primary", text: "Ouvrir l'assistant" });
+    go.addEventListener("click", () => HarkAssistant.open(steps.indexOf(next)));
     const key = next.title + left;
     if (box.dataset.step !== key) { // redessiné seulement si l'étape change (le focus reste en place)
       box.dataset.step = key;
       box.replaceChildren(
         el("p", {}, [el("b", { text: `Encore ${left} étape${left > 1 ? "s" : ""} : ` }), next.title.charAt(0).toLowerCase() + next.title.slice(1) + ". ", el("small", { text: next.help })]),
-        el("a", { class: "btn small primary", href: next.action[1], text: next.action[0] }), hide,
+        go, hide,
       );
     }
     box.hidden = false;

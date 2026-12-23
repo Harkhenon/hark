@@ -8,7 +8,7 @@
 //   node tools/test-ui.js http://localhost:3198
 // L'adresse est obligatoire : sans elle, le test écrirait dans le Hark! de tous les jours (port 3000).
 // Hark! doit déjà tourner à cette adresse (données de test : la mise en page créée est supprimée à la fin).
-// Une seule partie, pour les lancer en même temps : node tools/test-ui.js http://localhost:3198 accueil|pages|reprise|scene
+// Une seule partie, pour les lancer en même temps : node tools/test-ui.js http://localhost:3198 accueil|assistant|pages|reprise|scene
 // CHROME=<chemin> pour choisir le navigateur.
 
 const { spawn } = require("child_process");
@@ -21,7 +21,7 @@ if (!/^https?:\/\/./.test(process.argv[2] || "")) { console.error("Adresse du Ha
 const BASE = process.argv[2].replace(/\/$/, "");
 const PORT = new URL(BASE).port || "80";
 const PART = process.argv[3] || "";
-if (PART && !["accueil", "pages", "reprise", "scene"].includes(PART)) { console.error("Partie inconnue : " + PART); process.exit(2); }
+if (PART && !["accueil", "assistant", "pages", "reprise", "scene"].includes(PART)) { console.error("Partie inconnue : " + PART); process.exit(2); }
 const want = (part) => !PART || PART === part;
 
 function findBrowser() {
@@ -134,6 +134,62 @@ class Cdp {
     method: "POST", headers: { "Content-Type": "application/json", Origin: BASE }, body: JSON.stringify(body),
   });
 
+  if (want("assistant")) {
+  // --- Assistant de démarrage : faux Hark! tout neuf, aucune demande n'atteint le vrai -------------------
+  const fake = await S("Page.addScriptToEvaluateOnNewDocument", { source: `if (location.pathname === "/") {
+    const real = window.fetch.bind(window), json = (d) => new Response(JSON.stringify(d), { headers: { "Content-Type": "application/json" } });
+    const w = window.__w = { twitch: false, obs: "password", used: [], posts: [] };
+    const tool = (id, name, extra) => ({ id, name, icon: "🔔", description: "Essai", version: "1", status: "active", enabled: true, permissions: [], dependencies: [], dependents: [], panel: [], home: [], sources: [], ...extra });
+    w.tools = [tool("compteurs", "Compteurs"), tool("alertes", "Alertes"), tool("autre", "Autre", { status: "pending", enabled: false })];
+    window.fetch = async (u, o = {}) => {
+      const url = String(u?.url || u).replace(location.origin, "");
+      if ((o.method || "GET") !== "GET") {
+        w.posts.push([url, o.body]);
+        if (url === "/api/obs/settings") w.obs = "connected";
+        if (url === "/api/plugins/disable") Object.assign(w.tools.find((t) => t.id === JSON.parse(o.body).id), { status: "disabled", enabled: false });
+        return json({});
+      }
+      if (url === "/api/status") return json({ connected: w.twitch, login: w.twitch ? "essai" : null, eventSub: "connecté", missingScopes: [], refused: w.refused || [], bot: {}, crash: null });
+      if (url === "/api/obs") return json({ state: w.obs, enabled: true, port: 4455, history: [], alerts: [], bitrate: {} });
+      if (url === "/api/plugins") return json(w.tools);
+      if (url === "/api/sources") return json({ obs: { connected: w.obs === "connected", scenes: ["Jeu"], current: "Jeu" }, others: 0, plugins: [
+        { id: "compteurs", name: "Compteurs", icon: "🔢", sources: [{ page: "c.html", label: "C", icon: "", url: "http://x/", width: 1, height: 1 }], versions: [], used: [] },
+        { id: "alertes", name: "Alertes", icon: "🔔", sources: [{ page: "a.html", label: "A", icon: "", url: "http://x/", width: 1, height: 1 }], versions: [], used: w.used }] });
+      return real(u, o);
+    };
+  }` });
+  await open(BASE + "/", 1500);
+  const fresh = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)), d = () => document.querySelector("dialog.assistant"), t = (s) => d().querySelector(s)?.textContent.trim();
+    const done = () => [...d().querySelectorAll(".assistant-steps li")].map((x) => +x.classList.contains("done")).join(""), next = () => d().querySelector(":scope > .row .btn:last-child");
+    const out = { auto: !!d()?.open, first: t("h3"), link: d()?.querySelector('a[href="/auth"]')?.textContent, skip: next()?.textContent };
+    __w.twitch = true; __w.refused = [{ type: "x", label: "raids", reason: "refusé" }]; await w(3400); out.refused = t(".obs-state.tone-warn p"); __w.refused = []; await w(3400); out.twitch = done(); out.cont = next().textContent; next().click(); await w(400);
+    out.obsStep = t("h3"); const pw = d().querySelector("input[type=password]"); pw.value = "x-essai"; await w(3400); out.kept = d().querySelector("input[type=password]").value;
+    d().querySelector("form button").click(); await w(1700); out.obs = done(); out.formGone = d().querySelector("form").hidden; next().click(); await w(400);
+    out.tools = [...d().querySelectorAll(".assistant-list li")].slice(0, 3).map((x) => x.querySelector("b").textContent + ":" + (x.querySelector("input") ? x.querySelector("input").checked : x.querySelector("button")?.textContent));
+    d().querySelector(".assistant-list input").click(); await w(600); out.off = d().querySelector(".assistant-list input").checked; next().click(); await w(400);
+    out.overlays = [...d().querySelectorAll(".assistant-list b")].map((x) => x.textContent); out.after3 = done();
+    __w.used.push({ page: "a.html", version: null, source: "A", scenes: ["Jeu"] }); await w(3400); out.placed = t(".assistant-list p.ok"); next().click(); await w(400);
+    out.last = next().textContent; [...d().querySelectorAll("button")].find((b) => b.textContent.includes("fausse alerte")).click(); await w(300);
+    out.posts = __w.posts.filter((p) => /obs.settings|plugins|test/.test(p[0])); out.step = sessionStorage.getItem("hark-assistant-etape"); return out;`);
+  check("assistant : s'ouvre tout seul sur un Hark! neuf, à la connexion Twitch", fresh.auto && fresh.first.includes("Twitch") && fresh.link === "Connecter Twitch" && fresh.skip === "Passer cette étape", JSON.stringify(fresh));
+  check("assistant : événements refusés par Twitch signalés", String(fresh.refused).includes("raids"), JSON.stringify(fresh.refused));
+  check("assistant : suit Twitch et OBS en direct, sans effacer le mot de passe en cours de saisie", fresh.twitch === "10000" && fresh.cont === "Continuer" && fresh.kept === "x-essai" && fresh.obs.startsWith("11") && fresh.formGone, JSON.stringify(fresh));
+  check("assistant : outils mis en pause sur place, un outil qui attend un accord n'est jamais activé d'ici", fresh.tools.join() === "Compteurs:true,Alertes:true,Autre:Voir" && fresh.off === false, JSON.stringify(fresh));
+  check("assistant : alertes proposées d'abord, overlay reconnu une fois posé", fresh.overlays.join() === "Alertes,Compteurs" && fresh.after3.startsWith("111") && fresh.placed === "✓ Dans OBS : Jeu", JSON.stringify(fresh));
+  check("assistant : fausse alerte pour l'outil Alertes seulement", fresh.last === "Terminer" && fresh.posts.at(-1)[1] === '{"type":"channel.follow","plugin":"alertes"}', JSON.stringify(fresh.posts));
+  noErrors("assistant");
+  await open(BASE + "/", 1500);
+  const again = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)), d = () => document.querySelector("dialog.assistant");
+    const out = { reopened: !!d()?.open, at: d()?.querySelector("[aria-current]")?.textContent, step: sessionStorage.getItem("hark-assistant-etape") };
+    d()?.querySelector(".assistant-head button").click(); await w(900); out.closed = !d().open; out.forgotten = sessionStorage.getItem("hark-assistant-etape") === null;
+    out.banner = document.getElementById("setup").innerText; document.querySelector("#setup .btn.primary").click(); await w(900); out.next = d().querySelector("h3").textContent; return out;`);
+  check("assistant : rouvert à la même étape après un rechargement (retour de Twitch)", again.reopened && again.at === "Essai", JSON.stringify(again));
+  check("assistant : « Plus tard » le ferme, le bandeau de l'accueil le reprend où il manque quelque chose", again.closed && again.forgotten && again.banner.includes("Encore 3 étapes") && again.next.includes("Twitch"), JSON.stringify(again));
+  await evaluate(`document.querySelector(".assistant-head button").click();`); await open(BASE + "/", 1500);
+  check("assistant : ne s'impose pas une deuxième fois", await evaluate(`return !document.querySelector("dialog.assistant[open]");`));
+  await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: fake.identifier });
+  }
+
   if (want("accueil")) {
   // --- Accueil et ses onglets ------------------------------------------------------------------
   await open(BASE + "/");
@@ -179,6 +235,30 @@ class Cdp {
   const lives = await evaluate(`const d = await (await fetch("/api/lives", { cache: "no-store" })).json(), box = document.getElementById("lives-box");
     return { count: d.count, rows: box.querySelectorAll("#lives-list li:not(.none)").length, none: !!box.querySelector("#lives-list .none"), figures: getComputedStyle(document.getElementById("lives-figures")).display !== "none", title: box.querySelector("select.slot-pick, h2") !== null };`);
   check("accueil : carte « Tes lives » conforme à l'historique", lives.title && (lives.count ? lives.rows > 0 && lives.figures && !lives.none : lives.none && !lives.figures), JSON.stringify(lives));
+
+  // Résumé du live : faux historique, remis comme avant ensuite.
+  const recap = await evaluate(`const real = window.fetch, w = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), day = 86400000;
+    const old = localStorage.getItem("hark-resume-vu"); localStorage.removeItem("hark-resume-vu");
+    const live = (ago, more = {}) => { const end = Date.now() - ago; return { startedAt: new Date(end - 7500000).toISOString(), endedAt: new Date(end).toISOString(), lastSeen: new Date(end).toISOString(), open: false, stale: false, endSeen: true,
+      title: "Titre", category: "Jeu", seconds: 7500, missed: 0, peak: 30, average: 20, followers: 4, chatPartial: false, counts: { subs: 0, resubs: 0, gifts: 0, bits: 0, raids: 0, messages: 100, chatters: 10 }, ...more }; };
+    const none = { subs: null, resubs: null, gifts: null, bits: null, raids: null, messages: null, chatters: null };
+    let lives = [live(60000, { counts: { subs: 2, resubs: 1, gifts: 0, bits: 150, raids: 1, messages: 1234, chatters: 25 } }), live(2 * day, { average: 10 }), live(3 * day, { average: 14, counts: none })];
+    window.fetch = async (u, ...o) => (String(u).endsWith("/api/lives") ? new Response(JSON.stringify({ notice: "", count: lives.length, lives, totals: { week: { lives: 3, days: 3, seconds: 9, peak: 30 }, month: { lives: 3, days: 3, seconds: 9, peak: 30 }, all: { lives: 3, days: 3, seconds: 9, peak: 30 } } }), { headers: { "Content-Type": "application/json" } }) : real(u, ...o));
+    const again = async () => { window.dispatchEvent(new Event("hark-tab")); await w(300); };
+    const box = $("recap"), figs = () => [...box.querySelectorAll(".figure")].map((f) => f.innerText.replace(/\\s+/g, " ").trim());
+    await again();
+    const shown = !box.hidden, first = figs(), title = $("recap-title").textContent;
+    $("recap-close").click(); const closed = box.hidden; await again(); const stays = box.hidden;
+    localStorage.removeItem("hark-resume-vu"); await again(); document.querySelectorAll("#lives-list button")[2].click(); $("recap-close").click(); const all = box.hidden;
+    const btn = document.querySelectorAll("#lives-list button")[2]; btn.click(); const third = figs(), note = $("recap-note").textContent, reopened = !box.hidden;
+    $("recap-close").click();
+    localStorage.removeItem("hark-resume-vu"); lives = [{ ...lives[0], open: true, endedAt: null }, ...lives.slice(1)]; await again(); const during = box.hidden;
+    window.fetch = real; if (old === null) localStorage.removeItem("hark-resume-vu"); else localStorage.setItem("hark-resume-vu", old);
+    await again();
+    return { shown, title, first, all, closed, stays, reopened, third, note, during };`);
+  check("résumé du live : affiché après la fin, chiffres et habitude, zéros rares masqués", recap.shown && recap.title === "Ton live est terminé" && recap.first.some((x) => x.startsWith("20 spectateurs en moyenne d'habitude 12")) && recap.first.includes("150 bits") && recap.first.includes("2 nouveaux abonnés") && !recap.first.some((x) => x.includes("offert")), JSON.stringify(recap));
+  check("résumé du live : « Fermer » retenu, rouvert depuis la liste, caché pendant un live", recap.closed && recap.all && recap.stays && recap.reopened && recap.during, JSON.stringify(recap));
+  check("résumé du live : chat inconnu, dit et pas inventé", recap.note.includes("Chat non compté") && !recap.third.some((x) => x.includes("message")), JSON.stringify(recap));
 
   // Accueil : grille de conteneurs, chacun avec la liste de ses visuels. Disposition d'origine : les trois cartes du haut
   // ont la même taille, les détails techniques dessous, sur toute la largeur.
@@ -334,6 +414,32 @@ class Cdp {
     const stage = await evaluate(`return document.querySelectorAll("#stage iframe").length;`);
     check("page de la scène : l'overlay est là", stage === 1, String(stage));
   }
+  // Scène automatique : fausses mises en page et faux événements (rien n'est enregistré, OBS n'est pas touché).
+  const fake = await S("Page.addScriptToEvaluateOnNewDocument", { source: `if (location.pathname.startsWith("/scene/")) {
+    const it = (id, n, x) => ({ id, url: "/assets/scene/scene.css?" + n, label: n, x, y: 0, w: 100, h: 100 });
+    window.__a = { width: 1920, height: 1080, items: [it("a1", "chat", 0), it("a2", "alertes", 200)] };
+    window.__b = { width: 1920, height: 1080, items: [it("a2", "generique", 0), it("b9", "chat", 500)] };
+    window.__scene = window.__a;
+    window.fetch = async () => new Response(JSON.stringify(window.__scene), { headers: { "Content-Type": "application/json" } });
+    window.EventSource = class { constructor() { window.__es = this; this.on = {}; } addEventListener(n, f) { this.on[n] = f; } };
+  }` });
+  await open(BASE + "/scene/%40auto", 800);
+  const auto = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)), all = () => [...document.querySelectorAll("#stage iframe")];
+    const find = (n) => all().find((f) => f.title === n || f.dataset.src.endsWith(n));
+    const go = async (s) => { window.__scene = s; window.__es.on["hark-scene"]({ data: '{"id":"@auto"}' }); await w(400); };
+    const chat = find("chat"); let loads = 0; chat.addEventListener("load", () => loads++);
+    const start = all().length;
+    await go(window.__b);
+    const moved = { same: find("chat") === chat, loads, left: chat.style.left, list: all().map((f) => f.dataset.src.split("?")[1]).sort().join() };
+    await go({ items: [], hold: true });
+    const held = all().length;
+    await go(window.__a);
+    const back = { same: find("chat") === chat, loads, n: all().length };
+    await go({ items: [] });
+    return { start, moved, held, back, empty: all().length };`);
+  check("scène automatique : l'overlay commun est déplacé sans être rechargé, les autres changent", auto.start === 2 && auto.moved.same && auto.moved.loads === 0 && auto.moved.left === "500px" && auto.moved.list === "chat,generique" && auto.back.same && auto.back.loads === 0 && auto.back.n === 2, JSON.stringify(auto));
+  check("scène automatique : scène d'OBS inconnue, rien ne bouge ; aucune mise en page, rien ne s'affiche", auto.held === 2 && auto.empty === 0, JSON.stringify(auto));
+  await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: fake.identifier });
   // Ménage : la mise en page d'essai.
   const after = (await (await coreFetch("/api/hark-scenes")).json()).layouts.map((l) => l.id);
   for (const id of after.filter((x) => !before.includes(x))) await coreFetch("/api/hark-scenes/delete", { id });

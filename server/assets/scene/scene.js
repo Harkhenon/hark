@@ -4,9 +4,12 @@
 // Page d'une scène Hark! (/scene/<id>) : les overlays des outils, chacun dans un cadre placé sur une scène 1920×1080.
 // Les changements faits dans l'éditeur arrivent en direct (événement « hark-scene ») : un overlay déplacé ou
 // redimensionné n'est pas rechargé ; seul celui dont l'adresse change l'est.
+// /scene/@auto : la mise en page suit la scène d'OBS. Un overlay présent dans les deux est déplacé, pas rechargé (le chat
+// garde ses messages).
 (() => {
   const id = document.body.dataset.scene;
   const stage = document.getElementById("stage");
+  const AUTO = id === "@auto";
   const EDIT = new URLSearchParams(location.search).get("edit") === "1";
   if (EDIT) document.body.classList.add("edit");
   const frames = new Map(); // id de l'overlay → élément
@@ -22,12 +25,15 @@
   addEventListener("resize", fit);
   fit();
 
+  let shown = false; // quelque chose a déjà été affiché
   function render(scene) {
+    shown = true;
     if (scene.width && scene.height && (scene.width !== size.width || scene.height !== size.height)) {
       size = { width: scene.width, height: scene.height };
       fit();
     }
     const seen = new Set();
+    if (AUTO) keepSame(scene.items);
     scene.items.forEach((it, z) => {
       seen.add(it.id);
       let el = frames.get(it.id);
@@ -60,6 +66,20 @@
     for (const [k, el] of frames) if (!seen.has(k)) { el.remove(); frames.delete(k); }
   }
 
+  // Changement de mise en page : les cadres dont l'adresse est aussi dans la nouvelle prennent sa place (même élément, donc
+  // pas de rechargement), les autres partent au rendu.
+  function keepSame(items) {
+    const free = new Map(frames);
+    frames.clear();
+    const take = (it, test) => {
+      for (const [k, el] of free) if (test(k, el)) { free.delete(k); frames.set(it.id, el); return true; }
+      return false;
+    };
+    const left = items.filter((it) => it.url && !take(it, (k, el) => k === it.id && el.dataset.src === it.url));
+    for (const it of left) take(it, (k, el) => el.dataset.src === it.url);
+    for (const el of free.values()) el.remove();
+  }
+
   let seq = 0;
   async function load() {
     const my = ++seq;
@@ -67,7 +87,10 @@
       const r = await fetch("/api/hark-scenes/" + encodeURIComponent(id), { cache: "no-store" });
       if (my !== seq) return;
       if (r.status === 404) return render({ items: [] }); // mise en page supprimée : scène vide
-      if (r.ok) render(await r.json());
+      if (!r.ok) return;
+      const scene = await r.json();
+      if (my !== seq || (scene.hold && shown)) return; // scène d'OBS inconnue pour l'instant : on ne touche à rien
+      render(scene);
     } catch {}
   }
 
@@ -89,7 +112,7 @@
   const events = new EventSource("/api/events");
   events.addEventListener("hark-scene", (e) => {
     let d = null; try { d = JSON.parse(e.data); } catch {}
-    if (!d || !d.id || d.id === id) load();
+    if (!d || !d.id || d.id === id || AUTO) load();
   });
   events.addEventListener("open", () => load()); // Hark! relancé : on relit la mise en page
 })();
