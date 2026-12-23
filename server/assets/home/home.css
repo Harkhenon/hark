@@ -185,6 +185,7 @@
   /* Pages de réglages : même grille que l'accueil, deux cartes par ligne (une seule sur une moitié d'écran étroite). */
   .home-pane:is([data-pane="obs"], [data-pane="bot"], [data-pane="about"], [data-pane="settings"]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
   .home-pane > :is(.obs-state, .bot-grid, .wide) { grid-column: 1 / -1; margin: 0; }
+  .home-pane[data-pane="dashboard"] > .obs-state { margin-bottom: 14px; }
   .settings-block { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 0; align-self: stretch; }
   .home-pane :is(.panel-card, .about-card, .settings-block) > :is(h2, h3):first-child { font-size: 16px; font-weight: 650; color: var(--text); margin: 0 0 2px; }
   .home-pane .settings-block > h2:first-child { margin-bottom: 14px; }

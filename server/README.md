@@ -90,6 +90,9 @@ Hark! peut lire l'état d'OBS par **obs-websocket**, intégré à OBS depuis la 
 enregistrement, débit (courbe des 5 dernières minutes), congestion, images perdues (réseau, encodeur, rendu), images par
 seconde, processeur et mémoire d'OBS, scène affichée. Tout apparaît sur le tableau de bord.
 
+Pendant le live, `core/stream-health.js` juge les 30 dernières secondes et affiche une alerte en haut de l'accueil : images
+perdues (réseau dès 1 %, encodeur et rendu dès 3 %), débit sous 70 % de l'habituel avec congestion, débit nul, reconnexion.
+
 - **Lecture seule** : Hark! n'envoie aucune commande à OBS (ni scène, ni démarrage ou arrêt du live).
 - La connexion reste dans le cœur : les plugins n'y ont pas accès, et le mot de passe n'est jamais renvoyé au navigateur.
   Il est enregistré dans `obs.json`, dans le dossier de données (comme `tokens.json`).

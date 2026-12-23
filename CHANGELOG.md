@@ -7,6 +7,8 @@
   déjà dans OBS. Un cadre nettement plus petit que conseillé est signalé, jamais modifié (« C'est voulu » pour le taire).
 - **Sauvegardes automatiques** : une copie de tes réglages par jour s'ils ont changé, les sept dernières gardées et
   restaurables en un clic (page Sauvegarde). Jamais tes connexions Twitch. Désactivables.
+- **Alertes pendant le live** en haut de l'accueil : débit qui chute, images perdues (connexion, encodeur ou carte
+  graphique), reconnexion. Chacune dit quoi faire et disparaît seule une fois le problème passé. Notées dans le journal.
 - Changement de scène dans OBS : avec « Rafraîchir le navigateur quand la scène devient active » (cochée d'office depuis
   la 0.7.11), les overlays reprennent où ils en étaient au lieu de repartir vides.
   - Chat : les derniers messages réapparaissent aussitôt, sans rejouer leur animation ; ceux que la modération a effacés

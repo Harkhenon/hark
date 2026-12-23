@@ -131,6 +131,39 @@ const { createHttp } = require("../server/core/http");
   auto.setEnabled(false); nextDay(); put("plugins/chat/config.json", '{"n":11}'); auto.run();
   check("sauvegarde auto : désactivée, et le choix est retenu", auto.state().list[0].name === "hark-auto-2026-02-08.json" && make().state().enabled === false);
 
+  // --- Alertes du live
+  const { createStreamHealth } = require("../server/core/stream-health");
+  const liveRun = () => {
+    const said = [], health = createStreamHealth({ log: (t) => said.push(t) });
+    const s = { at: 0, active: true, reconnecting: false, duration: 0, kbps: 6000, congestion: 0, skipped: 0, total: 0, encoderSkipped: 0, encoderTotal: 0, renderSkipped: 0, renderTotal: 0 };
+    // seconds de live à 60 images/s ; lost : { compteur: part perdue }
+    const go = (seconds, change = {}, lost = {}) => {
+      Object.assign(s, change);
+      for (let i = 0; i < seconds; i += 2) {
+        s.at += 2000; s.duration += 2000; s.total += 120; s.encoderTotal += 120; s.renderTotal += 120;
+        for (const k in lost) s[k] += 120 * lost[k];
+        health.add({ ...s });
+      }
+      return health.alerts().map((a) => a.id + ":" + a.level).join();
+    };
+    return { go, said, health };
+  };
+  let live = liveRun();
+  check("live : tout va bien, aucune alerte", live.go(120) === "" && !live.said.length);
+  check("live : images perdues par le réseau, avertissement puis problème", live.go(30, {}, { skipped: 0.02 }) === "network:warn" && live.go(30, {}, { skipped: 0.2 }) === "network:ko");
+  check("live : l'alerte s'efface seule, le journal ne se répète pas", live.go(40) === "" && live.said.length === 2 && /normale/.test(live.said[1]), live.said.join(" | "));
+  check("live : encodeur et rendu distingués", live.go(30, {}, { encoderSkipped: 0.05 }) === "encoder:warn" && live.go(40, {}, { renderSkipped: 0.2 }) === "render:ko");
+  live = liveRun(); live.go(120);
+  check("live : image fixe (débit bas sans congestion), pas d'alerte", live.go(60, { kbps: 1500 }) === "");
+  live = liveRun(); live.go(120);
+  check("live : débit qui chute avec congestion", live.go(30, { kbps: 2500, congestion: 0.4 }) === "bitrate:warn");
+  check("live : débit encore bas, l'alerte reste même sans congestion", live.go(40, { congestion: 0 }) === "bitrate:warn" && live.go(40, { kbps: 6000 }) === "");
+  check("live : plus rien n'est envoyé", live.go(12, { kbps: 0 }) === "stall:ko");
+  check("live : reconnexion signalée tout de suite", live.go(2, { reconnecting: true }) === "reconnect:ko");
+  check("live : terminé, plus d'alerte", live.go(2, { active: false, reconnecting: false }) === "");
+  live = liveRun();
+  check("live : démarrage et compteurs remis à zéro ignorés", live.go(16, { kbps: 100 }, { skipped: 0.5 }) === "" && live.go(8, { skipped: 0, total: 0, kbps: 6000 }) === "");
+
   // --- Gabarits des thèmes : style sans adresse ni superposition
   const { sanitizeHtml } = require("../server/core/sanitize-html");
   const kept = (style) => sanitizeHtml(`<div style="${style}">x</div>`).includes("style=");

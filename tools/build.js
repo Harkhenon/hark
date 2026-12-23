@@ -77,6 +77,7 @@ const APP_FILES = [
   "server/core/themes.js",
   "server/core/sanitize-html.js",
   "server/core/obs.js",
+  "server/core/stream-health.js",
   "server/core/twitch.js",
   "server/core/chat.js",
   "server/core/chat-bot.js",
