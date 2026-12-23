@@ -239,11 +239,11 @@ const { createHttp } = require("../server/core/http");
 
     const mount = require("../server/routes/rehearsal");
     mount.T.gap = 5;
-    let live = false, streaming = false, sent = [], asked = [], onSend = null;
+    let foreign = [], live = false, streaming = false, sent = [], asked = [], onSend = null;
     const reply = {}, http = { send: (_, status, __, text) => Object.assign(reply, { status, text, json: null }), sendJson: (_, json) => Object.assign(reply, { status: 200, json }), fromHome: () => true, isJson: () => true };
     const r = mount({ http, home: "h", dataDir: rdir, twitch: tw, obs: { status: () => ({ streaming }) }, isLive: async () => { if (live === null) throw new Error("panne"); return live; }, log: () => {},
-      pluginManager: { get: () => ({ status: "active" }), askPlugin: async (...a) => { asked.push(a.join()); return { ok: false, text: "Aucun salon relié." }; },
-        dispatchEvent: (type, e) => { sent.push({ type, e }); onSend?.(); return type === "channel.raid" ? [] : ["Alertes"]; } } });
+      pluginManager: { get: (id) => ({ status: "active", manifest: { id } }), foreignPlugins: () => foreign, askPlugin: async (...a) => { asked.push(a.join()); return { ok: false, text: "Aucun salon relié." }; },
+        dispatchEvent: (type, e, ok) => { sent.push({ type, e, ok }); onSend?.(); return type === "channel.raid" ? [] : ["Alertes"]; } } });
     const act = async (a) => { await r.under["/api/repetition/"]({}, {}, a); return { ...reply }; };
     const state = () => { r.exact["/api/repetition"]({ headers: {} }, {}); return reply.json.run; };
     const over = async () => { for (let i = 0; i < 400 && state().running; i++) await new Promise((ok) => setTimeout(ok, 10)); return state(); };
@@ -254,8 +254,12 @@ const { createHttp } = require("../server/core/http");
     let run = await over();
     check("répétition : le live entier, une fois, du début à la fin", sent.length === 9 && sent[0].type === "stream.online" && sent.at(-1).type === "stream.offline" && run.message === "Terminée, 1 point à voir.", JSON.stringify(run));
     check("répétition : tout est marqué « test », aucun message du chat", sent.every((x) => x.e._test === true && x.type !== "channel.chat.message") && asked.join() === "annonce-discord,verifier");
-    check("répétition : fausse récompense à part, aucune action de Points de chaîne", sent.find((x) => x.e.reward).e.reward.id === "test-repetition");
+    check("répétition : fausse récompense à part, aucune action de Points de chaîne", sent.find((x) => x.e.reward).e.reward.id === "test-repetition" && sent.every((x) => x.e._rehearsal === true));
     check("répétition : dit ce que chaque étape a donné", run.steps[1].state === "warn" && run.steps.find((x) => x.id === "channel.raid").state === "none" && run.steps.find((x) => x.id === "channel.follow").detail === "Envoyé à Alertes.");
+    foreign = [{ id: "tiers", name: "Outil tiers" }]; sent = []; await act("start"); run = await over();
+    check("répétition : outil d'un autre auteur laissé de côté, et dit", sent.length === 9 && sent.every((x) => !x.ok("tiers") && x.ok("alertes")) && run.steps[0].detail.includes("Outil tiers"));
+    foreign = [{ id: "annonce-discord", name: "Annonce Discord" }]; asked = []; sent = []; await act("start"); run = await over();
+    check("répétition : Annonce Discord modifié à la main n'est pas interrogé", !asked.length && run.steps.find((x) => x.id === "discord").state === "none"); foreign = [];
     sent = []; onSend = () => { if (sent.length === 2) act("stop"); }; await act("start"); run = await over();
     check("répétition : arrêtée à la demande, la suite n'est pas jouée", sent.length === 2 && run.message === "Arrêtée." && run.steps.at(-1).state === "skip");
     sent = []; onSend = () => { if (sent.length === 3) streaming = true; }; await act("start"); run = await over();

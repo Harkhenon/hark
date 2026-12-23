@@ -8,6 +8,7 @@
 // Rien ne sort de Hark! : événements marqués « _test » (core/test-events.js), aucun message sur Twitch ni sur Discord.
 // - Pas de faux message du chat : il compterait comme de l'activité et pourrait déclencher un vrai message automatique.
 // - La fausse récompense n'est celle de personne : aucune action des Points de chaîne (OBS, file, jeux) n'est lancée.
+// - Outils d'un autre auteur, ou modifiés à la main : laissés de côté, rien ne garantit qu'ils respectent « _test ».
 // - Pas gardé dans « Derniers événements » : les vrais y restent.
 
 const { makeTestEvent } = require("../core/test-events");
@@ -34,6 +35,7 @@ module.exports = ({ http, home, dataDir, twitch, obs, isLive, pluginManager, log
   const discord = async () => {
     const p = pluginManager.get("annonce-discord");
     if (!p || p.status !== "active") return { state: "none", detail: "Outil Annonce Discord non activé." };
+    if (run.foreign.some((x) => x.id === p.manifest.id)) return { state: "none", detail: "Outil modifié à la main : laissé de côté." };
     const r = await pluginManager.askPlugin("annonce-discord", "verifier");
     if (!r) return { state: "warn", detail: "L'outil Annonce Discord ne répond pas : mets-le à jour ou relance-le." };
     return { state: r.ok ? "ok" : "warn", detail: String(r.text || "").slice(0, 2500) };
@@ -44,8 +46,9 @@ module.exports = ({ http, home, dataDir, twitch, obs, isLive, pluginManager, log
   };
   const event = (type, input) => async () => {
     const e = makeTestEvent(type, input, twitch.user());
+    e._rehearsal = true;
     if (type === REWARD) e.reward.id = "test-repetition";
-    const got = pluginManager.dispatchEvent(type, e);
+    const got = pluginManager.dispatchEvent(type, e, (id) => !run.foreign.some((p) => p.id === id));
     return got.length ? { state: "ok", detail: "Envoyé à " + got.join(", ") + "." } : { state: "none", detail: "Aucun outil activé ne s'en sert." };
   };
 
@@ -104,7 +107,9 @@ module.exports = ({ http, home, dataDir, twitch, obs, isLive, pluginManager, log
       const no = await refusal();
       if (no) return send(res, 409, "text/plain", no);
       const step = (id, title, go, timed = false) => ({ id, title, state: "wait", detail: "", go, timed });
-      run = { running: true, message: "", steps: [
+      const foreign = pluginManager.foreignPlugins();
+      run = { running: true, message: "", foreign, steps: [
+        ...(foreign.length ? [step("foreign", "Outils laissés de côté", async () => ({ state: "none", detail: `Pas livrés avec Hark!, ou modifiés : ${foreign.map((p) => p.name).join(", ")}.` }))] : []),
         step("history", "Historique des lives", history),
         step("discord", "Annonce Discord", discord),
         ...EVENTS.map(([type, title, input]) => step(type, title, event(type, input), true)),

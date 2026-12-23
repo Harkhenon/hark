@@ -232,7 +232,8 @@ module.exports = {
       if (!S().enabled) return;
       const title = e.reward?.title || "";
       // Test sans récompense configurée sous ce nom : on prend la première active, pour voir quelque chose.
-      const r = findCard(title) || (e._test && e.reward?.id === "test-reward" ? rewards.list.find((x) => x.enabled) : null);
+      // Répétition générale : jamais une vraie carte, même si elle porte ce titre (ses actions OBS ou sa file partiraient).
+      const r = e._rehearsal ? null : findCard(title) || (e._test && e.reward?.id === "test-reward" ? rewards.list.find((x) => x.enabled) : null);
       if (!e._test) {
         const x = stats.live.byReward[title] || (stats.live.byReward[title] = { count: 0, points: 0 });
         x.count++; x.points += Number(e.reward?.cost) || 0;
@@ -240,7 +241,7 @@ module.exports = {
         if (Object.keys(stats.live.byReward).length > 200) delete stats.live.byReward[Object.keys(stats.live.byReward)[0]];
       }
       showCard(r, e).catch(() => {});
-      if (!r) return publish();
+      if (!r) return e._test ? undefined : publish(); // un test ne change rien : rien à enregistrer
       hark.log(`Récompense « ${r.reward} » par ${e.user_name}${e._test ? " (test)" : ""}`);
       if (r.mode === "manual") {
         pending.push({ rid: String(e.id || "t" + Date.now()), rewardId: e.reward?.id || "", cardId: r.id, user_id: e.user_id || "", user_name: e.user_name || "",

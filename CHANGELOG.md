@@ -6,6 +6,7 @@
   chaîne, raid, fin) pour voir tes overlays réagir dans OBS sans passer en direct. Elle vérifie aussi l'historique des lives
   et montre l'annonce Discord prévue. Rien n'est envoyé sur Twitch ni sur Discord. Impossible à lancer en live, et elle
   s'arrête si ton live commence. Le chat et les actions de tes récompenses n'en font pas partie.
+  Les outils d'un autre auteur, ou modifiés à la main, sont laissés de côté.
 
 ## 0.7.13 — historique des lives et annonce Discord (23 décembre 2026)
 
