@@ -223,6 +223,45 @@ const { createHttp } = require("../server/core/http");
     check(`lives : fichier abîmé (${name}) mis de côté, jamais perdu`, !!aside && fs.readFileSync(path.join(hist, aside), "utf8") === raw && h.state().count === left && !!h.state().notice && JSON.parse(fs.readFileSync(histFile, "utf8")).lives.length === left);
   }
 
+  // --- Répétition générale : faux live, faux outils
+  {
+    const { rehearseHistory } = require("../server/core/live-history");
+    const rdir = path.join(dir, "repetition"); fs.mkdirSync(rdir);
+    fs.writeFileSync(path.join(rdir, "live-history.json"), "à ne pas toucher");
+    const tw = { user: () => ({ id: "42" }), helix: async (_, p) => (p.startsWith("/streams") ? { data: [] } : { total: 3 }) };
+    const clean = () => fs.readdirSync(rdir).join() === "live-history.json" && fs.readFileSync(path.join(rdir, "live-history.json"), "utf8") === "à ne pas toucher";
+    let h1 = await rehearseHistory({ dataDir: rdir, twitch: tw });
+    check("répétition : faux live enregistré à part, le vrai historique n'est pas touché", h1.ok && clean(), h1.text);
+    h1 = await rehearseHistory({ dataDir: rdir, twitch: { ...tw, helix: async () => { throw new Error("panne"); } } });
+    check("répétition : Twitch en panne est signalé", !h1.ok && h1.text.includes("Twitch ne donne pas") && clean());
+    h1 = await rehearseHistory({ dataDir: path.join(rdir, "absent"), twitch: tw });
+    check("répétition : dossier de données inaccessible signalé", !h1.ok && h1.text.includes("écrire"));
+
+    const mount = require("../server/routes/rehearsal");
+    mount.T.gap = 5;
+    let live = false, streaming = false, sent = [], asked = [], onSend = null;
+    const reply = {}, http = { send: (_, status, __, text) => Object.assign(reply, { status, text, json: null }), sendJson: (_, json) => Object.assign(reply, { status: 200, json }), fromHome: () => true, isJson: () => true };
+    const r = mount({ http, home: "h", dataDir: rdir, twitch: tw, obs: { status: () => ({ streaming }) }, isLive: async () => { if (live === null) throw new Error("panne"); return live; }, log: () => {},
+      pluginManager: { get: () => ({ status: "active" }), askPlugin: async (...a) => { asked.push(a.join()); return { ok: false, text: "Aucun salon relié." }; },
+        dispatchEvent: (type, e) => { sent.push({ type, e }); onSend?.(); return type === "channel.raid" ? [] : ["Alertes"]; } } });
+    const act = async (a) => { await r.under["/api/repetition/"]({}, {}, a); return { ...reply }; };
+    const state = () => { r.exact["/api/repetition"]({ headers: {} }, {}); return reply.json.run; };
+    const over = async () => { for (let i = 0; i < 400 && state().running; i++) await new Promise((ok) => setTimeout(ok, 10)); return state(); };
+    streaming = true; const no1 = await act("start"); streaming = false; live = true; const no2 = await act("start"); live = null; const no3 = await act("start"); live = false;
+    check("répétition : refusée en live, et quand Twitch ne permet pas de le savoir", [no1, no2, no3].every((x) => x.status === 409) && !sent.length && state() === null);
+    const two = await Promise.all([act("start"), act("start")]);
+    check("répétition : une seule à la fois", two.length === 2 && (await act("start")).status === 409);
+    let run = await over();
+    check("répétition : le live entier, une fois, du début à la fin", sent.length === 9 && sent[0].type === "stream.online" && sent.at(-1).type === "stream.offline" && run.message === "Terminée, 1 point à voir.", JSON.stringify(run));
+    check("répétition : tout est marqué « test », aucun message du chat", sent.every((x) => x.e._test === true && x.type !== "channel.chat.message") && asked.join() === "annonce-discord,verifier");
+    check("répétition : fausse récompense à part, aucune action de Points de chaîne", sent.find((x) => x.e.reward).e.reward.id === "test-repetition");
+    check("répétition : dit ce que chaque étape a donné", run.steps[1].state === "warn" && run.steps.find((x) => x.id === "channel.raid").state === "none" && run.steps.find((x) => x.id === "channel.follow").detail === "Envoyé à Alertes.");
+    sent = []; onSend = () => { if (sent.length === 2) act("stop"); }; await act("start"); run = await over();
+    check("répétition : arrêtée à la demande, la suite n'est pas jouée", sent.length === 2 && run.message === "Arrêtée." && run.steps.at(-1).state === "skip");
+    sent = []; onSend = () => { if (sent.length === 3) streaming = true; }; await act("start"); run = await over();
+    check("répétition : s'arrête si un vrai live commence", sent.length === 3 && run.message.includes("live a commencé") && clean());
+  }
+
   // --- Alertes du live
   const { createStreamHealth } = require("../server/core/stream-health");
   const liveRun = () => {

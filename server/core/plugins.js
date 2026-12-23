@@ -422,6 +422,11 @@ function createPluginManager(deps) {
     handleHttp: pages.handle,
     wantedEvents,
     dispatchEvent,
+    // Question du cœur au code d'un plugin (POST) : sa réponse JSON, ou null.
+    askPlugin: async (id, route) => {
+      const r = await pages.ask(mustGet(id), { method: "POST", route });
+      try { return r.status < 400 ? JSON.parse(r.text) : null; } catch { return null; }
+    },
     setBroadcaster,
     sceneChanged,
     setVersionScenes,

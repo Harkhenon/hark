@@ -420,6 +420,8 @@
   .bilan b { font-weight: 650; }
   .bilan p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
   .bilan .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .bilan .lvl-run .bilan-ico { color: var(--accent); }
+  .rehearsal-help { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
   /* Tes lives : chiffres de la période, puis les derniers lives. */
   #lives-period { margin: 0 0 14px; }
   #lives-figures { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); }

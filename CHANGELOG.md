@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.7.14 — à venir
+
+- Accueil, nouvelle carte **Répétition générale** : un faux live d'une minute (début, follow, abonnements, bits, points de
+  chaîne, raid, fin) pour voir tes overlays réagir dans OBS sans passer en direct. Elle vérifie aussi l'historique des lives
+  et montre l'annonce Discord prévue. Rien n'est envoyé sur Twitch ni sur Discord. Impossible à lancer en live, et elle
+  s'arrête si ton live commence. Le chat et les actions de tes récompenses n'en font pas partie.
+
 ## 0.7.13 — historique des lives et annonce Discord (23 décembre 2026)
 
 - Nouveau plugin **Annonce Discord** (page Mes outils, à installer) : un message dans ton salon quand le live commence, avec

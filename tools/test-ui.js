@@ -170,6 +170,11 @@ class Cdp {
     return { n: li.length, sum: document.getElementById("bilan-sum").textContent, order: li.map((x) => ({ "lvl-ko": 0, "lvl-warn": 1, "lvl-ok": 2 })[x.className]), todo: li.filter((x) => x.className !== "lvl-ok").length };`);
   check("accueil : carte « Avant le live » remplie, points à voir d'abord", bilan.n >= 4 && bilan.order.every((v, i, a) => !i || a[i - 1] <= v) && (bilan.todo ? bilan.sum.startsWith(bilan.todo + " point") : bilan.sum === "Tout est prêt"), JSON.stringify(bilan));
 
+  // Répétition générale : carte prête ; jamais lancée ici, elle ferait réagir les vrais overlays.
+  const rehearsal = await evaluate(`const run = (await (await fetch("/api/repetition", { cache: "no-store" })).json()).run, go = document.getElementById("rehearsal-go");
+    return { run: !!run, running: !!run?.running, text: go.textContent, rows: document.querySelectorAll("#rehearsal-list li").length, help: !document.getElementById("rehearsal-help").hidden };`);
+  check("accueil : carte « Répétition générale » conforme au serveur", rehearsal.run ? rehearsal.rows === 11 && !rehearsal.help : rehearsal.text === "Lancer la répétition" && rehearsal.help, JSON.stringify(rehearsal));
+
   // Tes lives : la carte correspond à ce que dit le serveur.
   const lives = await evaluate(`const d = await (await fetch("/api/lives", { cache: "no-store" })).json(), box = document.getElementById("lives-box");
     return { count: d.count, rows: box.querySelectorAll("#lives-list li:not(.none)").length, none: !!box.querySelector("#lives-list .none"), figures: getComputedStyle(document.getElementById("lives-figures")).display !== "none", title: box.querySelector("select.slot-pick, h2") !== null };`);
