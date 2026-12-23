@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.14 — à venir
+## 0.7.14 — répétition générale et macros (23 décembre 2026)
 
 - Nouveau plugin **Macros** (page Mes outils, à installer) : « quand… » puis des actions dans l'ordre. Déclencheurs : raid,
   follow, abonnement, réabonnement, abonnements offerts, bits, début et fin du live, scène affichée, ou un bouton sur
