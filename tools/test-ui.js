@@ -8,7 +8,7 @@
 //   node tools/test-ui.js http://localhost:3198
 // L'adresse est obligatoire : sans elle, le test écrirait dans le Hark! de tous les jours (port 3000).
 // Hark! doit déjà tourner à cette adresse (données de test : la mise en page créée est supprimée à la fin).
-// Une seule partie, pour les lancer en même temps : node tools/test-ui.js http://localhost:3198 accueil|pages|reprise|scene
+// Une seule partie, pour les lancer en même temps : node tools/test-ui.js http://localhost:3198 accueil|assistant|pages|reprise|scene
 // CHROME=<chemin> pour choisir le navigateur.
 
 const { spawn } = require("child_process");
@@ -21,7 +21,7 @@ if (!/^https?:\/\/./.test(process.argv[2] || "")) { console.error("Adresse du Ha
 const BASE = process.argv[2].replace(/\/$/, "");
 const PORT = new URL(BASE).port || "80";
 const PART = process.argv[3] || "";
-if (PART && !["accueil", "pages", "reprise", "scene"].includes(PART)) { console.error("Partie inconnue : " + PART); process.exit(2); }
+if (PART && !["accueil", "assistant", "pages", "reprise", "scene"].includes(PART)) { console.error("Partie inconnue : " + PART); process.exit(2); }
 const want = (part) => !PART || PART === part;
 
 function findBrowser() {
@@ -134,6 +134,62 @@ class Cdp {
     method: "POST", headers: { "Content-Type": "application/json", Origin: BASE }, body: JSON.stringify(body),
   });
 
+  if (want("assistant")) {
+  // --- Assistant de démarrage : faux Hark! tout neuf, aucune demande n'atteint le vrai -------------------
+  const fake = await S("Page.addScriptToEvaluateOnNewDocument", { source: `if (location.pathname === "/") {
+    const real = window.fetch.bind(window), json = (d) => new Response(JSON.stringify(d), { headers: { "Content-Type": "application/json" } });
+    const w = window.__w = { twitch: false, obs: "password", used: [], posts: [] };
+    const tool = (id, name, extra) => ({ id, name, icon: "🔔", description: "Essai", version: "1", status: "active", enabled: true, permissions: [], dependencies: [], dependents: [], panel: [], home: [], sources: [], ...extra });
+    w.tools = [tool("compteurs", "Compteurs"), tool("alertes", "Alertes"), tool("autre", "Autre", { status: "pending", enabled: false })];
+    window.fetch = async (u, o = {}) => {
+      const url = String(u?.url || u).replace(location.origin, "");
+      if ((o.method || "GET") !== "GET") {
+        w.posts.push([url, o.body]);
+        if (url === "/api/obs/settings") w.obs = "connected";
+        if (url === "/api/plugins/disable") Object.assign(w.tools.find((t) => t.id === JSON.parse(o.body).id), { status: "disabled", enabled: false });
+        return json({});
+      }
+      if (url === "/api/status") return json({ connected: w.twitch, login: w.twitch ? "essai" : null, eventSub: "connecté", missingScopes: [], refused: w.refused || [], bot: {}, crash: null });
+      if (url === "/api/obs") return json({ state: w.obs, enabled: true, port: 4455, history: [], alerts: [], bitrate: {} });
+      if (url === "/api/plugins") return json(w.tools);
+      if (url === "/api/sources") return json({ obs: { connected: w.obs === "connected", scenes: ["Jeu"], current: "Jeu" }, others: 0, plugins: [
+        { id: "compteurs", name: "Compteurs", icon: "🔢", sources: [{ page: "c.html", label: "C", icon: "", url: "http://x/", width: 1, height: 1 }], versions: [], used: [] },
+        { id: "alertes", name: "Alertes", icon: "🔔", sources: [{ page: "a.html", label: "A", icon: "", url: "http://x/", width: 1, height: 1 }], versions: [], used: w.used }] });
+      return real(u, o);
+    };
+  }` });
+  await open(BASE + "/", 1500);
+  const fresh = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)), d = () => document.querySelector("dialog.assistant"), t = (s) => d().querySelector(s)?.textContent.trim();
+    const done = () => [...d().querySelectorAll(".assistant-steps li")].map((x) => +x.classList.contains("done")).join(""), next = () => d().querySelector(":scope > .row .btn:last-child");
+    const out = { auto: !!d()?.open, first: t("h3"), link: d()?.querySelector('a[href="/auth"]')?.textContent, skip: next()?.textContent };
+    __w.twitch = true; __w.refused = [{ type: "x", label: "raids", reason: "refusé" }]; await w(3400); out.refused = t(".obs-state.tone-warn p"); __w.refused = []; await w(3400); out.twitch = done(); out.cont = next().textContent; next().click(); await w(400);
+    out.obsStep = t("h3"); const pw = d().querySelector("input[type=password]"); pw.value = "x-essai"; await w(3400); out.kept = d().querySelector("input[type=password]").value;
+    d().querySelector("form button").click(); await w(1700); out.obs = done(); out.formGone = d().querySelector("form").hidden; next().click(); await w(400);
+    out.tools = [...d().querySelectorAll(".assistant-list li")].slice(0, 3).map((x) => x.querySelector("b").textContent + ":" + (x.querySelector("input") ? x.querySelector("input").checked : x.querySelector("button")?.textContent));
+    d().querySelector(".assistant-list input").click(); await w(600); out.off = d().querySelector(".assistant-list input").checked; next().click(); await w(400);
+    out.overlays = [...d().querySelectorAll(".assistant-list b")].map((x) => x.textContent); out.after3 = done();
+    __w.used.push({ page: "a.html", version: null, source: "A", scenes: ["Jeu"] }); await w(3400); out.placed = t(".assistant-list p.ok"); next().click(); await w(400);
+    out.last = next().textContent; [...d().querySelectorAll("button")].find((b) => b.textContent.includes("fausse alerte")).click(); await w(300);
+    out.posts = __w.posts.filter((p) => /obs.settings|plugins|test/.test(p[0])); out.step = sessionStorage.getItem("hark-assistant-etape"); return out;`);
+  check("assistant : s'ouvre tout seul sur un Hark! neuf, à la connexion Twitch", fresh.auto && fresh.first.includes("Twitch") && fresh.link === "Connecter Twitch" && fresh.skip === "Passer cette étape", JSON.stringify(fresh));
+  check("assistant : événements refusés par Twitch signalés", String(fresh.refused).includes("raids"), JSON.stringify(fresh.refused));
+  check("assistant : suit Twitch et OBS en direct, sans effacer le mot de passe en cours de saisie", fresh.twitch === "10000" && fresh.cont === "Continuer" && fresh.kept === "x-essai" && fresh.obs.startsWith("11") && fresh.formGone, JSON.stringify(fresh));
+  check("assistant : outils mis en pause sur place, un outil qui attend un accord n'est jamais activé d'ici", fresh.tools.join() === "Compteurs:true,Alertes:true,Autre:Voir" && fresh.off === false, JSON.stringify(fresh));
+  check("assistant : alertes proposées d'abord, overlay reconnu une fois posé", fresh.overlays.join() === "Alertes,Compteurs" && fresh.after3.startsWith("111") && fresh.placed === "✓ Dans OBS : Jeu", JSON.stringify(fresh));
+  check("assistant : fausse alerte pour l'outil Alertes seulement", fresh.last === "Terminer" && fresh.posts.at(-1)[1] === '{"type":"channel.follow","plugin":"alertes"}', JSON.stringify(fresh.posts));
+  noErrors("assistant");
+  await open(BASE + "/", 1500);
+  const again = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)), d = () => document.querySelector("dialog.assistant");
+    const out = { reopened: !!d()?.open, at: d()?.querySelector("[aria-current]")?.textContent, step: sessionStorage.getItem("hark-assistant-etape") };
+    d()?.querySelector(".assistant-head button").click(); await w(900); out.closed = !d().open; out.forgotten = sessionStorage.getItem("hark-assistant-etape") === null;
+    out.banner = document.getElementById("setup").innerText; document.querySelector("#setup .btn.primary").click(); await w(900); out.next = d().querySelector("h3").textContent; return out;`);
+  check("assistant : rouvert à la même étape après un rechargement (retour de Twitch)", again.reopened && again.at === "Essai", JSON.stringify(again));
+  check("assistant : « Plus tard » le ferme, le bandeau de l'accueil le reprend où il manque quelque chose", again.closed && again.forgotten && again.banner.includes("Encore 3 étapes") && again.next.includes("Twitch"), JSON.stringify(again));
+  await evaluate(`document.querySelector(".assistant-head button").click();`); await open(BASE + "/", 1500);
+  check("assistant : ne s'impose pas une deuxième fois", await evaluate(`return !document.querySelector("dialog.assistant[open]");`));
+  await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: fake.identifier });
+  }
+
   if (want("accueil")) {
   // --- Accueil et ses onglets ------------------------------------------------------------------
   await open(BASE + "/");
@@ -193,14 +249,15 @@ class Cdp {
     await again();
     const shown = !box.hidden, first = figs(), title = $("recap-title").textContent;
     $("recap-close").click(); const closed = box.hidden; await again(); const stays = box.hidden;
+    localStorage.removeItem("hark-resume-vu"); await again(); document.querySelectorAll("#lives-list button")[2].click(); $("recap-close").click(); const all = box.hidden;
     const btn = document.querySelectorAll("#lives-list button")[2]; btn.click(); const third = figs(), note = $("recap-note").textContent, reopened = !box.hidden;
     $("recap-close").click();
     localStorage.removeItem("hark-resume-vu"); lives = [{ ...lives[0], open: true, endedAt: null }, ...lives.slice(1)]; await again(); const during = box.hidden;
     window.fetch = real; if (old === null) localStorage.removeItem("hark-resume-vu"); else localStorage.setItem("hark-resume-vu", old);
     await again();
-    return { shown, title, first, closed, stays, reopened, third, note, during };`);
+    return { shown, title, first, all, closed, stays, reopened, third, note, during };`);
   check("résumé du live : affiché après la fin, chiffres et habitude, zéros rares masqués", recap.shown && recap.title === "Ton live est terminé" && recap.first.some((x) => x.startsWith("20 spectateurs en moyenne d'habitude 12")) && recap.first.includes("150 bits") && recap.first.includes("2 nouveaux abonnés") && !recap.first.some((x) => x.includes("offert")), JSON.stringify(recap));
-  check("résumé du live : « Fermer » retenu, rouvert depuis la liste, caché pendant un live", recap.closed && recap.stays && recap.reopened && recap.during, JSON.stringify(recap));
+  check("résumé du live : « Fermer » retenu, rouvert depuis la liste, caché pendant un live", recap.closed && recap.all && recap.stays && recap.reopened && recap.during, JSON.stringify(recap));
   check("résumé du live : chat inconnu, dit et pas inventé", recap.note.includes("Chat non compté") && !recap.third.some((x) => x.includes("message")), JSON.stringify(recap));
 
   // Accueil : grille de conteneurs, chacun avec la liste de ses visuels. Disposition d'origine : les trois cartes du haut

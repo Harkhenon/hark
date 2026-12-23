@@ -12,6 +12,8 @@
 - **Résumé de fin de live** en haut de l'accueil, pendant 24 heures ou jusqu'à « Fermer » : durée, spectateurs, followers,
   abonnements, bits, raids et chat, comparés à tes derniers lives, avec un bouton pour le copier. Les lives précédents ont
   le leur dans « Tes lives ». Hark! ne garde que des chiffres, aucun pseudo.
+- **Assistant de démarrage** : à la première ouverture, une seule fenêtre guide pas à pas (compte Twitch, OBS, choix des
+  outils, premier overlay, fausse alerte). On peut le quitter et le reprendre ; il revient depuis Paramètres › Connexions.
 - Dupliquer une mise en page garde son format (vertical, 1440p…).
 
 ## 0.7.14 — répétition générale et macros (23 décembre 2026)

@@ -253,6 +253,38 @@
   dialog .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
   dialog label { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-top: 10px; }
 
+  /* --- Assistant de démarrage --- */
+  .assistant-again { margin-top: 18px; }
+  .assistant-again .btn { margin-right: 10px; }
+  dialog.assistant { max-width: 720px; max-height: min(760px, calc(100dvh - 40px)); padding: 0; overflow: hidden; }
+  dialog.assistant[open] { display: flex; flex-direction: column; }
+  .assistant-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 16px 24px 0; }
+  .assistant-steps { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 0; padding: 0 24px 14px; border-bottom: 1px solid var(--line); counter-reset: etape; }
+  .assistant-steps li { counter-increment: etape; margin: 0; }
+  .assistant-steps button { display: flex; align-items: center; gap: 8px; font: inherit; font-size: 14px; font-weight: 600; color: var(--muted); background: none; border: 0; border-radius: 9px; padding: 7px 11px; cursor: pointer; }
+  .assistant-steps button::before { content: counter(etape); display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); font-size: 12.5px; }
+  .assistant-steps button:hover { color: var(--text); }
+  .assistant-steps button[aria-current] { background: var(--card2); color: var(--text); }
+  .assistant-steps .done button::before { content: "✓"; border-color: var(--state-ok); color: var(--state-ok); }
+  .assistant-body { flex: 1; min-height: 300px; overflow-y: auto; scrollbar-width: thin; padding: 20px 24px; }
+  .assistant-body h3 { font-size: 21px; outline: none; }
+  .assistant-body h4 { margin: 22px 0 8px; font-size: 14px; }
+  .assistant-body > p { margin: 0 0 18px; font-size: 14.5px; }
+  .assistant-body .obs-state { margin-bottom: 14px; }
+  .assistant-body .obs-state p { margin: 3px 0 0; }
+  .assistant > .row { margin: 0; padding: 14px 24px; border-top: 1px solid var(--line); }
+  .assistant-obs ol { margin: 0 0 12px; padding-left: 22px; line-height: 1.7; font-size: 14.5px; }
+  .assistant-list { list-style: none; margin: 0; padding: 0; }
+  .assistant-list li { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 0; padding: 10px 0; border-top: 1px solid var(--line); }
+  .assistant-list li:first-child { border: 0; }
+  .assistant-list p { margin: 2px 0 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .assistant-list p.ok { color: var(--state-ok); }
+  .assistant-next { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .assistant-next li { margin: 0; }
+  .assistant-next a { display: block; height: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--text); text-decoration: none; }
+  .assistant-next a:hover { border-color: var(--accent); }
+  .assistant-next span { display: block; margin-top: 2px; font-size: 13px; line-height: 1.45; color: var(--muted); }
+
   /* --- Apparence et thèmes --- */
   .segmented { display: inline-flex; background: var(--card2); border: 1px solid var(--line); border-radius: 12px; padding: 4px; gap: 4px; flex-wrap: wrap; }
   .segmented button { font: inherit; font-weight: 700; color: var(--muted); background: none; border: 0; border-radius: 9px; padding: 9px 16px; cursor: pointer; }
