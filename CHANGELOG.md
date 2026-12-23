@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.12 — (en cours)
+## 0.7.12 — reprise des overlays, « Avant le live », sauvegardes et alertes (23 décembre 2026)
 
 - Accueil, nouvelle carte **Avant le live** : Twitch, bot, OBS, outils et overlays vérifiés d'un coup d'œil, ce qui demande
   ton attention en premier. « Cocher pour moi » active le rafraîchissement au changement de scène sur les sources de Hark!
