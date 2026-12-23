@@ -166,6 +166,14 @@ module.exports = {
       const r = await discord(secret, compose(await channelInfo(), { test: true }));
       return r.ok ? { json: state() } : refuse(r.error, 502);
     }));
+    // Répétition générale de l'accueil : le salon répond-il, et que dirait l'annonce ? Simple lecture, aucun message.
+    hark.http.post("/verifier", async () => {
+      if (!configured()) return { json: { ok: false, text: "Aucun salon relié : rien ne sera annoncé." } };
+      if (!S().enabled) return { json: { ok: false, text: "Annonces en pause : rien ne sera annoncé." } };
+      const r = await discord(secret);
+      if (!r.ok) return { json: { ok: false, text: r.error } };
+      return { json: { ok: true, text: "Salon joignable, rien n'a été envoyé. Message prévu : " + compose(await channelInfo()).content } };
+    });
     // Annonce manquée (Hark! lancé après le début du live, panne…) : à la demande, seulement si la chaîne est en live.
     hark.http.post("/annoncer", alone(async ({ json }) => {
       if (!configured()) return refuse("Colle d'abord l'adresse du webhook.");

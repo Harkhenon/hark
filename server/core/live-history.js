@@ -191,4 +191,33 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
   };
 }
 
-module.exports = { createLiveHistory, mergeHistory, isIntact, FILE };
+// Répétition générale : un faux live d'une heure avec une coupure de deux minutes, dans un dossier provisoire du même disque,
+// puis une vraie lecture de Twitch. L'historique du streamer n'est ni lu ni modifié. Renvoie { ok, text }.
+async function rehearseHistory({ dataDir, twitch }) {
+  let dir = "";
+  try {
+    dir = fs.mkdtempSync(path.join(dataDir, "repetition-"));
+    const start = Date.now() - 2 * 3600000;
+    let at = start, live = true;
+    const fake = { user: () => ({ id: "1" }), helix: async (_, p) => (p.startsWith("/streams")
+      ? { data: live ? [{ id: "1", user_id: "1", type: "live", started_at: new Date(start).toISOString(), viewer_count: 20 }] : [] } : { total: 100 }) };
+    const history = createLiveHistory({ dataDir: dir, twitch: fake, log: () => {}, now: () => at });
+    for (let i = 1; i <= 61; i++) { at = start + i * 60000; live = i < 61 && i !== 30 && i !== 31; await history.poll(); }
+    const kept = parse(fs.readFileSync(path.join(dir, FILE), "utf8"));
+    const l = kept.lives[0];
+    if (kept.bad || kept.lives.length !== 1 || l.open || !l.endSeen || time(l.lastSeen) - time(l.startedAt) !== 3600000) return { ok: false, text: "Le faux live n'a pas été enregistré correctement : signale-le." };
+  } catch (err) {
+    return { ok: false, text: "Hark! n'a pas pu écrire dans son dossier de données : " + err.message };
+  } finally { if (dir) try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} }
+  const saved = "Faux live d'une heure avec une coupure : enregistré comme un seul live.";
+  const id = twitch.user()?.id;
+  if (!id) return { ok: false, text: saved + " Mais Twitch n'est pas connecté : tes vrais lives ne seront pas suivis." };
+  try {
+    const q = encodeURIComponent(id);
+    if (!Array.isArray((await twitch.helix("GET", "/streams?user_id=" + q))?.data)) throw new Error("réponse inattendue");
+    if (count((await twitch.helix("GET", "/channels/followers?first=1&broadcaster_id=" + q))?.total) === null) throw new Error("followers illisibles");
+  } catch { return { ok: false, text: saved + " Mais Twitch ne donne pas les chiffres de ta chaîne pour l'instant." }; }
+  return { ok: true, text: saved + " Twitch répond." };
+}
+
+module.exports = { createLiveHistory, rehearseHistory, mergeHistory, isIntact, FILE };

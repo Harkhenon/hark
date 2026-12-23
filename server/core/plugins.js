@@ -247,10 +247,11 @@ function createPluginManager(deps) {
 
   // Renvoie les noms des plugins qui ont reçu l'événement (pour le mode test de l'accueil).
   // only : un seul plugin (test lancé depuis sa page de réglages).
+  // only : identifiant d'un plugin, ou fonction (id) qui dit à qui l'envoyer.
   function dispatchEvent(type, data, only = null) {
     const got = [];
     for (const p of plugins.values()) {
-      if (only && p.manifest.id !== only) continue;
+      if (only && !(typeof only === "function" ? only(p.manifest.id) : p.manifest.id === only)) continue;
       if (p.child && p.manifest.permissions.events.includes(type)) {
         try { p.child.send({ type: "event", name: type, data }); got.push(p.manifest.name); } catch {}
       }
@@ -422,6 +423,13 @@ function createPluginManager(deps) {
     handleHttp: pages.handle,
     wantedEvents,
     dispatchEvent,
+    // Plugins actifs qui ne sont pas (ou plus) ceux livrés avec Hark! : [{ id, name }].
+    foreignPlugins: () => [...plugins.values()].filter((p) => p.child && !official.isOfficial(p.manifest.id, p.manifest, p.dir)).map((p) => ({ id: p.manifest.id, name: p.manifest.name })),
+    // Question du cœur au code d'un plugin (POST) : sa réponse JSON, ou null.
+    askPlugin: async (id, route) => {
+      const r = await pages.ask(mustGet(id), { method: "POST", route });
+      try { return r.status < 400 ? JSON.parse(r.text) : null; } catch { return null; }
+    },
     setBroadcaster,
     sceneChanged,
     setVersionScenes,

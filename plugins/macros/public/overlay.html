@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Macros</title>
+<!-- Source OBS « Navigateur » : cocher « Contrôler l'audio via OBS » pour entendre les sons.
+     Sons, images et textes des macros, l'un après l'autre, au centre. ?preview=1 : texte d'exemple fixe. -->
+<style>
+  html, body { margin: 0; background: transparent; overflow: hidden; width: 100%; height: 100%; }
+  body { font-family: "Segoe UI", system-ui, sans-serif; }
+  .preview-bg { background: repeating-conic-gradient(#1b1b24 0% 25%, #23232e 0% 50%) 50% / 24px 24px; }
+  .show { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; opacity: 0; transform: scale(.9); transition: opacity .35s, transform .35s; pointer-events: none; }
+  .show.on { opacity: 1; transform: none; }
+  .show img, .show video { max-width: 90vw; max-height: 75vh; }
+  .show p { margin: 0; color: var(--text-ink, var(--text, #fff)); font-size: 38px; font-weight: 800; text-align: center; text-shadow: 0 2px 8px rgba(0,0,0,.8); max-width: 90vw; overflow-wrap: anywhere;
+    -webkit-background-clip: text; background-clip: text; background-image: var(--text-fill, none); }
+  /* Couleur en dégradé (Hark.fill) : l'ombre du texte devient une ombre portée. */
+  .fill-text .show p { text-shadow: none; filter: drop-shadow(0 2px 4px rgba(0,0,0,.8)); }
+</style>
+</head>
+<body>
+<div class="show" id="show"></div>
+<script src="/core/client.js"></script>
+<script>
+(() => {
+  const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const box = document.getElementById("show");
+  const queue = [];
+  let busy = false;
+  const paragraph = (text) => { const t = document.createElement("p"); t.textContent = text; return t; };
+  async function next() {
+    if (busy || !queue.length) return;
+    busy = true;
+    const p = queue.shift();
+    box.replaceChildren();
+    if (p.image) {
+      const video = /\.(webm|mp4)(\?|$)/i.test(p.image);
+      const m = document.createElement(video ? "video" : "img");
+      m.src = p.image;
+      if (video) { m.autoplay = true; m.muted = !!p.sound; m.loop = true; m.playsInline = true; }
+      box.append(m);
+    }
+    if (p.text) box.append(paragraph(p.text));
+    // p.from : page rechargée en plein milieu, on reprend où on en était.
+    const left = p.image || p.text ? (Number(p.seconds) || 5) * 1000 - (p.from || 0) : 0;
+    if (left > 0) box.classList.add("on");
+    let soundDone = Promise.resolve();
+    if (p.sound) {
+      const a = Hark.sound(p.sound, p.volume, p.from);
+      soundDone = new Promise((r) => { a.onended = r; a.onerror = r; setTimeout(r, 60000 - (p.from || 0)); });
+    }
+    await Promise.all([left > 0 ? wait(left) : null, soundDone]);
+    box.classList.remove("on");
+    await wait(400);
+    busy = false;
+    next();
+  }
+  // Chaque envoi une seule fois, qu'il arrive en direct ou par /en-cours.
+  const seen = new Set();
+  const add = (p) => { if (!p || PREVIEW || seen.has(p.showId)) return; seen.add(p.showId); queue.push(p); next(); };
+  Hark.on("play", add);
+  const apply = (s) => Hark.fill({ ...s, textColor: s?.textColor || "#ffffff" }, "textColor", "text");
+  Hark.on("settings", apply);
+  Hark.settings().then(async (r) => {
+    apply(r.settings);
+    if (!PREVIEW) (await Hark.api("en-cours")).plays.forEach(add);
+  }).catch(() => {});
+  if (PREVIEW) {
+    document.documentElement.classList.add("preview-bg");
+    box.append(paragraph("Merci Mira23 pour les 500 bits !"));
+    box.classList.add("on");
+  }
+})();
+</script>
+</body>
+</html>

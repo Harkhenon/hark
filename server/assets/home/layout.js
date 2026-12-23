@@ -13,7 +13,7 @@
   if (!grid || !pool) return;
   const { el, get, post, toast } = HarkDom;
   const COLS = 12, MIN_W = 2, DEFAULT_W = 4;
-  const CORE_ORDER = ["live", "bilan", "plugins-info", "lives", "tech"]; // après les pages des outils, dans la disposition d'origine
+  const CORE_ORDER = ["live", "bilan", "rehearsal", "plugins-info", "lives", "tech"]; // après les pages des outils, dans la disposition d'origine
   const WIDE = { tech: COLS };
 
   let layout = null; // null : disposition d'origine (suit les outils activés)

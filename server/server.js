@@ -188,6 +188,14 @@ const updates = createUpdateChecker({
   onChange: () => broadcast("update", updateState()),
 });
 updates.start();
+// En live d'après Twitch ? Lance une erreur si Twitch ne répond pas.
+async function isLive() {
+  const user = twitch.user();
+  if (!user) return false;
+  const r = await twitch.helix("GET", "/streams?user_id=" + encodeURIComponent(user.id));
+  return Array.isArray(r && r.data) && r.data.length > 0;
+}
+
 // Mise à jour en un clic (voir core/updater.js).
 const updater = createUpdater({
   rootDir: ROOT_DIR,
@@ -197,12 +205,7 @@ const updater = createUpdater({
   onChange: () => broadcast("update", updateState()),
   beforeInstall: async () => pluginManager.stopAll(),
   // En live ? (la mise à jour coupe les overlays quelques secondes : l'accueil demande confirmation)
-  isLive: async () => {
-    const user = twitch.user();
-    if (!user) return false;
-    const r = await twitch.helix("GET", "/streams?user_id=" + encodeURIComponent(user.id));
-    return Array.isArray(r && r.data) && r.data.length > 0;
-  },
+  isLive,
 });
 const updateState = () => ({ ...updates.state(), updater: updater.state() });
 
@@ -266,7 +269,7 @@ function liveEvents(req, res) {
 const shared = {
   http: web, home: HOME, port: PORT, version: APP_VERSION, rootDir: ROOT_DIR, serverDir: DIR, dataDir: DATA_DIR, assetsDir: ASSETS_DIR,
   logFile: LOG_FILE, previousLogFile: PREVIOUS_LOG_FILE, launcher: LAUNCHER, matchHarkUrl: addresses.matchHarkUrl,
-  log, broadcast, crashGuard, stats, channelStats, twitch, chat, obs, updates, updater, updateState, pluginManager, themeManager, harkScenes, autoBackup, liveHistory,
+  log, broadcast, crashGuard, stats, channelStats, twitch, chat, obs, updates, updater, updateState, pluginManager, themeManager, harkScenes, autoBackup, liveHistory, isLive,
 };
 const themeRoutes = require("./routes/themes")(shared);
 const routes = [
@@ -276,6 +279,7 @@ const routes = [
   require("./routes/obs")(shared),
   require("./routes/scenes")(shared),
   require("./routes/bilan")(shared),
+  require("./routes/rehearsal")(shared),
   require("./routes/twitch")(shared),
   require("./routes/system")(shared),
 ];

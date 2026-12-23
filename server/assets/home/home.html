@@ -73,6 +73,12 @@
   <ul class="bilan" id="bilan-list"></ul>
   <button type="button" class="btn small" id="bilan-again" data-icon="refresh-cw">Revérifier</button>
 </details>
+<details class="home-box" data-box="rehearsal" id="rehearsal-box" open>
+  <summary><h2>Répétition générale</h2><span id="rehearsal-sum" class="bilan-sum" role="status"></span></summary>
+  <p class="rehearsal-help" id="rehearsal-help">Un faux live d'une minute : début, follow, abonnements, bits, points de chaîne, raid et fin. Tes overlays réagissent aussi dans OBS. Rien n'est envoyé sur Twitch ni sur Discord. Le chat et les actions de tes récompenses n'en font pas partie.</p>
+  <ul class="bilan" id="rehearsal-list" hidden></ul>
+  <button type="button" class="btn small primary" id="rehearsal-go" data-icon="play">Lancer la répétition</button>
+</details>
 <details class="home-box" data-box="plugins-info" id="home-cards-section" open>
   <summary><h2>Infos des outils</h2></summary>
   <div id="home-cards"></div>
@@ -472,6 +478,7 @@
 <script src="/assets/home/start.js"></script>
 <script src="/assets/home/bilan.js"></script>
 <script src="/assets/home/lives.js"></script>
+<script src="/assets/home/rehearsal.js"></script>
 <script src="/assets/home/layout.js"></script>
 <script src="/assets/home/server-info.js"></script>
 <script src="/assets/home/report.js"></script>

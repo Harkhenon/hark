@@ -132,6 +132,10 @@ const card = (over) => ({ id: "c1", reward: "Hydrate-toi", enabled: true, tw: { 
   check("accueil : carte des points de chaîne du live", h.home.at(-1).some((x) => x.label === "Points de chaîne ce live" && x.value === "3"));
   await h.emit(REDEEM, { _test: true, user_id: "0", user_name: "Test", reward: { id: "test-reward", title: "Test", cost: 1 } });
   check("test de l'accueil : première carte jouée, pas de message ni de stats", h.said.length === 1 && (await h.get("/state")).stats.live.count === 3 && h.logs.some((l) => l.includes("message non envoyé")));
+  const before = [h.obs.length, h.said.length, h.calls.length, h.helix.length];
+  delete h.files["pending.json"]; delete h.files["stats.json"];
+  await h.emit(REDEEM, { _test: true, _rehearsal: true, user_id: "0", user_name: "Ruby", reward: { id: "test-repetition", title: "Hydrate-toi", cost: 1 } });
+  check("répétition générale : jamais les actions d'une vraie carte, même au titre identique", [h.obs, h.said, h.calls, h.helix].every((x, i) => x.length === before[i]) && !("pending.json" in h.files) && !("stats.json" in h.files));
   h.emit("stream.online", { started_at: new Date().toISOString() });
   st = await h.get("/state");
   check("nouveau live : stats remises à zéro, l'ancien live gardé", st.stats.live.count === 0 && st.stats.last.count === 3);

@@ -129,6 +129,12 @@ function open({ files = {}, settings = {}, live = null, title = "Titre @everyone
   const prev = await idle.ask("GET /apercu");
   check("aperçu : message composé, rien n'est envoyé", prev.json.content.startsWith("🔴 Moi") && prev.json.embed.title && !asked.length);
 
+  asked = []; const v = await idle.ask("POST /verifier"), bare = await open().ask("POST /verifier"), off = await open({ files: files(), settings: { enabled: false } }).ask("POST /verifier");
+  check("répétition générale : salon vérifié par une simple lecture, message prévu donné", v.json.ok && v.json.text.includes("🔴 Moi est en live") && asked.length === 1 && asked[0].method === "GET");
+  check("répétition générale : sans salon ou en pause, c'est dit", !bare.json.ok && !off.json.ok);
+  answer = () => reply(404); const dead = await idle.ask("POST /verifier"); answer = null;
+  check("répétition générale : webhook supprimé, c'est dit", !dead.json.ok && dead.json.text.includes("nouveau webhook"));
+
   const said = JSON.stringify([h.out, idle.out, h.files["annonces.json"]]);
   check("l'adresse secrète n'apparaît ni dans les réponses, ni au journal, ni sur l'accueil", !said.includes(TOKEN) && !said.includes("123456789012345678"));
   await h.ask("POST /webhook", { clear: true }); asked = []; await h.online("40");

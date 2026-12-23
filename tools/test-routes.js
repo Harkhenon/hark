@@ -117,13 +117,13 @@ globalThis.WebSocket = class {
   let r = await get("/api/status", { origin: evil });
   check("autre site : réponse illisible", !r.headers["access-control-allow-origin"]);
   check("accueil : lecture permise", (await get("/api/status", { origin: home })).status === 200);
-  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/update", "/api/obs", "/api/sources", "/api/hark-scenes", "/api/bilan", "/api/auto-backup", "/api/lives", "/api/channel", "/api/plugins", "/api/test/types", "/api/themes", "/api/auth/status", "/api/bot", "/api/bot/auth-status"]) {
+  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/update", "/api/obs", "/api/sources", "/api/hark-scenes", "/api/bilan", "/api/auto-backup", "/api/lives", "/api/repetition", "/api/channel", "/api/plugins", "/api/test/types", "/api/themes", "/api/auth/status", "/api/bot", "/api/bot/auth-status"]) {
     check(`${p} : fermé aux pages des plugins`, (await get(p, { origin: plug })).status === 403);
   }
 
   // Toutes les actions : accueil seulement, en POST, en JSON, et action inconnue refusée.
   const actions = {
-    "/api/plugins/": "scan", "/api/themes/": "scan", "/api/obs/": "settings", "/api/bot/": "enabled", "/api/backup/": "save", "/api/sources/": "add", "/api/bilan/": "rafraichir",
+    "/api/plugins/": "scan", "/api/themes/": "scan", "/api/obs/": "settings", "/api/bot/": "enabled", "/api/backup/": "save", "/api/sources/": "add", "/api/bilan/": "rafraichir", "/api/repetition/": "stop",
     "/api/update/": "dismiss", "/api/hark-scenes/": "save",
   };
   const single = ["/api/restart", "/api/stop", "/api/crash/dismiss", "/api/report", "/api/test/event"];
@@ -177,6 +177,12 @@ globalThis.WebSocket = class {
   check("apparence : mode changé", (await post("/api/themes/mode", { mode: "dark" })).status === 200 && (await get("/theme/@appearance.json")).json.mode === "dark");
   r = await post("/api/test/event", { type: "channel.follow", plugin: "alertes" });
   check("événement de test envoyé à l'outil choisi", r.json?.plugins?.join() === "Alertes", r.text);
+  require("../server/routes/rehearsal").T.gap = 20;
+  r = await post("/api/repetition/start", {});
+  check("répétition générale : lancée", r.status === 200, r.text);
+  await until(async () => !(await get("/api/repetition")).json.run?.running, 20000);
+  r = (await get("/api/repetition")).json.run;
+  check("répétition générale : jouée en entier par le vrai serveur", r.steps.length === 11 && r.steps.every((x) => !["wait", "run", "skip", "ko"].includes(x.state)) && r.steps.find((x) => x.id === "channel.follow").detail.includes("Alertes"), JSON.stringify(r));
   fs.writeFileSync(path.join(dataDir, "bot.json"), JSON.stringify({ secret: "jeton-de-test" }));
   r = await post("/api/backup/save");
   check("sauvegarde : téléchargée, sans les connexions, illisible ailleurs", r.status === 200 && r.json && !r.text.includes("bot.json") && !r.text.includes("tokens.json") && !r.headers["access-control-allow-origin"]);
