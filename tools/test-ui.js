@@ -170,6 +170,11 @@ class Cdp {
     return { n: li.length, sum: document.getElementById("bilan-sum").textContent, order: li.map((x) => ({ "lvl-ko": 0, "lvl-warn": 1, "lvl-ok": 2 })[x.className]), todo: li.filter((x) => x.className !== "lvl-ok").length };`);
   check("accueil : carte « Avant le live » remplie, points à voir d'abord", bilan.n >= 4 && bilan.order.every((v, i, a) => !i || a[i - 1] <= v) && (bilan.todo ? bilan.sum.startsWith(bilan.todo + " point") : bilan.sum === "Tout est prêt"), JSON.stringify(bilan));
 
+  // Tes lives : la carte correspond à ce que dit le serveur.
+  const lives = await evaluate(`const d = await (await fetch("/api/lives", { cache: "no-store" })).json(), box = document.getElementById("lives-box");
+    return { count: d.count, rows: box.querySelectorAll("#lives-list li:not(.none)").length, none: !!box.querySelector("#lives-list .none"), figures: getComputedStyle(document.getElementById("lives-figures")).display !== "none", title: box.querySelector("select.slot-pick, h2") !== null };`);
+  check("accueil : carte « Tes lives » conforme à l'historique", lives.title && (lives.count ? lives.rows > 0 && lives.figures && !lives.none : lives.none && !lives.figures), JSON.stringify(lives));
+
   // Accueil : grille de conteneurs, chacun avec la liste de ses visuels. Disposition d'origine : les trois cartes du haut
   // ont la même taille, les détails techniques dessous, sur toute la largeur.
   const top = await evaluate(`const layout = await (await fetch("/api/home-layout", { cache: "no-store" })).json();

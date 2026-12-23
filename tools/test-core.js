@@ -135,6 +135,75 @@ const { createHttp } = require("../server/core/http");
   auto.setEnabled(false); nextDay(); put("plugins/chat/config.json", '{"n":11}'); auto.run();
   check("sauvegarde auto : désactivée, et le choix est retenu", auto.state().list[0].name === "hark-auto-2026-02-08.json" && make().state().enabled === false);
 
+  // --- Historique des lives : fausse horloge, faux Twitch
+  const { createLiveHistory, mergeHistory } = require("../server/core/live-history");
+  const { createBackup, restoreBackup } = require("../server/core/backup");
+  const hist = path.join(dir, "historique"), histFile = path.join(hist, "live-history.json");
+  fs.mkdirSync(hist);
+  let at = new Date(2026, 0, 28, 23, 0).getTime(), user = { id: "42" }, stream = null, followers = 100, down = null, gate = null;
+  const said2 = [];
+  const helix = async (_, p) => {
+    if (gate) await gate;
+    if (down) return down();
+    return p.startsWith("/streams") ? { data: stream ? [{ type: "live", user_name: "PseudoPrive", ...stream }] : [] } : { total: followers };
+  };
+  const openHist = () => createLiveHistory({ dataDir: hist, twitch: { user: () => user, helix }, log: (...a) => said2.push(a.join(" ")), now: () => at });
+  let h = openHist();
+  const minutes = async (n, change) => { for (let i = 0; i < n; i++) { at += 60000; change?.(i); await h.poll(); } };
+  const goLive = (id, viewers) => { stream = { id, started_at: new Date(at).toISOString(), viewer_count: viewers, title: "Titre", game_name: "Jeu" }; };
+  const lastLive = () => h.state().lives[0];
+  await h.poll();
+  check("lives : hors ligne, rien d'écrit", !fs.existsSync(histFile) && h.state().count === 0);
+  goLive("A", 10);
+  await minutes(60); stream.viewer_count = 30; followers = 97; await minutes(60);
+  check("lives : un live qui passe minuit reste entier", h.state().count === 1 && lastLive().open && lastLive().seconds === 7200 && lastLive().missed === 0, JSON.stringify(lastLive()));
+  check("lives : pic, moyenne et baisse des followers", lastLive().peak === 30 && lastLive().average === 20 && lastLive().followers === -3, JSON.stringify(lastLive()));
+  for (const broken of [() => { throw new Error("429"); }, () => null, () => ({}), () => ({ data: null }), () => ({ data: [{ id: "A", type: "", started_at: "" }] }), () => ({ data: [{ id: "A", type: "live", started_at: stream.started_at }] })]) { down = broken; await minutes(1); }
+  check("lives : Twitch en panne n'est jamais une fin de live", lastLive().open && lastLive().seconds === 7200);
+  check("lives : panne qui dure, le live n'est plus dit en cours sans réserve", lastLive().stale === true);
+  down = null; await minutes(4);
+  check("lives : retour après la panne, le trou est compté à part", !lastLive().stale && h.state().count === 1 && lastLive().seconds === 130 * 60 && lastLive().missed === 420, JSON.stringify(lastLive()));
+  h = openHist(); await minutes(1);
+  check("lives : redémarrage en plein live, le live continue", h.state().count === 1 && lastLive().open && lastLive().seconds === 131 * 60 && lastLive().peak === 30);
+  const kept0 = stream; stream = null; await minutes(1);
+  check("lives : fin vue par Hark!", !lastLive().open && lastLive().endSeen && !!lastLive().endedAt);
+  stream = kept0; await minutes(1);
+  check("lives : même live annoncé hors ligne par erreur, il reprend sans doublon", h.state().count === 1 && lastLive().open && lastLive().missed === 420);
+  at += 60000; goLive("B", 5); await minutes(3);
+  check("lives : nouvel identifiant, nouveau live", h.state().count === 2 && h.state().lives[1].open === false && lastLive().open);
+  h = openHist(); at += 5 * 3600000; stream = null; await h.poll();
+  check("lives : Hark! fermé avant la fin, fin signalée incertaine", !lastLive().open && lastLive().endSeen === false && lastLive().seconds === 180, JSON.stringify(lastLive()));
+  at += 60000; goLive("C", 8); at += 40 * 60000; await h.poll();
+  check("lives : Hark! ouvert en cours de live, début réel et temps non mesuré", lastLive().seconds === 2400 && lastLive().missed === 2400 && lastLive().average === null);
+  let release; gate = new Promise((ok) => { release = ok; }); at += 60000;
+  const both = [h.poll(), h.poll()]; user = { id: "7" }; release(); await Promise.all(both); gate = null;
+  check("lives : compte changé pendant un relevé, rien n'est mélangé", h.state().count === 0);
+  user = { id: "42" };
+  const histText = fs.readFileSync(histFile, "utf8");
+  check("lives : aucun pseudo dans le fichier", !histText.includes("PseudoPrive") && h.state().count === 3 && !JSON.stringify(h.state()).includes('"id"'));
+  // Périodes : lundi 2 février 2026, les lives précédents sont de la semaine et du mois d'avant.
+  stream = null; await minutes(1); at = new Date(2026, 1, 2, 20).getTime(); goLive("D", 50); await minutes(2);
+  const sums = h.state().totals;
+  check("lives : totaux de la semaine, du mois et depuis le début", sums.week.lives === 1 && sums.week.peak === 50 && sums.month.lives === 1 && sums.all.lives === 4 && sums.all.days === 3, JSON.stringify(sums));
+  // Sauvegarde et restauration : les lives récents restent.
+  const saved1 = createBackup(hist, "0");
+  stream = null; await minutes(1); goLive("E", 3); await minutes(2); h.stop();
+  const E = JSON.parse(fs.readFileSync(histFile, "utf8")); E.lives = E.lives.filter((l) => l.id !== "A"); fs.writeFileSync(histFile, JSON.stringify(E));
+  restoreBackup(hist, saved1, "0"); h = openHist();
+  check("lives : restaurer une sauvegarde rend les anciens sans perdre les récents", JSON.parse(fs.readFileSync(histFile, "utf8")).lives.map((l) => l.id).join() === "A,B,C,D,E" && lastLive().open);
+  const ends = (raw) => JSON.stringify({ version: 1, lives: raw }), one = E.lives[0], newer = { ...one, peak: 200, lastSeen: new Date(at).toISOString() };
+  const merged = (a, b) => JSON.parse(mergeHistory(ends(a), ends(b))).lives;
+  check("lives : même live des deux côtés, le plus longtemps suivi gagne, sans doublon", merged([one], [newer, one]).length === 1 && merged([one], [newer])[0].peak === 200 && merged([newer], [one])[0].peak === 200);
+  h.stop(); at += 60000; await h.poll();
+  const frozen = lastLive().seconds; h.start(); await h.poll(); h.stop();
+  check("lives : arrêté pour une restauration, repart si elle échoue", frozen < lastLive().seconds);
+  // Fichier abîmé : gardé de côté, l'historique repart sur un fichier propre.
+  for (const [name, raw, left] of [["coupé", "{abîmé", 0], ["autre format", '{"version":9,"lives":[]}', 0], ["une ligne fausse", JSON.stringify({ version: 1, lives: [...E.lives.slice(0, 1), { id: "x" }] }), 1]]) {
+    fs.writeFileSync(histFile, raw); at += 5000; h = openHist();
+    const aside = fs.readdirSync(hist).filter((n) => n.startsWith("live-history-abime-")).sort().pop();
+    check(`lives : fichier abîmé (${name}) mis de côté, jamais perdu`, !!aside && fs.readFileSync(path.join(hist, aside), "utf8") === raw && h.state().count === left && !!h.state().notice && JSON.parse(fs.readFileSync(histFile, "utf8")).lives.length === left);
+  }
+
   // --- Alertes du live
   const { createStreamHealth } = require("../server/core/stream-health");
   const liveRun = () => {

@@ -104,7 +104,7 @@ globalThis.WebSocket = class {
     const r = await get(p); check(`introuvable : ${p}`, r.status === 404, r.status);
   }
   check("scène : page servie", (await get("/scene/jeu")).text.includes('data-scene="jeu"'));
-  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/channel", "/api/obs", "/api/bot", "/api/themes", "/api/update", "/api/test/types", "/api/test/types?plugin=alertes", "/api/auth/status", "/api/bot/auth-status", "/api/sources", "/api/hark-scenes", "/api/bilan", "/api/auto-backup"]) {
+  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/channel", "/api/lives", "/api/obs", "/api/bot", "/api/themes", "/api/update", "/api/test/types", "/api/test/types?plugin=alertes", "/api/auth/status", "/api/bot/auth-status", "/api/sources", "/api/hark-scenes", "/api/bilan", "/api/auto-backup"]) {
     const r = await get(p); check(`lecture ${p}`, r.status === 200 && r.json !== null, r.status);
   }
   const types = (await get("/api/test/types?plugin=alertes")).json;
@@ -117,7 +117,7 @@ globalThis.WebSocket = class {
   let r = await get("/api/status", { origin: evil });
   check("autre site : réponse illisible", !r.headers["access-control-allow-origin"]);
   check("accueil : lecture permise", (await get("/api/status", { origin: home })).status === 200);
-  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/update", "/api/obs", "/api/sources", "/api/hark-scenes", "/api/bilan", "/api/auto-backup", "/api/channel", "/api/plugins", "/api/test/types", "/api/themes", "/api/auth/status", "/api/bot", "/api/bot/auth-status"]) {
+  for (const p of ["/api/status", "/api/server", "/api/stats", "/api/update", "/api/obs", "/api/sources", "/api/hark-scenes", "/api/bilan", "/api/auto-backup", "/api/lives", "/api/channel", "/api/plugins", "/api/test/types", "/api/themes", "/api/auth/status", "/api/bot", "/api/bot/auth-status"]) {
     check(`${p} : fermé aux pages des plugins`, (await get(p, { origin: plug })).status === 403);
   }
 

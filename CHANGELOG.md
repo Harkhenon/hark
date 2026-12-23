@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.7.13 — à venir
+
+- Accueil, nouvelle carte **Tes lives** : durée, pic observé, moyenne de spectateurs et évolution des followers de chaque
+  live, avec les totaux de la semaine, du mois et depuis le début. L'historique commence à ton prochain live et ne contient
+  aucun pseudo. Hark! doit être ouvert pendant le live : ce qu'il n'a pas pu mesurer est indiqué.
+  - Une panne de Twitch, un redémarrage de Hark! ou le passage de minuit ne coupent pas un live en deux.
+  - L'historique entre dans les sauvegardes ; en restaurer une ne fait perdre aucun live récent.
+
 ## 0.7.12 — reprise des overlays, « Avant le live », sauvegardes et alertes (23 décembre 2026)
 
 - Accueil, nouvelle carte **Avant le live** : Twitch, bot, OBS, outils et overlays vérifiés d'un coup d'œil, ce qui demande

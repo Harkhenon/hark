@@ -11,8 +11,10 @@
 const fs = require("fs");
 const path = require("path");
 
+const { mergeHistory, FILE: LIVES_FILE } = require("./live-history");
+
 const FORMAT = "hark-sauvegarde";
-const ROOT_FILES = ["appearance.json", "chat-style.json", "obs.json", "plugins.json", "migrations.json", "updates.json", "scenes-hark.json", "home-layout.json"];
+const ROOT_FILES = ["appearance.json", "chat-style.json", "obs.json", "plugins.json", "migrations.json", "updates.json", "scenes-hark.json", "home-layout.json", LIVES_FILE];
 const MAX_TOTAL = 150 * 1024 * 1024; // 150 Mo de fichiers
 const MAX_FILES = 5000;
 const SEGMENT_RE = /^[\w.\- ()]{1,120}$/; // morceau de chemin sûr (pas de « .. », pas de séparateur)
@@ -94,6 +96,11 @@ function restoreBackup(dataDir, obj, version) {
         if (current.password && !incoming.password) incoming.password = current.password;
         data = Buffer.from(JSON.stringify(incoming, null, 2));
       } catch {}
+    }
+    if (rel === LIVES_FILE) { // les lives d'aujourd'hui restent, ceux de la sauvegarde s'y ajoutent
+      let current = "";
+      try { current = fs.readFileSync(target, "utf8"); } catch {}
+      data = Buffer.from(mergeHistory(current, buf.toString("utf8")));
     }
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target + ".tmp", data);

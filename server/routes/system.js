@@ -9,7 +9,7 @@ const { createBackup, restoreBackup, checkBackup } = require("../core/backup");
 const { buildReport } = require("../core/report");
 const { readJson, writeJson } = require("../core/files");
 
-module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logFile, previousLogFile, launcher, crashGuard, stats, channelStats, twitch, chat, obs, updates, updater, updateState, pluginManager, autoBackup, log }) => {
+module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logFile, previousLogFile, launcher, crashGuard, stats, channelStats, twitch, chat, obs, updates, updater, updateState, pluginManager, autoBackup, liveHistory, log }) => {
   const { send, sendJson, readJsonBody, readBuffer, fromHome } = http;
 
   // Sauvegarde des réglages. La réponse n'a pas d'en-tête CORS : une autre page ne peut pas la lire.
@@ -33,7 +33,9 @@ module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logF
         // Ils repartent au redémarrage de Hark!.
         checkBackup(obj); // fichier refusé : les plugins continuent de tourner
         pluginManager.stopAll();
-        const r = restoreBackup(dataDir, obj, version);
+        liveHistory.stop();
+        let r;
+        try { r = restoreBackup(dataDir, obj, version); } catch (err) { liveHistory.start(); throw err; }
         log(`Sauvegarde restaurée (${r.restored} fichiers). Copie d'avant : ${r.before}. Redémarrage de Hark! nécessaire.`);
         return sendJson(res, r);
       }
@@ -134,6 +136,12 @@ module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logF
     return sendJson(res, { ...(await channelStats.state()), ...stats.live() });
   }
 
+  // « Tes lives » de l'accueil : chiffres de la chaîne, fermés aux pages des plugins comme les précédents.
+  function lives(req, res) {
+    if (!coreOnly(req, res)) return;
+    return sendJson(res, liveHistory.state());
+  }
+
   // Disposition de l'accueil (home-layout.json) : ordre, largeur (sur 12 colonnes) et hauteur des conteneurs, et
   // le visuel affiché dans chacun. null tant qu'elle n'a pas été modifiée (disposition d'origine).
   const layoutFile = path.join(dataDir, "home-layout.json");
@@ -170,6 +178,7 @@ module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logF
       "/api/home-layout": homeLayout,
       "/api/stats": dashboard,
       "/api/channel": channel,
+      "/api/lives": lives,
       "/api/server": (req, res) => {
         if (!coreOnly(req, res)) return;
         return sendJson(res, {
