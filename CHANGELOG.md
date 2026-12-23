@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 0.7.15 — à venir
+
+- Scène Hark!, nouvelle **scène automatique** : une seule source dans OBS, qui change de mise en page selon la scène
+  affichée. Chaque mise en page se lie à une ou plusieurs scènes d'OBS, et l'une d'elles peut servir partout ailleurs. Un
+  overlay présent dans les deux mises en page est déplacé sans être rechargé : le chat garde ses messages. Les scènes
+  Hark! déjà posées dans OBS ne changent pas. Un délai en millisecondes cale le changement sur le point de transition
+  d'un stinger.
+- Changement de scène dans OBS suivi dès le début de la transition, et non plus à la fin (scène automatique, versions
+  « selon la scène », macros).
+- Dupliquer une mise en page garde son format (vertical, 1440p…).
+
 ## 0.7.14 — répétition générale et macros (23 décembre 2026)
 
 - Nouveau plugin **Macros** (page Mes outils, à installer) : « quand… » puis des actions dans l'ordre. Déclencheurs : raid,

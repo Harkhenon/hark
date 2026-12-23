@@ -4,12 +4,16 @@
 // Scène Hark! : plusieurs overlays des outils dans une seule source navigateur plein écran (1920×1080 par défaut,
 // ou 1440p, 720p, vertical : champ format).
 // Chaque mise en page (« Jeu », « Discussion »…) a sa propre adresse : /scene/<id>. Stockées dans scenes-hark.json :
-//   [{ id, name, format, bg, items: [{ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh }] }]
+//   [{ id, name, format, bg, scenes, fallback, items: [{ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh }] }]
 // x, y, w, h en pixels de la scène 1920×1080 ; l'ordre des items est l'ordre d'empilement (le dernier dessus).
 // fit : « Adapter le contenu » : la page est affichée à sa taille prévue (bw×bh) puis agrandie ou réduite pour
 // remplir le cadre, sans déformer (comme une source mise à l'échelle dans OBS).
 // bg : fond de l'aperçu dans l'éditeur seulement (jamais dans le stream) : { mode: none|obs|image, scene, source (vide : toute la scène), opacity }.
 // L'image de fond est dans scenes-hark/<id>.jpg.
+// Scène automatique (/scene/@auto) : une seule source dans OBS, qui affiche la mise en page liée à la scène en cours
+// (« scenes » : noms des scènes d'OBS), sinon celle marquée « fallback » (toutes les autres scènes), sinon rien.
+// Une scène n'est liée qu'à une mise en page, et une seule sert partout ailleurs. scenes-hark-auto.json : { delay },
+// attente en ms entre le début de la transition d'OBS et le changement (transition stinger : son point de transition).
 
 const fs = require("fs");
 const path = require("path");
@@ -23,6 +27,8 @@ const FORMATS = {
   vertical: { width: 1080, height: 1920, label: "1080×1920 (vertical)" },
 };
 const formatOf = (l) => FORMATS[l && l.format] || FORMATS["1080p"];
+const AUTO = "@auto"; // jamais l'identifiant d'une mise en page (voir ID_RE)
+const MAX_DELAY = 20000;
 const MAX_LAYOUTS = 20;
 const MAX_ITEMS = 30;
 const MAX_IMAGE = 2 * 1024 * 1024;
@@ -79,19 +85,55 @@ function cleanLayout(l, taken) {
   const bg = l.bg && typeof l.bg === "object" ? l.bg : {};
   return {
     id, name, format, items,
+    scenes: [...new Set((Array.isArray(l.scenes) ? l.scenes : []).filter((s) => typeof s === "string" && s && s.length <= 200))].slice(0, 50),
+    fallback: l.fallback === true,
     bg: { mode: ["obs", "image"].includes(bg.mode) ? bg.mode : "none", scene: String(bg.scene || "").slice(0, 200), source: String(bg.source || "").slice(0, 200), opacity: int(bg.opacity, 10, 100, 60) },
   };
 }
 
 function cleanLayouts(list) {
   const taken = new Set();
-  return (Array.isArray(list) ? list : []).map((l) => cleanLayout(l, taken)).filter(Boolean).slice(0, MAX_LAYOUTS);
+  const all = (Array.isArray(list) ? list : []).map((l) => cleanLayout(l, taken)).filter(Boolean).slice(0, MAX_LAYOUTS);
+  const linked = new Set();
+  let fallback = false;
+  for (const l of all) {
+    l.scenes = l.scenes.filter((s) => !linked.has(s) && linked.add(s));
+    l.fallback = l.fallback && !fallback;
+    fallback = fallback || l.fallback;
+  }
+  return all;
 }
 
-function createHarkScenes({ dataDir }) {
+function createHarkScenes({ dataDir, onAutoScene = () => {} }) {
   const file = path.join(dataDir, "scenes-hark.json");
   const list = () => cleanLayouts(readJson(file, []));
   const get = (id) => list().find((l) => l.id === id) || null;
+
+  // Mise en page de la scène automatique pour cette scène d'OBS ; null : rien à afficher.
+  function forScene(scene) {
+    const all = list();
+    return (scene && all.find((l) => l.scenes.includes(scene))) || all.find((l) => l.fallback) || null;
+  }
+
+  // Délai de la scène automatique, et scène d'OBS qu'elle montre (en retard de ce délai sur OBS).
+  const autoFile = path.join(dataDir, "scenes-hark-auto.json");
+  const autoDelay = () => int(readJson(autoFile, {})?.delay, 0, MAX_DELAY, 0);
+  function setAutoDelay(ms) {
+    if (ms === "" || ms === null || !Number.isFinite(Number(ms))) throw new Error("Délai en millisecondes attendu.");
+    fs.mkdirSync(dataDir, { recursive: true });
+    writeJson(autoFile, { delay: int(ms, 0, MAX_DELAY, 0) });
+    return autoDelay();
+  }
+  let autoScene = null;
+  let autoTimer = null;
+  function follow(scene) {
+    clearTimeout(autoTimer);
+    const show = () => { autoScene = scene; onAutoScene(scene); };
+    const wait = autoScene && scene && scene !== autoScene ? autoDelay() : 0; // première scène connue : tout de suite
+    if (!wait) return show();
+    autoTimer = setTimeout(show, wait);
+    autoTimer.unref?.();
+  }
 
   // Ajoute (sans id ou id inconnu) ou remplace une mise en page. Renvoie { layout, layouts }.
   function save(layout) {
@@ -102,9 +144,13 @@ function createHarkScenes({ dataDir }) {
     if (!name) throw new Error("Donne un nom à la mise en page.");
     if (all.some((l, j) => j !== i && l.name.toLowerCase() === name.toLowerCase())) throw new Error(`Une mise en page s'appelle déjà « ${name} ».`);
     const taken = new Set(all.filter((_, j) => j !== i).map((l) => l.id));
-    const clean = cleanLayout({ ...layout, id: i < 0 ? "" : layout.id }, taken);
+    // Liens avec les scènes d'OBS : gardés s'ils ne sont pas envoyés.
+    const { scenes = all[i]?.scenes, fallback = all[i]?.fallback } = layout;
+    const clean = cleanLayout({ ...layout, scenes, fallback, id: i < 0 ? "" : layout.id }, taken);
     if (!clean) throw new Error("Mise en page invalide.");
     if (i < 0) all.push(clean); else all[i] = clean;
+    // Le dernier choix l'emporte : la scène quitte la mise en page qui l'avait.
+    for (const l of all) if (l !== clean) { l.scenes = l.scenes.filter((s) => !clean.scenes.includes(s)); if (clean.fallback) l.fallback = false; }
     fs.mkdirSync(dataDir, { recursive: true });
     writeJson(file, all);
     return { layout: clean, layouts: all };
@@ -130,7 +176,7 @@ function createHarkScenes({ dataDir }) {
     fs.writeFileSync(imagePath(id), buf);
   }
 
-  return { list, get, save, remove, file, imagePath, hasImage, setImage };
+  return { list, get, forScene, follow, autoScene: () => autoScene, autoDelay, setAutoDelay, save, remove, file, imagePath, hasImage, setImage };
 }
 
-module.exports = { createHarkScenes, cleanLayouts, MAX_ITEMS, FORMATS, formatOf };
+module.exports = { createHarkScenes, cleanLayouts, MAX_ITEMS, FORMATS, formatOf, AUTO };

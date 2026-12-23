@@ -334,6 +334,32 @@ class Cdp {
     const stage = await evaluate(`return document.querySelectorAll("#stage iframe").length;`);
     check("page de la scène : l'overlay est là", stage === 1, String(stage));
   }
+  // Scène automatique : fausses mises en page et faux événements (rien n'est enregistré, OBS n'est pas touché).
+  const fake = await S("Page.addScriptToEvaluateOnNewDocument", { source: `if (location.pathname.startsWith("/scene/")) {
+    const it = (id, n, x) => ({ id, url: "/assets/scene/scene.css?" + n, label: n, x, y: 0, w: 100, h: 100 });
+    window.__a = { width: 1920, height: 1080, items: [it("a1", "chat", 0), it("a2", "alertes", 200)] };
+    window.__b = { width: 1920, height: 1080, items: [it("a2", "generique", 0), it("b9", "chat", 500)] };
+    window.__scene = window.__a;
+    window.fetch = async () => new Response(JSON.stringify(window.__scene), { headers: { "Content-Type": "application/json" } });
+    window.EventSource = class { constructor() { window.__es = this; this.on = {}; } addEventListener(n, f) { this.on[n] = f; } };
+  }` });
+  await open(BASE + "/scene/%40auto", 800);
+  const auto = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)), all = () => [...document.querySelectorAll("#stage iframe")];
+    const find = (n) => all().find((f) => f.title === n || f.dataset.src.endsWith(n));
+    const go = async (s) => { window.__scene = s; window.__es.on["hark-scene"]({ data: '{"id":"@auto"}' }); await w(400); };
+    const chat = find("chat"); let loads = 0; chat.addEventListener("load", () => loads++);
+    const start = all().length;
+    await go(window.__b);
+    const moved = { same: find("chat") === chat, loads, left: chat.style.left, list: all().map((f) => f.dataset.src.split("?")[1]).sort().join() };
+    await go({ items: [], hold: true });
+    const held = all().length;
+    await go(window.__a);
+    const back = { same: find("chat") === chat, loads, n: all().length };
+    await go({ items: [] });
+    return { start, moved, held, back, empty: all().length };`);
+  check("scène automatique : l'overlay commun est déplacé sans être rechargé, les autres changent", auto.start === 2 && auto.moved.same && auto.moved.loads === 0 && auto.moved.left === "500px" && auto.moved.list === "chat,generique" && auto.back.same && auto.back.loads === 0 && auto.back.n === 2, JSON.stringify(auto));
+  check("scène automatique : scène d'OBS inconnue, rien ne bouge ; aucune mise en page, rien ne s'affiche", auto.held === 2 && auto.empty === 0, JSON.stringify(auto));
+  await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: fake.identifier });
   // Ménage : la mise en page d'essai.
   const after = (await (await coreFetch("/api/hark-scenes")).json()).layouts.map((l) => l.id);
   for (const id of after.filter((x) => !before.includes(x))) await coreFetch("/api/hark-scenes/delete", { id });

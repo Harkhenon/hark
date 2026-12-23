@@ -130,6 +130,16 @@
       <div class="hs-row"><input type="text" id="hs-url" readonly aria-label="Adresse de la scène"><button type="button" class="btn small" id="hs-copy">Copier</button></div>
       <div class="hs-row"><button type="button" class="btn small" id="hs-dup">Dupliquer</button><button type="button" class="btn small danger" id="hs-del">Supprimer</button></div>
     </section>
+    <section class="hs-sel" id="hs-auto">
+      <h2>Selon la scène d'OBS</h2>
+      <p class="sub">Une seule source dans OBS, la « scène automatique », affiche la mise en page liée à la scène en cours.</p>
+      <fieldset class="hs-links"><legend>Afficher cette mise en page sur</legend><div id="hs-links"></div></fieldset>
+      <label class="hs-switch"><span>Toutes les autres scènes<small>Celles qui ne sont liées à aucune mise en page.</small></span><input type="checkbox" role="switch" id="hs-fallback"></label>
+      <label class="hs-switch"><span>Délai (ms)</span><input type="number" id="hs-delay" min="0" max="20000" step="50" inputmode="numeric"></label>
+      <p class="sub">Avec un stinger : son point de transition dans OBS. Sinon : 0. Vaut pour toutes les mises en page.</p>
+      <div class="hs-row"><button type="button" class="btn small" id="hs-auto-add">Poser dans mes scènes…</button><button type="button" class="btn small" id="hs-auto-copy">Copier l'adresse</button></div>
+      <p class="sub">Pour une autre scène : copie la source dans OBS, puis « Coller (référence) ».</p>
+    </section>
   </aside>
   <div class="hs-plan">
     <div class="hs-bar">

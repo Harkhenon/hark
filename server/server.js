@@ -24,7 +24,7 @@ const { createChat } = require("./core/chat");
 const { createUpdateChecker } = require("./core/updates");
 const { createUpdater } = require("./core/updater");
 const { createCrashGuard } = require("./core/crash");
-const { createHarkScenes } = require("./core/hark-scenes");
+const { createHarkScenes, AUTO } = require("./core/hark-scenes");
 const { createStats } = require("./core/stats");
 const { createAutoBackup } = require("./core/auto-backup");
 const { createLiveHistory } = require("./core/live-history");
@@ -164,6 +164,7 @@ const supporters = createSupporters({ file: path.join(DATA_DIR, "supporters.json
 // Scène d'OBS changée : les plugins qui changent de version selon la scène préviennent leurs pages.
 const obs = createObsClient({ file: path.join(DATA_DIR, "obs.json"), log, onScene: (scene) => {
   try { pluginManager.sceneChanged(scene); } catch {} // (pas encore créé au tout début)
+  try { harkScenes.follow(scene); } catch {} // la scène automatique change de mise en page, après son délai
 }, onConnected: refreshObsAfterUpdate });
 
 // Après une mise à jour de Hark! : OBS garde ouvertes les pages de ses sources, avec les anciens fichiers.
@@ -230,7 +231,7 @@ const pluginManager = createPluginManager({
 let pluginsChangedTimer = null;
 
 // --- Scène Hark! : plusieurs overlays dans une seule source plein écran (core/hark-scenes.js) ---------------------
-const harkScenes = createHarkScenes({ dataDir: DATA_DIR });
+const harkScenes = createHarkScenes({ dataDir: DATA_DIR, onAutoScene: () => broadcast("hark-scene", { id: AUTO }) });
 
 const themeManager = createThemeManager({
   rootDir: ROOT_DIR,

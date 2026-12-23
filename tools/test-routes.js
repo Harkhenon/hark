@@ -18,6 +18,8 @@ const { readJson, check, finish, until, interrupted } = require("./test-lib");
 globalThis.fetch = async () => { throw new Error("réseau coupé (test)"); };
 const obs = {
   scenes: ["Jeu", "Discussion"],
+  current: "Jeu",                     // scène à l'antenne
+  asked: 0,                           // nombre de fois où elle a été demandée
   inputs: {},                         // nom -> réglages de la source navigateur
   sets: [],                           // réglages de sources modifiés après coup
   items: { Jeu: [], Discussion: [] }, // scène -> noms des sources
@@ -26,6 +28,7 @@ globalThis.WebSocket = class {
   constructor(url) {
     if (!String(url).startsWith("ws://127.0.0.1:")) throw new Error("réseau coupé (test)");
     this.readyState = 0;
+    obs.socket = this;
     setTimeout(() => { this.readyState = 1; this.onopen?.(); this.emit({ op: 0, d: { obsStudioVersion: "31.0.0", obsWebSocketVersion: "5.5.0", rpcVersion: 1 } }); }, 5);
   }
   emit(msg) { setTimeout(() => this.onmessage?.({ data: JSON.stringify(msg) }), 1); }
@@ -36,7 +39,7 @@ globalThis.WebSocket = class {
     if (op !== 6) return;
     const q = d.requestData || {};
     const answers = {
-      GetCurrentProgramScene: () => ({ currentProgramSceneName: "Jeu" }),
+      GetCurrentProgramScene: () => { obs.asked++; return { currentProgramSceneName: obs.current }; },
       GetSceneList: () => ({ currentProgramSceneName: "Jeu", scenes: [...obs.scenes].reverse().map((sceneName) => ({ sceneName })) }),
       GetInputList: () => ({ inputs: Object.keys(obs.inputs).map((inputName) => ({ inputName })) }),
       GetInputSettings: () => ({ inputSettings: obs.inputs[q.inputName] }),
@@ -232,11 +235,75 @@ globalThis.WebSocket = class {
   r = await post("/api/hark-scenes/obs", { id: "jeu", scene: "Jeu" });
   check("scène Hark! : ajoutée à OBS au bon format, rafraîchie au changement de scène", r.json?.created && obs.inputs[r.json.source].height === 1920 && obs.inputs[r.json.source].restart_when_active === true, r.text);
 
+  // Scène automatique
+  await post("/api/hark-scenes/save", { layout: { name: "Reste", items: [], fallback: true } });
+  r = await get("/api/hark-scenes/@auto");
+  const nowScene = (await get("/api/hark-scenes")).json.obs.current;
+  check("scène automatique : mise en page de toutes les autres scènes", r.json?.id === "reste" && r.json.hold === false && !!nowScene, r.text);
+  await post("/api/hark-scenes/save", { layout: { ...l, scenes: [nowScene] } });
+  r = await get("/api/hark-scenes/%40auto");
+  check("scène automatique : mise en page liée à la scène d'OBS en cours", r.json?.id === "jeu" && r.json.items.length === 2, r.text);
+  check("scène automatique : page servie, autres noms douteux refusés", (await get("/scene/%40auto")).text.includes('data-scene="@auto"') && (await get("/scene/%40autre")).status === 404);
+  r = await post("/api/hark-scenes/obs", { id: "@auto", scene: "Jeu" });
+  check("scène automatique : posée sans rafraîchissement, doublon signalé", r.json?.created && obs.inputs[r.json.source].restart_when_active === false && obs.inputs[r.json.source].url.endsWith("/scene/%40auto") && r.json.fixed.length === 1, r.text);
+  r = await post("/api/hark-scenes/obs", { id: "@auto", scene: "Discussion" });
+  check("scène automatique : la même source dans une autre scène", r.json && !r.json.created && !r.json.already && r.json.fixed.length === 0, r.text);
+  check("scène automatique : l'éditeur reçoit les liens et l'adresse", ((d) => d.autoUrl.endsWith("/scene/%40auto") && d.layouts.find((x) => x.id === "jeu").scenes.join() === nowScene && d.layouts.find((x) => x.id === "reste").fallback === true)((await get("/api/hark-scenes")).json));
+  let heard = "";
+  const events = http.get({ host: "127.0.0.1", port, path: "/api/events", headers: { Host: `localhost:${port}` } }, (res) => { res.on("data", (c) => { heard += c; }); res.on("error", () => {}); });
+  events.on("error", () => {});
+  await until(async () => heard.length > 0);
+  const goScene = (sceneName) => obs.socket.emit({ op: 5, d: { eventType: "CurrentProgramSceneChanged", eventData: { sceneName } } });
+  goScene("Discussion");
+  const told = await until(async () => /event: hark-scene\ndata: .*@auto/.test(heard), 3000);
+  check("scène automatique : OBS change de scène, la page est prévenue et la mise en page suit", told && (await get("/api/hark-scenes/@auto")).json.id === "reste", heard.slice(-300));
+  goScene("Jeu");
+  check("scène automatique : retour à la première scène", await until(async () => (await get("/api/hark-scenes/@auto")).json.id === "jeu", 3000));
+  // Transition : OBS n'annonce la nouvelle scène qu'à la fin ; Hark! change dès le début, une seule fois.
+  const pushes = () => (heard.match(/event: hark-scene\ndata: .*@auto/g) || []).length;
+  const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const transition = () => obs.socket.emit({ op: 5, d: { eventType: "SceneTransitionStarted", eventData: { transitionName: "Fondu" } } });
+  await wait(100);
+  const before = pushes();
+  transition();
+  setTimeout(() => { obs.current = "Discussion"; }, 40); // connue d'OBS un peu après le début
+  const early = await until(async () => (await get("/api/hark-scenes/@auto")).json.id === "reste", 250);
+  goScene("Discussion"); // fin de la transition
+  await wait(100);
+  check("transition : la mise en page change dès le début, sans attendre la fin ni changer deux fois", early && pushes() === before + 1, `${early} ${pushes() - before}`);
+  transition(); // vers la même scène, ou annulée
+  await wait(450);
+  const asked = obs.asked;
+  await wait(100);
+  check("transition sans changement de scène : rien ne bouge, Hark! cesse vite de demander", pushes() === before + 1 && obs.asked === asked, `${obs.asked - asked}`);
+  obs.current = "Jeu"; goScene("Jeu");
+  await until(async () => (await get("/api/hark-scenes/@auto")).json.id === "jeu", 3000);
+  // Délai (point de transition d'un stinger).
+  check("délai : réglé, borné, relu", (await post("/api/hark-scenes/delay", { delay: 600 })).json?.delay === 600 && (await get("/api/hark-scenes")).json.autoDelay === 600);
+  check("délai : autre chose qu'un nombre refusé, trop grand ramené à 20 s", (await post("/api/hark-scenes/delay", { delay: "" })).status === 400 && (await post("/api/hark-scenes/delay", { delay: "abc" })).status === 400 && (await post("/api/hark-scenes/delay", { delay: 1e9 })).json?.delay === 20000 && (await post("/api/hark-scenes/delay", { delay: 600 })).json?.delay === 600);
+  const shows = async () => (await get("/api/hark-scenes/@auto")).json.id;
+  const t0 = Date.now(), n0 = pushes();
+  obs.current = "Discussion"; transition();
+  await wait(300);
+  const during = await shows();
+  goScene("Discussion"); // la fin de la transition ne relance pas l'attente
+  await until(async () => (await shows()) === "reste", 3000);
+  const took = Date.now() - t0;
+  check("délai : l'ancienne mise en page reste jusqu'au point de transition, puis un seul changement", during === "jeu" && took >= 580 && took < 1000 && pushes() === n0 + 1, `${during} ${took} ms ${pushes() - n0}`);
+  obs.current = "Jeu"; goScene("Jeu"); await wait(150);
+  obs.current = "Discussion"; goScene("Discussion"); await wait(750);
+  check("délai : retour à la première scène avant la fin, la mise en page ne change pas", (await shows()) === "reste");
+  await post("/api/hark-scenes/delay", { delay: 0 });
+  obs.current = "Jeu"; goScene("Jeu");
+  check("délai à 0 : immédiat", await until(async () => (await shows()) === "jeu", 300));
+  events.destroy();
+
   // --- Bilan avant le live
   const point = (b, id) => b.points.find((x) => x.id === id);
   let bilan = (await get("/api/bilan")).json;
   check("bilan : Twitch non connecté, OBS connecté, overlays trouvés", point(bilan, "twitch").level === "ko" && point(bilan, "obs").level === "ok" && point(bilan, "overlays").level === "ok", JSON.stringify(bilan));
   check("bilan : case manquante signalée, seulement pour les sources de ce Hark!", point(bilan, "rafraichir")?.sources.join() === "Vieux chat", JSON.stringify(point(bilan, "rafraichir")));
+  check("bilan : la scène automatique n'a pas à être rafraîchie, et n'est pas vide", !point(bilan, "scene-auto") && !point(bilan, "rafraichir")?.sources.some((x) => x.includes("automatique")));
   check("bilan : cadre trop petit (taille d'origine d'OBS), dans une source et dans une scène Hark!", point(bilan, "taille:Vieux chat")?.help.startsWith("800 × 600") && !!point(bilan, `cadre:jeu:alertes:${src.page}`)?.ignore, JSON.stringify(bilan.points.map((x) => x.id)));
   r = await post("/api/bilan/rafraichir", { sources: ["Vieux chat", "Ailleurs", "Site", "Rien"] });
   check("bilan : case cochée dans OBS, rien d'autre n'est modifié", r.json?.done === 1 && obs.sets.length === 1 && JSON.stringify(obs.sets[0]) === '{"inputName":"Vieux chat","inputSettings":{"restart_when_active":true},"overlay":true}', JSON.stringify(obs.sets));
@@ -249,7 +316,7 @@ globalThis.WebSocket = class {
   const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString("base64");
   check("scène Hark! : fond enregistré et relu", (await post("/api/hark-scenes/background", { id: "jeu", image: "data:image/jpeg;base64," + jpg })).json?.image === true && (await get("/api/hark-scenes/jeu/fond")).headers["content-type"] === "image/jpeg");
   check("scène Hark! : fond qui n'est pas une image refusé", (await post("/api/hark-scenes/background", { id: "jeu", image: "data:text/html;base64,AAAA" })).status === 400);
-  check("scène Hark! : supprimée", (await post("/api/hark-scenes/delete", { id: "jeu" })).json?.layouts.length === 0);
+  check("scène Hark! : supprimée", (await post("/api/hark-scenes/delete", { id: "jeu" })).json?.layouts.map((x) => x.id).join() === "reste");
   r = await post("/api/obs/settings", { password: "secret-obs", inconnu: 1 });
   check("OBS : mot de passe jamais renvoyé", r.json?.hasPassword === true && !r.text.includes("secret-obs"), r.text);
   check("OBS : nouvel essai", (await post("/api/obs/reconnect")).status === 200);

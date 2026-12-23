@@ -16,8 +16,11 @@ const crypto = require("crypto");
 const POLL_EVERY = 2000; // relevé de l'état d'OBS
 const HISTORY = 150; // 5 minutes de débit
 const DEFAULT_PORT = 4455;
-// Abonnements aux événements d'OBS : scènes (4) et sorties (64), c'est-à-dire live et enregistrement.
-const EVENTS = 4 | 64;
+// Abonnements aux événements d'OBS : scènes (4), transitions (16) et sorties (64), c'est-à-dire live et enregistrement.
+const EVENTS = 4 | 16 | 64;
+// Début de transition : OBS ne dit pas vers quelle scène, on la lui demande aussitôt (toutes les 15 ms, 300 ms au plus).
+const TRANSITION_ASK_EVERY = 15;
+const TRANSITION_ASK_MAX = 300;
 // Codes de fermeture d'obs-websocket utiles ici.
 const CLOSE_AUTH_FAILED = 4009;
 const CLOSE_UNSUPPORTED_RPC = 4010;
@@ -131,6 +134,29 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
     };
   }
 
+  // Nouvelle scène à l'antenne ; déjà connue (début de transition), rien ne repart. Annule la recherche en cours.
+  let sceneAsk = 0;
+  function sceneIs(name) {
+    sceneAsk++;
+    if (!name || name === scene) return;
+    scene = name;
+    onScene(scene);
+  }
+  // OBS n'annonce la nouvelle scène (CurrentProgramSceneChanged) qu'à la fin de la transition : trop tard pour la scène
+  // automatique, qui montrerait l'ancienne mise en page pendant tout le fondu. Dès le début, OBS donne déjà la nouvelle.
+  async function transitionStarted() {
+    const my = ++sceneAsk;
+    const end = Date.now() + TRANSITION_ASK_MAX;
+    while (my === sceneAsk && Date.now() < end) {
+      let r;
+      try { r = await request("GetCurrentProgramScene"); } catch { return; }
+      if (my !== sceneAsk) return;
+      const now = r.currentProgramSceneName || r.sceneName;
+      if (now && now !== scene) return sceneIs(now);
+      await new Promise((ok) => setTimeout(ok, TRANSITION_ASK_EVERY));
+    }
+  }
+
   function handle(socket, { op, d }) {
     switch (op) {
       case 0: { // Hello : OBS se présente, avec un défi si le mot de passe est activé.
@@ -157,7 +183,8 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
         break;
       case 5: { // Événement
         const t = d.eventType, data = d.eventData || {};
-        if (t === "CurrentProgramSceneChanged") { scene = data.sceneName || scene; onScene(scene); }
+        if (t === "CurrentProgramSceneChanged") sceneIs(data.sceneName); // fin de la transition : la scène qui fait foi
+        if (t === "SceneTransitionStarted") transitionStarted();
         if (t === "StreamStateChanged") {
           if (data.outputState === "OBS_WEBSOCKET_OUTPUT_STARTED") { session = { max: 0, sum: 0, count: 0 }; log("OBS : live lancé."); }
           if (data.outputState === "OBS_WEBSOCKET_OUTPUT_STOPPED") log("OBS : live arrêté.");
@@ -289,8 +316,7 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
     if (kind === "scene" && write) {
       const sceneName = name(args.scene, "Nom de scène");
       await request("SetCurrentProgramScene", { sceneName });
-      scene = sceneName;
-      onScene(scene);
+      sceneIs(sceneName);
       return { scene: sceneName };
     }
     if (kind === "source" && op === "list") {
@@ -357,7 +383,7 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
   // Pose une source navigateur dans une scène. Une source qui affiche déjà la même page est réutilisée (un seul
   // navigateur dans OBS, réglages partagés) ; sinon elle est créée avec la bonne taille et un nom libre.
   // sameAs(adresse) : reconnaît aussi les autres adresses de la même page (anciens liens courts…).
-  async function addBrowserSource({ scene: sceneName, name: wanted, url, width, height, sameAs = null }) {
+  async function addBrowserSource({ scene: sceneName, name: wanted, url, width, height, sameAs = null, refresh = true }) {
     const { scenes, sources } = await browserSources();
     sceneName = name(sceneName, "Nom de scène");
     if (!scenes.includes(sceneName)) throw new Error("Scène introuvable dans OBS : " + sceneName);
@@ -378,8 +404,9 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
       inputName,
       inputKind: "browser_source",
       // « Rafraîchir le navigateur quand la scène devient active » : chaque passage à l'antenne recharge la page
-      // (générique de fin qui repart du début, overlay remis d'aplomb).
-      inputSettings: { url, width: Math.round(width) || 800, height: Math.round(height) || 600, restart_when_active: true },
+      // (générique de fin qui repart du début, overlay remis d'aplomb). Pas pour la scène automatique de Hark!, qui
+      // reste chargée d'une scène à l'autre et change elle-même de mise en page (routes/scenes.js).
+      inputSettings: { url, width: Math.round(width) || 800, height: Math.round(height) || 600, restart_when_active: refresh },
       sceneItemEnabled: true,
     });
     return { scene: sceneName, source: inputName, created: true };

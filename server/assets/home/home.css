@@ -564,9 +564,17 @@
 .hs-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .hs-row > input, .hs-row > select { flex: 1; min-width: 0; }
 .hs-row:not(:has(> :not([hidden], [type="file"]))) { display: none; }
+.hs-links { border: 0; margin: 0; padding: 0; min-width: 0; }
+.hs-links legend { padding: 0; margin-bottom: 8px; font-size: 13.5px; font-weight: 600; }
+.hs-links > div { display: grid; gap: 8px; max-height: 260px; overflow-y: auto; scrollbar-width: thin; }
+.hs-links label { display: flex; align-items: center; gap: 8px; min-width: 0; cursor: pointer; }
+.hs-links label span { min-width: 0; overflow-wrap: anywhere; }
+.hs-links label input { flex: none; margin: 0; }
+.hs-links label small { margin-left: auto; color: var(--muted); text-align: right; }
 .hs-switch { display: flex; justify-content: space-between; align-items: center; gap: 16px; font-weight: 600; cursor: pointer; }
 .hs-switch small { display: block; font-weight: 400; color: var(--muted); font-size: 13px; line-height: 1.4; }
 .hs-switch input { flex: none; }
+.hs-switch input[type="number"] { width: 92px; }
 /* Liste des overlays : celui du haut est devant les autres. */
 .hs-items { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .hs-items li input { flex: none; }
