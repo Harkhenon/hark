@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Annonce Discord — réglages</title>
+<link rel="stylesheet" href="/core/forms.css">
+<style>
+  .discord-help { color: var(--muted); font-size: 13px; line-height: 1.55; margin: 0 0 12px; }
+  .discord-help b { color: var(--text); }
+  .discord-state { font-weight: 650; margin: 0 0 12px; }
+  .discord-state.ok { color: var(--ok); } .discord-state.err { color: var(--err); }
+  .discord-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 10px; }
+  .discord-row input { flex: 1; min-width: 200px; font-family: var(--mono, monospace); }
+  .discord-label { display: block; margin: 0 0 6px; font-weight: 600; }
+  .discord-missing { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--warn-line); border-radius: 8px; }
+  .discord-missing[hidden] { display: none; }
+  .discord-missing span { flex: 1; min-width: 180px; }
+  .discord-detail { min-height: 1.4em; margin: 0 0 10px; font-size: 13px; color: var(--muted); }
+  .discord-detail.err { color: var(--err); } .discord-detail.ok { color: var(--ok); }
+  .discord-msg { padding: 14px; border-radius: 8px; background: #313338; color: #dbdee1; font-size: 14.5px; line-height: 1.45; overflow-wrap: anywhere; }
+  .discord-msg p { margin: 0; white-space: pre-wrap; }
+  .discord-card { margin-top: 8px; padding: 10px 14px; border-left: 4px solid #9146ff; border-radius: 4px; background: #2b2d31; }
+  .discord-card b { display: block; color: #00a8fc; font-weight: 600; }
+  .discord-card span { display: block; margin-top: 4px; font-size: 13px; }
+  .discord-card small { display: block; margin-top: 8px; color: #b5bac1; }
+</style>
+</head>
+<body>
+<div class="hark-page">
+  <div>
+    <span class="hark-status" id="status">Chargement…</span>
+    <div data-section="Salon Discord">
+      <p class="discord-state" id="state" role="status">…</p>
+      <p class="discord-help">Dans Discord : <b>Paramètres du serveur → Intégrations → Webhooks → Nouveau webhook</b>. Choisis le salon, puis
+        <b>Copier l'URL du webhook</b> et colle-la ici.</p>
+      <label class="discord-label" for="url">Adresse du webhook</label>
+      <div class="discord-row">
+        <input type="password" id="url" autocomplete="off" spellcheck="false" placeholder="Colle l'adresse ici">
+        <button type="button" class="btn primary" id="save">Relier</button>
+      </div>
+      <p class="discord-detail" id="detail" role="status"></p>
+      <div class="discord-row">
+        <button type="button" class="btn" id="test">Envoyer un essai</button>
+        <button type="button" class="btn" id="now">Annoncer maintenant</button>
+        <button type="button" class="btn danger" id="clear">Oublier ce salon</button>
+      </div>
+      <p class="discord-help">Cette adresse suffit pour écrire dans ton salon : ne la montre pas en live. Hark! la garde sur ce PC, ne la réaffiche
+        jamais et ne la met pas dans les sauvegardes. L'essai est un vrai message dans le salon, sans mention.</p>
+    </div>
+    <div class="discord-missing" id="missing" hidden><span>Aucun salon Discord relié : rien ne sera annoncé.</span><button type="button" class="btn primary" id="link">Coller l'adresse</button></div>
+    <form id="form"></form>
+  </div>
+  <div class="previews">
+    <section class="preview">
+      <h2><span>Aperçu</span></h2>
+      <div class="discord-msg" id="msg"><p id="content">…</p>
+        <div class="discord-card" id="card" hidden><b id="card-title"></b><span id="card-game"></span><small>twitch.tv</small></div></div>
+      <p class="preview-help">Avec le titre et la catégorie actuels de ta chaîne. Rien n'est envoyé.</p>
+    </section>
+  </div>
+</div>
+<script src="/core/client.js"></script>
+<script src="/core/template.js"></script>
+<script src="/core/forms.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>
