@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.13 — à venir
+## 0.7.13 — historique des lives et annonce Discord (23 décembre 2026)
 
 - Nouveau plugin **Annonce Discord** (page Mes outils, à installer) : un message dans ton salon quand le live commence, avec
   titre, catégorie et lien, et la mention de ton choix. Une seule annonce par live, même après un redémarrage ou une coupure
