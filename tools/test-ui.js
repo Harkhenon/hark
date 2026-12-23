@@ -183,6 +183,29 @@ class Cdp {
   check("accueil : conteneurs avec liste des visuels" + (top.custom ? " (disposition personnalisée)" : ", cartes du haut de même taille, détails techniques dessous"),
     top.n >= 3 && top.picks && top.bar && !top.quick && (top.custom || (top.sizes.length === 1 && top.techWide)), JSON.stringify(top));
 
+  // Cartes étroites (demi-écran, trois par ligne) : ni texte qui déborde, ni textes l'un sur l'autre.
+  const narrow = await evaluate(`const grid = document.getElementById("home-grid"), bad = [];
+    const cards = document.getElementById("home-cards"), { el } = HarkDom, before = [...cards.children];
+    // Lignes d'essai, quels que soient les outils utilisés sur ce Hark!.
+    const line = (label, value, names) => el("div", { class: "info with-buttons" }, [el("span", { class: "info-icon", text: "🎲" }), el("a", { class: "info-label", text: label }), el("b", { class: "info-value", text: value }),
+      el("span", { class: "info-buttons" }, names.map((n) => el("button", { type: "button", class: "btn small", text: n }))), el("span", { class: "info-sub", text: "prochain : Quelqu'un" })]);
+    cards.replaceChildren(line("Alertes", "En marche", ["Pause"]), line("File d'attente (fermée)", "12 en attente", ["Suivant", "Ouvrir"]), line("Jeux des viewers", "Fermés", ["Roue", "Course", "Roulette", "Ouvrir"]));
+    const boxes = ["live", "plugins-info"].map((id) => grid.querySelector('[data-box="' + id + '"]')).filter(Boolean);
+    for (const w of [230, 320, 440]) for (const b of boxes) {
+      b.style.width = w + "px";
+      for (const row of b.querySelectorAll(".figures, .info")) {
+        if (row.scrollWidth > row.clientWidth + 1) bad.push(w + " déborde : " + row.textContent.slice(0, 40));
+        // Place réelle des textes, pas celle de leur case.
+        const r = [...row.children].map((c) => { const g = document.createRange(); g.selectNodeContents(c); return g.getBoundingClientRect(); });
+        r.forEach((x, i) => r.slice(i + 1).forEach((y) => { if (Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1 && Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 3) bad.push(w + " se touchent : " + row.textContent.slice(0, 40)); }));
+      }
+      for (const v of b.querySelectorAll(".info-value")) if (v.getBoundingClientRect().height > 50) bad.push(w + " écrasé : " + v.textContent);
+      b.style.width = "";
+    }
+    cards.replaceChildren(...before);
+    return { n: boxes.length, bad };`);
+  check("accueil : cartes étroites lisibles", !narrow.bad.length, JSON.stringify(narrow));
+
   // --- Panel -----------------------------------------------------------------------------------
   await open(BASE + "/panel", 2500);
   noErrors("panel");
