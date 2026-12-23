@@ -333,6 +333,7 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
     helix,
     refresh: refreshTokens,
     syncSubscriptions,
+    receives: (type) => subscribedTypes.has(type),
     // Avec une clé secrète : connexion classique (redirection vers /callback).
     // Sans : connexion par code à saisir sur twitch.tv/activate (« Device Code Flow »).
     usesCode: !clientSecret,

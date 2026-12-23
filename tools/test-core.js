@@ -190,6 +190,32 @@ const { createHttp } = require("../server/core/http");
   user = { id: "42" };
   const histText = fs.readFileSync(histFile, "utf8");
   check("lives : aucun pseudo dans le fichier", !histText.includes("PseudoPrive") && h.state().count === 3 && !JSON.stringify(h.state()).includes('"id"'));
+  // Chiffres du live : événements comptés, inconnus laissés vides, aucun pseudo.
+  { const dir2 = path.join(dir, "resume"), f2 = path.join(dir2, "live-history.json"); fs.mkdirSync(dir2);
+    let t = new Date(2026, 5, 1, 20).getTime(), on = null; const types = new Set(["channel.chat.message", "channel.cheer", "channel.subscribe", "channel.raid"]);
+    const tw = { user: () => ({ id: "42" }), receives: (x) => types.has(x), helix: async (_, p) => (p.startsWith("/streams") ? { data: on ? [on] : [] } : { total: 10 }) };
+    const open2 = () => createLiveHistory({ dataDir: dir2, twitch: tw, log: () => {}, now: () => t });
+    let r = open2(); const c = () => r.state().lives[0].counts;
+    const say = (id, more = {}) => r.onEvent("channel.chat.message", { chatter_user_id: id, chatter_user_name: "PseudoPrive", broadcaster_user_id: "42", ...more });
+    say("1"); t += 60000; // avant le live
+    on = { id: "R", user_id: "42", type: "live", started_at: new Date(t).toISOString(), viewer_count: 5, title: "", game_name: "" };
+    t += 5000; say("1"); t += 55000; await r.poll();
+    check("résumé : chat d'avant le live écarté, début du live compté même avant le premier relevé", c().messages === 1 && c().chatters === 1, JSON.stringify(c()));
+    check("résumé : reçu mais rien vu = 0, jamais reçu = inconnu", c().bits === 0 && c().resubs === null && c().gifts === null, JSON.stringify(c()));
+    say("1"); say("2"); say("42"); say("9", { source_broadcaster_user_id: "77" });
+    r.onEvent("channel.cheer", { bits: 100 }); r.onEvent("channel.cheer", { bits: 50 });
+    r.onEvent("channel.subscribe", { is_gift: false }); r.onEvent("channel.subscribe", { is_gift: true }); r.onEvent("channel.subscription.gift", { total: 5 });
+    r.onEvent("channel.raid", { viewers: 9 }); r.onEvent("channel.follow", {});
+    check("résumé : streamer et chat partagé écartés, bits additionnés, abonnement offert compté une fois", c().messages === 3 && c().chatters === 2 && c().bits === 150 && c().subs === 1 && c().gifts === 5 && c().raids === 1, JSON.stringify(c()));
+    t += 60000; await r.poll(); r.stop(); r = open2();
+    check("résumé : chiffres gardés après un redémarrage", c().messages === 3 && c().bits === 150);
+    say("2"); t += 60000; await r.poll();
+    check("résumé : après un redémarrage, viewers du chat au minimum et c'est dit", c().messages === 4 && c().chatters === 2 && r.state().lives[0].chatPartial === true, JSON.stringify(r.state().lives[0]));
+    on = null; t += 60000; await r.poll(); say("3"); t += 7200000; say("3");
+    check("résumé : après la fin, le chat ne compte plus", c().messages === 4 && r.state().lives[0].open === false);
+    check("résumé : ni pseudo ni identifiant de viewer dans le fichier", !/PseudoPrive|chatter/.test(fs.readFileSync(f2, "utf8").replace(/"chatters": \d+/g, "")));
+    const old = JSON.parse(fs.readFileSync(f2, "utf8")); delete old.lives[0].counts; fs.writeFileSync(f2, JSON.stringify(old));
+    r = open2(); check("résumé : ancien historique relu, chiffres inconnus", r.state().count === 1 && !r.state().notice && c().messages === null); }
   // Périodes : lundi 2 février 2026, les lives précédents sont de la semaine et du mois d'avant.
   stream = null; await minutes(1); at = new Date(2026, 1, 2, 20).getTime(); goLive("D", 50); await minutes(2);
   const sums = h.state().totals;

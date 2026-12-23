@@ -180,6 +180,29 @@ class Cdp {
     return { count: d.count, rows: box.querySelectorAll("#lives-list li:not(.none)").length, none: !!box.querySelector("#lives-list .none"), figures: getComputedStyle(document.getElementById("lives-figures")).display !== "none", title: box.querySelector("select.slot-pick, h2") !== null };`);
   check("accueil : carte « Tes lives » conforme à l'historique", lives.title && (lives.count ? lives.rows > 0 && lives.figures && !lives.none : lives.none && !lives.figures), JSON.stringify(lives));
 
+  // Résumé du live : faux historique, remis comme avant ensuite.
+  const recap = await evaluate(`const real = window.fetch, w = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id), day = 86400000;
+    const old = localStorage.getItem("hark-resume-vu"); localStorage.removeItem("hark-resume-vu");
+    const live = (ago, more = {}) => { const end = Date.now() - ago; return { startedAt: new Date(end - 7500000).toISOString(), endedAt: new Date(end).toISOString(), lastSeen: new Date(end).toISOString(), open: false, stale: false, endSeen: true,
+      title: "Titre", category: "Jeu", seconds: 7500, missed: 0, peak: 30, average: 20, followers: 4, chatPartial: false, counts: { subs: 0, resubs: 0, gifts: 0, bits: 0, raids: 0, messages: 100, chatters: 10 }, ...more }; };
+    const none = { subs: null, resubs: null, gifts: null, bits: null, raids: null, messages: null, chatters: null };
+    let lives = [live(60000, { counts: { subs: 2, resubs: 1, gifts: 0, bits: 150, raids: 1, messages: 1234, chatters: 25 } }), live(2 * day, { average: 10 }), live(3 * day, { average: 14, counts: none })];
+    window.fetch = async (u, ...o) => (String(u).endsWith("/api/lives") ? new Response(JSON.stringify({ notice: "", count: lives.length, lives, totals: { week: { lives: 3, days: 3, seconds: 9, peak: 30 }, month: { lives: 3, days: 3, seconds: 9, peak: 30 }, all: { lives: 3, days: 3, seconds: 9, peak: 30 } } }), { headers: { "Content-Type": "application/json" } }) : real(u, ...o));
+    const again = async () => { window.dispatchEvent(new Event("hark-tab")); await w(300); };
+    const box = $("recap"), figs = () => [...box.querySelectorAll(".figure")].map((f) => f.innerText.replace(/\\s+/g, " ").trim());
+    await again();
+    const shown = !box.hidden, first = figs(), title = $("recap-title").textContent;
+    $("recap-close").click(); const closed = box.hidden; await again(); const stays = box.hidden;
+    const btn = document.querySelectorAll("#lives-list button")[2]; btn.click(); const third = figs(), note = $("recap-note").textContent, reopened = !box.hidden;
+    $("recap-close").click();
+    localStorage.removeItem("hark-resume-vu"); lives = [{ ...lives[0], open: true, endedAt: null }, ...lives.slice(1)]; await again(); const during = box.hidden;
+    window.fetch = real; if (old === null) localStorage.removeItem("hark-resume-vu"); else localStorage.setItem("hark-resume-vu", old);
+    await again();
+    return { shown, title, first, closed, stays, reopened, third, note, during };`);
+  check("résumé du live : affiché après la fin, chiffres et habitude, zéros rares masqués", recap.shown && recap.title === "Ton live est terminé" && recap.first.some((x) => x.startsWith("20 spectateurs en moyenne d'habitude 12")) && recap.first.includes("150 bits") && recap.first.includes("2 nouveaux abonnés") && !recap.first.some((x) => x.includes("offert")), JSON.stringify(recap));
+  check("résumé du live : « Fermer » retenu, rouvert depuis la liste, caché pendant un live", recap.closed && recap.stays && recap.reopened && recap.during, JSON.stringify(recap));
+  check("résumé du live : chat inconnu, dit et pas inventé", recap.note.includes("Chat non compté") && !recap.third.some((x) => x.includes("message")), JSON.stringify(recap));
+
   // Accueil : grille de conteneurs, chacun avec la liste de ses visuels. Disposition d'origine : les trois cartes du haut
   // ont la même taille, les détails techniques dessous, sur toute la largeur.
   const top = await evaluate(`const layout = await (await fetch("/api/home-layout", { cache: "no-store" })).json();

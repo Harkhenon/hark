@@ -422,6 +422,17 @@
   .bilan .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
   .bilan .lvl-run .bilan-ico { color: var(--accent); }
   .rehearsal-help { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
+  /* Résumé du live : au-dessus des cartes de l'accueil. */
+  .recap { padding: 18px 20px; margin-bottom: 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--card); }
+  .recap[hidden] { display: none; }
+  .recap h2 { margin: 0; font-size: 18px; }
+  .recap > p { margin: 4px 0 0; color: var(--muted); font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+  .recap .figures { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); margin-top: 16px; gap: 16px 12px; }
+  .recap .figure b { font-size: 24px; }
+  .recap .figure small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--muted); }
+  .recap > p.recap-note { margin: 0 0 14px; font-size: 13px; }
+  .recap-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .lives .head > span { display: inline-flex; align-items: center; gap: 8px; }
   /* Tes lives : chiffres de la période, puis les derniers lives. */
   #lives-period { margin: 0 0 14px; }
   #lives-figures { grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); }

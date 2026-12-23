@@ -64,6 +64,14 @@
 {{slot:home.hero}}
 {{slot:home.before-tabs}}
 <div class="setup" id="setup" role="status" hidden></div>
+<section class="recap" id="recap" aria-labelledby="recap-title" hidden>
+  <h2 id="recap-title"></h2>
+  <p id="recap-about"></p>
+  <div class="figures" id="recap-figures"></div>
+  <p class="recap-note" id="recap-note" hidden></p>
+  <div class="recap-row"><button type="button" class="btn small primary" id="recap-copy" data-icon="copy">Copier le résumé</button>
+    <button type="button" class="btn small" id="recap-close">Fermer</button><span class="hark-status" id="recap-status" role="status"></span></div>
+</section>
 <div class="home-grid" id="home-grid"></div>
 <div id="home-pool" hidden><!-- visuels de l'accueil, rangés dans la grille par assets/home/layout.js -->
 <div id="plugin-boxes"></div>

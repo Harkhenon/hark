@@ -140,6 +140,7 @@ const twitch = createTwitch({
   onEvent: (type, e) => {
     if (type === "channel.chat.message" && chat.isOwn(e)) return;
     stats.countEvent(type, e);
+    liveHistory.onEvent(type, e);
     pluginManager.dispatchEvent(type, e);
   },
 });
