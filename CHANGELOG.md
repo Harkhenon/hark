@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.7.12 — (en cours)
+
+- Changement de scène dans OBS : avec « Rafraîchir le navigateur quand la scène devient active » (cochée d'office depuis
+  la 0.7.11), les overlays reprennent où ils en étaient au lieu de repartir vides.
+  - Chat : les derniers messages réapparaissent aussitôt, sans rejouer leur animation ; ceux que la modération a effacés
+    ne reviennent pas.
+  - Alertes et Tipeee : l'alerte en cours finit son temps à l'écran et son son reprend en route. La lecture à voix haute
+    est relue si elle n'avait pas pu finir.
+  - Points de chaîne (carte, image, texte, son) et carte des raids : même reprise.
+
 ## 0.7.11 — bouton I/O, halos, raids et générique de fin (21 décembre 2026)
 
 - Bouton I/O dans la barre du haut (accueil et panel) : arrête Hark! sans le relancer. Dans OBS, le script a un

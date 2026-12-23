@@ -8,6 +8,7 @@
 //   node tools/test-ui.js http://localhost:3198
 // L'adresse est obligatoire : sans elle, le test écrirait dans le Hark! de tous les jours (port 3000).
 // Hark! doit déjà tourner à cette adresse (données de test : la mise en page créée est supprimée à la fin).
+// Une seule partie, pour les lancer en même temps : node tools/test-ui.js http://localhost:3198 accueil|pages|reprise|scene
 // CHROME=<chemin> pour choisir le navigateur.
 
 const { spawn } = require("child_process");
@@ -19,6 +20,9 @@ const { check, finish, wait, interrupted } = require("./test-lib");
 if (!/^https?:\/\/./.test(process.argv[2] || "")) { console.error("Adresse du Hark! de test à donner : node tools/test-ui.js http://localhost:3198"); process.exit(2); }
 const BASE = process.argv[2].replace(/\/$/, "");
 const PORT = new URL(BASE).port || "80";
+const PART = process.argv[3] || "";
+if (PART && !["accueil", "pages", "reprise", "scene"].includes(PART)) { console.error("Partie inconnue : " + PART); process.exit(2); }
+const want = (part) => !PART || PART === part;
 
 function findBrowser() {
   const list = [
@@ -130,6 +134,7 @@ class Cdp {
     method: "POST", headers: { "Content-Type": "application/json", Origin: BASE }, body: JSON.stringify(body),
   });
 
+  if (want("accueil")) {
   // --- Accueil et ses onglets ------------------------------------------------------------------
   await open(BASE + "/");
   noErrors("accueil");
@@ -179,6 +184,9 @@ class Cdp {
   const frame = await evaluate(`return document.querySelector("main iframe")?.src || "";`);
   check("panel : page d'un outil affichée", /\.localhost:\d+\/plugins\//.test(frame), frame);
 
+  }
+
+  if (want("pages")) {
   // --- Pages des outils (onglets du panel et sources OBS), chacune dans sa propre origine -----------
   const plugins = await (await coreFetch("/api/plugins")).json();
   const pages = [];
@@ -191,7 +199,65 @@ class Cdp {
     await open(url, 1200);
     noErrors(name);
   }
+  }
 
+  if (want("reprise")) {
+  // --- Overlay rechargé en plein milieu (changement de scène dans OBS) : il reprend où il en était ----------------
+  // Tout est simulé dans la page : faux chat Twitch, fausses réponses de /en-cours. Rien ne passe par le serveur.
+  const plug = (id, page) => BASE.replace(/\/\/[^/:]+/, `//${id}.localhost`) + `/plugins/${id}/${page}`;
+  const mock = await S("Page.addScriptToEvaluateOnNewDocument", { source: `(() => {
+    const real = window.fetch.bind(window), json = (d) => new Response(JSON.stringify(d), { headers: { "Content-Type": "application/json" } });
+    window.fetch = async (u, ...a) => {
+      const url = String(u?.url || u);
+      if (/7tv\\.io|betterttv/.test(url)) return json([]);
+      if (url.includes("/en-cours") && location.hostname.startsWith("alertes")) {
+        const s = (await (await real(url.replace(/api\\/en-cours.*/, "settings"))).json()).settings;
+        const type = ["follow", "sub", "raid", "resub", "gift"].find((t) => s[t + "Enabled"]);
+        window.__left = 2500;
+        return json(type ? { id: "x1", alert: { type, name: "ReprisePseudo", amount: 3 }, elapsed: Math.max(1, Number(s.duration) || 6) * 1000 - 2500, left: 3750 } : { alert: null });
+      }
+      if (url.includes("/en-cours")) return json({ plays: [], cards: [{ user: "ReprisePseudo", reward: "Essai", text: "ReprisePseudo a utilisé Essai", cost: 5, showId: "c1", from: 1 }] });
+      if (url.includes("/api/card")) return json({ card: { raider: "ReprisePseudo", viewers: 5, at: 1, text: "Bonjour" }, from: 1000 });
+      return real(u, ...a);
+    };
+    if (!location.hostname.startsWith("chat")) return;
+    window.WebSocket = class { constructor() { window.__irc = this; setTimeout(() => { this.onopen?.(); this.say("@room-id=1 :tmi.twitch.tv ROOMSTATE #essai"); }, 20); } send() {} close() {} say(l) { this.onmessage?.({ data: l + "\\r\\n" }); } };
+  })();` });
+  const line = (id, user, text) => `@id=${id};display-name=${user};color=#1E90FF :${user}!${user}@x PRIVMSG #essai :${text}`;
+  const say = (...lines) => evaluate(`for (const l of ${JSON.stringify(lines)}) __irc.say(l); return 1;`);
+  const chatIds = () => evaluate(`return [...document.querySelectorAll("#chat .msg")].map((e) => e.dataset.id).join();`);
+  const chatUrl = plug("chat", "chat.html?channel=essai&max=10");
+  await open(chatUrl, 600);
+  await say(line("m1", "ana", "un"), line("m2", "bob", "deux"), line("m3", "ana", "trois"), line("m4", "eve", "quatre"));
+  await say("@target-msg-id=m1 :tmi.twitch.tv CLEARMSG #essai :un", ":tmi.twitch.tv CLEARCHAT #essai :eve");
+  check("chat : messages reçus, ceux effacés par la modération partis", await chatIds() === "m2,m3", await chatIds());
+  await open(chatUrl, 100);
+  await say(line("m5", "bob", "cinq")); // arrive pendant la reprise
+  await wait(1800);
+  const again = await evaluate(`const e = [...document.querySelectorAll("#chat .msg")]; return { ids: e.map((x) => x.dataset.id).join(), quiet: e.slice(0, 2).every((x) => getComputedStyle(x).animationName === "none") };`);
+  check("chat rechargé : messages repris sans animation, dans l'ordre, sans ceux effacés", again.ids === "m2,m3,m5" && again.quiet, JSON.stringify(again));
+  noErrors("chat rechargé");
+  await evaluate(`addEventListener("pagehide", () => { const k = JSON.parse(localStorage.getItem("hark-chat")); k.at -= 60000; localStorage.setItem("hark-chat", JSON.stringify(k)); }); return 1;`);
+  await open(chatUrl, 1800);
+  check("chat fermé depuis une minute : on repart de zéro", await chatIds() === "", await chatIds());
+
+  await open(plug("alertes", "alerts.html"), 700);
+  const alertOf = () => evaluate(`const a = document.getElementById("alert"); return { on: !a.hidden, name: a.textContent.includes("ReprisePseudo"), still: getComputedStyle(a).animationName === "none" };`);
+  const a1 = await alertOf();
+  await wait(3300);
+  const a2 = await alertOf();
+  check("alerte en cours : reprise, sans rejouer son entrée, puis partie à l'heure", a1.on && a1.name && a1.still && !a2.on, JSON.stringify([a1, a2]));
+  noErrors("alerte reprise");
+  await open(plug("points-de-chaine", "overlay.html"), 700);
+  check("points de chaîne : carte reprise", await evaluate(`const c = document.getElementById("card"); return !c.hidden && c.textContent.includes("ReprisePseudo");`));
+  noErrors("carte des points de chaîne reprise");
+  await open(plug("raids", "card.html"), 700);
+  check("raids : carte reprise", await evaluate(`return document.getElementById("card").classList.contains("on") && document.getElementById("name").textContent === "ReprisePseudo";`));
+  noErrors("carte de raid reprise");
+  await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: mock.identifier });
+  }
+
+  if (want("scene")) {
   // --- Scène Hark! : éditeur et page de la scène ------------------------------------------------
   await open(BASE + "/#scene", 2000);
   noErrors("éditeur de la scène Hark!");
@@ -227,6 +293,7 @@ class Cdp {
   // Ménage : la mise en page d'essai.
   const after = (await (await coreFetch("/api/hark-scenes")).json()).layouts.map((l) => l.id);
   for (const id of after.filter((x) => !before.includes(x))) await coreFetch("/api/hark-scenes/delete", { id });
+  }
 
   ws.close();
   quit();

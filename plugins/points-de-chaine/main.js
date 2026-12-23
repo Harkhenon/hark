@@ -137,6 +137,21 @@ module.exports = {
     const needDep = (id) => { if (!hark.dependencies.has(id)) throw new Error(`plugin ${id} absent ou en pause`); };
 
     // Enchaîne les étapes d'une carte. Renvoie false si l'une a échoué (remboursement possible).
+    // Ce que l'overlay est en train de montrer, d'après les envois et leurs durées (il les passe l'un après l'autre) : une
+    // page rechargée en plein milieu (changement de scène dans OBS) reprend au bon moment. Un son peut durer plus longtemps
+    // que son image : gardé jusqu'à 60 s, comme dans l'overlay.
+    const screen = { card: [], play: [] };
+    function show(kind, data, ms, max = ms) {
+      const now = Date.now();
+      const list = screen[kind] = screen[kind].filter((x) => x.until > now).slice(-29);
+      const start = Math.max(now, ...list.map((x) => x.start + x.ms));
+      const item = { ...data, showId: kind + now.toString(36) + ++shown };
+      list.push({ item, start, ms, until: start + max });
+      hark.broadcast(kind, item);
+    }
+    let shown = 0;
+    const onScreen = (kind) => screen[kind].filter((x) => x.until > Date.now()).map((x) => ({ ...x.item, from: Math.max(0, Date.now() - x.start) }));
+
     async function run(r, e) {
       let ok = true;
       const fail = (what, err) => { ok = false; hark.log(`« ${r.reward} » : ${what} impossible :`, err.message); };
@@ -150,7 +165,9 @@ module.exports = {
           } else if (step.type === "obs") await runObs(step, r.id + ":" + i);
           else if (step.type === "media") {
             if (step.sound || step.image || step.text) {
-              hark.broadcast("play", { sound: step.sound, image: step.image, text: fill(step.text, e), seconds: step.seconds, volume: S().volume });
+              const text = fill(step.text, e);
+              const ms = (step.image || text ? (Number(step.seconds) || 5) * 1000 : 0) + 400;
+              show("play", { sound: step.sound, image: step.image, text, seconds: step.seconds, volume: S().volume }, ms, step.sound ? Math.max(ms, 60000) : ms);
             }
           } else if (step.type === "wait") await sleep(step.seconds * 1000);
           else if (step.type === "counter") {
@@ -205,8 +222,8 @@ module.exports = {
     async function showCard(r, e) {
       const s = S();
       if (s.cardFor === "aucune" || (s.cardFor === "configurees" && !r)) return;
-      hark.broadcast("card", { user: e.user_name || "", avatar: await avatar(e.user_id), reward: e.reward?.title || "", cost: e.reward?.cost ?? 0,
-        input: e.user_input || "", text: fill(s.cardText || "", e), color: r?.tw?.color || "" });
+      show("card", { user: e.user_name || "", avatar: await avatar(e.user_id), reward: e.reward?.title || "", cost: e.reward?.cost ?? 0,
+        input: e.user_input || "", text: fill(s.cardText || "", e), color: r?.tw?.color || "" }, Math.max(2, Number(s.cardSeconds) || 6) * 1000 + 850);
     }
 
     // --- Utilisation d'une récompense -----------------------------------------------------------
@@ -339,6 +356,7 @@ module.exports = {
     hark.http.get("/rewards", () => ({ json: rewards }));
     hark.http.post("/rewards", (req) => { rewards = sanitize(req.json); save(); applyAvailability(); scheduleLive(); return { json: rewards }; });
     hark.http.get("/state", () => ({ json: state() }));
+    hark.http.get("/en-cours", () => ({ json: { cards: onScreen("card"), plays: onScreen("play") } })); // overlay rechargé
     hark.http.post("/pending", (req) => {
       const j = req.json || {};
       if (j.action === "clear") { pending = []; publish(); return { json: state() }; }

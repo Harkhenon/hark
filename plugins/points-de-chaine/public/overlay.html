@@ -85,22 +85,26 @@
       box.append(m);
     }
     if (p.text) { const t = document.createElement("p"); t.textContent = p.text; box.append(t); }
-    const visual = !!(p.image || p.text);
+    // p.from : page rechargée en plein milieu, on reprend où on en était.
+    const left = p.image || p.text ? (Number(p.seconds) || 5) * 1000 - (p.from || 0) : 0;
+    const visual = left > 0;
     if (visual) box.classList.add("on");
     let soundDone = Promise.resolve();
     if (p.sound) {
-      const a = new Audio(p.sound);
-      a.volume = Math.min(100, Math.max(0, Number(p.volume) || 0)) / 100;
-      soundDone = new Promise((r) => { a.onended = r; a.onerror = r; setTimeout(r, 60000); });
-      a.play().catch(() => {});
+      const a = Hark.sound(p.sound, p.volume, p.from);
+      soundDone = new Promise((r) => { a.onended = r; a.onerror = r; setTimeout(r, 60000 - (p.from || 0)); });
     }
-    await Promise.all([visual ? wait((Number(p.seconds) || 5) * 1000) : null, soundDone]);
+    await Promise.all([visual ? wait(left) : null, soundDone]);
     box.classList.remove("on");
     await wait(400);
     busy = false;
     next();
   }
-  Hark.on("play", (p) => { if (p) { queue.push(p); next(); } });
+  // Chaque envoi une seule fois, qu'il arrive en direct ou par /en-cours.
+  const seen = new Set();
+  const isNew = (x) => { if (!x.showId) return true; if (seen.has(x.showId)) return false; seen.add(x.showId); return true; };
+  const addPlay = (p) => { if (p && isNew(p)) { queue.push(p); next(); } };
+  Hark.on("play", addPlay);
 
   // --- Carte « X a utilisé Y » ----------------------------------------------------------------
   const card = document.getElementById("card");
@@ -126,11 +130,15 @@
     if (cardBusy || !cards.length) return;
     cardBusy = true;
     const c = cards.shift();
-    fillCard(c);
     const anim = S.cardAnim || "glisse";
+    const left = Math.max(2, Number(S.cardSeconds) || 6) * 1000 - (c.from || 0);
+    if (left < 300) { cardBusy = false; return nextCard(); }
+    fillCard(c);
     card.hidden = false;
+    card.style.animation = c.from ? "none" : ""; // reprise : déjà entrée
     card.className = base() + " in " + anim;
-    await wait(Math.max(2, Number(S.cardSeconds) || 6) * 1000);
+    await wait(left);
+    card.style.animation = "";
     card.className = base() + " out " + anim;
     await wait(550);
     card.hidden = true;
@@ -138,7 +146,8 @@
     cardBusy = false;
     nextCard();
   }
-  Hark.on("card", (c) => { if (c && !PREVIEW) { cards.push(c); if (cards.length > 30) cards.shift(); nextCard(); } });
+  const addCard = (c) => { if (c && !PREVIEW && isNew(c)) { cards.push(c); if (cards.length > 30) cards.shift(); nextCard(); } };
+  Hark.on("card", addCard);
 
   // --- Réglages --------------------------------------------------------------------------------
   function apply(s) {
@@ -149,7 +158,13 @@
     if (PREVIEW) sample();
   }
   Hark.on("settings", apply);
-  Hark.settings().then((r) => apply(r.settings)).catch(() => {});
+  Hark.settings().then(async (r) => {
+    apply(r.settings);
+    if (PREVIEW) return;
+    const now = await Hark.api("en-cours");
+    now.plays.forEach(addPlay);
+    now.cards.forEach(addCard);
+  }).catch(() => {});
 
   // Aperçu : la carte d'exemple rejoue son animation quand l'animation ou la position change.
   let lastSig = "";
