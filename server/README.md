@@ -125,6 +125,9 @@ Page **Sauvegarde** de l'accueil pour les réglages, page **À propos** pour les
   compteurs, médias…). Jamais `tokens.json`, `bot.json`, `config.json` ni `server.log`. 150 Mo au plus.
 - **Restaurer** : copie d'abord les réglages actuels dans `sauvegardes/avant-restauration-<date>.json`, puis écrit les fichiers
   du fichier (liste fermée de chemins, rien en dehors du dossier de données). Redémarrer Hark! ensuite.
+- **Sauvegardes automatiques** (désactivables) : une par jour au plus, si un réglage a changé, dans
+  `sauvegardes/auto/hark-auto-<date>.json`. Les sept dernières sont gardées ; les autres fichiers de `sauvegardes/` ne sont
+  jamais effacés. Même contenu et mêmes exclusions que le fichier téléchargé.
 - **Avis de mise à jour** : `package.json` contient `harkUpdateUrl` (liste des versions publiées sur GitHub, bêtas comprises).
   Hark! regarde au démarrage puis toutes les 12 h si une version plus récente existe, et l'indique (point dans le menu).
   Requête anonyme à `api.github.com`, désactivable dans la page À propos. Sans `harkUpdateUrl`, rien n'est demandé.

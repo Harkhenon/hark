@@ -107,6 +107,7 @@ const APP_FILES = [
   "server/assets/home/bot.js",
   "server/assets/home/backup.js",
   "server/core/backup.js",
+  "server/core/auto-backup.js",
   "server/core/updates.js",
   "server/core/updater.js",
   "server/core/rollback.js",

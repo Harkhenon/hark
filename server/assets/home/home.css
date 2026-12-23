@@ -401,6 +401,12 @@
   .latest-ico { font-size: 16px; color: var(--accent2); }
   .latest li:first-child { border: 0; padding-top: 0; }
   .latest li:last-child { padding-bottom: 0; }
+  .auto-backups { list-style: none; margin: 0; padding: 0; font-size: 14px; }
+  .auto-backups li { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 0; border-top: 1px solid var(--line); color: var(--text); }
+  .auto-backups li:first-child { border: 0; }
+  .auto-backups span { flex: 1; min-width: 0; }
+  .auto-backups small { color: var(--muted); }
+
   /* Avant le live : points à voir d'abord, puis ce qui est prêt. */
   .bilan-sum { font-size: 13px; font-weight: 650; color: var(--muted); white-space: nowrap; }
   .bilan-sum.lvl-ok { color: var(--state-ok); } .bilan-sum.lvl-warn { color: var(--state-warn); } .bilan-sum.lvl-ko { color: var(--state-ko); }

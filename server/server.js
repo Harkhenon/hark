@@ -26,6 +26,7 @@ const { createUpdater } = require("./core/updater");
 const { createCrashGuard } = require("./core/crash");
 const { createHarkScenes } = require("./core/hark-scenes");
 const { createStats } = require("./core/stats");
+const { createAutoBackup } = require("./core/auto-backup");
 const { createChannelStats } = require("./core/channel-stats");
 const { createHttp } = require("./core/http");
 const { createAddresses, pluginIdOfPath, LEGACY_ROUTES } = require("./core/addresses");
@@ -149,6 +150,9 @@ const chat = createChat({
 // Spectateurs, followers et abonnés de la chaîne, pour l'accueil (core/channel-stats.js).
 const channelStats = createChannelStats({ twitch });
 
+// Sauvegarde automatique des réglages, une par jour (core/auto-backup.js).
+const autoBackup = createAutoBackup({ dataDir: DATA_DIR, version: APP_VERSION, log });
+
 // Tipeurs (« À propos ») : liste publique de Tipeee relue au lancement, dernière liste connue sinon.
 const supporters = createSupporters({ file: path.join(DATA_DIR, "supporters.json"), log });
 
@@ -258,7 +262,7 @@ function liveEvents(req, res) {
 const shared = {
   http: web, home: HOME, port: PORT, version: APP_VERSION, rootDir: ROOT_DIR, serverDir: DIR, dataDir: DATA_DIR, assetsDir: ASSETS_DIR,
   logFile: LOG_FILE, previousLogFile: PREVIOUS_LOG_FILE, launcher: LAUNCHER, matchHarkUrl: addresses.matchHarkUrl,
-  log, broadcast, crashGuard, stats, channelStats, twitch, chat, obs, updates, updater, updateState, pluginManager, themeManager, harkScenes,
+  log, broadcast, crashGuard, stats, channelStats, twitch, chat, obs, updates, updater, updateState, pluginManager, themeManager, harkScenes, autoBackup,
 };
 const themeRoutes = require("./routes/themes")(shared);
 const routes = [
@@ -386,6 +390,7 @@ server.listen(PORT, "127.0.0.1", () => {
   obs.connect();
   updater.start();
   supporters.refresh();
+  autoBackup.start();
 });
 
 // Les plugins s'arrêtent avec le serveur (ils le font aussi seuls s'il plante).

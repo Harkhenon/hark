@@ -69,16 +69,35 @@
     } finally { btn.disabled = false; }
   });
 
+  // --- Sauvegardes automatiques ---
+  const size = (n) => n >= 1048576 ? (n / 1048576).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) + " Mo" : Math.max(1, Math.round(n / 1024)) + " Ko";
+  const dayLabel = (date) => new Date(date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+  function renderAuto(a) {
+    $("auto-backup-on").checked = a.enabled;
+    $("auto-backup-list").replaceChildren(...a.list.map((b) => {
+      const btn = HarkDom.el("button", { type: "button", class: "btn small", text: "Restaurer", "aria-label": "Restaurer la sauvegarde du " + dayLabel(b.date) });
+      btn.addEventListener("click", () => {
+        if (!confirm(`Restaurer la sauvegarde du ${dayLabel(b.date)} ? Tes réglages actuels seront remplacés (une copie est gardée avant).`)) return;
+        restore("/api/backup/auto-restore", JSON.stringify({ name: b.name }));
+      });
+      return HarkDom.el("li", {}, [HarkDom.el("span", {}, [dayLabel(b.date) + " ", HarkDom.el("small", { text: size(b.size) })]), btn]);
+    }));
+    $("auto-backup-note").textContent = a.error ? "Dernière sauvegarde impossible : " + a.error
+      : !a.enabled ? "Désactivées. Les copies déjà faites restent là."
+        : a.list.length ? "Rien n'est ajouté les jours où aucun réglage n'a changé." : "La première se fait dans la minute qui suit le démarrage de Hark!.";
+  }
+  const loadAuto = () => HarkDom.get("/api/auto-backup").then(renderAuto).catch(() => {});
+  $("auto-backup-on").addEventListener("change", (e) => {
+    HarkDom.post("/api/backup/auto", { enabled: e.target.checked }).then(renderAuto).catch((err) => { loadAuto(); $("auto-backup-note").textContent = "Erreur : " + err.message; });
+  });
+  window.addEventListener("hark-tab", () => { if (!pane.hidden) loadAuto(); });
+  loadAuto();
+
   // --- Restauration ---
-  $("backup-restore").addEventListener("click", () => $("backup-file").click());
-  $("backup-file").addEventListener("change", async () => {
-    const file = $("backup-file").files[0];
-    $("backup-file").value = "";
-    if (!file) return;
-    if (!confirm(`Restaurer « ${file.name} » ? Tes réglages actuels seront remplacés (une copie est gardée avant).`)) return;
+  async function restore(url, body) {
     $("restore-note").textContent = "Restauration…";
     try {
-      const res = await fetch("/api/backup/restore", { method: "POST", headers: { "Content-Type": "application/json" }, body: file });
+      const res = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body });
       if (!res.ok) throw new Error(await res.text());
       const r = await res.json();
       $("restore-note").textContent = `✓ ${r.restored} fichiers restaurés. Redémarre Hark! (ferme puis rouvre OBS) pour tout recharger. `
@@ -86,6 +105,14 @@
     } catch (err) {
       $("restore-note").textContent = "Restauration impossible : " + err.message;
     }
+  }
+  $("backup-restore").addEventListener("click", () => $("backup-file").click());
+  $("backup-file").addEventListener("change", async () => {
+    const file = $("backup-file").files[0];
+    $("backup-file").value = "";
+    if (!file) return;
+    if (!confirm(`Restaurer « ${file.name} » ? Tes réglages actuels seront remplacés (une copie est gardée avant).`)) return;
+    restore("/api/backup/restore", file);
   });
 
   // --- Mises à jour ---

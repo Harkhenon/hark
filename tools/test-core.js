@@ -96,6 +96,41 @@ const { createHttp } = require("../server/core/http");
   const backupError = (rel) => { try { checkBackup({ format: "hark-sauvegarde", files: { [rel]: b64 } }); return null; } catch (err) { return err.message; } };
   check("sauvegarde : *.secret.json. refusé", /refusé/.test(backupError("plugins/tipeee/cle.secret.json.") || "") && /refusé/.test(backupError("plugins/tipeee/cle.secret.json ") || ""));
 
+  // --- Sauvegardes automatiques
+  const { createAutoBackup } = require("../server/core/auto-backup");
+  const data = path.join(dir, "donnees"), autoDir = path.join(data, "sauvegardes", "auto");
+  const put = (rel, text) => { fs.mkdirSync(path.dirname(path.join(data, rel)), { recursive: true }); fs.writeFileSync(path.join(data, rel), text); };
+  let clock = new Date(2026, 0, 28, 12);
+  const nextDay = () => { clock = new Date(clock.getFullYear(), clock.getMonth(), clock.getDate() + 1, 12); };
+  const logged = [];
+  const make = () => createAutoBackup({ dataDir: data, version: "0", log: (...a) => logged.push(a.join(" ")), now: () => clock });
+  const names = () => { try { return fs.readdirSync(autoDir).sort(); } catch { return []; } };
+  fs.mkdirSync(data);
+  let auto = make();
+  auto.run();
+  check("sauvegarde auto : rien à garder, rien d'écrit", !names().length && !auto.state().error);
+  put("tokens.json", '{"t":"jeton-prive"}'); put("bot.json", '{"t":"jeton-prive"}'); put("obs.json", '{"password":"jeton-prive"}');
+  put("plugins/chat/cle.secret.json", '{"t":"jeton-prive"}'); put("plugins/chat/config.json", '{"n":0}');
+  auto.run(); auto.run();
+  const body = names().length ? fs.readFileSync(path.join(autoDir, names()[0]), "utf8") : "";
+  check("sauvegarde auto : une par jour, datée", names().join() === "hark-auto-2026-01-28.json", names().join());
+  check("sauvegarde auto : ni connexions, ni secrets, ni mot de passe", !!body && Object.keys(JSON.parse(body).files).sort().join() === "obs.json,plugins/chat/config.json" && Object.values(JSON.parse(body).files).every((f) => !Buffer.from(f, "base64").toString().includes("jeton-prive")));
+  nextDay(); auto.run(); auto = make(); auto.run();
+  check("sauvegarde auto : rien de neuf, pas de copie (même après un redémarrage)", names().length === 1);
+  put("sauvegardes/avant-restauration-x.json", "{}"); put("sauvegardes/auto/a-moi.json", "{}"); put("sauvegardes/auto/hark-auto-2020-01-01 - copie.json", "{}");
+  for (let i = 1; i <= 9; i++) { nextDay(); put("plugins/chat/config.json", `{"n":${i}}`); auto.run(); }
+  check("sauvegarde auto : sept gardées, la plus récente en tête", auto.state().list.length === 7 && auto.state().list[0].name === "hark-auto-2026-02-07.json", JSON.stringify(auto.state().list.map((b) => b.name)));
+  check("sauvegarde auto : fichiers de l'utilisateur intacts", names().includes("a-moi.json") && names().includes("hark-auto-2020-01-01 - copie.json") && fs.existsSync(path.join(data, "sauvegardes", "avant-restauration-x.json")));
+  const before = names().join();
+  nextDay(); put("plugins/chat/config.json", "{abîmé"); auto.run(); auto.run();
+  check("sauvegarde auto : fichier abîmé signalé, les bonnes copies restent", names().join() === before && /abîmé/.test(auto.state().error) && logged.filter((l) => /impossible/.test(l)).length === 1, auto.state().error);
+  put("plugins/chat/config.json", '{"n":10}'); auto.run();
+  check("sauvegarde auto : reprise dès que c'est réparé", !auto.state().error && auto.state().list[0].name === "hark-auto-2026-02-08.json");
+  const refused = (n) => { try { auto.read(n); return false; } catch { return true; } };
+  check("sauvegarde auto : lecture limitée à ses propres fichiers", ["../../tokens.json", "a-moi.json", "hark-auto-2020-01-01.json", null].every(refused) && checkBackup(auto.read("hark-auto-2026-02-08.json")).length === 2);
+  auto.setEnabled(false); nextDay(); put("plugins/chat/config.json", '{"n":11}'); auto.run();
+  check("sauvegarde auto : désactivée, et le choix est retenu", auto.state().list[0].name === "hark-auto-2026-02-08.json" && make().state().enabled === false);
+
   // --- Gabarits des thèmes : style sans adresse ni superposition
   const { sanitizeHtml } = require("../server/core/sanitize-html");
   const kept = (style) => sanitizeHtml(`<div style="${style}">x</div>`).includes("style=");
