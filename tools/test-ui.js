@@ -276,12 +276,18 @@ class Cdp {
   const a2 = await alertOf();
   check("alerte en cours : reprise, sans rejouer son entrée, puis partie à l'heure", a1.on && a1.name && a1.still && !a2.on, JSON.stringify([a1, a2]));
   noErrors("alerte reprise");
+  // L'archive de base n'installe pas tous les outils : seuls ceux qui tournent sont essayés.
+  const active = (await (await coreFetch("/api/plugins")).json()).filter((p) => p.status === "active").map((p) => p.id);
+  if (active.includes("points-de-chaine")) {
   await open(plug("points-de-chaine", "overlay.html"), 700);
   check("points de chaîne : carte reprise", await evaluate(`const c = document.getElementById("card"); return !c.hidden && c.textContent.includes("ReprisePseudo");`));
   noErrors("carte des points de chaîne reprise");
+  }
+  if (active.includes("raids")) {
   await open(plug("raids", "card.html"), 700);
   check("raids : carte reprise", await evaluate(`return document.getElementById("card").classList.contains("on") && document.getElementById("name").textContent === "ReprisePseudo";`));
   noErrors("carte de raid reprise");
+  }
   await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: mock.identifier });
   }
 
