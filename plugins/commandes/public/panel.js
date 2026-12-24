@@ -731,8 +731,13 @@ function buildTimers() {
     const scene = el("input", { type: "text", list: "obs-scenes", placeholder: "Toutes les scènes", value: t.scene || "" });
     // Rotation : l'ordre de la liste est l'ordre de passage.
     const move = (dir) => {
-      const btn = el("button", { type: "button", class: "btn icon", text: dir < 0 ? "↑" : "↓", title: dir < 0 ? "Passer avant" : "Passer après", disabled: !cmds.timers[i + dir] });
-      btn.addEventListener("click", () => { [cmds.timers[i], cmds.timers[i + dir]] = [cmds.timers[i + dir], cmds.timers[i]]; buildTimers(); saveCommandsSoon(); });
+      const btn = el("button", { type: "button", class: "btn icon timer-move", text: dir < 0 ? "↑" : "↓", title: dir < 0 ? "Passer avant" : "Passer après", disabled: !cmds.timers[i + dir] });
+      btn.addEventListener("click", () => { [cmds.timers[i], cmds.timers[i + dir]] = [cmds.timers[i + dir], cmds.timers[i]];
+        buildTimers();
+        const [up, down] = FORM_TIMERS.querySelectorAll(".cmd-card")[i + dir].querySelectorAll(".timer-move"), same = dir < 0 ? up : down;
+        (same.disabled ? (dir < 0 ? down : up) : same).focus(); // le clavier suit le message déplacé
+        saveCommandsSoon();
+      });
       return btn;
     };
     scene.addEventListener("input", () => set("scene", scene.value.trim()));
@@ -795,7 +800,7 @@ async function refreshTimerStatus() {
     box.textContent = lines.join("\n") || "Aucun message automatique.";
     box.style.whiteSpace = "pre-wrap";
   } catch {
-    box.textContent = "Plugin injoignable.";
+    box.textContent = "État des messages indisponible. Nouvel essai dans quelques secondes ; si rien ne change, vérifie que l'outil Commandes est en marche.";
   }
 }
 if (FORM_TIMERS) setInterval(refreshTimerStatus, 5000);

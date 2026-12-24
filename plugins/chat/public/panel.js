@@ -30,7 +30,7 @@ HarkForms.mount({
         { key: "affichage", type: "lines", lines: [
           { toggle: { key: "fade", off: 0, on: 30 }, text: "Les messages disparaissent au bout de {fade} secondes", inputs: { fade: { min: 1, max: 300 } } },
           { text: "Afficher {max} messages dans le chat", inputs: { max: { min: 1, max: 50 } } },
-          { toggle: "fadeOldest", text: "Quand la liste est pleine, le prochain message s'affiche à {fadeOldestOpacity} % d'opacité",
+          { toggle: "fadeOldest", text: "Quand la liste est pleine, le message le plus ancien passe à {fadeOldestOpacity} % d'opacité avant de partir",
             inputs: { fadeOldestOpacity: { min: 0, max: 100 } } },
           { toggle: "hideCmd", text: "Masquer les commandes !xxx" },
         ] },

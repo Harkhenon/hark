@@ -306,7 +306,7 @@
       lastState = now;
     }
     preview();
-    if (full && !light) render();
+    if (full && !light) HarkDom.keepFocus($("hs-sel").contains(document.activeElement) ? $("hs-sel") : $("hs-items"), render);
     clearTimeout(saveTimer);
     status("…");
     saveTimer = setTimeout(save, light ? 600 : 300);

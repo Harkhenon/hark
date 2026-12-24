@@ -163,6 +163,33 @@
     position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: 320px; display: flex; flex-direction: column; gap: 10px;
     padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 30px rgba(0, 0, 0, .45);
   }
+  /* Sélecteur de couleur (core/color.js). */
+  .hark-color { position: fixed; inset: auto; z-index: 60; margin: 0; width: 272px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow: auto; box-sizing: border-box;
+    display: flex; flex-direction: column; gap: 10px; padding: 12px; color: var(--text); border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 12px 30px rgba(0, 0, 0, .45); }
+  .hc-area { position: relative; flex: none; height: 140px; border-radius: 8px; cursor: crosshair; touch-action: none;
+    background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent), hsl(var(--hue, 0) 100% 50%); }
+  .hc-area i { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; box-sizing: border-box; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .7); pointer-events: none; }
+  .hark-color :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .hark-color .hc-hue { appearance: none; width: 100%; height: 14px; margin: 0; padding: 0; border: 0; border-radius: 99px;
+    background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+  .hc-hue::-webkit-slider-runnable-track { background: none; }
+  .hc-hue::-moz-range-track { background: none; }
+  .hc-hue::-webkit-slider-thumb { appearance: none; width: 18px; height: 18px; margin: 0; border: 2px solid #fff; border-radius: 50%; background: transparent; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .7); }
+  .hc-hue::-moz-range-thumb { width: 14px; height: 14px; border: 2px solid #fff; border-radius: 50%; background: transparent; box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .7); }
+  .hc-fields { display: grid; grid-template-columns: 1.7fr 1fr 1fr 1fr; gap: 6px; }
+  .hc-fields label { display: flex; flex-direction: column; gap: 3px; min-width: 0; margin: 0; }
+  .hc-fields span, .hc-title { color: var(--muted); font-size: 12px; }
+  .hark-color .hc-fields input { width: 100%; min-width: 0; padding: 5px 6px; box-sizing: border-box; font-size: 13px; appearance: textfield; }
+  .hc-fields input::-webkit-inner-spin-button { display: none; }
+  .hc-error { margin: 0; color: var(--err); font-size: 12px; }
+  .hc-error:empty { display: none; }
+  .hc-swatches { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
+  .hc-swatches button { aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid var(--line-strong); border-radius: 5px; cursor: pointer; }
+  .hc-swatches button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
+  .hc-buttons { display: flex; justify-content: flex-end; gap: 6px; }
+  .hc-buttons .btn { width: auto; }
+  .hc-drop { margin-right: auto; }
+  .color input[aria-invalid=true] { border-color: var(--err); }
   /* Versions d'affichage : barre au-dessus du formulaire, pastille sur les réglages propres à la version. */
   .hark-versions {
     position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px;

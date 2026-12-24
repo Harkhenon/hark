@@ -49,7 +49,7 @@
         el("span", { class: "src-where", text: detail }),
       ]);
       if (add) {
-        const b = el("button", { type: "button", class: "btn small", text: on ? "+ Autre scène" : "Ajouter" });
+        const b = el("button", { type: "button", class: "btn small", text: on ? "+ Autre scène" : "Ajouter", "aria-label": `${on ? "Ajouter à une autre scène" : "Ajouter dans OBS"} : ${p.name}, ${title}` });
         b.addEventListener("click", () => HarkSources.add({ ...add, plugin: p.id, onDone: load }));
         row.append(b);
       }

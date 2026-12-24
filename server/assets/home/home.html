@@ -448,7 +448,7 @@
 <div class="panel-card server-info" id="server-info"><p class="sub">Chargement…</p></div>
 </section>
 
-<dialog id="theme-dialog">
+<dialog id="theme-dialog" aria-labelledby="th-title">
   <h3><span id="th-icon"></span><span id="th-title"></span></h3>
   <p id="th-meta"></p>
   <p id="th-desc"></p>
@@ -459,7 +459,7 @@
   <div class="row"><button class="btn" id="th-cancel">Annuler</button><button class="btn primary" id="th-ok">Installer</button></div>
 </dialog>
 
-<dialog id="install-dialog">
+<dialog id="install-dialog" aria-labelledby="inst-title">
   <h3><span id="inst-icon"></span><span id="inst-title"></span></h3>
   <p id="inst-desc"></p>
   <b>Ce plugin pourra :</b>
@@ -469,8 +469,8 @@
   <div class="row"><button class="btn" id="inst-cancel">Annuler</button><button class="btn primary" id="inst-ok">Installer</button></div>
 </dialog>
 
-<dialog id="uninstall-dialog">
-  <h3><span id="un-icon"></span>Désinstaller <span id="un-name"></span> ?</h3>
+<dialog id="uninstall-dialog" aria-labelledby="un-title">
+  <h3 id="un-title"><span id="un-icon"></span>Désinstaller <span id="un-name"></span> ?</h3>
   <p>Le plugin est retiré du dossier <code>plugins</code> et son onglet disparaît du panel.</p>
   <p class="dep-warn" id="un-deps" hidden></p>
   <label><input type="checkbox" id="un-keep" checked> Garder mes réglages et données (retrouvés si je le réinstalle)</label>

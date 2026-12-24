@@ -44,6 +44,9 @@
 // réglages fins courants de la liste FINE ci-dessous (opacités, arrondis, décalages, tailles secondaires…).
 // Le mode est le même pour tous les outils (choisi dans le panel) ; une recherche filtre les réglages par nom.
 (() => {
+  // Sélecteur de couleur de Hark! (core/color.js), à la place de celui du navigateur.
+  document.head.append(Object.assign(document.createElement("script"), { src: "/core/color.js" }));
+
   // --- Mode Simple / Avancé, partagé avec le panel (qui le retient pour tous les outils) ---
   const MODE_KEY = "hark-advanced";
   const CORE = "http://localhost:" + location.port;
@@ -383,8 +386,13 @@
         hex.value = value;
         picker.addEventListener("input", () => { hex.value = picker.value; onChange(f.key, picker.value); });
         hex.addEventListener("input", () => {
-          if (/^#[0-9a-f]{6}$/i.test(hex.value)) picker.value = hex.value;
-          onChange(f.key, hex.value);
+          // Un code incomplet ou faux n'est pas enregistré : la dernière bonne couleur reste.
+          const v = window.HarkColor?.parse(hex.value) || hex.value.trim();
+          const good = CSS.supports("color", v);
+          hex.setAttribute("aria-invalid", String(!good));
+          if (!good) return;
+          if (/^#[0-9a-f]{6}$/i.test(v)) picker.value = v;
+          onChange(f.key, v);
         });
         control = el("div", { class: "color" }, [picker, hex]);
         if (f.gradient) control = gradientControl(f, control);
@@ -569,7 +577,11 @@
       picker.value = hex.value = second();
       const setSecond = (v) => { onChange(K.second, v); paint(); };
       picker.addEventListener("input", () => { hex.value = picker.value; setSecond(picker.value); });
-      hex.addEventListener("input", () => { if (HEX.test(hex.value)) { picker.value = hex.value; setSecond(hex.value); } });
+      hex.addEventListener("input", () => {
+        const v = window.HarkColor?.parse(hex.value) || hex.value.trim();
+        hex.setAttribute("aria-invalid", String(!HEX.test(v)));
+        if (HEX.test(v)) { picker.value = v; setSecond(v); }
+      });
       const [p1, h1] = first.querySelectorAll("input");
       const swap = el("button", { type: "button", class: "btn grad-swap", title: "Inverser les deux couleurs", "aria-label": "Inverser les deux couleurs", text: "⇅" });
       swap.addEventListener("click", () => {

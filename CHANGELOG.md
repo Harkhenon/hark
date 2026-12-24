@@ -1,5 +1,16 @@
 # Journal des versions
 
+## 0.8.0 — à venir
+
+- **Sélecteur de couleur intégré**, le même dans tous les navigateurs : zone de couleur, teinte, code hexa, RVB, palette
+  et couleurs déjà utilisées dans l'outil. « Annuler » revient à la couleur d'avant, et tout se fait aussi au clavier. Il
+  sert pour les couleurs unies comme pour les dégradés. Un code de couleur incomplet n'est plus enregistré.
+- Au clavier : l'ordre des sections de Fin de live se change avec ↑ et ↓, la musique de Chillhop se lance avec Entrée, et
+  le bouton en cours reste sélectionné quand une liste se met à jour. Boutons et fenêtres mieux nommés pour les lecteurs
+  d'écran, statut « échec » du journal de sécurité plus lisible.
+- Messages plus justes : copie du rapport qui échoue, nouvel essai de connexion à OBS, Tipeee qui parlait d'une adresse
+  au lieu d'une clé API, réglage d'estompage du Chat, doublon possible entre Raids et Fin de live.
+
 ## 0.7.15 — scène automatique, résumé de fin de live et assistant de démarrage (24 décembre 2026)
 
 - Scène Hark!, nouvelle **scène automatique** : une seule source dans OBS, qui change de mise en page selon la scène

@@ -46,5 +46,18 @@
   // Notification (shell.js, chargé après ce fichier).
   const toast = (icon, title, text) => window.HarkShell?.toast?.(icon, title, text);
 
-  window.HarkDom = Object.freeze({ $, el, esc, get, post, toast, setIcon, iconHtml });
+  // Rendu qui recrée des boutons ou des champs : le clavier reste sur le même (même nom, sinon même place).
+  function keepFocus(root, draw) {
+    const FOCUSABLE = "a[href],button,input,select,textarea,summary,[tabindex]";
+    const nameOf = (n) => n.tagName + "|" + (n.getAttribute("aria-label") || n.textContent.trim());
+    const active = document.activeElement;
+    if (!root?.contains(active) || active === root) return draw();
+    const index = [...root.querySelectorAll(FOCUSABLE)].indexOf(active), name = nameOf(active);
+    draw();
+    if (active.isConnected) return;
+    const all = [...root.querySelectorAll(FOCUSABLE)].filter((n) => !n.disabled);
+    (all.find((n) => nameOf(n) === name) || all[Math.min(index, all.length - 1)])?.focus({ preventScroll: true });
+  }
+
+  window.HarkDom = Object.freeze({ $, el, esc, keepFocus, get, post, toast, setIcon, iconHtml });
 })();

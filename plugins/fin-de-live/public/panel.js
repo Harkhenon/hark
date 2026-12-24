@@ -40,14 +40,28 @@ function sectionsEditor(api) {
   function render() {
     const secs = sectionsOf(api.settings);
     list.replaceChildren(...secs.map((s, i) => {
-      const show = el("input", { type: "checkbox", title: "Afficher cette section" });
+      const show = el("input", { type: "checkbox", title: "Afficher cette section", "aria-label": "Afficher : " + s.label });
       show.checked = s.show;
-      const emoji = el("input", { type: "text", class: "emoji", maxlength: 8, title: "Emoji (vide : aucun)" });
+      const emoji = el("input", { type: "text", class: "emoji", maxlength: 8, title: "Emoji (vide : aucun)", "aria-label": "Emoji : " + s.label });
       emoji.value = s.emoji;
-      const label = el("input", { type: "text", class: "label", maxlength: 40, title: "Nom de la section" });
+      const label = el("input", { type: "text", class: "label", maxlength: 40, title: "Nom de la section", "aria-label": "Nom de la section" });
       label.value = s.label;
+      // Au clavier ou sans glisser : le bouton garde la main après le déplacement.
+      const move = (dir) => {
+        const b = el("button", { type: "button", class: "btn icon", text: dir < 0 ? "↑" : "↓", title: dir < 0 ? "Monter" : "Descendre", "aria-label": (dir < 0 ? "Monter : " : "Descendre : ") + s.label });
+        b.disabled = !secs[i + dir];
+        b.addEventListener("click", () => {
+          [secs[i], secs[i + dir]] = [secs[i + dir], secs[i]];
+          commit(secs);
+          render();
+          const [up, down] = list.children[i + dir].querySelectorAll("button");
+          const same = dir < 0 ? up : down;
+          (same.disabled ? (dir < 0 ? down : up) : same).focus();
+        });
+        return b;
+      };
       const what = SECTIONS.find((d) => d.id === s.id).what;
-      const li = el("li", { class: "sec-row" + (s.show ? "" : " off"), draggable: "true" }, [el("span", { class: "sec-grip", text: "⋮⋮" }), show, emoji, label, el("span", { class: "sec-what", text: what })]);
+      const li = el("li", { class: "sec-row" + (s.show ? "" : " off"), draggable: "true" }, [el("span", { class: "sec-grip", text: "⋮⋮" }), show, emoji, label, el("span", { class: "sec-what", text: what }), move(-1), move(1)]);
       const edit = (patch) => { secs[i] = { ...secs[i], ...patch }; commit(secs); };
       show.addEventListener("change", () => { li.classList.toggle("off", !show.checked); edit({ show: show.checked }); });
       emoji.addEventListener("input", () => edit({ emoji: emoji.value.trim() }));
@@ -79,7 +93,7 @@ function sectionsEditor(api) {
   const reset = el("button", { type: "button", class: "btn", text: "Ordre et noms d'origine" });
   reset.addEventListener("click", () => { commit(SECTIONS.map(({ id, label, emoji }) => ({ id, label, emoji, show: true }))); render(); });
   render();
-  return el("div", {}, [el("div", { class: "help", text: "Glisse une ligne pour changer l'ordre. Une section vide n'apparaît pas." }), list,
+  return el("div", {}, [el("div", { class: "help", text: "Glisse une ligne, ou utilise ↑ et ↓, pour changer l'ordre. Une section vide n'apparaît pas." }), list,
     el("div", { class: "buttons", style: "margin-top:8px" }, [reset])]);
 }
 
@@ -141,7 +155,7 @@ const sceneOptions = (scenes, ...saved) => [["", "— aucune —"], ...[...new S
           help: "Variables : {follows}, {subs}, {bits}, {raids}, {chatters} (viewers qui ont écrit), {messages}, {duree}, {pic} (spectateurs au plus haut), {top} (celui qui a le plus écrit). Conditions : {si follows}…{sinon}…{fin}" },
         { key: "raidOutEnabled", label: "Écrire un message quand tu lances un raid", type: "checkbox" },
         { key: "raidOutText", label: "Message de raid", type: "textarea", wide: true, showIf: (s) => s.raidOutEnabled, vars: [...VARS, "cible", "viewers"],
-          help: "Mêmes variables, plus {cible} (la chaîne raidée) et {viewers} (le nombre de personnes)." },
+          help: "Mêmes variables, plus {cible} (la chaîne raidée) et {viewers} (le nombre de personnes). L'outil Raids écrit déjà un message quand tu lances un raid depuis Hark! : garde un seul des deux." },
       ]},
     ],
   });

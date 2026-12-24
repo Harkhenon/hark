@@ -170,7 +170,7 @@
   async function refresh() {
     const my = ++asked, step = at, s = await state();
     if (my !== asked || !dialog?.open || step !== at) return;
-    update(s);
+    HarkDom.keepFocus(body, () => update(s));
     [...nav.children].forEach((li, i) => { li.classList.toggle("done", s.done[i]); });
     next.textContent = at === STEPS.length - 1 ? "Terminer" : s.done[at] || at === 2 ? "Continuer" : "Passer cette étape";
     next.classList.toggle("primary", at === STEPS.length - 1 || at === 2 || !!s.done[at]);

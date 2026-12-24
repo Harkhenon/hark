@@ -30,7 +30,7 @@ function showStatus(s) {
   const [label, cls] = STATES[s.state] || [s.state, ""];
   $("tp-state").textContent = label;
   $("tp-state").className = "tp-state " + cls;
-  $("tp-key").placeholder = s.configured ? `Clé enregistrée (${s.hint}) : colle une autre adresse pour la remplacer`
+  $("tp-key").placeholder = s.configured ? `Enregistrée (${s.hint}) : colle ${s.service === "tipeeestream" ? "une autre clé API" : "une autre adresse"} pour la remplacer`
     : s.service === "tipeeestream" ? "Colle ta clé API" : "https://fr.tipeee.com/widgets/…";
   if (document.activeElement !== $("tp-user")) $("tp-user").value = s.username || "";
   $("tp-clear").hidden = !s.configured;
@@ -43,7 +43,7 @@ function showStatus(s) {
   $("tp-last").textContent = s.last
     ? `Dernier événement reçu : ${EVENTS[s.last.type] || s.last.type} de ${s.last.name}${s.last.amount ? ", " + s.last.amount : ""}${s.last.test ? " (test)" : ""}, ${when(s.last.at)}`
     : "Aucun événement reçu depuis le démarrage de Hark!.";
-  const detail = s.state === "connected" ? "" : s.detail || (s.configured ? "" : "Sans l'adresse du widget, seules les alertes de test fonctionnent.");
+  const detail = s.state === "connected" ? "" : s.detail || (s.configured ? "" : `Sans ${s.service === "tipeeestream" ? "la clé API" : "l'adresse du widget"}, seules les alertes de test fonctionnent.`);
   $("tp-detail").textContent = detail;
   $("tp-detail").className = "tp-detail" + (s.state === "refused" || s.state === "error" ? " err" : "");
 }
@@ -78,7 +78,9 @@ $("tp-save").addEventListener("click", () => saveKey({ input: $("tp-key").value.
 $("tp-key").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("tp-save").click(); } });
 $("tp-show").addEventListener("click", () => { $("tp-key").type = $("tp-key").type === "password" ? "text" : "password"; });
 $("tp-clear").addEventListener("click", () => {
-  if (confirm("Effacer la clé ? Les alertes Tipeee s'arrêteront jusqu'à ce que tu colles de nouveau l'adresse du widget.")) saveKey({ clear: true });
+  if (confirm($("tp-service").value === "tipeeestream"
+    ? "Effacer la clé API ? Les alertes TipeeeStream s'arrêteront jusqu'à ce que tu la colles de nouveau."
+    : "Effacer l'adresse du widget ? Les alertes Tipeee s'arrêteront jusqu'à ce que tu la colles de nouveau.")) saveKey({ clear: true });
 });
 $("tp-retry").addEventListener("click", async () => { try { showStatus(await Hark.api("reconnecter", {})); } catch {} });
 Hark.api("etat").then(showStatus).catch(() => { $("tp-state").textContent = "?"; });

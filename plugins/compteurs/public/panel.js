@@ -109,6 +109,8 @@ function card(c, i) {
     if (open && !body.childElementCount) fill();
     body.hidden = !open;
     fc.classList.toggle("open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", (open ? "Masquer" : "Afficher") + " les réglages : " + c.label);
     if (open) openIds.add(c.id); else openIds.delete(c.id);
   };
   fc.append(head, body);

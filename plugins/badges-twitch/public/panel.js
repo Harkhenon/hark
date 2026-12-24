@@ -126,10 +126,10 @@ function socialsEditor(api) {
   function draw() {
     const items = list();
     box.replaceChildren(...items.map((item, i) => {
-      const select = el("select", {}, NETWORKS.map(([v, t]) => el("option", { value: v, text: t })));
+      const select = el("select", { "aria-label": `Réseau n° ${i + 1}` }, NETWORKS.map(([v, t]) => el("option", { value: v, text: t })));
       select.value = item.network;
       select.addEventListener("change", () => { item.network = select.value; commit(); });
-      const input = el("input", { type: "text", value: item.handle || "", placeholder: item.network === "twitch" ? "Vide = ta chaîne" : "@pseudo ou adresse" });
+      const input = el("input", { type: "text", value: item.handle || "", "aria-label": `Pseudo ou adresse n° ${i + 1}`, placeholder: item.network === "twitch" ? "Vide = ta chaîne" : "@pseudo ou adresse" });
       input.addEventListener("input", () => { item.handle = input.value; commit(); });
       const move = (dir, text) => {
         const b = el("button", { type: "button", class: "btn icon", text, title: dir < 0 ? "Monter" : "Descendre" });

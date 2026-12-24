@@ -79,7 +79,11 @@
     } catch (err) { alert("Hark! : " + err.message); } finally { btn.disabled = false; }
   });
   $("obs-retry").addEventListener("click", async () => {
-    try { render(await post("reconnect")); setTimeout(load, 1500); } catch {}
+    const btn = $("obs-retry");
+    btn.disabled = true;
+    try { render(await post("reconnect")); setTimeout(load, 1500); }
+    catch (err) { $("obs-state-help").textContent = "Nouvel essai impossible : " + err.message + ". Vérifie que la fenêtre de Hark! est toujours ouverte."; }
+    finally { btn.disabled = false; }
   });
   // Pilotage : enregistré tout de suite, sans toucher à la connexion.
   $("obs-control").addEventListener("change", async (e) => {

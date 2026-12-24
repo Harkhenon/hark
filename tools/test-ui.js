@@ -8,7 +8,7 @@
 //   node tools/test-ui.js http://localhost:3198
 // L'adresse est obligatoire : sans elle, le test écrirait dans le Hark! de tous les jours (port 3000).
 // Hark! doit déjà tourner à cette adresse (données de test : la mise en page créée est supprimée à la fin).
-// Une seule partie, pour les lancer en même temps : node tools/test-ui.js http://localhost:3198 accueil|assistant|pages|reprise|scene
+// Une seule partie, pour les lancer en même temps : node tools/test-ui.js http://localhost:3198 accueil|assistant|couleurs|pages|reprise|scene
 // CHROME=<chemin> pour choisir le navigateur.
 
 const { spawn } = require("child_process");
@@ -21,7 +21,7 @@ if (!/^https?:\/\/./.test(process.argv[2] || "")) { console.error("Adresse du Ha
 const BASE = process.argv[2].replace(/\/$/, "");
 const PORT = new URL(BASE).port || "80";
 const PART = process.argv[3] || "";
-if (PART && !["accueil", "assistant", "pages", "reprise", "scene"].includes(PART)) { console.error("Partie inconnue : " + PART); process.exit(2); }
+if (PART && !["accueil", "assistant", "couleurs", "pages", "reprise", "scene"].includes(PART)) { console.error("Partie inconnue : " + PART); process.exit(2); }
 const want = (part) => !PART || PART === part;
 
 function findBrowser() {
@@ -188,6 +188,55 @@ class Cdp {
   await evaluate(`document.querySelector(".assistant-head button").click();`); await open(BASE + "/", 1500);
   check("assistant : ne s'impose pas une deuxième fois", await evaluate(`return !document.querySelector("dialog.assistant[open]");`));
   await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: fake.identifier });
+  }
+
+  if (want("couleurs")) {
+  // --- Sélecteur de couleur, sur la page de réglages du Chat : aucun réglage n'est enregistré ----------------
+  const block = await S("Page.addScriptToEvaluateOnNewDocument", { source: `{ const real = window.fetch.bind(window); window.__posts = 0;
+    window.fetch = async (u, o = {}) => { if ((o.method || "GET") === "GET") return real(u, o); window.__posts++; return new Response("{}", { headers: { "Content-Type": "application/json" } }); }; }` });
+  const key = async (k, code, modifiers = 0, text) => {
+    await S("Input.dispatchKeyEvent", { type: "keyDown", key: k, windowsVirtualKeyCode: code, modifiers, ...(text ? { text } : {}) });
+    await S("Input.dispatchKeyEvent", { type: "keyUp", key: k, windowsVirtualKeyCode: code, modifiers });
+    await wait(60);
+  };
+  const state = () => evaluate(`const p = document.querySelector(".hark-color"), a = document.activeElement, r = p?.getBoundingClientRect();
+    return { open: !!p, value: __c.value, code: p?.querySelector(".hc-hex").value, rgb: p && [...p.querySelectorAll("input[type=number]")].map((n) => n.value).join(), error: p?.querySelector(".hc-error").textContent,
+      focus: a === __c ? "champ" : p?.contains(a) ? "sélecteur" : a.id || a.tagName, pop: !document.querySelector(".grad-pop:not([hidden])") ? "fermée" : "ouverte", inside: !!r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, box: r && [r.left, r.top, r.right, r.bottom, innerWidth, innerHeight].map(Math.round).join() };`);
+  const type = (sel, value) => evaluate(`const n = document.querySelectorAll(".hark-color " + ${JSON.stringify(sel)})[0]; n.focus(); n.value = ${JSON.stringify(value)}; n.dispatchEvent(new Event("input", { bubbles: true }));`);
+  await open(`http://chat.localhost:${PORT}/plugins/chat/panel.html`);
+  await evaluate(`[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Texte des messages").click(); await new Promise((r) => setTimeout(r, 200));
+    const s = [...document.querySelectorAll(".grad-swatch")].find((b) => b.checkVisibility()); s.click(); window.__c = s.parentElement.querySelector("input[type=color]"); __c.focus();`);
+  await key("Enter", 13);
+  let st = await state();
+  const first = st.value;
+  check("couleurs : s'ouvre au clavier, dans la page, avec la couleur du réglage", st.open && st.inside && st.focus === "sélecteur" && st.code === first, JSON.stringify(st));
+  await type(".hc-hex", "#0f8"); st = await state();
+  check("couleurs : code court accepté, RVB et réglage suivent", st.value === "#00ff88" && st.rgb === "0,255,136", JSON.stringify(st));
+  const bad = [];
+  for (const v of ["", "#12", "#GG0000", "#1234567"]) { await type(".hc-hex", v); const x = await state(); bad.push(x.value === "#00ff88" && !!x.error); }
+  check("couleurs : code faux expliqué, dernière bonne couleur gardée", bad.every(Boolean), bad.join());
+  await type("input[type=number]", "300"); st = await state();
+  check("couleurs : valeur RVB hors limites refusée", st.value === "#00ff88" && /0 à 255/.test(st.error), JSON.stringify(st));
+  await type("input[type=number]", "255"); st = await state();
+  check("couleurs : RVB vers hexa", st.value === "#ffff88" && st.code === "#ffff88" && !st.error, JSON.stringify(st));
+  await evaluate(`document.querySelector(".hc-area").focus();`);
+  await key("ArrowRight", 39, 8);
+  const moved = await state();
+  await key("Escape", 27); st = await state();
+  check("couleurs : flèches, puis Échap ferme le sélecteur seul et rend le focus", moved.value !== "#ffff88" && !st.open && st.focus === "champ" && st.pop === "ouverte" && st.value === moved.value, JSON.stringify([moved, st]));
+  await key(" ", 32, 0, " ");
+  const at = await evaluate(`const r = document.querySelector(".hc-area").getBoundingClientRect(); return { x: r.right - 5, y: r.top + 5 };`);
+  for (const t of ["mousePressed", "mouseReleased"]) await S("Input.dispatchMouseEvent", { type: t, ...at, button: "left", clickCount: 1 });
+  await wait(60);
+  const vivid = await state();
+  await evaluate(`[...document.querySelectorAll(".hark-color button")].find((b) => b.textContent === "Annuler").click();`); st = await state();
+  check("couleurs : à la souris, puis « Annuler » revient en arrière", vivid.pop === "ouverte" && vivid.value !== moved.value && st.value === moved.value && !st.open, JSON.stringify([vivid, st]));
+  await S("Emulation.setDeviceMetricsOverride", { width: 320, height: 480, deviceScaleFactor: 1, mobile: false });
+  await evaluate(`__c.scrollIntoView({ block: "end" }); __c.click(); await new Promise((r) => setTimeout(r, 150));`); st = await state();
+  check("couleurs : entier dans une fenêtre de 320 px", st.open && st.inside, JSON.stringify(st));
+  await S("Emulation.clearDeviceMetricsOverride");
+  noErrors("couleurs");
+  await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: block.identifier });
   }
 
   if (want("accueil")) {
