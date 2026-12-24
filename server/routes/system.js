@@ -153,6 +153,7 @@ module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logF
       id: id(s?.id),
       w: Math.min(12, Math.max(2, Math.round(Number(s?.w)) || 4)),
       h: Number(s?.h) > 0 ? Math.min(2000, Math.max(80, Math.round(Number(s.h)))) : 0,
+      ...(["", "before", "live"].includes(s?.when) ? { when: s.when } : {}), // toujours, avant ou pendant le live
     })).filter((s) => s.id && !seen.has(s.id) && seen.add(s.id));
     const known = Array.isArray(raw.known) ? [...new Set(raw.known.map(id).filter(Boolean))].slice(0, 200) : slots.map((s) => s.id);
     return { slots, known };

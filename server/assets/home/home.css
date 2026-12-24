@@ -382,22 +382,35 @@
     appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--faint) 50%), linear-gradient(135deg, var(--faint) 50%, transparent 50%); background-position: right 10px top 55%, right 6px top 55%; background-size: 4px 4px; background-repeat: no-repeat; }
   .slot-pick:hover, .slot-pick:focus-visible { border-color: var(--line); background-color: var(--bg); outline: none; }
   .slot-pick option { background: var(--card); color: var(--text); font-weight: 400; font-size: 14px; }
-  details.home-box > summary > .slot-pick + h2[hidden] + * { margin-left: auto; }
+  .home-grid:not(.editing) .slot-pick, .home-grid.editing > details > summary > h2, #home-tech .slot-pick { display: none; } /* la liste des visuels ne sert qu'en mode « Disposer » */
+  /* Titre sur la première ligne, réglages du conteneur dessous : lisible même sur trois colonnes en demi-écran. */
+  .home-grid.editing > details > summary { flex-wrap: wrap; }
+  .home-grid.editing > details > summary > .slot-pick { flex: 1 1 calc(100% - 40px); max-width: none; }
+  .home-grid.editing > details > summary > :is(.bilan-sum, .tech-sum) { display: none; }
+  .home-grid.editing > details > summary > .slot-tools { flex: 1 0 100%; justify-content: space-between; }
+  #home-tech { margin-top: 16px; }
+  .home-grid > details.off-moment { display: none; }
+  .home-moments { display: flex; gap: 2px; margin-right: auto; padding: 3px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+  .home-moments button { padding: 6px 14px; border: 0; border-radius: 7px; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .home-moments button:hover { color: var(--text); }
+  .home-moments button[aria-checked=true] { background: var(--accent); color: var(--on-accent, #fff); }
+  .home-moments button:focus-visible, .slot-grip:focus-visible, .slot-resize:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .slot-when { width: auto; min-width: 116px; height: 26px; padding: 0 26px 0 8px; font-size: 12px; }
   .tech-sum { margin-left: auto; }
   /* Mode « Disposer l'accueil » */
   .home-layout-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin: -6px 0 10px; }
   .home-layout-bar .sub { margin-right: auto; color: var(--muted); font-size: 13px; }
   .slot-tools, .slot-resize, .slot-grip { display: none; }
-  .home-grid.editing .slot-grip { display: block; flex: none; width: 10px; height: 18px; margin-right: -2px; cursor: grab;
+  .home-grid.editing .slot-grip { display: block; flex: none; width: 10px; height: 18px; padding: 0; border: 0; margin-right: -2px; cursor: grab;
     background: radial-gradient(circle, var(--faint) 1.5px, transparent 2px) 0 0 / 5px 6px; }
   .home-grid.editing > details > summary:hover .slot-grip { background-image: radial-gradient(circle, var(--accent) 1.5px, transparent 2px); }
   .home-grid.editing > details { position: relative; outline: 1px dashed var(--accent); outline-offset: -1px; }
   .home-grid.editing > details > summary { cursor: grab; }
   .home-grid.editing > details > summary::after { display: none; }
-  .home-grid.editing .slot-tools { display: inline-flex; }
+  .home-grid.editing .slot-tools { display: inline-flex; gap: 6px; }
   .slot-remove { width: 26px; height: 26px; padding: 0; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
   .slot-remove:hover { color: var(--state-ko); border-color: var(--state-ko); }
-  .home-grid.editing .slot-resize { display: block; position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; cursor: nwse-resize; z-index: 3; touch-action: none;
+  .home-grid.editing .slot-resize { display: block; padding: 0; border: 0; position: absolute; right: 2px; bottom: 2px; width: 18px; height: 18px; cursor: nwse-resize; z-index: 3; touch-action: none;
     background: linear-gradient(135deg, transparent 50%, var(--accent) 50%, var(--accent) 60%, transparent 60%, transparent 72%, var(--accent) 72%, var(--accent) 82%, transparent 82%); }
   /* Pendant la disposition, un conteneur de hauteur fixée ne défile pas : son coin reste au coin. */
   .home-grid.editing > details.sized[open] { overflow: hidden; }
@@ -452,6 +465,10 @@
   .bilan b { font-weight: 650; }
   .bilan p { margin: 2px 0 0; color: var(--muted); font-size: 13px; line-height: 1.5; }
   .bilan .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+  .bilan-more, .bilan-more[open] { margin: 6px 0 0; padding: 0; border: 0; background: none; box-shadow: none; }
+  .bilan-more > summary { width: max-content; padding: 0; font-weight: 600; color: var(--muted); font-size: 13px; cursor: pointer; }
+  .bilan-more > summary:hover { color: var(--text); }
+  .bilan-more > .bilan { margin: 8px 0 0; }
   .bilan .lvl-run .bilan-ico { color: var(--accent); }
   .rehearsal-help { margin: 0 0 14px; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
   /* Résumé du live : au-dessus des cartes de l'accueil. */

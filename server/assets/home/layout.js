@@ -6,22 +6,27 @@
 // « Disposer l'accueil » déverrouille la grille : on déplace un conteneur en le tirant par son titre, on change sa
 // largeur (sur 12 colonnes) et sa hauteur par son coin, on en ajoute ou on en retire. Enregistré côté serveur
 // (/api/home-layout) : le dock d'OBS et le navigateur ont la même disposition, et elle entre dans les sauvegardes.
+// L'accueil suit le moment : « Préparation » hors live, « En direct » dès que le live commence (Twitch ou OBS). Chaque
+// conteneur s'affiche toujours, ou à l'un des deux moments (« when », choisi en mode « Disposer »).
 // Les visuels sont les <details class="home-box" data-box> créés par dashboard.js, start.js et home.html ; ceux qui ne
-// sont dans aucun conteneur attendent dans #home-pool (caché).
+// sont dans aucun conteneur attendent dans #home-pool (caché), sauf les détails techniques : Paramètres › Serveur.
 (() => {
-  const grid = document.getElementById("home-grid"), pool = document.getElementById("home-pool");
+  const grid = document.getElementById("home-grid"), pool = document.getElementById("home-pool"), techHome = document.getElementById("home-tech");
   if (!grid || !pool) return;
   const { el, get, post, toast } = HarkDom;
   const COLS = 12, MIN_W = 2, DEFAULT_W = 4;
-  const CORE_ORDER = ["live", "bilan", "rehearsal", "plugins-info", "lives", "tech"]; // après les pages des outils, dans la disposition d'origine
-  const WIDE = { tech: COLS };
+  const CORE_ORDER = ["live", "bilan", "rehearsal", "plugins-info", "lives"]; // après les pages des outils, dans la disposition d'origine
+  const WHEN = { live: "live", bilan: "before", rehearsal: "before", lives: "before" }; // les autres : toujours
+  const MOMENTS = [["before", "Préparation", "Ce qui sert avant le live"], ["live", "En direct", "Ce qui sert pendant le live"]];
+  const WIDE = { tech: COLS, lives: 8 };
 
   let layout = null; // null : disposition d'origine (suit les outils activés)
   let editing = false;
+  let onAir = false, moment = "before"; // moment affiché : suit le live, ou choisi en haut de l'accueil jusqu'au prochain changement
 
   // --- Visuels disponibles --------------------------------------------------------------------------
   const contents = () => {
-    const all = [...grid.querySelectorAll(":scope > details.home-box[data-box]"), ...pool.querySelectorAll("details.home-box[data-box]")];
+    const all = [...grid.querySelectorAll(":scope > details.home-box[data-box]"), ...pool.querySelectorAll("details.home-box[data-box]"), ...(techHome?.children || [])];
     const map = new Map();
     for (const d of all) {
       if (!d.dataset.title) d.dataset.title = d.querySelector(":scope > summary h2")?.textContent.trim() || d.dataset.box;
@@ -30,11 +35,14 @@
     return map;
   };
   const defaultSlots = (map) => {
-    const ids = [...map.keys()];
+    const ids = [...map.keys()].filter((id) => id !== "tech");
     const order = [...ids.filter((id) => id.startsWith("plugin-")), ...CORE_ORDER.filter((id) => map.has(id)),
       ...ids.filter((id) => !id.startsWith("plugin-") && !CORE_ORDER.includes(id))];
-    return order.map((id) => ({ id, w: WIDE[id] || DEFAULT_W, h: 0 }));
+    return order.map(slotFor);
   };
+  const slotFor = (id) => ({ id, w: WIDE[id] || DEFAULT_W, h: 0, when: WHEN[id] || "" });
+  // Disposition enregistrée avant les moments : « Ta chaîne », placée par le streamer, reste toujours affichée.
+  const whenOf = (s) => s.when ?? (s.id === "live" ? "" : WHEN[s.id] || "");
   // Disposition modifiable (copie de celle d'origine au premier changement).
   const own = () => {
     if (!layout) { const map = contents(); layout = { slots: defaultSlots(map), known: [...map.keys()] }; }
@@ -47,8 +55,6 @@
     let sel = sum.querySelector(":scope > select.slot-pick");
     if (!sel) {
       sel = el("select", { class: "slot-pick", "aria-label": "Visuel affiché dans ce conteneur" });
-      const h2 = sum.querySelector(":scope > h2");
-      if (h2) h2.hidden = true;
       sum.prepend(sel);
       // Ouvrir la liste ne replie pas la carte.
       sel.addEventListener("click", (e) => e.preventDefault());
@@ -106,9 +112,9 @@
   function render() {
     const map = contents();
     if (layout) { // visuels apparus depuis (outil activé) : ajoutés à la fin, une seule fois
-      const fresh = [...map.keys()].filter((id) => !layout.known.includes(id));
+      const fresh = [...map.keys()].filter((id) => id !== "tech" && !layout.known.includes(id));
       if (fresh.length) {
-        for (const id of fresh) { layout.known.push(id); if (!layout.slots.some((s) => s.id === id)) layout.slots.push({ id, w: WIDE[id] || DEFAULT_W, h: 0 }); }
+        for (const id of fresh) { layout.known.push(id); if (!layout.slots.some((s) => s.id === id)) layout.slots.push(slotFor(id)); }
         save();
       }
     }
@@ -120,14 +126,19 @@
       d.style.setProperty("--wh", s.w > COLS / 2 ? COLS : COLS / 2);
       d.classList.toggle("sized", s.h > 0);
       d.style.setProperty("--h", s.h > 0 ? s.h + "px" : "auto");
+      const when = whenOf(s);
+      d.classList.toggle("off-moment", !editing && !!when && when !== moment);
       titleSelect(d, map, slots);
       if (grid.children[i] !== d) grid.insertBefore(d, grid.children[i] || null);
     });
     for (const d of [...grid.children].slice(slots.length)) {
-      d.classList.remove("home-slot", "sized");
-      pool.append(d);
+      d.classList.remove("home-slot", "sized", "off-moment");
+      (d.dataset.box === "tech" && techHome ? techHome : pool).append(d);
     }
-    for (const d of grid.children) d.querySelector(":scope > summary > .slot-tools") || addTools(d);
+    for (const d of grid.children) {
+      if (!d.querySelector(":scope > summary > .slot-tools")) addTools(d);
+      d.querySelector(".slot-when").value = whenOf(slots.find((s) => s.id === d.dataset.box));
+    }
     grid.classList.toggle("editing", editing);
     bar();
   }
@@ -148,13 +159,19 @@
     if (!editing) {
       const b = el("button", { type: "button", class: "btn small ghost", "data-icon": "layout-template", text: "Disposer l'accueil", title: "Déplacer, redimensionner, ajouter ou retirer des conteneurs" });
       b.addEventListener("click", () => { editing = true; render(); });
-      barEl.replaceChildren(b);
+      const some = (layout ? layout.slots : defaultSlots(map)).some((s) => map.has(s.id) && whenOf(s));
+      const tabs = el("div", { class: "home-moments", role: "radiogroup", "aria-label": "Moment affiché" }, MOMENTS.map(([id, text, title]) => {
+        const t = el("button", { type: "button", role: "radio", "aria-checked": String(moment === id), "data-moment": id, title, text });
+        t.addEventListener("click", () => { moment = id; HarkDom.keepFocus(barEl, renderAnimated); window.dispatchEvent(new Event("hark-tab")); });
+        return t;
+      }));
+      barEl.replaceChildren(...(some ? [tabs] : []), b);
       return;
     }
     const add = el("button", { type: "button", class: "btn small", "data-icon": "plus", text: "Ajouter un conteneur" });
     add.disabled = !free.length;
     add.title = free.length ? "Affiche « " + map.get(free[0]).dataset.title + " » ; la liste de son titre en propose d'autres" : "Tous les visuels sont déjà affichés";
-    add.addEventListener("click", () => { own().slots.push({ id: free[0], w: WIDE[free[0]] || DEFAULT_W, h: 0 }); save(); renderAnimated(); });
+    add.addEventListener("click", () => { own().slots.push({ ...slotFor(free[0]), when: "" }); save(); renderAnimated(); });
     const reset = el("button", { type: "button", class: "btn small ghost", text: "Disposition d'origine" });
     reset.disabled = !layout;
     reset.addEventListener("click", () => {
@@ -164,7 +181,7 @@
     });
     const done = el("button", { type: "button", class: "btn small primary", "data-icon": "check", text: "Terminé" });
     done.addEventListener("click", () => { editing = false; render(); });
-    barEl.replaceChildren(el("span", { class: "sub", text: "Tire un conteneur par son titre pour le déplacer, par son coin pour changer sa taille." }), add, reset, done);
+    barEl.replaceChildren(el("span", { class: "sub", text: "Tire un conteneur par son titre pour le déplacer, par son coin pour changer sa taille. Au clavier : les flèches, sur sa poignée ou son coin." }), add, reset, done);
   }
 
   function addTools(d) {
@@ -176,10 +193,36 @@
       l.slots = l.slots.filter((s) => s.id !== d.dataset.box);
       save(); renderAnimated();
     });
-    sum.append(el("span", { class: "slot-tools" }, [remove]));
-    sum.prepend(el("span", { class: "slot-grip", title: "Tirer pour déplacer", "aria-hidden": "true" }));
-    const grip = el("span", { class: "slot-resize", title: "Changer la taille (double-clic : hauteur automatique)", "aria-hidden": "true" });
+    const slot = () => own().slots.find((x) => x.id === d.dataset.box);
+    const when = el("select", { class: "slot-when", "aria-label": "Quand l'afficher", title: "Quand l'afficher" },
+      [["", "Toujours"], ...MOMENTS].map(([id, text]) => el("option", { value: id, text })));
+    when.addEventListener("change", () => { slot().when = when.value; save(); });
+    sum.append(el("span", { class: "slot-tools" }, [when, remove]));
+    const handle = el("button", { type: "button", class: "slot-grip", title: "Tirer pour déplacer", "aria-label": "Déplacer (flèches)" });
+    sum.prepend(handle);
+    const grip = el("button", { type: "button", class: "slot-resize", title: "Changer la taille (double-clic : hauteur automatique)", "aria-label": "Changer la taille (flèches)" });
     d.append(grip);
+    // Au clavier : une place à la fois, une colonne ou 20 px à la fois.
+    handle.addEventListener("keydown", (e) => {
+      const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+      if (!step || !editing) return;
+      e.preventDefault();
+      const l = own(), shown = [...grid.children].map((x) => x.dataset.box), to = shown[shown.indexOf(d.dataset.box) + step];
+      if (!to) return;
+      const a = l.slots.findIndex((x) => x.id === d.dataset.box), b = l.slots.findIndex((x) => x.id === to);
+      l.slots.splice(b, 0, l.slots.splice(a, 1)[0]);
+      save(); renderAnimated(); handle.focus();
+    });
+    grip.addEventListener("keydown", (e) => {
+      const [w, h] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key] || [];
+      if (w === undefined || !editing) return;
+      e.preventDefault();
+      const s = slot();
+      if (!s) return;
+      if (w) s.w = half() ? (w > 0 ? COLS : COLS / 2) : Math.min(COLS, Math.max(MIN_W, s.w + w));
+      if (h) s.h = Math.min(2000, Math.max(80, Math.round(d.getBoundingClientRect().height + h)));
+      save(); render();
+    });
     grip.addEventListener("pointerdown", (e) => resizeStart(e, d));
     grip.addEventListener("dblclick", () => { const s = own().slots.find((x) => x.id === d.dataset.box); if (s) { s.h = 0; save(); renderAnimated(); } });
     sum.addEventListener("pointerdown", (e) => moveStart(e, d));
@@ -221,7 +264,7 @@
   }
 
   function moveStart(e, d) {
-    if (!editing || e.button !== 0 || e.target.closest("select, button")) return;
+    if (!editing || e.button !== 0 || e.target.closest("select, button:not(.slot-grip)")) return;
     d.querySelector(":scope > summary > select")?.blur();
     e.preventDefault();
     // Comme les docks d'OBS : le conteneur suit la souris, un emplacement en surbrillance montre où il atterrira, et
@@ -278,7 +321,14 @@
     addEventListener("pointerup", up);
   }
 
-  window.HarkLayout = Object.freeze({ render });
+  // Début ou fin du live (dashboard.js) : l'accueil passe au moment qui convient, sauf pendant qu'on le dispose.
+  function setLive(on) {
+    if (on === onAir) return;
+    onAir = on;
+    moment = on ? "live" : "before";
+    if (!editing) { renderAnimated(); window.dispatchEvent(new Event("hark-tab")); }
+  }
+  window.HarkLayout = Object.freeze({ render, setLive });
   // Disposition relue au retour sur la page : changée entre-temps dans le dock d'OBS ou dans un autre onglet.
   const load = () => {
     if (editing || saveTimer) return;

@@ -216,7 +216,11 @@
     const min = Math.floor((Date.now() - t) / 60000);
     return min < 1 ? "à l'instant" : min < 60 ? min + " min" : Math.floor(min / 60) + " h";
   };
+  // En live selon Twitch ou OBS : l'accueil change de moment (assets/home/layout.js).
+  const onAir = { twitch: false, obs: false };
+  const tellLive = (who, on) => { onAir[who] = !!on; window.HarkLayout?.setLive(onAir.twitch || onAir.obs); };
   function renderChannel(c) {
+    tellLive("twitch", c.online);
     const n = (v) => (v == null ? "—" : nf(v, 0));
     fig.viewers.textContent = c.online ? n(c.viewers) : "—";
     fig.viewers.title = c.online ? "" : "Pas de live en cours";
@@ -279,6 +283,7 @@
   }
 
   function renderObs(o) {
+    tellLive("obs", o?.state === "connected" && o.stream?.active);
     renderAlerts((o && o.alerts) || []);
     const S = (window.HarkObs && HarkObs.STATES) || {};
     const connected = o && o.state === "connected" && o.stream;
@@ -464,7 +469,8 @@
   }, 1000);
 
   const pane = root.closest(".home-pane"); // les cartes changent de place (assets/home/layout.js) : c'est le volet qui compte
-  const visible = () => !document.hidden && !(pane || root).closest("[hidden]");
+  // Les détails techniques peuvent être dans Paramètres › Serveur.
+  const visible = () => !document.hidden && [pane || root, techBox.closest(".home-pane")].some((p) => p && !p.closest("[hidden]"));
 
   async function refresh() {
     clearTimeout(timer);

@@ -5,6 +5,14 @@
 - **Sélecteur de couleur intégré**, le même dans tous les navigateurs : zone de couleur, teinte, code hexa, RVB, palette
   et couleurs déjà utilisées dans l'outil. « Annuler » revient à la couleur d'avant, et tout se fait aussi au clavier. Il
   sert pour les couleurs unies comme pour les dégradés. Un code de couleur incomplet n'est plus enregistré.
+- **L'accueil suit le moment** : « Préparation » avant le live (Avant le live, Répétition générale, Tes lives), puis
+  « En direct » dès que le live commence (Ta chaîne, Infos des outils). Deux boutons en haut permettent de passer de l'un
+  à l'autre. En mode « Disposer l'accueil », chaque conteneur peut s'afficher toujours, ou à un seul des deux moments.
+  Ta disposition est gardée.
+- Accueil plus calme : les avis répétés d'« Avant le live » tiennent en une ligne, avec le détail à la demande, et les
+  points déjà prêts sont repliés. La liste des visuels n'apparaît dans les titres qu'en mode « Disposer ». Les détails
+  techniques sont dans Paramètres › Serveur, sauf si tu les avais gardés dans une disposition personnalisée.
+- Disposer l'accueil se fait aussi au clavier, avec les flèches.
 - Au clavier : l'ordre des sections de Fin de live se change avec ↑ et ↓, la musique de Chillhop se lance avec Entrée, et
   le bouton en cours reste sélectionné quand une liste se met à jour. Boutons et fenêtres mieux nommés pour les lecteurs
   d'écran, statut « échec » du journal de sécurité plus lisible.

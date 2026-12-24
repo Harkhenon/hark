@@ -44,6 +44,23 @@
     ]);
   }
 
+  // Même avis répété (cadres petits) : une seule ligne, le détail à la demande. Les points prêts aussi, s'il en reste à voir.
+  const open = new Set(); // lignes dépliées, gardées d'une vérification à l'autre
+  function group(key, level, title, help, points, all) {
+    const d = el("details", { class: "bilan-more" }, [el("summary", { text: "Voir le détail" }), el("ul", { class: "bilan" }, points.map(row))]);
+    d.open = open.has(key);
+    d.addEventListener("toggle", () => { if (d.open) open.add(key); else open.delete(key); });
+    let button = null;
+    if (all) {
+      button = el("button", { type: "button", class: "btn small", text: "Tout est voulu", title: "Ne plus signaler ces tailles" });
+      button.addEventListener("click", () => { points.forEach((p) => accept(p.ignore)); refresh(); });
+    }
+    return el("li", { class: "lvl-" + level }, [
+      el("span", { class: "bilan-ico", "data-icon": ICONS[level], role: "img", "aria-label": { ok: "Prêt", warn: "À vérifier" }[level] }),
+      el("div", {}, [el("b", { text: title }), help ? el("p", { text: help }) : null, button ? el("div", { class: "row" }, [button]) : null, d]),
+    ]);
+  }
+
   let shown = "";
   function render(points) {
     const ignored = new Set(read());
@@ -51,10 +68,16 @@
     const sig = JSON.stringify(rows);
     if (sig === shown) return; // rien de neuf : un bouton visé ne bouge pas sous la souris
     shown = sig;
-    const todo = rows.filter((p) => p.level !== "ok").length;
+    const small = rows.filter((p) => p.ignore), ready = rows.filter((p) => p.level === "ok");
+    const together = small.length > 1, others = rows.filter((p) => p.level !== "ok" && !(together && p.ignore));
+    const todo = others.length + (together ? 1 : 0);
     sum.textContent = !todo ? "Tout est prêt" : todo > 1 ? todo + " points à voir" : "1 point à voir";
     sum.className = "bilan-sum lvl-" + (rows[0]?.level || "ok");
-    list.replaceChildren(...rows.map(row));
+    HarkDom.keepFocus(list, () => list.replaceChildren(
+      ...others.map(row),
+      ...(together ? [group("small", "warn", small.length + " cadres plus petits que conseillé", "Vérifie que rien n'est coupé dans OBS.", small, true)] : []),
+      ...(todo && ready.length > 1 ? [group("ready", "ok", ready.length + " points déjà prêts", "", ready)] : ready.map(row)),
+    ));
   }
 
   const visible = () => !document.hidden && list.closest(".home-pane")?.hidden === false && !box.closest("#home-pool");

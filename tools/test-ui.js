@@ -271,9 +271,9 @@ class Cdp {
   check("accueil : une carte se replie en douceur puis se rouvre", fold && fold.closed && fold.back && fold.mid < fold.h0 && fold.mid > fold.end, JSON.stringify(fold));
 
   // Avant le live : la carte se remplit, problèmes d'abord. (Rien n'est cliqué : « Cocher pour moi » règle le vrai OBS.)
-  const bilan = await evaluate(`const li = [...document.querySelectorAll("#bilan-list li")];
+  const bilan = await evaluate(`const li = [...document.querySelectorAll("#bilan-list > li")];
     return { n: li.length, sum: document.getElementById("bilan-sum").textContent, order: li.map((x) => ({ "lvl-ko": 0, "lvl-warn": 1, "lvl-ok": 2 })[x.className]), todo: li.filter((x) => x.className !== "lvl-ok").length };`);
-  check("accueil : carte « Avant le live » remplie, points à voir d'abord", bilan.n >= 4 && bilan.order.every((v, i, a) => !i || a[i - 1] <= v) && (bilan.todo ? bilan.sum.startsWith(bilan.todo + " point") : bilan.sum === "Tout est prêt"), JSON.stringify(bilan));
+  check("accueil : carte « Avant le live » remplie, points à voir d'abord", bilan.n >= 1 && bilan.order.every((v, i, a) => !i || a[i - 1] <= v) && (bilan.todo ? bilan.sum.startsWith(bilan.todo + " point") : bilan.sum === "Tout est prêt"), JSON.stringify(bilan));
 
   // Répétition générale : carte prête ; jamais lancée ici, elle ferait réagir les vrais overlays.
   const rehearsal = await evaluate(`const run = (await (await fetch("/api/repetition", { cache: "no-store" })).json()).run, go = document.getElementById("rehearsal-go");
@@ -310,17 +310,22 @@ class Cdp {
   check("résumé du live : chat inconnu, dit et pas inventé", recap.note.includes("Chat non compté") && !recap.third.some((x) => x.includes("message")), JSON.stringify(recap));
 
   // Accueil : grille de conteneurs, chacun avec la liste de ses visuels. Disposition d'origine : les trois cartes du haut
-  // ont la même taille, les détails techniques dessous, sur toute la largeur.
+  // ont la même taille, les détails techniques dans Paramètres › Serveur.
   const top = await evaluate(`const layout = await (await fetch("/api/home-layout", { cache: "no-store" })).json();
-    const all = [...document.querySelectorAll("#home-grid > details")];
-    const d = all.filter((x) => x.dataset.box !== "tech").slice(0, 3).map((x) => x.getBoundingClientRect());
-    const tech = document.querySelector('#home-grid > details[data-box="tech"]');
-    return { custom: !!layout, n: all.length, picks: all.every((x) => x.querySelector(":scope > summary > select.slot-pick")?.value === x.dataset.box),
+    const all = [...document.querySelectorAll("#home-grid > details")], show = (id) => { document.querySelector('[data-moment="' + id + '"]')?.click(); };
+    show("before"); await new Promise((r) => setTimeout(r, 400));
+    const names = () => all.filter((x) => x.checkVisibility()).map((x) => x.dataset.box), before = names();
+    const d = all.filter((x) => x.dataset.box !== "tech" && x.checkVisibility()).slice(0, 3).map((x) => x.getBoundingClientRect());
+    const tech = document.querySelector('details[data-box="tech"]');
+    show("live"); await new Promise((r) => setTimeout(r, 400)); const live = names();
+    return { before, live, titles: all.every((x) => x.querySelector("summary > select.slot-pick").checkVisibility() === false), custom: !!layout, n: all.length, picks: all.every((x) => x.querySelector(":scope > summary > select.slot-pick")?.value === x.dataset.box),
       sizes: [...new Set(d.map((r) => Math.round(r.width) + "x" + Math.round(r.height)))],
-      techWide: !!tech && Math.abs(tech.getBoundingClientRect().width - document.getElementById("home-grid").clientWidth) < 2,
+      tech: tech?.closest("#home-tech") ? "serveur" : "accueil",
       bar: !!document.querySelector(".home-layout-bar button"), quick: !!document.getElementById("quick") };`);
-  check("accueil : conteneurs avec liste des visuels" + (top.custom ? " (disposition personnalisée)" : ", cartes du haut de même taille, détails techniques dessous"),
-    top.n >= 3 && top.picks && top.bar && !top.quick && (top.custom || (top.sizes.length === 1 && top.techWide)), JSON.stringify(top));
+  check("accueil : conteneurs avec liste des visuels" + (top.custom ? " (disposition personnalisée)" : ", cartes du haut de même taille, détails techniques dans Paramètres"),
+    top.n >= 3 && top.picks && top.bar && !top.quick && (top.custom || (top.sizes.length === 1 && top.tech === "serveur")), JSON.stringify(top));
+
+  check("accueil : « Avant le live » en préparation, « Ta chaîne » en direct, titres simples", top.titles && !top.live.includes("bilan") && !top.live.includes("rehearsal") && top.live.includes("live") && (top.custom || (top.before.includes("bilan") && !top.before.includes("live"))), JSON.stringify(top));
 
   // Cartes étroites (demi-écran, trois par ligne) : ni texte qui déborde, ni textes l'un sur l'autre.
   const narrow = await evaluate(`const grid = document.getElementById("home-grid"), bad = [];
