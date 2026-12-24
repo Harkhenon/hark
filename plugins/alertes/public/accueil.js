@@ -32,9 +32,17 @@ async function refresh() {
 $("pause").title = "Les alertes attendent, aucune n'est perdue";
 $("resume").title = "Les alertes en attente passent l'une après l'autre";
 for (const action of ["pause", "resume", "skip", "clear"]) $(action).addEventListener("click", async () => {
-  try { await Hark.api("file", { action }); } catch {}
+  try { await Hark.api("file", { action }); }
+  catch (err) {
+    // L'ancien état ne doit pas laisser croire que c'est fait : l'erreur reste jusqu'au prochain changement.
+    asked++;
+    $("note").textContent = "Pas fait : " + err.message;
+    return;
+  }
   refresh();
 });
 Hark.on("file", refresh);
+// La boîte de l'accueil prend la hauteur du contenu (boutons sur deux lignes, nom long…).
+new ResizeObserver(() => parent.postMessage({ type: "hark:height", height: document.querySelector("main").offsetHeight + 2 }, location.protocol + "//localhost:" + location.port)).observe(document.querySelector("main"));
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 refresh();

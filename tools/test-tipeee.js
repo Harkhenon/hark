@@ -240,6 +240,21 @@ function fakeHark(id, { settings = {}, files: init = {}, stream = null, deps = {
     h.receive = async (d) => { sock.onmessage({ data: "42" + JSON.stringify(["new-event", d]) }); await sleep(40); };
     return h;
   }
+  // Un tip qui attend la fin d'une alerte Twitch : compté dans l'attente, et « Vider » l'oublie partout.
+  al = fakeHark("alertes");
+  const tp0 = await tipeee({ deps: { alertes: al } });
+  follow("Avant");
+  await don(tp0, "Tip0", 5);
+  check("tip qui attend son tour : compté, et « Vider » proposé", (await tp0.get("/file")).waiting === 1 && tp0.home.at(-1)[0].buttons.some((b) => b.action === "clear"));
+  await tp0.post("/file", { action: "clear" });
+  await sleep(60);
+  check("« Vider » l'oublie aussi dans la file commune", (await tp0.get("/file")).waiting === 0 && (await al.get("/file")).waiting === 0 && (await al.get("/file")).playing);
+  await al.post("/file", { action: "skip" });
+  await sleep(120);
+  check("un tip oublié ne s'affiche jamais", tp0.alerts().length === 0);
+  tp0.plugin.stop();
+  al.plugin.stop();
+
   al = fakeHark("alertes");
   let tp2 = await tipeee({ deps: { alertes: al } });
   // Les deux à la même milliseconde : elles ont le même identifiant, et le tip doit quand même attendre.

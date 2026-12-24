@@ -14,7 +14,9 @@ module.exports = function createQueue({ play, length, stop, changed = () => {}, 
   let current = null; // { id, alert?, test, foreign?, playing, gone }
   let paused = false, closed = false, count = 0;
 
-  const state = () => ({ paused, waiting: items.length, playing: !!current?.playing });
+  // Une alerte qui attend son tour dans la file commune n'est pas encore à l'écran : elle compte dans l'attente.
+  const pending = () => (current && !current.playing ? 1 : 0);
+  const state = () => ({ paused, waiting: items.length + pending(), playing: !!current?.playing });
   // Alerte à l'écran et depuis combien de temps : un overlay rechargé en plein milieu (changement de scène) la reprend.
   // Celles d'un autre plugin sont affichées par sa propre page.
   const now = () => (current?.playing && !current.foreign && !current.gone
@@ -126,7 +128,10 @@ module.exports = function createQueue({ play, length, stop, changed = () => {}, 
   }
 
   function pause(on) { paused = !!on; pump(); }
-  function clear() { items.length = 0; changed(state()); }
+  function clear() {
+    items.length = 0;
+    if (pending()) end(current); else changed(state());
+  }
   function close() { closed = true; if (current) { clearTimeout(current.timer); if (current.turn) turn.done(current.id).catch(() => {}); } }
   // Boutons du panel et de l'accueil.
   function act(action) {

@@ -20,6 +20,8 @@
   Passer et Vider. La ligne Alertes quitte « Infos des outils », et la partie « En direct » disparaît des réglages
   d'Alertes et de Tipeee. « Vider » rejoint la ligne Tipeee de l'accueil ; l'état de sa connexion et le dernier événement
   reçu sont dans l'encadré « Connexion ».
+- Un don Tipeee qui attend la fin d'une alerte Twitch est compté dans l'attente, et « Vider » l'oublie aussi.
+- Accueil : déplacer un conteneur à la souris ne change plus la place d'un outil en pause.
 - Menu : une seule page **Overlays**, avec deux onglets, « Dans OBS » et « Scène Hark! ».
 - Un seul mot par chose : « outil » partout à la place de « plugin », et « mise en page » pour ce qu'on compose dans la
   Scène Hark!.

@@ -223,7 +223,7 @@
       const l = own(), shown = [...grid.children].map((x) => x.dataset.box), to = shown[shown.indexOf(d.dataset.box) + step];
       if (!to) return;
       const a = l.slots.findIndex((x) => x.id === d.dataset.box), b = l.slots.findIndex((x) => x.id === to);
-      l.slots.splice(b, 0, l.slots.splice(a, 1)[0]);
+      [l.slots[a], l.slots[b]] = [l.slots[b], l.slots[a]]; // un échange : la place d'un outil en pause entre les deux ne bouge pas
       save(); renderAnimated(); handle.focus();
     });
     const autoHeight = () => { const s = slot(); if (s) { s.h = 0; save(); renderAnimated(); } };
@@ -323,7 +323,9 @@
       }
       // Le conteneur lâché glisse de la souris jusqu'à sa place.
       const l = own();
-      l.slots.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      // Un outil en pause n'est pas dans la grille : sa place ne bouge pas.
+      const shown = l.slots.filter((s) => order.includes(s.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+      l.slots = l.slots.map((s) => (order.includes(s.id) ? shown.shift() : s));
       flip(() => {
         ph.remove();
         d.classList.remove("dragging");

@@ -295,6 +295,23 @@ class Cdp {
     out.same = JSON.stringify(old) === JSON.stringify(await (await real("/api/home-layout")).json()); return out;`);
   check("accueil : disposer au clavier sans perdre le focus, hauteur automatique, commandes nommées", keys.radio && keys.enter === "Terminé" && keys.unique && keys.auto && keys.removed === "slot-remove" && keys.leave === "Disposer l'accueil" && keys.same, JSON.stringify(keys));
 
+  // Déplacer à la souris : la place d'un outil en pause (absent de la grille) ne bouge pas. Rien n'est enregistré.
+  const drag = await evaluate(`const real = window.fetch, w = (ms) => new Promise((r) => setTimeout(r, ms)), old = await (await real("/api/home-layout")).json(); let sent = null;
+    const ids = [...document.querySelectorAll("#home-grid > details")].map((x) => x.dataset.box), slot = (id) => ({ id, w: 4, h: 0 });
+    const fake = { slots: [slot(ids[0]), slot("plugin-absent"), ...ids.slice(1).map(slot)], known: [...ids, "plugin-absent", ...(old?.known || [])] };
+    const json = (x) => new Response(JSON.stringify(x), { headers: { "Content-Type": "application/json" } });
+    window.fetch = async (u, o = {}) => { const mine = String(u).includes("home-layout"); if ((o.method || "GET") !== "GET") { if (mine) sent = JSON.parse(o.body); return json(mine ? sent : null); } return mine ? json(sent || fake) : real(u, o); };
+    window.dispatchEvent(new Event("focus")); await w(500);
+    const bar = document.querySelector(".home-layout-bar"); bar.querySelector(":scope > button").click(); await w(400); sent = null;
+    const [a, b] = document.querySelectorAll("#home-grid > details"), s = a.querySelector(".slot-grip").getBoundingClientRect(), t = b.getBoundingClientRect();
+    const fire = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true, cancelable: true }));
+    fire(a.querySelector(".slot-grip"), "pointerdown", s.left + 4, s.top + 4); fire(window, "pointermove", s.left + 30, s.top + 10); await w(250);
+    fire(window, "pointermove", t.right - 10, t.top + 30); await w(100); fire(window, "pointerup", t.right - 10, t.top + 30); await w(900);
+    const order = (sent?.slots || sent?.layout?.slots || []).map((x) => x.id);
+    [...bar.querySelectorAll("button")].at(-1).click(); await w(900); window.fetch = real; window.dispatchEvent(new Event("focus")); await w(500);
+    return { order, first: [b.dataset.box, "plugin-absent", a.dataset.box], same: JSON.stringify(old) === JSON.stringify(await (await real("/api/home-layout")).json()) };`);
+  check("accueil : déplacer à la souris laisse sa place à un outil en pause", drag.same && drag.order.slice(0, 3).join() === drag.first.join(), JSON.stringify(drag));
+
   // Liste redessinée toutes les 10 s : « Régler » garde le clavier.
   const link = await evaluate(`location.hash = "#plugins"; await new Promise((r) => setTimeout(r, 500)); const a = document.querySelector('.tool a[data-act="open"]'), id = a.closest(".tool").dataset.id; a.focus();
     window.dispatchEvent(new Event("hark-pins")); const n = document.activeElement; return n !== a && n.dataset.act === "open" && n.closest(".tool").dataset.id === id;`);
@@ -397,6 +414,17 @@ class Cdp {
     const base = { paused: false, waiting: 0, playing: false, alert: null, last: null }, go = (more) => { show({ ...base, ...more }); out.push(st() + "|" + vis()); };
     asked = 1e9; go({}); go({ playing: true, waiting: 2, alert: { type: "raid", name: "Zoé" } }); document.getElementById("pause").focus(); go({ paused: true }); out.push(document.activeElement.id); return out;`);
   check("File des alertes : états clairs, boutons utiles seulement, clavier gardé", queue.join(" ; ") === "Aucune alerte en cours|pause ; À l'écran : Raid de Zoé|pause,skip,clear ; Alertes en pause|resume ; resume", queue.join(" ; "));
+  // Un bouton refusé le dit ; la hauteur demandée à l'accueil suit le contenu (page seule : parent = elle-même).
+  const refused = await evaluate(`const real = Hark.api, sent = [], w = (ms) => new Promise((r) => setTimeout(r, ms)), post = window.postMessage;
+    window.postMessage = (m) => sent.push(m.height); const main = document.querySelector("main");
+    main.style.width = "150px"; show({ paused: false, waiting: 12, playing: true, alert: { type: "gift", name: "UnPseudoVraimentTresLong" }, last: null }); await w(200);
+    const fits = sent.length > 0 && sent.at(-1) >= main.scrollHeight && sent.at(-1) > 150; main.style.width = ""; window.postMessage = post;
+    return { fits, height: sent.at(-1) };`);
+  check("File des alertes : la carte s'agrandit avec son contenu", refused.fits, JSON.stringify(refused));
+  const failed = await evaluate(`const f = window.fetch; window.fetch = async (u, o = {}) => (o.method === "POST" ? new Response('{"error":"Essai refusé"}', { status: 500, headers: { "Content-Type": "application/json" } }) : f(u, o));
+    document.getElementById("pause").hidden = false; document.getElementById("pause").click(); await new Promise((r) => setTimeout(r, 300)); window.fetch = f; return document.getElementById("note").textContent;`);
+  check("File des alertes : une action refusée est dite", /^Pas fait : .*Essai refusé/.test(failed), failed);
+  errors.length = 0; // le refus simulé
   noErrors("carte File des alertes");
   await open(BASE + "/", 1500);
 
