@@ -16,6 +16,9 @@
 - **Mes outils** rangés par besoin (Afficher à l'écran, Gérer le chat, Jouer avec les viewers, Préparer et annoncer le
   live, Musique et dons). Sur chaque carte : « Régler », l'interrupteur, et « … » pour le reste (ajouter dans OBS, épingler,
   autorisations, désinstaller). La carte dit si l'outil est dans OBS ou dans une Scène Hark!.
+- Accueil, nouvelle carte **File des alertes** : ce qui est à l'écran, ce qui attend, la dernière alerte, et les boutons Pause,
+  Passer et Vider. La ligne Alertes quitte « Infos des outils », et la partie « En direct » disparaît des réglages
+  d'Alertes. Dans ceux de Tipeee, elle s'appelle « File des alertes ».
 - Menu : une seule page **Overlays**, avec deux onglets, « Dans OBS » et « Scène Hark! ».
 - Un seul mot par chose : « outil » partout à la place de « plugin », et « mise en page » pour ce qu'on compose dans la
   Scène Hark!.

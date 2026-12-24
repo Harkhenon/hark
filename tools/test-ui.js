@@ -389,6 +389,17 @@ class Cdp {
 
   check("accueil : « Avant le live » en préparation, « Ta chaîne » en direct, titres simples", top.titles && !top.live.includes("bilan") && !top.live.includes("rehearsal") && top.live.includes("live") && (top.custom || (top.before.includes("bilan") && !top.before.includes("live"))), JSON.stringify(top));
 
+  // File des alertes : sa carte, avec un état dit en clair ; plus de ligne Alertes dans « Infos des outils ». Boutons sans effet ici.
+  const row = await evaluate(`return [...document.querySelectorAll("#home-cards .info-label")].some((x) => x.textContent === "Alertes") || !(await (await fetch("/api/plugins")).json()).some((p) => p.id === "alertes" && p.status === "active" && p.homePanel?.title === "File des alertes");`);
+  check("accueil : la file des alertes a sa carte, hors d'« Infos des outils »", row === false);
+  await open(`http://alertes.localhost:${PORT}/plugins/alertes/accueil.html`, 800);
+  const queue = await evaluate(`const vis = () => ["pause", "resume", "skip", "clear"].filter((x) => !document.getElementById(x).hidden).join(), st = () => document.getElementById("state").textContent, out = [];
+    const base = { paused: false, waiting: 0, playing: false, alert: null, last: null }, go = (more) => { show({ ...base, ...more }); out.push(st() + "|" + vis()); };
+    asked = 1e9; go({}); go({ playing: true, waiting: 2, alert: { type: "raid", name: "Zoé" } }); document.getElementById("pause").focus(); go({ paused: true }); out.push(document.activeElement.id); return out;`);
+  check("File des alertes : états clairs, boutons utiles seulement, clavier gardé", queue.join(" ; ") === "Aucune alerte en cours|pause ; À l'écran : Raid de Zoé|pause,skip,clear ; Alertes en pause|resume ; resume", queue.join(" ; "));
+  noErrors("carte File des alertes");
+  await open(BASE + "/", 1500);
+
   // Cartes étroites (demi-écran, trois par ligne) : ni texte qui déborde, ni textes l'un sur l'autre.
   const narrow = await evaluate(`const grid = document.getElementById("home-grid"), bad = [];
     const cards = document.getElementById("home-cards"), { el } = HarkDom, before = [...cards.children];

@@ -15,10 +15,10 @@
   if (!grid || !pool) return;
   const { el, get, post, toast } = HarkDom;
   const COLS = 12, MIN_W = 2, DEFAULT_W = 4;
-  const CORE_ORDER = ["live", "bilan", "rehearsal", "plugins-info", "lives"]; // après les pages des outils, dans la disposition d'origine
+  const CORE_ORDER = ["live", "bilan", "rehearsal", "plugin-alertes", "plugins-info", "lives"]; // après les pages des autres outils, dans la disposition d'origine
   const WHEN = { live: "live", bilan: "before", rehearsal: "before", lives: "before" }; // les autres : toujours
   const MOMENTS = [["before", "Préparation", "Ce qui sert avant le live"], ["live", "En direct", "Ce qui sert pendant le live"]];
-  const WIDE = { tech: COLS, lives: 8 };
+  const WIDE = { tech: COLS };
 
   let layout = null; // null : disposition d'origine (suit les outils activés)
   let editing = false;
@@ -36,7 +36,7 @@
   };
   const defaultSlots = (map) => {
     const ids = [...map.keys()].filter((id) => id !== "tech");
-    const order = [...ids.filter((id) => id.startsWith("plugin-")), ...CORE_ORDER.filter((id) => map.has(id)),
+    const order = [...ids.filter((id) => id.startsWith("plugin-") && !CORE_ORDER.includes(id)), ...CORE_ORDER.filter((id) => map.has(id)),
       ...ids.filter((id) => !id.startsWith("plugin-") && !CORE_ORDER.includes(id))];
     return order.map(slotFor);
   };

@@ -13,7 +13,6 @@ const TYPES = [
     "Cette alerte est la même pour toutes les récompenses. Pour un son, une image, un texte ou une action OBS propres à une récompense, utilise l'outil « Points de chaîne » (une carte par récompense)."],
 ];
 
-HarkAlertsPanel.controls(document.getElementById("queue"));
 HarkAlertsPanel.mount({
   types: TYPES,
   general: [

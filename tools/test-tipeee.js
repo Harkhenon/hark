@@ -197,6 +197,8 @@ function fakeHark(id, { settings = {}, files: init = {}, stream = null, deps = {
   let al = fakeHark("alertes", { settings: { subEnabled: false } });
   const follow = (n, x = al) => x.handlers["twitch:channel.follow"]({ user_name: n });
   follow("A"); follow("B");
+  const seen = (await al.get("/carte"));
+  check("carte de l'accueil : alerte à l'écran, attente et dernière alerte", seen.playing && seen.waiting === 1 && seen.alert.name === "A" && seen.last.name === "A" && seen.alert.type === "follow", JSON.stringify(seen));
   check("une alerte à la fois, la suivante attend", al.alerts().map((a) => a.name).join() === "A" && (await al.get("/file")).waiting === 1);
   al.handlers["twitch:channel.subscribe"]({ user_name: "S", tier: "1000" });
   await sleep(20);
@@ -207,12 +209,12 @@ function fakeHark(id, { settings = {}, files: init = {}, stream = null, deps = {
   check("passer : la page est prévenue", al.skips() === 1);
   await sleep(60);
   check("puis la suivante arrive", al.alerts().map((a) => a.name).join() === "A,B");
-  await al.handlers["home:action"]("pause");
+  await al.post("/file", { action: "pause" });
   await al.post("/file", { action: "skip" });
   await sleep(60);
   follow("C");
   let q = await al.get("/file");
-  check("en pause : les alertes attendent", q.paused && q.waiting === 2 && al.alerts().length === 2 && al.home.at(-1)[0].value === "En pause", JSON.stringify(q));
+  check("en pause : les alertes attendent", q.paused && q.waiting === 2 && al.alerts().length === 2 && (await al.get("/carte")).paused, JSON.stringify(q));
   await al.post("/test", { type: "raid" });
   check("un test passe même en pause", al.alerts().at(-1).type === "raid");
   await al.post("/file", { action: "skip" });

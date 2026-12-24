@@ -77,11 +77,13 @@
     const clear = button("Vider", "trash", () => "clear", "Oublier les alertes en attente");
     function show(s) {
       now = s || {};
-      text.textContent = (now.paused ? "En pause" : now.playing ? "Alerte à l'écran" : "Prêt") + (now.waiting ? ` · ${now.waiting} en attente` : "");
+      const had = document.activeElement;
+      text.textContent = (now.paused ? "En pause" : now.playing ? "Alerte à l'écran" : "Aucune alerte en cours") + (now.waiting ? ` · ${now.waiting} en attente` : "");
       pause.hidden = !!now.paused;
       resume.hidden = !now.paused;
-      skip.disabled = !now.playing;
+      skip.hidden = !now.playing;
       clear.hidden = !now.waiting;
+      if (had?.hidden && box.contains(had)) (now.paused ? resume : pause).focus(); // le bouton utilisé a disparu
     }
     box.classList.add("alert-queue");
     box.append(text, pause, resume, skip, clear);
