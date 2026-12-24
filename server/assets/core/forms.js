@@ -388,7 +388,8 @@
         hex.addEventListener("input", () => {
           // Un code incomplet ou faux n'est pas enregistré : la dernière bonne couleur reste.
           const v = window.HarkColor?.normal(hex.value) || hex.value.trim();
-          const good = CSS.supports("color", v);
+          // En dégradé, les deux couleurs sont opaques ; une couleur unie peut être transparente (rgba).
+          const good = f.gradient && settings[gradientKeys(f).mode] === "gradient" ? /^#[0-9a-f]{6}$/i.test(v) : CSS.supports("color", v);
           colorError(hex, good);
           if (!good) return;
           if (/^#[0-9a-f]{6}$/i.test(v)) picker.value = v;
@@ -559,12 +560,23 @@
       const HEX = /^#[0-9a-f]{6}$/i;
       const ANIMS = [["none", "Aucune", "Dégradé immobile"], ["flow", "Défilement", "Les couleurs glissent en continu"],
         ["shine", "Reflet", "Un reflet brillant passe de temps en temps"], ["spin", "Rotation", "La direction du dégradé tourne"]];
+      const within = (v, min, max) => Math.min(max, Math.max(min, Number(v)));
       const isGrad = () => settings[K.mode] === "gradient";
+      // Boutons radio : les flèches passent au choix voisin, Tab ne s'arrête que sur le choix en cours.
+      const radioKeys = (group) => group.addEventListener("keydown", (e) => {
+        const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key], all = [...group.children], at = all.indexOf(e.target);
+        if (!step || at < 0) return;
+        e.preventDefault();
+        const next = all[(at + step + all.length) % all.length];
+        next.click();
+        next.focus();
+      });
+      const check = (b, on) => { b.setAttribute("aria-checked", String(on)); b.tabIndex = on ? 0 : -1; };
       const c1 = () => (HEX.test(settings[k]) ? settings[k] : "#000000");
       const second = () => (HEX.test(settings[K.second]) ? settings[K.second] : "#9147ff");
-      const angle = () => (settings[K.angle] !== undefined && Number.isFinite(Number(settings[K.angle])) ? Number(settings[K.angle]) : 90);
+      const angle = () => (settings[K.angle] !== undefined && Number.isFinite(Number(settings[K.angle])) ? within(settings[K.angle], 0, 360) : 90);
       const anim = () => (ANIMS.some((a) => a[0] === settings[K.anim]) ? settings[K.anim] : "none");
-      const speed = () => (settings[K.speed] !== undefined && Number.isFinite(Number(settings[K.speed])) ? Number(settings[K.speed]) : 4);
+      const speed = () => (settings[K.speed] !== undefined && Number.isFinite(Number(settings[K.speed])) ? within(settings[K.speed], 1, 20) : 4);
       const image = () => (!isGrad() ? (CSS.supports("color", settings[k] || "") ? settings[k] : c1()) : window.Hark?.gradient
         ? Hark.gradient({ from: c1(), to: second(), angle: angle(), anim: anim(), speed: speed() })
         : `linear-gradient(${angle()}deg, ${c1()}, ${second()})`);
@@ -583,6 +595,7 @@
         return b;
       };
       const solidBtn = segBtn("solid", "Uni"), gradBtn = segBtn("gradient", "Dégradé");
+      radioKeys(seg);
 
       // 2e couleur, avec un bouton pour inverser les deux.
       const picker = el("input", { type: "color", "aria-label": "Deuxième couleur" });
@@ -610,7 +623,6 @@
       const num = el("input", { type: "number", min: 0, max: 360, step: 5, "aria-label": "Direction (degrés)" });
       range.value = num.value = angle();
       // Pendant la saisie au clavier, le champ n'est pas réécrit ; en le quittant, il montre la valeur gardée.
-      const within = (v, min, max) => Math.min(max, Math.max(min, Number(v)));
       const setAngle = (a, typed) => { const v = within(a, 0, 360); range.value = v; if (!typed) num.value = v; onChange(K.angle, v); paint(); };
       const ARROWS = [[315, "↖"], [0, "↑"], [45, "↗"], [270, "←"], null, [90, "→"], [225, "↙"], [180, "↓"], [135, "↘"]];
       const arrows = el("div", { class: "grad-arrows" }, ARROWS.map((x) => {
@@ -635,6 +647,7 @@
         animBox.append(b);
         return b;
       });
+      radioKeys(animBox);
       const sRange = el("input", { type: "range", min: 1, max: 20, step: 0.5, "aria-label": "Durée d'un tour (secondes)" });
       const sNum = el("input", { type: "number", min: 1, max: 20, step: 0.5, "aria-label": "Durée d'un tour (secondes)" });
       sRange.value = sNum.value = speed();
@@ -674,11 +687,11 @@
         chip.style.background = bar.style.background = image();
         text.textContent = g ? "Dégradé" + (a !== "none" ? " · " + ANIMS.find((x) => x[0] === a)[1].toLowerCase() : "") : c1().toUpperCase();
         swatch.title = (g ? `Dégradé de ${c1()} à ${second()}` : "Couleur " + c1()) + " : cliquer pour la régler";
-        solidBtn.setAttribute("aria-checked", String(!g));
-        gradBtn.setAttribute("aria-checked", String(g));
+        check(solidBtn, !g);
+        check(gradBtn, g);
         gradPart.hidden = !g;
         firstLabel.textContent = g ? "1re couleur" : "Couleur";
-        animBtns.forEach((b, i) => b.setAttribute("aria-checked", String(ANIMS[i][0] === a)));
+        animBtns.forEach((b, i) => check(b, ANIMS[i][0] === a));
         speedLine.hidden = a === "none";
       }
 

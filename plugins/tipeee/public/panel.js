@@ -26,16 +26,19 @@ function showService(svc) {
   $("tp-key").placeholder = same ? `Enregistrée (${saved.hint}) : colle ${stream ? "une autre clé API" : "une autre adresse"} pour la remplacer`
     : stream ? "Colle ta clé API" : "https://fr.tipeee.com/widgets/…";
 }
-$("tp-service").addEventListener("change", () => showService($("tp-service").value));
+// Choix et pseudo en cours de saisie : gardés jusqu'à l'enregistrement, même quand l'état est relu.
+let chosen = null, typing = false;
+$("tp-service").addEventListener("change", () => { chosen = $("tp-service").value; showService(chosen); });
+$("tp-user").addEventListener("input", () => { typing = true; });
 
 function showStatus(s) {
   if (!s) return;
   saved = s;
-  showService(document.activeElement !== $("tp-service") ? s.service || "tipeee" : $("tp-service").value);
+  showService(chosen || s.service || "tipeee");
   const [label, cls] = STATES[s.state] || [s.state, ""];
   $("tp-state").textContent = label;
   $("tp-state").className = "tp-state " + cls;
-  if (document.activeElement !== $("tp-user")) $("tp-user").value = s.username || "";
+  if (!typing && document.activeElement !== $("tp-user")) $("tp-user").value = s.username || "";
   $("tp-clear").hidden = !s.configured;
   $("tp-retry").hidden = !s.configured || s.state === "connected" || s.state === "connecting";
   $("tp-save").textContent = s.configured ? "Enregistrer" : "Enregistrer et se connecter";
@@ -67,7 +70,10 @@ async function saveKey(body) {
   $("tp-detail").className = "tp-detail";
   $("tp-detail").textContent = "Vérification…";
   try {
-    showStatus(await Hark.api("cle", body));
+    const state = await Hark.api("cle", body);
+    chosen = null;
+    typing = false;
+    showStatus(state);
     $("tp-key").value = "";
     $("tp-key").type = "password";
   } catch (err) {

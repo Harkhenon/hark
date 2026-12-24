@@ -89,7 +89,7 @@ function buildCommands() {
     el("div", { class: "row" }, [el("label", { for: "cmd-enabled", text: "Activer les commandes" }), enabled]),
     el("div", { class: "row wide" }, [el("div", { class: "help info",
       text: "Le serveur lit le chat et répond avec ton compte Twitch. Les modos et toi n'êtes pas soumis aux délais. " +
-        "Pour masquer les commandes de l'overlay du chat, coche « Masquer les commandes !xxx » dans l'onglet Chat (plugin Chat). " +
+        "Pour masquer les commandes de l'overlay du chat, coche « Masquer les commandes !xxx » dans l'onglet Chat (outil Chat). " +
         "Un nom encadré de rouge est déjà pris par une autre commande (nom ou alias, ici ou dans un autre outil) : une seule répond." })]),
   ], { open: true }));
   // Anti-spam : file d'envoi commune aux réponses et aux messages auto.
@@ -132,7 +132,7 @@ function buildCommands() {
   });
   part.append(reset);
   form.prepend(part);
-  form.append(el("div", { "data-section": "Autres plugins" }, [
+  form.append(el("div", { "data-section": "Autres outils" }, [
     el("p", { class: "help", text: "Commandes du chat des autres outils actifs. Elles se règlent dans leur outil ; celles ouvertes à tous apparaissent aussi dans {commands}. Une de tes commandes qui porte le même nom est encadrée de rouge." }),
     el("div", { id: "other-cmds", class: "other-cmds" }),
   ]));
@@ -275,7 +275,7 @@ const VAR_GROUPS = [
     ["{date}", "Date", "Date du jour"],
     ["{commands}", "Liste des commandes", "Commandes ouvertes à tous, y compris celles des autres outils"],
   ]],
-  ["Autres plugins", [
+  ["Autres outils", [
     ["{compteur:morts}", "Compteur", "Valeur d'un compteur de l'outil Compteurs (nom, commande ou identifiant)", "compteurs"],
     ["{file}", "Taille de la file", "Nombre de personnes dans la file d'attente", "file-attente"],
     ["{place}", "Place dans la file", "Place de l'auteur dans la file (vide s'il n'y est pas)", "file-attente"],
@@ -385,7 +385,7 @@ function buildBuilder(area) {
       if (v.group !== group) { group = v.group; out.push(el("div", { class: "var-cat", text: group })); }
       const ok = depOk(v.dep);
       const b = el("button", { type: "button", class: "var-item" + (ok ? "" : " missing"), role: "option",
-        title: v.help + (ok ? "" : "\nPlugin nécessaire : " + depName(v.dep) + " (vide en attendant)") }, [el("span", { text: v.label }), el("code", { text: v.code })]);
+        title: v.help + (ok ? "" : "\nOutil nécessaire : " + depName(v.dep) + " (vide en attendant)") }, [el("span", { text: v.label }), el("code", { text: v.code })]);
       b.dataset.i = i;
       b.addEventListener("mousedown", (e) => e.preventDefault()); // le curseur reste dans le texte
       b.addEventListener("mousemove", () => { if (active !== i) { active = i; highlight(); } });

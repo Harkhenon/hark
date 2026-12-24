@@ -37,7 +37,7 @@ module.exports = ({ http, home, pluginManager, twitch, stats, log }) => {
       }
       return sendJson(res, pluginManager.list());
     } catch (err) {
-      log("Plugins :", err.message);
+      log("Outils :", err.message);
       return send(res, 400, "text/plain", err.message);
     }
   }

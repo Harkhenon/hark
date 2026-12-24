@@ -329,7 +329,7 @@ const handler = async (req, res) => {
       if (pathPlugin !== pluginHost) return redirect(res, pathPlugin ? pluginUrl(url.pathname) + url.search : HOME + req.url);
       // Une modification ne peut venir que des pages de ce plugin (ou d'OBS, sans origine).
       if (req.method !== "GET" && req.method !== "HEAD" && req.headers.origin && req.headers.origin !== pluginManager.originOf(pluginHost)) {
-        return send(res, 403, "text/plain", "Action réservée aux pages de ce plugin");
+        return send(res, 403, "text/plain", "Action réservée aux pages de cet outil");
       }
       return await pluginManager.handleHttp(req, res, url, web);
     }

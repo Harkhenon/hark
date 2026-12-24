@@ -87,7 +87,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
     p.stopping = false;
     const prefix = `[${id}]`;
     // Un plugin bavard ne remplit pas le journal : 120 lignes par minute au plus (console, erreurs et hark.log).
-    p.logAllowed ??= limiter({ onDropped: (n) => log(prefix, `${n} ligne(s) de plus ignorée(s) en une minute (plugin trop bavard).`) });
+    p.logAllowed ??= limiter({ onDropped: (n) => log(prefix, `${n} ligne(s) de plus ignorée(s) en une minute (outil trop bavard).`) });
     p.log = (...a) => { if (p.logAllowed()) log(prefix, ...a); };
     const pipeLog = (stream) => stream.on("data", (d) => String(d).split(/\r?\n/).filter(Boolean).forEach((l) => p.log(l.slice(0, 2000))));
     pipeLog(child.stdout);
@@ -152,7 +152,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
     switch (msg.type) {
       case "ready":
         p.status = "active"; // les plantages de la dernière minute restent comptés
-        log(`Plugin ${p.manifest.name} démarré.`);
+        log(`Outil ${p.manifest.name} démarré.`);
         onPluginsChanged();
         break;
       case "log":

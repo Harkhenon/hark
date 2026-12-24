@@ -80,7 +80,7 @@
       buttons.unshift(drop);
     }
     const name = input.getAttribute("aria-label") || input.closest("label")?.textContent.trim() || "Couleur";
-    const box = make("div", { class: "hark-color", role: "dialog", "aria-modal": "true", "aria-label": name + " : choisir une couleur" }, [
+    const box = make("div", { class: "hark-color", role: "dialog", "aria-label": name + " : choisir une couleur" }, [
       area, hue,
       make("div", { class: "hc-fields" }, [field("Hexa", code), field("R", rgb[0]), field("V", rgb[1]), field("B", rgb[2])]),
       error, swatches(BASE, "Palette"),
@@ -177,15 +177,15 @@
     }
     const outside = (e) => { if (!box.contains(e.target) && e.target !== input) close(false); };
     const onScroll = (e) => { if (!box.contains(e.target)) place(); };
-    // Avant les fenêtres qui l'entourent : Échap ne ferme que le sélecteur, Tab reste dedans.
+    // Avant les fenêtres qui l'entourent : Échap ne ferme que le sélecteur. Tab, au bout, le ferme et revient au champ :
+    // le reste de la page n'est jamais bloqué.
     const keys = (e) => {
       if (e.key === "Escape") { e.preventDefault(); e.stopImmediatePropagation(); return close(); }
       if (e.key === "Enter" && e.target.matches?.(".hark-color input")) { e.preventDefault(); e.stopImmediatePropagation(); return close(); }
       if (e.key !== "Tab") return;
       const all = [...box.querySelectorAll("[tabindex],input,button")], first = all[0], last = all.at(-1);
       if (!box.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
-      else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      else if (document.activeElement === (e.shiftKey ? first : last)) { e.preventDefault(); close(); }
     };
     undo.addEventListener("click", () => { pick(start); close(); });
     ok.addEventListener("click", () => close());

@@ -70,7 +70,7 @@ function showDependencies() {
   const required = missing.some((d) => d.required);
   box.replaceChildren(
     el("b", { text: required ? "Cet outil ne fonctionne pas sans un autre outil. " : "Fonctionnalités limitées. " }),
-    "Plugin" + (missing.length > 1 ? "s" : "") + " nécessaire" + (missing.length > 1 ? "s" : "") + " : ",
+    "Outil" + (missing.length > 1 ? "s" : "") + " nécessaire" + (missing.length > 1 ? "s" : "") + " : ",
     ...missing.flatMap((d, i) => [i ? " ; " : "", el("b", { text: d.name }), d.state === "paused" ? " (en pause)" : " (pas installé)",
       d.features ? " — " + d.features : ""]),
     ". ", el("a", { href: "/#plugins" }, [missing.some((d) => d.state === "paused") ? "Activer dans Mes outils" : "Voir Mes outils"]),

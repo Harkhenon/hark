@@ -130,7 +130,7 @@ function toolCard(p) {
   let main = "";
   if (p.status === "pending") main = '<button class="btn small primary" data-act="review">Examiner et activer</button>';
   else if (p.status === "error") main = '<button class="btn small primary" data-act="enable" data-icon="refresh-cw">Relancer</button>';
-  else if (on && panelLink) main = '<a class="btn small outline" href="' + esc(panelLink) + '" aria-label="Régler ' + esc(p.name) + '">Régler</a>';
+  else if (on && panelLink) main = '<a class="btn small outline" data-act="open" href="' + esc(panelLink) + '" aria-label="Régler ' + esc(p.name) + '">Régler</a>';
   const sw = p.status === "active" || p.status === "starting" || p.status === "disabled"
     ? '<button type="button" class="switch" role="switch" aria-checked="' + on + '" data-act="' + (on ? "disable" : "enable") + '" title="' + (on ? "Mettre en pause" : "Activer") + '" aria-label="' + esc(p.name) + " : " + (on ? "actif" : "en pause") + '"></button>'
     : "";
@@ -321,7 +321,7 @@ document.getElementById("un-cancel").onclick = () => unDialog.close();
 document.getElementById("un-ok").onclick = () => action("uninstall", { id: unId, keepData: document.getElementById("un-keep").checked }).then(done, fail);
 
 box.addEventListener("click", (e) => {
-  const btn = e.target.closest("[data-act]");
+  const btn = e.target.closest("button[data-act]"); // « Régler » est un lien
   if (!btn) return;
   toolAction(btn.dataset.act, btn.closest(".tool").dataset.id);
 });

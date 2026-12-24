@@ -72,7 +72,7 @@ function createOfficialPlugins({ pluginsDir, bundledDir, dataRoot, dataDir, stat
           continue;
         }
         if (st.official && st.official !== current) {
-          if (st.kept !== current) { log(`Plugin ${id} modifié à la main : pas mis à jour avec Hark!.`); st.kept = current; changed = true; }
+          if (st.kept !== current) { log(`Outil ${id} modifié à la main : pas mis à jour avec Hark!.`); st.kept = current; changed = true; }
           continue;
         }
         if (!st.official) {
@@ -88,7 +88,7 @@ function createOfficialPlugins({ pluginsDir, bundledDir, dataRoot, dataDir, stat
         st.official = official;
         delete st.kept;
         changed = true;
-        log(`Plugin ${id} mis à jour avec Hark!.`);
+        log(`Outil ${id} mis à jour avec Hark!.`);
       } catch (err) {
         log(`Mise à jour de l'outil ${id} en échec :`, err.message);
       }
@@ -114,7 +114,7 @@ function createOfficialPlugins({ pluginsDir, bundledDir, dataRoot, dataDir, stat
           const migrateSettings = RENAMED_SETTINGS[newId];
           const file = path.join(newData, "settings.json");
           if (migrateSettings && fs.existsSync(file)) writeJson(file, migrateSettings(readJson(file, {})));
-          log(`Plugin ${oldId} renommé en ${newId} : réglages et données conservés.`);
+          log(`Outil ${oldId} renommé en ${newId} : réglages et données conservés.`);
         }
         if (state.plugins[oldId]) {
           // Ses permissions ont changé : l'ancien accord ne correspond plus, il faudra l'accepter à nouveau.

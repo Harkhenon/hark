@@ -26,7 +26,7 @@ function createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings
         if (!fs.existsSync(path.join(dataDir, "autoriser-test-plantage"))) {
           throw new Error("Essai refusé : crée un fichier vide « autoriser-test-plantage » dans le dossier de données de Hark!.");
         }
-        log(`Plugin ${p.manifest.name} : plantage d'essai de Hark! demandé.`);
+        log(`Outil ${p.manifest.name} : plantage d'essai de Hark! demandé.`);
         setTimeout(() => { throw new Error("Plantage d'essai demandé par l'outil " + p.manifest.id); }, 300);
         return { ok: true };
       }
@@ -42,7 +42,7 @@ function createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings
         const watchList = kind === "scene" && args.op !== "set" && perms.obs?.includes("watch");
         if (!perms.obs || (!perms.obs.includes(kind) && !watchList)) throw new Error("Cet outil n'a pas le droit de piloter OBS (" + kind + ")");
         const r = await obs.control(kind, args.op === "set" ? "set" : "list", args.args && typeof args.args === "object" ? args.args : {});
-        if (args.op === "set") log(`Plugin ${p.manifest.name} → OBS : ${kind} ${JSON.stringify(r)}`);
+        if (args.op === "set") log(`Outil ${p.manifest.name} → OBS : ${kind} ${JSON.stringify(r)}`);
         return r;
       }
       case "output.write": {

@@ -236,8 +236,15 @@ class Cdp {
   check("couleurs : entier dans une fenêtre de 320 px", st.open && st.inside, JSON.stringify(st));
   const extra = await evaluate(`const C = window.HarkColor, sw = [...document.querySelectorAll(".hc-swatches button")].map((b) => b.getBoundingClientRect());
     return { names: [C.normal("red"), C.normal("rgb(0, 128, 255)"), C.normal("#0f8"), C.normal("rougeatre"), C.normal("rgba(0,0,0,.5)")], small: sw.filter((r) => r.width < 24 || r.height < 24).length, n: sw.length };`);
+  const radios = await evaluate(`const vis = (n) => n.checkVisibility(), seg = [...document.querySelectorAll(".grad-seg")].find(vis), on = () => [...seg.children].find((b) => b.getAttribute("aria-checked") === "true"), a = on();
+    a.focus(); const press = (key) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    press("ArrowRight"); const b = document.activeElement, moved = b !== a && b === on() && b.tabIndex === 0 && a.tabIndex === -1; press("ArrowLeft"); return moved && on() === a && document.activeElement === a;`);
+  check("couleurs : Uni / Dégradé aux flèches, un seul arrêt de Tab", radios === true, String(radios));
   check("couleurs : noms CSS convertis en hexa, pastilles d'au moins 24 px", JSON.stringify(extra.names) === '["#ff0000","#0080ff","#00ff88",null,null]' && extra.n >= 12 && extra.small === 0, JSON.stringify(extra));
   await S("Emulation.clearDeviceMetricsOverride");
+  await evaluate(`if (!document.querySelector(".hark-color")) __c.click(); [...document.querySelectorAll(".hark-color button")].at(-1).focus();`);
+  await key("Tab", 9); st = await state();
+  check("couleurs : Tab au bout ferme le sélecteur et revient au champ", !st.open && st.focus === "champ", JSON.stringify(st));
   noErrors("couleurs");
   await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: block.identifier });
   }
@@ -287,6 +294,11 @@ class Cdp {
     await w(400); window.fetch = real; window.dispatchEvent(new Event("focus")); await w(400);
     out.same = JSON.stringify(old) === JSON.stringify(await (await real("/api/home-layout")).json()); return out;`);
   check("accueil : disposer au clavier sans perdre le focus, hauteur automatique, commandes nommées", keys.radio && keys.enter === "Terminé" && keys.unique && keys.auto && keys.removed === "slot-remove" && keys.leave === "Disposer l'accueil" && keys.same, JSON.stringify(keys));
+
+  // Liste redessinée toutes les 10 s : « Régler » garde le clavier.
+  const link = await evaluate(`location.hash = "#plugins"; await new Promise((r) => setTimeout(r, 500)); const a = document.querySelector('.tool a[data-act="open"]'), id = a.closest(".tool").dataset.id; a.focus();
+    window.dispatchEvent(new Event("hark-pins")); const n = document.activeElement; return n !== a && n.dataset.act === "open" && n.closest(".tool").dataset.id === id;`);
+  check("Mes outils : « Régler » garde le clavier quand la liste se met à jour", link === true, String(link));
 
   // Overlays : une entrée de menu, deux onglets.
   const overlays = await evaluate(`const out = []; for (const t of ["sources", "scene"]) { location.hash = "#" + t; await new Promise((r) => setTimeout(r, 400));
@@ -505,13 +517,23 @@ class Cdp {
     const [a, b, c] = [box(".hs-edit"), box(".hs-plan"), box(".hs-overlays")];
     const columns = !document.documentElement.classList.contains("half-screen") ? a.right <= b.left + 1 && b.right <= c.left + 1 : b.bottom <= a.top + 1 && b.bottom <= c.top + 1 && a.right <= c.left + 1;
     await w(800);
-    const frame = $("hs-preview").contentDocument;
-    return { x0, x1, x2, columns, boxes: document.querySelectorAll(".hs-box").length, frames: frame.querySelectorAll("#stage iframe").length, url: $("hs-url").value };`);
+    const frame = $("hs-preview").contentDocument, frames = frame.querySelectorAll("#stage iframe").length, boxes = document.querySelectorAll(".hs-box").length;
+    // Clavier : Échap, Suppr puis Ctrl+Z ne laissent jamais la page sans élément choisi.
+    const a11y = [], at = () => { const n = document.activeElement; a11y.push(n.classList.contains("hs-box") ? "cadre" : n.id || n.className); }, press = (key, more = {}) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more }));
+    sel().querySelector('[title="Aligner à gauche"]').focus(); press("Escape"); at();
+    document.querySelector(".hs-box").focus(); press("Delete"); at();
+    document.body.focus(); $("hs-add").focus(); press("z", { ctrlKey: true }); at();
+    document.querySelector(".hs-item-name").focus(); document.querySelector(".hs-item-name").click(); await w(100); document.querySelector(".hs-item-name").focus(); press("Delete"); at();
+    press("z", { ctrlKey: true }); $("hs-add").focus(); press("z", { ctrlKey: true, shiftKey: false }); await w(100);
+    while (!document.querySelector(".hs-box")) { $("hs-add").click(); await w(200); }
+    await w(700);
+    return { a11y, x0, x1, x2, columns, boxes, frames, url: $("hs-url").value };`);
   if (edit && edit.skipped) check("éditeur : aucun outil à placer (rien à vérifier)", true);
   else {
     check("éditeur : nouvelle mise en page, overlay ajouté et affiché dans l'aperçu", edit.boxes === 1 && edit.frames === 1, JSON.stringify(edit));
     check("éditeur : aligner à gauche puis Ctrl+Z", edit.x1 === 0 && edit.x2 === edit.x0 && edit.x0 !== 0, JSON.stringify(edit));
     check("éditeur : panneaux de part et d'autre de l'aperçu (ou dessous), sans chevauchement", edit.columns === true);
+    check("éditeur : le clavier garde la main après Échap, Suppr et Ctrl+Z", edit.a11y.join() === "hs-item-name,hs-add-src,hs-add,hs-add-src", edit.a11y.join());
     noErrors("éditeur, gestes");
     await open(edit.url.replace(/^https?:\/\/[^/]+/, BASE), 1500);
     noErrors("page de la scène");

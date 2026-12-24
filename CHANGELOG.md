@@ -23,6 +23,7 @@
   le bouton en cours reste sélectionné quand une liste se met à jour. Boutons et fenêtres mieux nommés pour les lecteurs
   d'écran, statut « échec » du journal de sécurité plus lisible.
 - Une couleur refusée est expliquée en toutes lettres, et la direction ou la durée d'un dégradé reste dans ses limites.
+- Tipeee : le service choisi et le pseudo saisi ne reviennent plus à l'ancien réglage avant l'enregistrement.
 - Messages plus justes : copie du rapport qui échoue, nouvel essai de connexion à OBS, Tipeee qui parlait d'une adresse
   au lieu d'une clé API, réglage d'estompage du Chat, doublon possible entre Raids et Fin de live.
 

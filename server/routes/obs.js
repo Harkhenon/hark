@@ -50,11 +50,11 @@ module.exports = ({ http, home, matchHarkUrl, obs, pluginManager, log }) => {
     try {
       const body = await readJsonBody(req, 20000);
       if (action === "scenes") {
-        if (!pluginManager.catalog().some((x) => x.id === body.plugin)) throw new Error("Plugin introuvable ou désactivé");
+        if (!pluginManager.catalog().some((x) => x.id === body.plugin)) throw new Error("Outil introuvable ou désactivé");
         return sendJson(res, pluginManager.setVersionScenes(body.plugin, { follow: body.follow, version: body.version ?? null, scenes: body.scenes }));
       }
       const p = pluginManager.catalog().find((x) => x.id === body.plugin);
-      if (!p) throw new Error("Plugin introuvable ou désactivé");
+      if (!p) throw new Error("Outil introuvable ou désactivé");
       const s = p.sources.find((x) => x.page === body.page) || (p.sources.length === 1 ? p.sources[0] : null);
       if (!s) throw new Error("Source introuvable");
       const v = body.version ? p.versions.find((x) => x.id === body.version) : null;
