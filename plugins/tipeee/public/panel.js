@@ -42,13 +42,11 @@ function showStatus(s) {
   $("tp-clear").hidden = !s.configured;
   $("tp-retry").hidden = !s.configured || s.state === "connected" || s.state === "connecting";
   $("tp-save").textContent = s.configured ? "Enregistrer" : "Enregistrer et se connecter";
-  $("tp-live-state").textContent = label;
-  $("tp-live-state").className = "tp-state " + cls;
   heardAt = s.state === "connected" ? Date.parse(s.heardAt) : 0;
   showHeard();
   $("tp-last").textContent = s.last
     ? `Dernier événement reçu : ${EVENTS[s.last.type] || s.last.type} de ${s.last.name}${s.last.amount ? ", " + s.last.amount : ""}${s.last.test ? " (test)" : ""}, ${when(s.last.at)}`
-    : "Aucun événement reçu depuis le démarrage de Hark!.";
+    : s.configured ? "Aucun événement reçu depuis le démarrage de Hark!." : "";
   const detail = s.state === "connected" ? "" : s.detail || (s.configured ? "" : `Sans ${s.service === "tipeeestream" ? "la clé API" : "l'adresse du widget"}, seules les alertes de test fonctionnent.`);
   $("tp-detail").textContent = detail;
   $("tp-detail").className = "tp-detail" + (s.state === "refused" || s.state === "error" ? " err" : "");
@@ -152,7 +150,6 @@ async function voices() {
 }
 
 let form = { setStatus: (text) => { $("status").textContent = text; } };
-HarkAlertsPanel.controls($("queue"));
 voices().then((list) => {
   form = HarkAlertsPanel.mount({
     types: TYPES,

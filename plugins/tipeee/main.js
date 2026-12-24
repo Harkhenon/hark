@@ -202,6 +202,7 @@ module.exports = {
         buttons: [
           q.paused ? { label: "Reprendre", title: "Les alertes en attente passent l'une après l'autre", action: "resume" } : { label: "Pause", title: "Les alertes Tipeee attendent, aucune n'est perdue", action: "pause" },
           ...(q.playing ? [{ label: "Passer", title: "Retirer de l'écran l'alerte en cours", action: "skip" }] : []),
+          ...(q.waiting ? [{ label: "Vider", title: "Oublier les alertes Tipeee en attente", action: "clear" }] : []),
         ],
       }]);
     }

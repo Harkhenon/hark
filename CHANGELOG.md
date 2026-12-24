@@ -18,7 +18,8 @@
   autorisations, désinstaller). La carte dit si l'outil est dans OBS ou dans une Scène Hark!.
 - Accueil, nouvelle carte **File des alertes** : ce qui est à l'écran, ce qui attend, la dernière alerte, et les boutons Pause,
   Passer et Vider. La ligne Alertes quitte « Infos des outils », et la partie « En direct » disparaît des réglages
-  d'Alertes. Dans ceux de Tipeee, elle s'appelle « File des alertes ».
+  d'Alertes et de Tipeee. « Vider » rejoint la ligne Tipeee de l'accueil ; l'état de sa connexion et le dernier événement
+  reçu sont dans l'encadré « Connexion ».
 - Menu : une seule page **Overlays**, avec deux onglets, « Dans OBS » et « Scène Hark! ».
 - Un seul mot par chose : « outil » partout à la place de « plugin », et « mise en page » pour ce qu'on compose dans la
   Scène Hark!.

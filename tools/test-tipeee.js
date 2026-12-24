@@ -314,6 +314,7 @@ function fakeHark(id, { settings = {}, files: init = {}, stream = null, deps = {
   check("nouveau live : total à zéro", (await tp2.get("/historique")).totals.live === 0);
   const s3 = (await tp2.r["GET /sample"]({ query: { type: "tier3" } })).json;
   check("exemple d'un palier : montant = son minimum", s3.tier === "tier3" && s3.value === 50 && s3.test);
+  check("accueil : Vider proposé seulement quand des alertes Tipeee attendent", tp2.home.every((h) => !h[0] || h[0].buttons.some((b) => b.action === "clear") === /en attente/.test(h[0].sub)) && tp2.home.some((h) => h[0]?.buttons.some((b) => b.action === "clear")));
   check("accueil : état et dernier don", tp2.home.at(-1)[0].value === "Connecté" && /Dernier : Petit/.test(tp2.home.at(-1)[0].sub), JSON.stringify(tp2.home.at(-1)));
   const etat = await tp2.get("/etat");
   check("connexion d'un coup d'œil : dernier signe et dernier événement", Date.now() - Date.parse(etat.heardAt) < 10000 && etat.last.name === "Simu" && etat.last.test === true);
@@ -321,7 +322,7 @@ function fakeHark(id, { settings = {}, files: init = {}, stream = null, deps = {
 
   // --- Pages --------------------------------------------------------------------------------------------------
   const icons = read("server/assets/core/icons.css");
-  const used = [...(read("plugins/tipeee/public/panel.html") + read("plugins/tipeee/public/panel.js")).matchAll(/data-icon"?[=:] ?"([\w-]+)"/g), ...read("server/assets/core/alerts-panel.js").matchAll(/button\("[^"]+", "([\w-]+)"/g)].map((m) => m[1]);
+  const used = [...["plugins/tipeee/public/panel.html", "plugins/tipeee/public/panel.js", "plugins/alertes/public/accueil.html", "server/assets/core/alerts-panel.js"].map(read).join("").matchAll(/data-icon"?[=:] ?"([\w-]+)"/g)].map((m) => m[1]);
   check("icônes des panels présentes dans le cœur", used.length >= 6 && used.every((i) => icons.includes(`"${i}"`)), used.join());
   finish();
 })().catch(interrupted);
