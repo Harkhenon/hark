@@ -65,7 +65,7 @@
     } else {
       icon = "circle-check"; tone = "ok";
       title = "Les messages de Hark! partent avec " + s.name;
-      help = "Commandes, Chillhop et tous les plugins qui écrivent dans le chat utilisent ce compte. Pense à le nommer modérateur : /mod " + s.login;
+      help = "Commandes, Chillhop et tous les outils qui écrivent dans le chat utilisent ce compte. Pense à le nommer modérateur : /mod " + s.login;
     }
     if (s.error) { tone = "ko"; help = s.error; }
     box.className = "obs-state tone-" + tone;

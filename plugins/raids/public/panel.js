@@ -57,7 +57,7 @@ HarkForms.mount({
     { legend: "Tes raids", fields: [
       { key: "raidOutEnabled", label: "Message dans le chat quand tu lances un raid depuis Hark!", type: "checkbox" },
       { key: "raidOutText", label: "Message", type: "text", vars: ["cible", "login"], showIf: (s) => s.raidOutEnabled,
-        help: "Envoyé au lancement. Le plugin Fin de live peut aussi envoyer un message quand le raid part : garde-en un seul si tu veux éviter les doublons." },
+        help: "Envoyé au lancement. L'outil Fin de live peut aussi envoyer un message quand le raid part : garde-en un seul si tu veux éviter les doublons." },
       { key: "countdownEnabled", label: "Compte à rebours à l'écran", type: "checkbox" },
       { key: "countdownText", label: "Texte du compte à rebours", type: "text", vars: ["cible"], showIf: (s) => s.countdownEnabled },
     ]},

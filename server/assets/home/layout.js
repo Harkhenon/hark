@@ -140,7 +140,7 @@
       d.querySelector(".slot-when").value = whenOf(slots.find((s) => s.id === d.dataset.box));
     }
     grid.classList.toggle("editing", editing);
-    bar();
+    HarkDom.keepFocus(barEl, bar); // redessinée aussi quand un outil arrive ou que le live commence
   }
 
   let saveTimer;
@@ -158,11 +158,22 @@
     const free = [...map.keys()].filter((id) => !used.has(id));
     if (!editing) {
       const b = el("button", { type: "button", class: "btn small ghost", "data-icon": "layout-template", text: "Disposer l'accueil", title: "Déplacer, redimensionner, ajouter ou retirer des conteneurs" });
-      b.addEventListener("click", () => { editing = true; render(); });
+      b.addEventListener("click", () => { editing = true; render(); barEl.querySelector("button:last-child").focus(); }); // sur « Terminé »
       const some = (layout ? layout.slots : defaultSlots(map)).some((s) => map.has(s.id) && whenOf(s));
       const tabs = el("div", { class: "home-moments", role: "radiogroup", "aria-label": "Moment affiché" }, MOMENTS.map(([id, text, title]) => {
-        const t = el("button", { type: "button", role: "radio", "aria-checked": String(moment === id), "data-moment": id, title, text });
-        t.addEventListener("click", () => { moment = id; HarkDom.keepFocus(barEl, renderAnimated); window.dispatchEvent(new Event("hark-tab")); });
+        const t = el("button", { type: "button", role: "radio", "aria-checked": String(moment === id), "data-moment": id, title, text, tabindex: moment === id ? "0" : "-1" });
+        const show = (next) => {
+          moment = next;
+          renderAnimated();
+          barEl.querySelector(`[data-moment="${next}"]`)?.focus();
+          window.dispatchEvent(new Event("hark-tab"));
+        };
+        t.addEventListener("click", () => show(id));
+        t.addEventListener("keydown", (e) => {
+          if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(e.key)) return;
+          e.preventDefault();
+          show(MOMENTS.find((m) => m[0] !== id)[0]);
+        });
         return t;
       }));
       barEl.replaceChildren(...(some ? [tabs] : []), b);
@@ -171,36 +182,38 @@
     const add = el("button", { type: "button", class: "btn small", "data-icon": "plus", text: "Ajouter un conteneur" });
     add.disabled = !free.length;
     add.title = free.length ? "Affiche « " + map.get(free[0]).dataset.title + " » ; la liste de son titre en propose d'autres" : "Tous les visuels sont déjà affichés";
-    add.addEventListener("click", () => { own().slots.push({ ...slotFor(free[0]), when: "" }); save(); renderAnimated(); });
+    add.addEventListener("click", () => { own().slots.push({ ...slotFor(free[0]), when: "" }); save(); HarkDom.keepFocus(barEl, renderAnimated); });
     const reset = el("button", { type: "button", class: "btn small ghost", text: "Disposition d'origine" });
     reset.disabled = !layout;
     reset.addEventListener("click", () => {
       layout = null;
       for (const d of grid.children) d.style.removeProperty("--h");
-      save(); renderAnimated();
+      save(); HarkDom.keepFocus(barEl, renderAnimated);
     });
     const done = el("button", { type: "button", class: "btn small primary", "data-icon": "check", text: "Terminé" });
-    done.addEventListener("click", () => { editing = false; render(); });
-    barEl.replaceChildren(el("span", { class: "sub", text: "Tire un conteneur par son titre pour le déplacer, par son coin pour changer sa taille. Au clavier : les flèches, sur sa poignée ou son coin." }), add, reset, done);
+    done.addEventListener("click", () => { editing = false; render(); barEl.querySelector(":scope > button").focus(); });
+    barEl.replaceChildren(el("span", { class: "sub", text: "Tire un conteneur par son titre pour le déplacer, par son coin pour changer sa taille. Au clavier : les flèches, sur sa poignée ou son coin (Origine : hauteur automatique)." }), add, reset, done);
   }
 
   function addTools(d) {
     const sum = d.querySelector(":scope > summary");
-    const remove = el("button", { type: "button", class: "slot-remove", title: "Retirer ce conteneur (le visuel reste disponible)", "aria-label": "Retirer ce conteneur", text: "×" });
+    const remove = el("button", { type: "button", class: "slot-remove", title: "Retirer ce conteneur (le visuel reste disponible)", "aria-label": "Retirer : " + d.dataset.title, text: "×" });
     remove.addEventListener("click", (e) => {
       e.preventDefault();
-      const l = own();
+      const l = own(), at = [...grid.children].indexOf(d);
       l.slots = l.slots.filter((s) => s.id !== d.dataset.box);
       save(); renderAnimated();
+      // Le clavier passe au conteneur suivant, ou à la barre s'il n'y en a plus.
+      (grid.children[Math.min(at, grid.children.length - 1)]?.querySelector(".slot-remove") || barEl.querySelector("button:not(:disabled)"))?.focus({ preventScroll: true });
     });
     const slot = () => own().slots.find((x) => x.id === d.dataset.box);
-    const when = el("select", { class: "slot-when", "aria-label": "Quand l'afficher", title: "Quand l'afficher" },
+    const when = el("select", { class: "slot-when", "aria-label": "Quand afficher : " + d.dataset.title, title: "Quand l'afficher" },
       [["", "Toujours"], ...MOMENTS].map(([id, text]) => el("option", { value: id, text })));
     when.addEventListener("change", () => { slot().when = when.value; save(); });
     sum.append(el("span", { class: "slot-tools" }, [when, remove]));
-    const handle = el("button", { type: "button", class: "slot-grip", title: "Tirer pour déplacer", "aria-label": "Déplacer (flèches)" });
+    const handle = el("button", { type: "button", class: "slot-grip", title: "Tirer pour déplacer", "aria-label": "Déplacer (flèches) : " + d.dataset.title });
     sum.prepend(handle);
-    const grip = el("button", { type: "button", class: "slot-resize", title: "Changer la taille (double-clic : hauteur automatique)", "aria-label": "Changer la taille (flèches)" });
+    const grip = el("button", { type: "button", class: "slot-resize", title: "Changer la taille (double-clic ou Origine : hauteur automatique)", "aria-keyshortcuts": "Home", "aria-label": "Changer la taille (flèches) : " + d.dataset.title });
     d.append(grip);
     // Au clavier : une place à la fois, une colonne ou 20 px à la fois.
     handle.addEventListener("keydown", (e) => {
@@ -213,7 +226,9 @@
       l.slots.splice(b, 0, l.slots.splice(a, 1)[0]);
       save(); renderAnimated(); handle.focus();
     });
+    const autoHeight = () => { const s = slot(); if (s) { s.h = 0; save(); renderAnimated(); } };
     grip.addEventListener("keydown", (e) => {
+      if (e.key === "Home" && editing) { e.preventDefault(); return autoHeight(); }
       const [w, h] = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -20], ArrowDown: [0, 20] }[e.key] || [];
       if (w === undefined || !editing) return;
       e.preventDefault();
@@ -224,7 +239,7 @@
       save(); render();
     });
     grip.addEventListener("pointerdown", (e) => resizeStart(e, d));
-    grip.addEventListener("dblclick", () => { const s = own().slots.find((x) => x.id === d.dataset.box); if (s) { s.h = 0; save(); renderAnimated(); } });
+    grip.addEventListener("dblclick", autoHeight);
     sum.addEventListener("pointerdown", (e) => moveStart(e, d));
   }
   // En mode « Disposer », le titre sert de poignée : il ne replie plus la carte.

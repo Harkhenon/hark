@@ -17,7 +17,7 @@ function createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings
         const method = String(args.method || "GET").toUpperCase();
         const endpoint = String(args.endpoint || "");
         const route = method + " " + endpoint.split("?")[0];
-        if (!perms.helix.includes(route)) throw new Error("Route non autorisée pour ce plugin : " + route);
+        if (!perms.helix.includes(route)) throw new Error("Route non autorisée pour cet outil : " + route);
         return helix(method, endpoint, args.body);
       }
       // Essai de la relance automatique (tools/test-plugins/plantage-hark) : fait planter le cœur de Hark!. Fermé
@@ -27,20 +27,20 @@ function createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings
           throw new Error("Essai refusé : crée un fichier vide « autoriser-test-plantage » dans le dossier de données de Hark!.");
         }
         log(`Plugin ${p.manifest.name} : plantage d'essai de Hark! demandé.`);
-        setTimeout(() => { throw new Error("Plantage d'essai demandé par le plugin " + p.manifest.id); }, 300);
+        setTimeout(() => { throw new Error("Plantage d'essai demandé par l'outil " + p.manifest.id); }, 300);
         return { ok: true };
       }
       case "chat.send":
-        if (!perms.chat.includes("send")) throw new Error("Ce plugin n'a pas le droit d'écrire dans le chat");
+        if (!perms.chat.includes("send")) throw new Error("Cet outil n'a pas le droit d'écrire dans le chat");
         return sendChat(String(args.message || "").slice(0, 500), args.replyTo ? String(args.replyTo) : null);
       case "obs.status":
-        if (!perms.obs) throw new Error("Ce plugin n'a pas accès à OBS");
+        if (!perms.obs) throw new Error("Cet outil n'a pas accès à OBS");
         return obs.status();
       case "obs": {
         const kind = String(args.kind || "");
         // « watch » permet de lister les scènes (pas d'en changer).
         const watchList = kind === "scene" && args.op !== "set" && perms.obs?.includes("watch");
-        if (!perms.obs || (!perms.obs.includes(kind) && !watchList)) throw new Error("Ce plugin n'a pas le droit de piloter OBS (" + kind + ")");
+        if (!perms.obs || (!perms.obs.includes(kind) && !watchList)) throw new Error("Cet outil n'a pas le droit de piloter OBS (" + kind + ")");
         const r = await obs.control(kind, args.op === "set" ? "set" : "list", args.args && typeof args.args === "object" ? args.args : {});
         if (args.op === "set") log(`Plugin ${p.manifest.name} → OBS : ${kind} ${JSON.stringify(r)}`);
         return r;

@@ -32,7 +32,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
     const dataDir = dataDirOf(id);
     if (typeof Deno === "undefined") {
       if (process.env.HARK_TEST_NODE_PLUGINS !== "1") {
-        throw new Error("les plugins ont besoin de Deno (fourni dans le dossier runtime/ de Hark!) : lance Hark! avec start.bat ou start.sh.");
+        throw new Error("les outils ont besoin de Deno (fourni dans le dossier runtime/ de Hark!) : lance Hark! avec start.bat ou start.sh.");
       }
       return fork(HOST_FILE, [], {
         cwd: dataDir,
@@ -109,7 +109,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
       p.crashes = p.crashes.filter((t) => now - t < 60000).concat(now);
       if (p.crashes.length >= 3) {
         p.status = "error";
-        p.error = "Le plugin a planté plusieurs fois : il est arrêté. Réactive-le après correction.";
+        p.error = "L'outil a planté plusieurs fois : il est arrêté. Réactive-le après correction.";
         log(prefix, "arrêté après plusieurs plantages.");
         onPluginsChanged();
         return;
@@ -132,7 +132,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
     p.memory = 0; p.cpu = 0; p.cpuAt = 0;
     p.home = [];
     p.chatCommands = [];
-    pages.failPending(p, "Le plugin s'est arrêté");
+    pages.failPending(p, "L'outil s'est arrêté");
   }
 
   // Le processus a 3 s pour s'arrêter proprement ; ses pages sont fermées tout de suite.

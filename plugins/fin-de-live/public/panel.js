@@ -40,15 +40,15 @@ function sectionsEditor(api) {
   function render() {
     const secs = sectionsOf(api.settings);
     list.replaceChildren(...secs.map((s, i) => {
-      const show = el("input", { type: "checkbox", title: "Afficher cette section", "aria-label": "Afficher : " + s.label });
+      const show = el("input", { type: "checkbox", title: "Afficher cette section", "aria-label": "Afficher : " + s.label, "data-names": "Afficher" });
       show.checked = s.show;
-      const emoji = el("input", { type: "text", class: "emoji", maxlength: 8, title: "Emoji (vide : aucun)", "aria-label": "Emoji : " + s.label });
+      const emoji = el("input", { type: "text", class: "emoji", maxlength: 8, title: "Emoji (vide : aucun)", "aria-label": "Emoji : " + s.label, "data-names": "Emoji" });
       emoji.value = s.emoji;
       const label = el("input", { type: "text", class: "label", maxlength: 40, title: "Nom de la section", "aria-label": "Nom de la section" });
       label.value = s.label;
       // Au clavier ou sans glisser : le bouton garde la main après le déplacement.
       const move = (dir) => {
-        const b = el("button", { type: "button", class: "btn icon", text: dir < 0 ? "↑" : "↓", title: dir < 0 ? "Monter" : "Descendre", "aria-label": (dir < 0 ? "Monter : " : "Descendre : ") + s.label });
+        const b = el("button", { type: "button", class: "btn icon", text: dir < 0 ? "↑" : "↓", title: dir < 0 ? "Monter" : "Descendre", "aria-label": (dir < 0 ? "Monter : " : "Descendre : ") + s.label, "data-names": dir < 0 ? "Monter" : "Descendre" });
         b.disabled = !secs[i + dir];
         b.addEventListener("click", () => {
           [secs[i], secs[i + dir]] = [secs[i + dir], secs[i]];
@@ -65,7 +65,10 @@ function sectionsEditor(api) {
       const edit = (patch) => { secs[i] = { ...secs[i], ...patch }; commit(secs); };
       show.addEventListener("change", () => { li.classList.toggle("off", !show.checked); edit({ show: show.checked }); });
       emoji.addEventListener("input", () => edit({ emoji: emoji.value.trim() }));
-      label.addEventListener("input", () => edit({ label: label.value }));
+      label.addEventListener("input", () => {
+        edit({ label: label.value });
+        for (const n of li.querySelectorAll("[data-names]")) n.setAttribute("aria-label", n.dataset.names + " : " + label.value);
+      });
       // Pas de glisser depuis un champ de texte (sélection du texte).
       for (const input of [emoji, label]) { input.addEventListener("mousedown", () => { li.draggable = false; }); input.addEventListener("blur", () => { li.draggable = true; }); }
       li.addEventListener("dragstart", (e) => { dragIdx = i; li.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
@@ -134,7 +137,7 @@ const sceneOptions = (scenes, ...saved) => [["", "— aucune —"], ...[...new S
       { legend: "OBS", fields: [
         { key: "autoScene", label: "Relancer le générique quand OBS passe sur la scène", type: "select", options: opts },
         { key: "endScene", label: "Puis, à la fin du générique, passer sur la scène", type: "select", options: opts, showIf: (s) => s.endAction !== "boucle",
-          help: "Il faut aussi cocher « Autoriser les plugins à piloter OBS » (accueil → Connexions → OBS)." },
+          help: "Il faut aussi cocher « Autoriser les outils à piloter OBS » (accueil → Connexions → OBS)." },
         ...(scenes.length ? [] : [{ type: "info", key: "noObs", help: "OBS n'est pas connecté : la liste des scènes est vide pour l'instant." }]),
       ]},
       { legend: "Style", fields: [

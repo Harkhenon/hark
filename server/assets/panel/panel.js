@@ -69,7 +69,7 @@ function showDependencies() {
   if (!missing.length) return;
   const required = missing.some((d) => d.required);
   box.replaceChildren(
-    el("b", { text: required ? "Cet outil ne fonctionne pas sans un autre plugin. " : "Fonctionnalités limitées. " }),
+    el("b", { text: required ? "Cet outil ne fonctionne pas sans un autre outil. " : "Fonctionnalités limitées. " }),
     "Plugin" + (missing.length > 1 ? "s" : "") + " nécessaire" + (missing.length > 1 ? "s" : "") + " : ",
     ...missing.flatMap((d, i) => [i ? " ; " : "", el("b", { text: d.name }), d.state === "paused" ? " (en pause)" : " (pas installé)",
       d.features ? " — " + d.features : ""]),
@@ -109,7 +109,7 @@ async function checkScopes() {
     const box = document.getElementById("scope-warning");
     if (!status.connected) {
       box.dataset.icon = "triangle-exclamation-point";
-      box.replaceChildren("Compte Twitch non connecté : les plugins ne reçoivent ni follows, ni subs, ni messages du chat. ",
+      box.replaceChildren("Compte Twitch non connecté : les outils ne reçoivent ni follows, ni subs, ni messages du chat. ",
         el("a", { href: "/auth" }, ["Connecter mon compte"]));
     } else if (status.missingScopes.length) {
       box.dataset.icon = "triangle-exclamation-point";

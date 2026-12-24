@@ -84,7 +84,7 @@ function progress(g, box) {
 }
 
 function card(g, i) {
-  const set = (k, v, redraw) => { g[k] = v; saveSoon(); if (redraw) { render(); } };
+  const set = (k, v, redraw) => { g[k] = v; saveSoon(); if (redraw) { render(); } else if (k === "label") nameToggle(); };
   const text = (k, attrs = {}) => {
     const x = el("input", { type: "text", value: g[k] ?? "", spellcheck: "false", ...attrs });
     x.addEventListener("input", () => set(k, x.value));
@@ -128,12 +128,13 @@ function card(g, i) {
   fc.append(el("div", { class: "og-head" }, [toggle, onOff, el("span", { class: "og-icon", text: g.icon || "🎯" }), label, prog, ...tools, del]));
 
   const body = el("div", { class: "og-body" });
+  function nameToggle() { toggle.setAttribute("aria-label", (body.hidden ? "Afficher" : "Masquer") + " les réglages : " + g.label); }
   const setOpen = (open) => {
     if (open && !body.childElementCount) fill();
     body.hidden = !open;
     fc.classList.toggle("open", open);
     toggle.setAttribute("aria-expanded", String(open));
-    toggle.setAttribute("aria-label", (open ? "Masquer" : "Afficher") + " les réglages : " + g.label);
+    nameToggle();
     if (open) openIds.add(g.id); else openIds.delete(g.id);
   };
   fc.append(body);
@@ -173,7 +174,7 @@ function card(g, i) {
     }
     const need = NEEDS[g.source];
     if (need && !depOk(need)) {
-      src.append(el("p", { class: "help wide tpl-warn", text: `Il faut le plugin ${need === "tipeee" ? "Tipeee" : "Compteurs"} (installé et actif) pour cette source.` }));
+      src.append(el("p", { class: "help wide tpl-warn", text: `Il faut l'outil ${need === "tipeee" ? "Tipeee" : "Compteurs"} (installé et actif) pour cette source.` }));
     }
     if (g.source === "manual") src.append(el("p", { class: "help wide", text: "Il avance avec + / − ici et sur l'accueil." }));
     const adj = [];

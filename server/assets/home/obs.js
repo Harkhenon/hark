@@ -41,7 +41,7 @@
     $("obs-retry").hidden = s.state === "connected" || !s.enabled;
     $("obs-control").checked = s.allowControl;
     if (s.state === "connected") $("obs-state-help").textContent = st.help + (s.allowControl
-      ? " Les plugins autorisés peuvent le piloter (scènes, sources, son)."
+      ? " Les outils autorisés peuvent le piloter (scènes, sources, son)."
       : " Il ne le pilote pas.");
     const dot = $("obs-alert");
     if (dot) dot.hidden = !(s.enabled && ["unreachable", "password", "auth-failed", "unsupported"].includes(s.state));

@@ -6,7 +6,7 @@
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "📣",
-  "category": "autre",
+  "category": "live",
   "description": "Annonce le début de ton live dans un salon Discord, une seule fois par live, avec le titre, la catégorie et le lien.",
   "main": "main.js",
   "permissions": {

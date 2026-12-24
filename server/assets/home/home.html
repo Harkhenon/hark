@@ -44,6 +44,10 @@
   <a class="param-tab" href="#settings" data-tab="settings" data-icon="sun">Apparence</a>
   <a class="param-tab" href="#server" data-tab="server" data-icon="monitor">Serveur</a>
 </nav>
+<nav class="param-tabs" id="overlay-tabs" aria-label="Overlays" hidden>
+  <a class="param-tab" href="#sources" data-tab="sources" data-icon="monitor">Dans OBS</a>
+  <a class="param-tab" href="#scene" data-tab="scene" data-icon="layout-template">Scène Hark!</a>
+</nav>
 
 {{warn:twitch}}
 {{warn:scopes}}
@@ -105,7 +109,7 @@
 </section>
 
 <section class="home-pane" data-pane="sources" hidden>
-<p class="pane-help">« Ajouter » crée la source dans la scène choisie, à la bonne taille.</p>
+<p class="pane-help">« Ajouter » crée la source dans la scène choisie, à la bonne taille. Pour réunir plusieurs overlays dans une seule source : <a href="#scene">Scène Hark!</a>.</p>
 <div class="srcs-bar"><span id="sources-obs" class="sub"></span><button class="btn small" id="sources-refresh" type="button" data-icon="refresh-cw">Actualiser</button></div>
 <div class="srcs" id="sources-list"><div class="empty">Chargement…</div></div>
 </section>
@@ -183,7 +187,7 @@
 <section class="home-pane" data-pane="plugins" hidden>
 <div class="tools-bar">
   <input type="search" id="tools-search" placeholder="Chercher un outil" aria-label="Chercher un outil" autocomplete="off">
-  <select id="tools-filter" aria-label="Filtrer par rayon"></select>
+  <select id="tools-filter" aria-label="Filtrer par besoin"></select>
   <button type="button" class="btn outline" id="install-btn" title="Installer un outil depuis son fichier .zip">Ajouter un outil</button>
   <input type="file" id="zip-input" accept=".zip,application/zip" hidden>
 </div>
@@ -213,8 +217,8 @@
 <form class="panel-card obs-form" id="obs-form" autocomplete="off">
   <input type="text" name="username" autocomplete="username" value="OBS WebSocket" hidden>
   <label class="check"><input type="checkbox" role="switch" id="obs-enabled"> Se connecter à OBS (lecture de l'état : live, débit, scène…)</label>
-  <label class="check"><input type="checkbox" role="switch" id="obs-control"> Autoriser les plugins à piloter OBS (changer de scène, afficher / cacher une source, couper un son)</label>
-  <p class="sub obs-control-help">Désactivé par défaut. Seuls les plugins qui le demandent (permission « Pilote OBS », acceptée sur la page Mes outils) peuvent s'en servir, et jamais pour lancer ou couper le live.</p>
+  <label class="check"><input type="checkbox" role="switch" id="obs-control"> Autoriser les outils à piloter OBS (changer de scène, afficher / cacher une source, couper un son)</label>
+  <p class="sub obs-control-help">Désactivé par défaut. Seuls les outils qui le demandent (permission « Pilote OBS », acceptée sur la page Mes outils) peuvent s'en servir, et jamais pour lancer ou couper le live.</p>
   <div class="row">
     <label class="field">Port du serveur WebSocket<input type="number" id="obs-port" min="1" max="65535" value="4455" style="width:120px"></label>
     <label class="field" style="flex:1;min-width:240px">Mot de passe<input type="password" id="obs-password" maxlength="200" autocomplete="new-password"></label>
@@ -317,7 +321,7 @@
       automatiquement par ton compte et te prévient ici.</li>
     <li><b>Ce que Hark! peut faire avec</b> : seulement écrire dans le chat (autorisations « user:write:chat » et « chat:edit »). Hark! ne peut
       ni lire ses messages privés, ni changer ses réglages, ni modérer avec lui. Son jeton est gardé sur ton ordinateur (<code>bot.json</code>),
-      hors de portée des plugins.</li>
+      hors de portée des outils.</li>
     <li><b>Modérateur</b> : le titre de modérateur lui donne, sur Twitch, les mêmes pouvoirs qu'à tes modérateurs (supprimer des messages,
       bannir…). Hark! ne s'en sert pas, mais quelqu'un qui aurait son mot de passe le pourrait : d'où la double authentification.</li>
     <li><b>Connexion</b> : comme ton compte, elle se renouvelle seule mais expire après 30 jours sans lancer Hark!. Il suffit alors de le reconnecter ici.</li>
@@ -332,9 +336,9 @@
 <div class="bot-grid">
 <div class="panel-card obs-form">
   <h3 class="bot-h">Sauvegarder mes réglages</h3>
-  <p class="sub">Un fichier avec les réglages de Hark! et de tous les plugins (commandes, compteurs, alertes, images et sons choisis…).
+  <p class="sub">Un fichier avec les réglages de Hark! et de tous les outils (commandes, compteurs, alertes, images et sons choisis…).
     Utile avant une mise à jour, pour changer de PC ou revenir en arrière.</p>
-  <p class="sub">Pas dedans : tes connexions Twitch (à refaire sur un autre PC), le mot de passe d'OBS, les plugins et thèmes installés à la main.</p>
+  <p class="sub">Pas dedans : tes connexions Twitch (à refaire sur un autre PC), le mot de passe d'OBS, les outils et thèmes installés à la main.</p>
   <div class="row"><button type="button" class="btn primary" id="backup-save" data-icon="save">Télécharger une sauvegarde</button></div>
   <p class="sub" id="backup-note"></p>
 </div>
@@ -431,7 +435,7 @@
 </div>
 <div class="settings-block wide">
   <h2>Thèmes</h2>
-  <p class="pane-help">Un thème change l'aspect de l'accueil, du panel et des onglets des plugins. Les overlays affichés dans OBS ne changent jamais.</p>
+  <p class="pane-help">Un thème change l'aspect de l'accueil, du panel et des onglets des outils. Les overlays affichés dans OBS ne changent jamais.</p>
   <div class="plugins-bar">
     <button class="btn primary" id="theme-install-btn" data-icon="package">Installer un thème (.zip)</button>
     <button class="btn" id="theme-scan-btn" data-icon="search">Rechercher dans le dossier themes</button>
@@ -459,19 +463,21 @@
   <div class="row"><button class="btn" id="th-cancel">Annuler</button><button class="btn primary" id="th-ok">Installer</button></div>
 </dialog>
 
+<dialog id="tool-dialog" aria-labelledby="tool-dialog-title"></dialog>
+
 <dialog id="install-dialog" aria-labelledby="inst-title">
   <h3><span id="inst-icon"></span><span id="inst-title"></span></h3>
   <p id="inst-desc"></p>
-  <b>Ce plugin pourra :</b>
+  <b>Cet outil pourra :</b>
   <ul class="perms" id="inst-perms"></ul>
   <p class="dep-warn" id="inst-deps" hidden></p>
-  <div class="notice">N'installe que des plugins de confiance. Hark! les isole : ils ne peuvent ni modifier Hark!, ni lire ta connexion Twitch.</div>
+  <div class="notice">N'installe que des outils de confiance. Hark! les isole : ils ne peuvent ni modifier Hark!, ni lire ta connexion Twitch.</div>
   <div class="row"><button class="btn" id="inst-cancel">Annuler</button><button class="btn primary" id="inst-ok">Installer</button></div>
 </dialog>
 
 <dialog id="uninstall-dialog" aria-labelledby="un-title">
   <h3 id="un-title"><span id="un-icon"></span>Désinstaller <span id="un-name"></span> ?</h3>
-  <p>Le plugin est retiré du dossier <code>plugins</code> et son onglet disparaît du panel.</p>
+  <p>L'outil est retiré du dossier <code>plugins</code> et son onglet disparaît du panel.</p>
   <p class="dep-warn" id="un-deps" hidden></p>
   <label><input type="checkbox" id="un-keep" checked> Garder mes réglages et données (retrouvés si je le réinstalle)</label>
   <div class="row"><button class="btn" id="un-cancel">Annuler</button><button class="btn danger" id="un-ok">Désinstaller</button></div>

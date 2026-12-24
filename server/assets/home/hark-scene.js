@@ -159,7 +159,7 @@
         up.disabled = i === cur.items.length - 1;
         const down = btn("chevron-down", "Descendre (passer derrière)", () => { cur.items.splice(i, 1); cur.items.splice(i - 1, 0, it); changed(); });
         down.disabled = i === 0;
-        const del = btn("x", "Retirer de la scène", () => { cur.items.splice(i, 1); selected = null; changed(); }, "danger");
+        const del = btn("x", "Retirer de la scène", () => { cur.items.splice(i, 1); selected = null; changed(); ($("hs-items").querySelector(".hs-item-name") || $("hs-add-src")).focus(); }, "danger");
         const versions = p ? p.versions : [];
         const vsel = el("select", { "aria-label": "Version d'affichage" }, [el("option", { value: "", text: p?.follow ? "Principale (ou selon la scène d'OBS)" : "Principale" }),
           ...versions.map((v) => el("option", { value: v.id, text: v.name }))]);
@@ -306,7 +306,7 @@
       lastState = now;
     }
     preview();
-    if (full && !light) HarkDom.keepFocus($("hs-sel").contains(document.activeElement) ? $("hs-sel") : $("hs-items"), render);
+    if (full && !light) HarkDom.keepFocus(["hs-boxes", "hs-sel"].map($).find((n) => n.contains(document.activeElement)) || $("hs-items"), render);
     clearTimeout(saveTimer);
     status("…");
     saveTimer = setTimeout(save, light ? 600 : 300);
@@ -357,8 +357,8 @@
   async function create(base) {
     await flush();
     const taken = new Set(data.layouts.map((l) => l.name.toLowerCase()));
-    let name = base ? base.name + " (copie)" : "Scène " + (data.layouts.length + 1);
-    for (let n = 2; taken.has(name.toLowerCase()); n++) name = (base ? base.name + " (copie " + n + ")" : "Scène " + (data.layouts.length + n));
+    let name = base ? base.name + " (copie)" : "Mise en page " + (data.layouts.length + 1);
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = (base ? base.name + " (copie " + n + ")" : "Mise en page " + (data.layouts.length + n));
     try {
       const r = await api("/save", { layout: { name, format: base?.format, items: base ? base.items : [] } });
       data.layouts = r.layouts;

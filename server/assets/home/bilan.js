@@ -47,7 +47,7 @@
   // Même avis répété (cadres petits) : une seule ligne, le détail à la demande. Les points prêts aussi, s'il en reste à voir.
   const open = new Set(); // lignes dépliées, gardées d'une vérification à l'autre
   function group(key, level, title, help, points, all) {
-    const d = el("details", { class: "bilan-more" }, [el("summary", { text: "Voir le détail" }), el("ul", { class: "bilan" }, points.map(row))]);
+    const d = el("details", { class: "bilan-more" }, [el("summary", { text: "Voir le détail", "aria-label": "Voir le détail : " + title, "data-id": "detail-" + key }), el("ul", { class: "bilan" }, points.map(row))]);
     d.open = open.has(key);
     d.addEventListener("toggle", () => { if (d.open) open.add(key); else open.delete(key); });
     let button = null;

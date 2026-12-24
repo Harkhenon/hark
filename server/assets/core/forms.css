@@ -183,13 +183,15 @@
   .hc-fields input::-webkit-inner-spin-button { display: none; }
   .hc-error { margin: 0; color: var(--err); font-size: 12px; }
   .hc-error:empty { display: none; }
-  .hc-swatches { display: grid; grid-template-columns: repeat(12, 1fr); gap: 4px; }
-  .hc-swatches button { aspect-ratio: 1; min-width: 0; padding: 0; border: 1px solid var(--line-strong); border-radius: 5px; cursor: pointer; }
+  .hc-swatches { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+  .hc-swatches button { height: 26px; min-width: 0; padding: 0; border: 1px solid var(--line-strong); border-radius: 5px; cursor: pointer; }
   .hc-swatches button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }
   .hc-buttons { display: flex; justify-content: flex-end; gap: 6px; }
   .hc-buttons .btn { width: auto; }
   .hc-drop { margin-right: auto; }
   .color input[aria-invalid=true] { border-color: var(--err); }
+  .color:has(> .hc-error) { flex-wrap: wrap; }
+  .color > .hc-error { flex: 1 0 100%; }
   /* Versions d'affichage : barre au-dessus du formulaire, pastille sur les réglages propres à la version. */
   .hark-versions {
     position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 12px;

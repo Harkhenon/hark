@@ -53,7 +53,7 @@ module.exports = ({ http, home, pluginManager, twitch, stats, log }) => {
       const only = typeof body.plugin === "string" && body.plugin ? body.plugin : null;
       const got = pluginManager.dispatchEvent(body.type, e, only);
       stats.remember(body.type, e);
-      log(`Test : ${TEST_TYPES[body.type]} (${got.length ? got.join(", ") : "aucun plugin"}).`);
+      log(`Test : ${TEST_TYPES[body.type]} (${got.length ? got.join(", ") : "aucun outil"}).`);
       return sendJson(res, { type: body.type, plugins: got });
     } catch (err) {
       return send(res, 400, "text/plain", err.message);

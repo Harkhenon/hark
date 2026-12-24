@@ -234,6 +234,9 @@ class Cdp {
   await S("Emulation.setDeviceMetricsOverride", { width: 320, height: 480, deviceScaleFactor: 1, mobile: false });
   await evaluate(`__c.scrollIntoView({ block: "end" }); __c.click(); await new Promise((r) => setTimeout(r, 150));`); st = await state();
   check("couleurs : entier dans une fenêtre de 320 px", st.open && st.inside, JSON.stringify(st));
+  const extra = await evaluate(`const C = window.HarkColor, sw = [...document.querySelectorAll(".hc-swatches button")].map((b) => b.getBoundingClientRect());
+    return { names: [C.normal("red"), C.normal("rgb(0, 128, 255)"), C.normal("#0f8"), C.normal("rougeatre"), C.normal("rgba(0,0,0,.5)")], small: sw.filter((r) => r.width < 24 || r.height < 24).length, n: sw.length };`);
+  check("couleurs : noms CSS convertis en hexa, pastilles d'au moins 24 px", JSON.stringify(extra.names) === '["#ff0000","#0080ff","#00ff88",null,null]' && extra.n >= 12 && extra.small === 0, JSON.stringify(extra));
   await S("Emulation.clearDeviceMetricsOverride");
   noErrors("couleurs");
   await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: block.identifier });
@@ -256,8 +259,55 @@ class Cdp {
   const menu = await evaluate(`location.hash = "#bot"; await new Promise((r) => setTimeout(r, 400));
     const foot = document.querySelector(".side-foot"), b = foot.getBoundingClientRect();
     return { links: [...foot.querySelectorAll(".nav-text")].map((x) => x.textContent), bottom: Math.round(innerHeight - b.bottom), active: foot.querySelector(".active .nav-text")?.textContent,
-      tabs: [...document.querySelectorAll(".param-tab")].map((x) => x.textContent.trim()), tab: document.querySelector(".param-tab.active")?.textContent.trim(), version: document.getElementById("hero-version").getBoundingClientRect().width > 0 };`);
+      tabs: [...document.querySelectorAll("#param-tabs .param-tab")].map((x) => x.textContent.trim()), tab: document.querySelector(".param-tab.active")?.textContent.trim(), version: document.getElementById("hero-version").getBoundingClientRect().width > 0 };`);
   check("menu : Paramètres et À propos collés en bas, quatre onglets, version en haut", menu.links.join() === "Paramètres,À propos" && menu.bottom < 30 && menu.active === "Paramètres" && menu.tabs.length === 4 && menu.tab === "Connexions" && menu.version, JSON.stringify(menu));
+
+  // Rendu refait : le clavier reste sur le même bouton (deux « Réglages »), ou passe au voisin si le sien devient inactif.
+  const kept = await evaluate(`const box = document.createElement("div"); document.body.append(box); const out = [];
+    const draw = (html) => () => { box.innerHTML = html; };
+    const go = (html, i, next) => { draw(html)(); box.querySelectorAll("button")[i].focus(); HarkDom.keepFocus(box, draw(next)); out.push(document.activeElement.id); };
+    go("<button>Réglages</button><button>Réglages</button>", 1, "<button id=a>Réglages</button><button id=b>Réglages</button>");
+    go("<button>Monter</button><button>Descendre</button><button>Dupliquer</button>", 1, "<button id=m>Monter</button><button disabled>Descendre</button><button id=d>Dupliquer</button>");
+    go("<button data-id=x aria-label='X (1, 1)'></button><button data-id=y></button>", 0, "<button data-id=y></button><button data-id=x id=x aria-label='X (2, 1)'></button>");
+    box.remove(); return out.join();`);
+  check("focus gardé : même bouton parmi deux du même nom, voisin si inactif, même cadre déplacé", kept === "b,m,x", kept);
+
+  // Disposer l'accueil au clavier : le focus ne se perd jamais, chaque commande dit son conteneur. Rien n'est enregistré.
+  const keys = await evaluate(`const real = window.fetch, w = (ms) => new Promise((r) => setTimeout(r, ms)), a = () => document.activeElement, press = (key) => a().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    window.fetch = async (u, o = {}) => ((o.method || "GET") === "GET" ? real(u, o) : new Response("null", { headers: { "Content-Type": "application/json" } }));
+    const old = await (await real("/api/home-layout")).json(); location.hash = "#dashboard"; await w(400);
+    const bar = document.querySelector(".home-layout-bar"), out = {}, radio = bar.querySelector('[data-moment][aria-checked="true"]');
+    if (radio) { radio.focus(); press("ArrowRight"); out.radio = a().dataset.moment !== radio.dataset.moment && a().getAttribute("aria-checked") === "true"; press("ArrowLeft"); } else out.radio = true;
+    bar.querySelector(":scope > button").click(); await w(300); out.enter = a().textContent;
+    const box = document.querySelector("#home-grid > details"), grip = box.querySelector(".slot-resize"), names = [...document.querySelectorAll("#home-grid :is(.slot-remove, .slot-when, .slot-grip, .slot-resize)")].map((n) => n.getAttribute("aria-label"));
+    out.unique = new Set(names).size === names.length;
+    grip.focus(); press("ArrowDown"); const tall = box.classList.contains("sized"); press("Home"); out.auto = tall && !box.classList.contains("sized");
+    box.querySelector(".slot-remove").focus(); a().click(); await w(300); out.removed = a().className;
+    [...bar.querySelectorAll("button")].at(-1).click(); await w(300); out.leave = a().textContent;
+    await w(400); window.fetch = real; window.dispatchEvent(new Event("focus")); await w(400);
+    out.same = JSON.stringify(old) === JSON.stringify(await (await real("/api/home-layout")).json()); return out;`);
+  check("accueil : disposer au clavier sans perdre le focus, hauteur automatique, commandes nommées", keys.radio && keys.enter === "Terminé" && keys.unique && keys.auto && keys.removed === "slot-remove" && keys.leave === "Disposer l'accueil" && keys.same, JSON.stringify(keys));
+
+  // Overlays : une entrée de menu, deux onglets.
+  const overlays = await evaluate(`const out = []; for (const t of ["sources", "scene"]) { location.hash = "#" + t; await new Promise((r) => setTimeout(r, 400));
+      const bar = document.getElementById("overlay-tabs"); out.push([bar.hidden, bar.querySelector(".active")?.textContent.trim(), document.querySelector(".side .active .nav-text, .nav-item.active .nav-text")?.textContent, document.getElementById("param-tabs").hidden].join("|")); }
+    return { out, over: document.documentElement.scrollHeight - innerHeight };`);
+  check("menu : « Overlays » réunit Dans OBS et Scène Hark!", overlays.out.join() === "false|Dans OBS|Overlays|true,false|Scène Hark!|Overlays|true", JSON.stringify(overlays));
+
+  // Mes outils : rangés par besoin ; « … » ouvre la fenêtre de l'outil, sans rien changer.
+  const tools = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)); location.hash = "#plugins"; await w(500);
+    const n = (await (await fetch("/api/plugins")).json()).length, d = document.getElementById("tool-dialog"), dots = document.querySelector('.tool[data-id="chat"] [data-act="more"]');
+    const needs = [...document.querySelectorAll(".tools-need")].map((x) => x.textContent), most = Math.max(...[...document.querySelectorAll("#plugin-list .tool")].map((t) => t.querySelectorAll("button, a").length));
+    dots.focus(); dots.click(); await w(200);
+    const acts = [...d.querySelectorAll("[data-act]")].map((b) => b.dataset.act), open = d.open, perms = d.querySelectorAll(".perms li").length;
+    d.querySelector('[data-act="close"]').click(); await w(200);
+    const back = document.activeElement?.dataset.act, search = document.getElementById("tools-search");
+    search.value = "sondage"; search.dispatchEvent(new Event("input")); const found = document.querySelectorAll("#plugin-list .tool").length, titles = document.querySelectorAll(".tools-need").length;
+    search.value = ""; search.dispatchEvent(new Event("input"));
+    return { n, cards: document.querySelectorAll("#plugin-list .tool").length, needs, most, acts, open, perms, closed: !d.open, back, found, titles };`);
+  check("Mes outils : tous là, rangés par besoin, trois commandes au plus par carte", tools.cards === tools.n && tools.needs.includes("Afficher à l'écran") && tools.most <= 3, JSON.stringify(tools));
+  check("Mes outils : « … » ouvre épingler, autorisations et désinstaller, puis rend le focus", tools.open && tools.closed && tools.acts.includes("pin") && tools.acts.includes("uninstall") && tools.perms > 0 && tools.back === "more", JSON.stringify(tools));
+  check("Mes outils : la recherche donne une seule liste", tools.found >= 1 && tools.found < tools.n && tools.titles === 0, JSON.stringify(tools));
 
   // Cartes qui se replient : la hauteur passe par une valeur intermédiaire (animation), puis l'état est gardé.
   const fold = await evaluate(`location.hash = "#dashboard"; await new Promise((r) => setTimeout(r, 400));

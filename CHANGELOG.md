@@ -13,9 +13,16 @@
   points déjà prêts sont repliés. La liste des visuels n'apparaît dans les titres qu'en mode « Disposer ». Les détails
   techniques sont dans Paramètres › Serveur, sauf si tu les avais gardés dans une disposition personnalisée.
 - Disposer l'accueil se fait aussi au clavier, avec les flèches.
+- **Mes outils** rangés par besoin (Afficher à l'écran, Gérer le chat, Jouer avec les viewers, Préparer et annoncer le
+  live, Musique et dons). Sur chaque carte : « Régler », l'interrupteur, et « … » pour le reste (ajouter dans OBS, épingler,
+  autorisations, désinstaller). La carte dit si l'outil est dans OBS ou dans une Scène Hark!.
+- Menu : une seule page **Overlays**, avec deux onglets, « Dans OBS » et « Scène Hark! ».
+- Un seul mot par chose : « outil » partout à la place de « plugin », et « mise en page » pour ce qu'on compose dans la
+  Scène Hark!.
 - Au clavier : l'ordre des sections de Fin de live se change avec ↑ et ↓, la musique de Chillhop se lance avec Entrée, et
   le bouton en cours reste sélectionné quand une liste se met à jour. Boutons et fenêtres mieux nommés pour les lecteurs
   d'écran, statut « échec » du journal de sécurité plus lisible.
+- Une couleur refusée est expliquée en toutes lettres, et la direction ou la durée d'un dégradé reste dans ses limites.
 - Messages plus justes : copie du rapport qui échoue, nouvel essai de connexion à OBS, Tipeee qui parlait d'une adresse
   au lieu d'une clé API, réglage d'estompage du Chat, doublon possible entre Raids et Fin de live.
 

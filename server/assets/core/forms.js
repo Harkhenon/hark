@@ -387,9 +387,9 @@
         picker.addEventListener("input", () => { hex.value = picker.value; onChange(f.key, picker.value); });
         hex.addEventListener("input", () => {
           // Un code incomplet ou faux n'est pas enregistré : la dernière bonne couleur reste.
-          const v = window.HarkColor?.parse(hex.value) || hex.value.trim();
+          const v = window.HarkColor?.normal(hex.value) || hex.value.trim();
           const good = CSS.supports("color", v);
-          hex.setAttribute("aria-invalid", String(!good));
+          colorError(hex, good);
           if (!good) return;
           if (/^#[0-9a-f]{6}$/i.test(v)) picker.value = v;
           onChange(f.key, v);
@@ -540,6 +540,19 @@
 
     // Couleur unie ou dégradé : un seul aperçu cliquable, qui ouvre la fenêtre de la couleur (Uni ou Dégradé ; en dégradé,
     // 2e couleur, direction, animation et vitesse).
+    let colorNotes = 0;
+    // Code de couleur refusé : dit en toutes lettres sous le champ, pas seulement par un contour rouge.
+    function colorError(hex, good) {
+      hex.setAttribute("aria-invalid", String(!good));
+      let note = hex.parentElement.querySelector(":scope > .hc-error");
+      if (!note) {
+        if (good) return;
+        note = el("p", { class: "hc-error", role: "status", id: "hex-err-" + ++colorNotes });
+        hex.parentElement.append(note);
+        hex.setAttribute("aria-describedby", note.id);
+      }
+      note.textContent = good ? "" : "Couleur pas reconnue, la précédente est gardée. Exemple : #9147ff.";
+    }
     function gradientControl(f, first) {
       const k = f.key;
       const K = gradientKeys(f);
@@ -552,7 +565,7 @@
       const angle = () => (settings[K.angle] !== undefined && Number.isFinite(Number(settings[K.angle])) ? Number(settings[K.angle]) : 90);
       const anim = () => (ANIMS.some((a) => a[0] === settings[K.anim]) ? settings[K.anim] : "none");
       const speed = () => (settings[K.speed] !== undefined && Number.isFinite(Number(settings[K.speed])) ? Number(settings[K.speed]) : 4);
-      const image = () => (!isGrad() ? c1() : window.Hark?.gradient
+      const image = () => (!isGrad() ? (CSS.supports("color", settings[k] || "") ? settings[k] : c1()) : window.Hark?.gradient
         ? Hark.gradient({ from: c1(), to: second(), angle: angle(), anim: anim(), speed: speed() })
         : `linear-gradient(${angle()}deg, ${c1()}, ${second()})`);
 
@@ -578,8 +591,8 @@
       const setSecond = (v) => { onChange(K.second, v); paint(); };
       picker.addEventListener("input", () => { hex.value = picker.value; setSecond(picker.value); });
       hex.addEventListener("input", () => {
-        const v = window.HarkColor?.parse(hex.value) || hex.value.trim();
-        hex.setAttribute("aria-invalid", String(!HEX.test(v)));
+        const v = window.HarkColor?.normal(hex.value) || hex.value.trim();
+        colorError(hex, HEX.test(v));
         if (HEX.test(v)) { picker.value = v; setSecond(v); }
       });
       const [p1, h1] = first.querySelectorAll("input");
@@ -596,7 +609,9 @@
       const range = el("input", { type: "range", min: 0, max: 360, step: 5, "aria-label": "Direction" });
       const num = el("input", { type: "number", min: 0, max: 360, step: 5, "aria-label": "Direction (degrés)" });
       range.value = num.value = angle();
-      const setAngle = (a) => { range.value = num.value = a; onChange(K.angle, Number(a)); paint(); };
+      // Pendant la saisie au clavier, le champ n'est pas réécrit ; en le quittant, il montre la valeur gardée.
+      const within = (v, min, max) => Math.min(max, Math.max(min, Number(v)));
+      const setAngle = (a, typed) => { const v = within(a, 0, 360); range.value = v; if (!typed) num.value = v; onChange(K.angle, v); paint(); };
       const ARROWS = [[315, "↖"], [0, "↑"], [45, "↗"], [270, "←"], null, [90, "→"], [225, "↙"], [180, "↓"], [135, "↘"]];
       const arrows = el("div", { class: "grad-arrows" }, ARROWS.map((x) => {
         if (!x) return el("span");
@@ -605,7 +620,8 @@
         return b;
       }));
       range.addEventListener("input", () => setAngle(range.value));
-      num.addEventListener("input", () => { if (num.value !== "") setAngle(num.value); });
+      num.addEventListener("input", () => { if (num.value !== "") setAngle(num.value, true); });
+      num.addEventListener("change", () => { num.value = angle(); });
 
       // Animation, et durée d'un tour (secondes).
       const animBox = el("div", { class: "grad-anims", role: "radiogroup", "aria-label": "Animation du dégradé" });
@@ -622,9 +638,10 @@
       const sRange = el("input", { type: "range", min: 1, max: 20, step: 0.5, "aria-label": "Durée d'un tour (secondes)" });
       const sNum = el("input", { type: "number", min: 1, max: 20, step: 0.5, "aria-label": "Durée d'un tour (secondes)" });
       sRange.value = sNum.value = speed();
-      const setSpeed = (v) => { sRange.value = sNum.value = v; onChange(K.speed, Math.min(20, Math.max(1, Number(v)))); paint(); };
+      const setSpeed = (s, typed) => { const v = within(s, 1, 20); sRange.value = v; if (!typed) sNum.value = v; onChange(K.speed, v); paint(); };
       sRange.addEventListener("input", () => setSpeed(sRange.value));
-      sNum.addEventListener("input", () => { if (sNum.value !== "") setSpeed(sNum.value); });
+      sNum.addEventListener("input", () => { if (sNum.value !== "") setSpeed(sNum.value, true); });
+      sNum.addEventListener("change", () => { sNum.value = speed(); });
       const speedLine = el("div", { class: "grad-line" }, [el("span", { text: "Un tour en" }),
         el("div", { class: "range" }, [sRange, sNum, el("span", { class: "grad-unit", text: "s" })])]);
 
@@ -722,7 +739,7 @@
           const head = node.querySelector(":scope > summary, :scope > legend, :scope > .hark-box-title");
           if (head) head.after(note); else node.append(note);
         }
-        note.textContent = "Plugin nécessaire : " + missing.map((d) => d.name + (d.state === "paused" ? " (en pause)" : "")).join(", ");
+        note.textContent = "Outil nécessaire : " + missing.map((d) => d.name + (d.state === "paused" ? " (en pause)" : "")).join(", ");
       }
     }
     if (opts.schema.some((g) => needIds(g).length || g.fields.some((f) => needIds(f).length || (Array.isArray(f.fields) && f.fields.some((x) => needIds(x).length))))
@@ -951,7 +968,7 @@
         children.push(obs);
         // « Tester » : seulement si le plugin réagit à des événements Twitch (le cœur répond à hark:test-hello).
         if (testable) {
-          const test = el("button", { type: "button", class: "btn hark-test-btn", title: "Envoyer un faux follow, raid, message… à ce plugin (rien n'est envoyé sur Twitch)", "data-icon": "flask-conical", text: "Tester" });
+          const test = el("button", { type: "button", class: "btn hark-test-btn", title: "Envoyer un faux follow, raid, message… à cet outil (rien n'est envoyé sur Twitch)", "data-icon": "flask-conical", text: "Tester" });
           test.addEventListener("click", () => window.parent.postMessage({ type: "hark:test" }, "http://localhost:" + location.port));
           children.push(test);
         }

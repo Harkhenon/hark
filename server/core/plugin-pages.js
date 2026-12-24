@@ -107,7 +107,7 @@ function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, depe
 
   // Images et sons choisis par l'utilisateur (dossier media/ des données du plugin).
   function mediaDir(p, res, { send }) {
-    if (!p.manifest.permissions.media) { send(res, 403, "text/plain", "Ce plugin n'utilise pas de médias"); return null; }
+    if (!p.manifest.permissions.media) { send(res, 403, "text/plain", "Cet outil n'utilise pas de médias"); return null; }
     const dir = path.join(dataDirOf(p.id), "media");
     fs.mkdirSync(dir, { recursive: true });
     return dir;
@@ -164,7 +164,7 @@ function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, depe
         clearTimeout(timer);
         resolve({ status, type, text });
       };
-      const timer = setTimeout(() => reply(504, "text/plain", "Le plugin ne répond pas"), API_TIMEOUT);
+      const timer = setTimeout(() => reply(504, "text/plain", "L'outil ne répond pas"), API_TIMEOUT);
       p.httpPending.set(id, reply);
       p.child.send({ type: "http", id, method, path: "/" + route, query, body, ...(from ? { from } : {}) });
     });

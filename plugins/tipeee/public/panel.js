@@ -7,12 +7,13 @@ const $ = (id) => document.getElementById(id);
 // --- Connexion à TipeeeStream -------------------------------------------------------------------
 // La clé n'est jamais renvoyée par le serveur : seuls ses 4 derniers caractères servent de repère.
 const STATES = {
-  idle: ["Clé API à saisir", ""],
+  idle: ["À connecter", ""],
   connecting: ["Connexion…", "wait"],
   connected: ["Connecté", "ok"],
   refused: ["Clé refusée", "err"],
   error: ["Injoignable", "err"],
 };
+let saved = null; // dernier état reçu : le service enregistré peut différer de celui choisi dans la liste
 function showService(svc) {
   const stream = svc === "tipeeestream";
   $("tp-service").value = svc;
@@ -21,17 +22,19 @@ function showService(svc) {
   $("tp-help-tipeeestream").hidden = !stream;
   $("tp-user-row").hidden = !stream;
   $("tp-key-label").textContent = stream ? "Clé API" : "Adresse du widget « Alerte de Tip »";
+  const same = saved?.configured && (saved.service || "tipeee") === svc;
+  $("tp-key").placeholder = same ? `Enregistrée (${saved.hint}) : colle ${stream ? "une autre clé API" : "une autre adresse"} pour la remplacer`
+    : stream ? "Colle ta clé API" : "https://fr.tipeee.com/widgets/…";
 }
 $("tp-service").addEventListener("change", () => showService($("tp-service").value));
 
 function showStatus(s) {
   if (!s) return;
-  if (document.activeElement !== $("tp-service")) showService(s.service || "tipeee");
+  saved = s;
+  showService(document.activeElement !== $("tp-service") ? s.service || "tipeee" : $("tp-service").value);
   const [label, cls] = STATES[s.state] || [s.state, ""];
   $("tp-state").textContent = label;
   $("tp-state").className = "tp-state " + cls;
-  $("tp-key").placeholder = s.configured ? `Enregistrée (${s.hint}) : colle ${s.service === "tipeeestream" ? "une autre clé API" : "une autre adresse"} pour la remplacer`
-    : s.service === "tipeeestream" ? "Colle ta clé API" : "https://fr.tipeee.com/widgets/…";
   if (document.activeElement !== $("tp-user")) $("tp-user").value = s.username || "";
   $("tp-clear").hidden = !s.configured;
   $("tp-retry").hidden = !s.configured || s.state === "connected" || s.state === "connecting";
@@ -78,7 +81,7 @@ $("tp-save").addEventListener("click", () => saveKey({ input: $("tp-key").value.
 $("tp-key").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("tp-save").click(); } });
 $("tp-show").addEventListener("click", () => { $("tp-key").type = $("tp-key").type === "password" ? "text" : "password"; });
 $("tp-clear").addEventListener("click", () => {
-  if (confirm($("tp-service").value === "tipeeestream"
+  if (confirm(saved?.service === "tipeeestream"
     ? "Effacer la clé API ? Les alertes TipeeeStream s'arrêteront jusqu'à ce que tu la colles de nouveau."
     : "Effacer l'adresse du widget ? Les alertes Tipeee s'arrêteront jusqu'à ce que tu la colles de nouveau.")) saveKey({ clear: true });
 });
@@ -117,7 +120,7 @@ Hark.on("dons", loadDonations);
 loadDonations();
 
 // --- Réglages des alertes ------------------------------------------------------------------------
-const TWITCH_TOO = "TipeeeStream seulement. Twitch envoie déjà cet événement au plugin « Alertes » : ne l'active ici que si tu n'utilises pas Alertes pour ça, sinon il s'affichera deux fois.";
+const TWITCH_TOO = "TipeeeStream seulement. Twitch envoie déjà cet événement à l'outil « Alertes » : ne l'active ici que si tu n'utilises pas Alertes pour ça, sinon il s'affichera deux fois.";
 const DON_VARS = "{name}, {amount} (montant, ex. 5,00 €), {periode} (« par mois », « par contenu » ou rien), {message}";
 const tier = (n) => ["tier" + n, "Palier " + n, DON_VARS + ". Vide = le texte des tips",
   "Une autre alerte pour les gros tips : seul le palier le plus haut atteint est joué. Texte, image ou son vides : ceux de la partie « Tips ».", [

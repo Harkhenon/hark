@@ -251,5 +251,5 @@ Hark.api("obs").then((o) => {
   if (o.connected) { datalist("obs-scenes", o.scenes); datalist("obs-sources", o.sources); datalist("obs-inputs", o.inputs); }
   $("obs-note").textContent = !obs.connected ? "OBS n'est pas connecté : tape les noms exacts. Les actions marcheront quand il le sera."
     : o.control ? "OBS connecté : tes scènes, sources et sons sont proposés dans les champs."
-    : "⚠️ Le pilotage d'OBS n'est pas autorisé : accueil de Hark! → Connexion OBS → « Autoriser les plugins à piloter OBS ».";
+    : "⚠️ Le pilotage d'OBS n'est pas autorisé : accueil de Hark! → Connexion OBS → « Autoriser les outils à piloter OBS ».";
 }).catch(() => { $("obs-note").textContent = "OBS ne répond pas."; });

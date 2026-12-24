@@ -49,7 +49,7 @@ const EVENT_TYPES = {
   "channel.prediction.end": { label: "la fin d'une prédiction Twitch", version: "1", scope: "channel:manage:predictions" },
 };
 
-const CATEGORIES = ["ecran", "chat", "interaction", "musique", "dons", "autre"];
+const CATEGORIES = ["ecran", "chat", "interaction", "live", "musique", "dons", "autre"];
 
 // Vérifie plugin.json. Renvoie le manifeste nettoyé, ou lance une erreur lisible.
 function validateManifest(raw, dir) {
@@ -72,8 +72,8 @@ function validateManifest(raw, dir) {
   // « features » sont coupées (required : le plugin entier). Hark! le signale à l'utilisateur et au plugin.
   for (const d of Array.isArray(raw.dependencies) ? raw.dependencies.slice(0, 10) : []) {
     const id = String(d?.plugin ?? "");
-    if (!ID_RE.test(id)) throw new Error("Dépendance invalide (« plugin » : identifiant d'un plugin) : " + id);
-    if (id === identity.id) throw new Error("Un plugin ne peut pas dépendre de lui-même");
+    if (!ID_RE.test(id)) throw new Error("Dépendance invalide (« plugin » : identifiant d'un outil) : " + id);
+    if (id === identity.id) throw new Error("Un outil ne peut pas dépendre de lui-même");
     if (m.dependencies.some((x) => x.plugin === id)) continue;
     m.dependencies.push({ plugin: id, name: str(d.name, 40) || id, features: str(d.features, 160), required: d.required === true });
   }
@@ -84,7 +84,7 @@ function validateManifest(raw, dir) {
   if (raw.main != null) {
     const main = str(raw.main, 200);
     const file = path.resolve(dir, main);
-    if (!main.endsWith(".js") || !file.startsWith(path.resolve(dir) + path.sep)) throw new Error("« main » doit être un fichier .js du plugin");
+    if (!main.endsWith(".js") || !file.startsWith(path.resolve(dir) + path.sep)) throw new Error("« main » doit être un fichier .js de l'outil");
     m.main = path.relative(dir, file);
   }
   const p = raw.permissions || {};

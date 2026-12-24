@@ -264,7 +264,7 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
       next.password = partial.password;
     }
     const reconnectNeeded = next.enabled !== settings.enabled || next.port !== settings.port || next.password !== settings.password;
-    if (next.allowControl !== settings.allowControl) log("OBS : pilotage par les plugins " + (next.allowControl ? "autorisé." : "désactivé."));
+    if (next.allowControl !== settings.allowControl) log("OBS : pilotage par les outils " + (next.allowControl ? "autorisé." : "désactivé."));
     settings = next;
     writeJson(file, settings);
     if (!reconnectNeeded) return snapshot();
@@ -307,7 +307,7 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
     if (state !== "connected") throw new Error("OBS n'est pas connecté");
     const write = op === "set";
     if (write && !settings.allowControl) {
-      throw new Error("Le pilotage d'OBS n'est pas autorisé (accueil de Hark! → Connexion OBS → « Autoriser les plugins à piloter OBS »)");
+      throw new Error("Le pilotage d'OBS n'est pas autorisé (accueil de Hark! → Connexion OBS → « Autoriser les outils à piloter OBS »)");
     }
     if (kind === "scene" && op === "list") {
       const r = await request("GetSceneList");

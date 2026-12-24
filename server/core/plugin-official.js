@@ -90,7 +90,7 @@ function createOfficialPlugins({ pluginsDir, bundledDir, dataRoot, dataDir, stat
         changed = true;
         log(`Plugin ${id} mis à jour avec Hark!.`);
       } catch (err) {
-        log(`Mise à jour du plugin ${id} en échec :`, err.message);
+        log(`Mise à jour de l'outil ${id} en échec :`, err.message);
       }
     }
     if (changed) saveState();
@@ -123,7 +123,7 @@ function createOfficialPlugins({ pluginsDir, bundledDir, dataRoot, dataDir, stat
           changed = true;
         }
       } catch (err) {
-        log(`Renommage du plugin ${oldId} en ${newId} en échec :`, err.message);
+        log(`Renommage de l'outil ${oldId} en ${newId} en échec :`, err.message);
       }
     }
     if (changed) saveState();

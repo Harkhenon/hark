@@ -9,10 +9,10 @@
 
   const EVENTS = {
     "channel.chat.message": ["message-circle", "Messages du chat"],
-    "channel.follow": ["heart", "Follows"],
+    "channel.follow": ["heart", "Nouveaux followers"],
     "channel.subscribe": ["star", "Abonnements"],
     "channel.subscription.message": ["repeat", "Réabonnements"],
-    "channel.subscription.gift": ["gift", "Subs offerts"],
+    "channel.subscription.gift": ["gift", "Abonnements offerts"],
     "channel.cheer": ["gem", "Bits"],
     "channel.raid": ["rocket", "Raids"],
     "channel.channel_points_custom_reward_redemption.add": ["trophy", "Points de chaîne"],
@@ -133,7 +133,7 @@
   const kpis = h("div", "kpis");
   kpis.append(
     kpi("kpi-uptime", "timer", "Session en cours", "var(--c2)"),
-    kpi("kpi-plugins", "puzzle", "Plugins actifs", "var(--c1)"),
+    kpi("kpi-plugins", "puzzle", "Outils actifs", "var(--c1)"),
     kpi("kpi-events", "zap", "Événements reçus", "var(--c4)"),
     kpi("kpi-live", "satellite-dish", "Temps réel Twitch", "var(--c5)"),
   );

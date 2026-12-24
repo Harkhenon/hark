@@ -50,7 +50,7 @@
             type: t, plugin, name: pseudo.value, message: message.value, reward: reward.value,
             ...(amount.value ? { amount: Number(amount.value) } : {}),
           });
-          status.textContent = res.plugins.length ? "✓ " + list[t] + " envoyé à " + res.plugins.join(", ") + "." : "Le plugin n'a pas reçu l'événement (arrêté ?).";
+          status.textContent = res.plugins.length ? "✓ " + list[t] + " envoyé à " + res.plugins.join(", ") + "." : "L'outil n'a pas reçu l'événement (arrêté ?).";
         } catch (err) {
           status.textContent = "Erreur : " + err.message;
         } finally {
@@ -65,8 +65,8 @@
     dialog.append(...[
       el("h3", {}, [HarkDom.setIcon(el("span"), icon), el("span", { text: "Tester " + name })]),
       keys.length
-        ? el("p", { class: "hark-add-where", text: "Un faux événement, envoyé seulement à ce plugin : ses overlays réagissent (aperçu et OBS). Rien n'est envoyé sur Twitch." })
-        : el("p", { class: "hark-add-off", text: "Ce plugin ne réagit à aucun événement Twitch." }),
+        ? el("p", { class: "hark-add-where", text: "Un faux événement, envoyé seulement à cet outil : ses overlays réagissent (aperçu et OBS). Rien n'est envoyé sur Twitch." })
+        : el("p", { class: "hark-add-off", text: "Cet outil ne réagit à aucun événement Twitch." }),
       field("Pseudo", pseudo, !keys.length),
       field("Nombre", amount, !has("amount")),
       field("Message", message, !has("message")),

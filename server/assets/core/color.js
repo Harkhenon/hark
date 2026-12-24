@@ -28,7 +28,17 @@
     const f = (n) => { const k = (n + h / 60) % 6; return 255 * (v - v * s * Math.max(0, Math.min(k, 4 - k, 1))); };
     return [f(5), f(3), f(1)];
   }
-  window.HarkColor = { parse, toRgb, toHex, toHsv, fromHsv };
+  // Toute couleur CSS opaque (« red », « rgb(…) ») → « #rrggbb » ; null si elle est fausse ou en partie transparente.
+  const pen = document.createElement("canvas").getContext("2d");
+  function normal(text) {
+    const v = String(text).trim();
+    if (parse(v)) return parse(v);
+    if (!pen || !v || !CSS.supports("color", v)) return null;
+    pen.fillStyle = "#000000";
+    pen.fillStyle = v;
+    return parse(pen.fillStyle);
+  }
+  window.HarkColor = { parse, normal, toRgb, toHex, toHsv, fromHsv };
 
   const make = (tag, props = {}, kids = []) => {
     const n = document.createElement(tag);
@@ -70,7 +80,7 @@
       buttons.unshift(drop);
     }
     const name = input.getAttribute("aria-label") || input.closest("label")?.textContent.trim() || "Couleur";
-    const box = make("div", { class: "hark-color", role: "dialog", "aria-label": name + " : choisir une couleur" }, [
+    const box = make("div", { class: "hark-color", role: "dialog", "aria-modal": "true", "aria-label": name + " : choisir une couleur" }, [
       area, hue,
       make("div", { class: "hc-fields" }, [field("Hexa", code), field("R", rgb[0]), field("V", rgb[1]), field("B", rgb[2])]),
       error, swatches(BASE, "Palette"),
