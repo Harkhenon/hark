@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.7.15 — à venir
+## 0.7.15 — scène automatique, résumé de fin de live et assistant de démarrage (24 décembre 2026)
 
 - Scène Hark!, nouvelle **scène automatique** : une seule source dans OBS, qui change de mise en page selon la scène
   affichée. Chaque mise en page se lie à une ou plusieurs scènes d'OBS, et l'une d'elles peut servir partout ailleurs. Un
