@@ -26,8 +26,12 @@ let stopFn = null;
 
 module.exports = {
   start(hark) {
+    let last = null; // dernière alerte affichée (hors essais), pour la carte de l'accueil
     const queue = createQueue({
-      play: (alert, playId) => hark.broadcast("alert", { ...alert, playId }),
+      play: (alert, playId) => {
+        if (playId && !alert.test) last = { type: alert.type, name: alert.name, at: new Date().toISOString() };
+        hark.broadcast("alert", { ...alert, playId });
+      },
       stop: () => hark.broadcast("skip", {}),
       // Temps à l'écran, animation de sortie comprise ; 0 : alerte désactivée.
       length: (a) => {
@@ -35,19 +39,8 @@ module.exports = {
         if (!s[a.type + "Enabled"] || (a.type === "cheer" && Number(a.amount) < Number(s.minBits || 0))) return 0;
         return Math.max(1, Number(s.duration) || 6) * 1000 + 1250;
       },
-      changed: (q) => { hark.broadcast("file", q); card(q); },
+      changed: (q) => hark.broadcast("file", q),
     });
-    function card(q) {
-      hark.home.set([{
-        icon: "🎉", label: "Alertes", value: q.paused ? "En pause" : "En marche", sub: q.waiting ? `${q.waiting} en attente` : "", highlight: q.paused,
-        buttons: [
-          q.paused ? { label: "Reprendre", title: "Les alertes en attente passent l'une après l'autre", action: "resume" } : { label: "Pause", title: "Les alertes attendent, aucune n'est perdue", action: "pause" },
-          ...(q.playing ? [{ label: "Passer", title: "Retirer de l'écran l'alerte en cours", action: "skip" }] : []),
-        ],
-      }]);
-    }
-    card(queue.state());
-    hark.on("home:action", (action) => queue.act(action));
     stopFn = queue.close;
 
     function send(alert) {
@@ -85,6 +78,8 @@ module.exports = {
 
     // File : boutons du panel, et tour des alertes de Tipeee ({ id, ms, start, test } → { state }, ou { id, done: true }).
     hark.http.get("/file", () => ({ json: queue.state() }));
+    // Carte « File des alertes » de l'accueil (public/accueil.html).
+    hark.http.get("/carte", () => { const a = queue.now().alert; return { json: { ...queue.state(), alert: a && { type: a.type, name: a.name }, last } }; });
     hark.http.get("/en-cours", () => ({ json: queue.now() })); // overlay rechargé pendant une alerte
     hark.http.post("/file", (req) => (queue.act(req.json?.action) ? { json: queue.state() } : { status: 400, text: "Action inconnue" }));
     hark.http.post("/turn", (req) => {

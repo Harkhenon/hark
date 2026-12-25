@@ -117,7 +117,7 @@
     // Événements qu'un outil attend mais que Twitch n'envoie pas : dits clairement, pas seulement dans le journal.
     if (refused.length) twitch.querySelector(".sub").after(el("ul", { class: "conn-refused" },
       refused.map((r) => el("li", {}, [el("b", { text: r.label[0].toUpperCase() + r.label.slice(1) }), " : " + r.reason + "."]))));
-    box.replaceChildren(twitch, obsCard, botCard);
+    HarkDom.keepFocus(box, () => box.replaceChildren(twitch, obsCard, botCard));
   }
 
   // --- Message de bienvenue (« GG pseudo, tout est prêt ») : se ferme d'une croix, revient depuis Apparence ---

@@ -178,7 +178,7 @@ process.on("message", async (msg) => {
         }
         send({ type: "ready" });
       } catch (err) {
-        log("Le plugin n'a pas pu démarrer :", err.stack || err.message);
+        log("L'outil n'a pas pu démarrer :", err.stack || err.message);
         process.exit(3);
       }
       break;

@@ -12,8 +12,8 @@ const SECTIONS = [
   ["follows", "Nouveaux followers", "💜", "pseudos"], ["subs", "Abonnés", "⭐", "pseudos et mois"], ["gifts", "Subs offerts", "🎁", "qui en a offert, combien"],
   ["bits", "Bits", "💎", "du plus généreux au moins"], ["raids", "Raids", "🚀", "chaîne et viewers"], ["first", "Premiers arrivés", "🥇", "les 3 premiers à écrire"],
   ["top", "Top chatteurs", "💬", "les 3 qui ont le plus écrit"], ["chatters", "Dans le chat", "", "tous ceux qui ont écrit"],
-  ["rewards", "Récompenses", "🏆", "les plus utilisées"], ["counters", "Compteurs", "🔢", "plugin Compteurs : ce qui a été compté"],
-  ["polls", "Sondages", "🗳️", "plugin Sondages : questions et gagnants"],
+  ["rewards", "Récompenses", "🏆", "les plus utilisées"], ["counters", "Compteurs", "🔢", "outil Compteurs : ce qui a été compté"],
+  ["polls", "Sondages", "🗳️", "outil Sondages : questions et gagnants"],
   ["stats", "En chiffres", "📊", "durée, messages, pic de spectateurs…"],
 ].map(([id, label, emoji, what]) => ({ id, label, emoji, what }));
 function sectionsOf(s) {
@@ -40,18 +40,35 @@ function sectionsEditor(api) {
   function render() {
     const secs = sectionsOf(api.settings);
     list.replaceChildren(...secs.map((s, i) => {
-      const show = el("input", { type: "checkbox", title: "Afficher cette section" });
+      const show = el("input", { type: "checkbox", title: "Afficher cette section", "aria-label": "Afficher : " + s.label, "data-names": "Afficher" });
       show.checked = s.show;
-      const emoji = el("input", { type: "text", class: "emoji", maxlength: 8, title: "Emoji (vide : aucun)" });
+      const emoji = el("input", { type: "text", class: "emoji", maxlength: 8, title: "Emoji (vide : aucun)", "aria-label": "Emoji : " + s.label, "data-names": "Emoji" });
       emoji.value = s.emoji;
-      const label = el("input", { type: "text", class: "label", maxlength: 40, title: "Nom de la section" });
+      const label = el("input", { type: "text", class: "label", maxlength: 40, title: "Nom de la section", "aria-label": "Nom de la section" });
       label.value = s.label;
+      // Au clavier ou sans glisser : le bouton garde la main après le déplacement.
+      const move = (dir) => {
+        const b = el("button", { type: "button", class: "btn icon", text: dir < 0 ? "↑" : "↓", title: dir < 0 ? "Monter" : "Descendre", "aria-label": (dir < 0 ? "Monter : " : "Descendre : ") + s.label, "data-names": dir < 0 ? "Monter" : "Descendre" });
+        b.disabled = !secs[i + dir];
+        b.addEventListener("click", () => {
+          [secs[i], secs[i + dir]] = [secs[i + dir], secs[i]];
+          commit(secs);
+          render();
+          const [up, down] = list.children[i + dir].querySelectorAll("button");
+          const same = dir < 0 ? up : down;
+          (same.disabled ? (dir < 0 ? down : up) : same).focus();
+        });
+        return b;
+      };
       const what = SECTIONS.find((d) => d.id === s.id).what;
-      const li = el("li", { class: "sec-row" + (s.show ? "" : " off"), draggable: "true" }, [el("span", { class: "sec-grip", text: "⋮⋮" }), show, emoji, label, el("span", { class: "sec-what", text: what })]);
+      const li = el("li", { class: "sec-row" + (s.show ? "" : " off"), draggable: "true" }, [el("span", { class: "sec-grip", text: "⋮⋮" }), show, emoji, label, el("span", { class: "sec-what", text: what }), move(-1), move(1)]);
       const edit = (patch) => { secs[i] = { ...secs[i], ...patch }; commit(secs); };
       show.addEventListener("change", () => { li.classList.toggle("off", !show.checked); edit({ show: show.checked }); });
       emoji.addEventListener("input", () => edit({ emoji: emoji.value.trim() }));
-      label.addEventListener("input", () => edit({ label: label.value }));
+      label.addEventListener("input", () => {
+        edit({ label: label.value });
+        for (const n of li.querySelectorAll("[data-names]")) n.setAttribute("aria-label", n.dataset.names + " : " + label.value);
+      });
       // Pas de glisser depuis un champ de texte (sélection du texte).
       for (const input of [emoji, label]) { input.addEventListener("mousedown", () => { li.draggable = false; }); input.addEventListener("blur", () => { li.draggable = true; }); }
       li.addEventListener("dragstart", (e) => { dragIdx = i; li.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; });
@@ -79,7 +96,7 @@ function sectionsEditor(api) {
   const reset = el("button", { type: "button", class: "btn", text: "Ordre et noms d'origine" });
   reset.addEventListener("click", () => { commit(SECTIONS.map(({ id, label, emoji }) => ({ id, label, emoji, show: true }))); render(); });
   render();
-  return el("div", {}, [el("div", { class: "help", text: "Glisse une ligne pour changer l'ordre. Une section vide n'apparaît pas." }), list,
+  return el("div", {}, [el("div", { class: "help", text: "Glisse une ligne, ou utilise ↑ et ↓, pour changer l'ordre. Une section vide n'apparaît pas." }), list,
     el("div", { class: "buttons", style: "margin-top:8px" }, [reset])]);
 }
 
@@ -120,7 +137,7 @@ const sceneOptions = (scenes, ...saved) => [["", "— aucune —"], ...[...new S
       { legend: "OBS", fields: [
         { key: "autoScene", label: "Relancer le générique quand OBS passe sur la scène", type: "select", options: opts },
         { key: "endScene", label: "Puis, à la fin du générique, passer sur la scène", type: "select", options: opts, showIf: (s) => s.endAction !== "boucle",
-          help: "Il faut aussi cocher « Autoriser les plugins à piloter OBS » (accueil → Connexions → OBS)." },
+          help: "Il faut aussi cocher « Autoriser les outils à piloter OBS » (accueil → Connexions → OBS)." },
         ...(scenes.length ? [] : [{ type: "info", key: "noObs", help: "OBS n'est pas connecté : la liste des scènes est vide pour l'instant." }]),
       ]},
       { legend: "Style", fields: [
@@ -141,7 +158,7 @@ const sceneOptions = (scenes, ...saved) => [["", "— aucune —"], ...[...new S
           help: "Variables : {follows}, {subs}, {bits}, {raids}, {chatters} (viewers qui ont écrit), {messages}, {duree}, {pic} (spectateurs au plus haut), {top} (celui qui a le plus écrit). Conditions : {si follows}…{sinon}…{fin}" },
         { key: "raidOutEnabled", label: "Écrire un message quand tu lances un raid", type: "checkbox" },
         { key: "raidOutText", label: "Message de raid", type: "textarea", wide: true, showIf: (s) => s.raidOutEnabled, vars: [...VARS, "cible", "viewers"],
-          help: "Mêmes variables, plus {cible} (la chaîne raidée) et {viewers} (le nombre de personnes)." },
+          help: "Mêmes variables, plus {cible} (la chaîne raidée) et {viewers} (le nombre de personnes). L'outil Raids écrit déjà un message quand tu lances un raid depuis Hark! : garde un seul des deux." },
       ]},
     ],
   });

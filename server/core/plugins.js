@@ -112,9 +112,9 @@ function createPluginManager(deps) {
       }
       if (action !== "plugins.read") return core(p, action, args);
       const id = String(args.id || "");
-      if (!(p.manifest.dependencies || []).some((d) => d.plugin === id)) throw new Error("« " + id + " » n'est pas dans les dépendances de ce plugin");
+      if (!(p.manifest.dependencies || []).some((d) => d.plugin === id)) throw new Error("« " + id + " » n'est pas dans les dépendances de cet outil");
       const q = plugins.get(id);
-      if (!q || q.status !== "active") throw new Error("Plugin " + id + " indisponible");
+      if (!q || q.status !== "active") throw new Error("Outil " + id + " indisponible");
       const route = String(args.route || "").replace(/^\/+/, "");
       if (!/^[\w./-]{1,100}$/.test(route) || route.includes("..")) throw new Error("Route invalide : " + route);
       const query = Object.fromEntries(Object.entries(args.query || {}).slice(0, 20).map(([k, v]) => [String(k).slice(0, 40), String(v).slice(0, 200)]));
@@ -156,7 +156,7 @@ function createPluginManager(deps) {
     const raw = readJson(path.join(dir, "plugin.json"), null);
     if (!raw) throw new Error("plugin.json absent ou illisible");
     const m = validateManifest(raw, dir);
-    if (m.id !== path.basename(dir)) throw new Error(`Le dossier doit s'appeler « ${m.id} » (identifiant du plugin)`);
+    if (m.id !== path.basename(dir)) throw new Error(`Le dossier doit s'appeler « ${m.id} » (identifiant de l'outil)`);
     if (m.main && !fs.existsSync(path.join(dir, m.main))) throw new Error("Fichier introuvable : " + m.main);
     return m;
   }
@@ -183,7 +183,7 @@ function createPluginManager(deps) {
       if (!st && manifest) {
         const ok = autoApprove && official.isOfficial(id, manifest, dir);
         st = state.plugins[id] = ok ? { enabled: true, approved: fingerprint(manifest) } : { enabled: false, approved: null };
-        if (!ok) log(`Plugin trouvé : ${manifest.name} (${id}), en attente de ton accord sur l'accueil.`);
+        if (!ok) log(`Outil trouvé : ${manifest.name} (${id}), en attente de ton accord sur l'accueil.`);
       }
       const p = {
         id,
@@ -280,7 +280,7 @@ function createPluginManager(deps) {
   // Réglages « selon la scène » (depuis le cœur : accueil et panel).
   function setVersionScenes(id, change) {
     const p = plugins.get(id);
-    if (!p) throw new Error("Plugin introuvable");
+    if (!p) throw new Error("Outil introuvable");
     return versions.setScenes(p, change);
   }
 
@@ -288,13 +288,13 @@ function createPluginManager(deps) {
 
   function mustGet(id) {
     const p = plugins.get(String(id));
-    if (!p) throw new Error("Plugin introuvable : " + id);
+    if (!p) throw new Error("Outil introuvable : " + id);
     return p;
   }
 
   function enable(id) {
     const p = mustGet(id);
-    if (p.status === "invalid") throw new Error("Ce plugin est invalide : " + p.error);
+    if (p.status === "invalid") throw new Error("Cet outil est invalide : " + p.error);
     state.plugins[id] = { ...state.plugins[id], enabled: true, approved: fingerprint(p.manifest) };
     saveState();
     p.crashes = [];
@@ -306,7 +306,7 @@ function createPluginManager(deps) {
   // Bouton d'une carte de l'accueil (hark.home.set, « buttons ») : seulement une action que le plugin a lui-même proposée.
   function homeAction(id, action) {
     const p = mustGet(id);
-    if (p.status !== "active" || !p.child) throw new Error("Ce plugin n'est pas actif");
+    if (p.status !== "active" || !p.child) throw new Error("Cet outil n'est pas actif");
     action = String(action || "");
     if (!(p.home || []).some((c) => (c.buttons || []).some((b) => b.action === action))) throw new Error("Action inconnue");
     p.child.send({ type: "home-action", action });
@@ -328,7 +328,7 @@ function createPluginManager(deps) {
     delete state.plugins[id];
     plugins.delete(id);
     saveState();
-    log(`Plugin désinstallé : ${p.manifest.name}${keepData ? " (réglages et données gardés)" : " (données supprimées)"}.`);
+    log(`Outil désinstallé : ${p.manifest.name}${keepData ? " (réglages et données gardés)" : " (données supprimées)"}.`);
     changed();
   }
 
@@ -339,7 +339,7 @@ function createPluginManager(deps) {
     packages.replace(id, preparedDir);
     state.plugins[id] = { enabled: true, approved: fingerprint(manifest) };
     saveState();
-    log(`Plugin ${update ? "mis à jour" : "installé"} : ${manifest.name} ${manifest.version}.`);
+    log(`Outil ${update ? "mis à jour" : "installé"} : ${manifest.name} ${manifest.version}.`);
     plugins.delete(id);
     scan();
     return summary(plugins.get(id));

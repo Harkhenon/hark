@@ -7,12 +7,13 @@ const $ = (id) => document.getElementById(id);
 // --- Connexion à TipeeeStream -------------------------------------------------------------------
 // La clé n'est jamais renvoyée par le serveur : seuls ses 4 derniers caractères servent de repère.
 const STATES = {
-  idle: ["Clé API à saisir", ""],
+  idle: ["À connecter", ""],
   connecting: ["Connexion…", "wait"],
   connected: ["Connecté", "ok"],
   refused: ["Clé refusée", "err"],
   error: ["Injoignable", "err"],
 };
+let saved = null; // dernier état reçu : le service enregistré peut différer de celui choisi dans la liste
 function showService(svc) {
   const stream = svc === "tipeeestream";
   $("tp-service").value = svc;
@@ -21,29 +22,32 @@ function showService(svc) {
   $("tp-help-tipeeestream").hidden = !stream;
   $("tp-user-row").hidden = !stream;
   $("tp-key-label").textContent = stream ? "Clé API" : "Adresse du widget « Alerte de Tip »";
+  const same = saved?.configured && (saved.service || "tipeee") === svc;
+  $("tp-key").placeholder = same ? `Enregistrée (${saved.hint}) : colle ${stream ? "une autre clé API" : "une autre adresse"} pour la remplacer`
+    : stream ? "Colle ta clé API" : "https://fr.tipeee.com/widgets/…";
 }
-$("tp-service").addEventListener("change", () => showService($("tp-service").value));
+// Choix et pseudo en cours de saisie : gardés jusqu'à l'enregistrement, même quand l'état est relu.
+let chosen = null, typing = false;
+$("tp-service").addEventListener("change", () => { chosen = $("tp-service").value; showService(chosen); });
+$("tp-user").addEventListener("input", () => { typing = true; });
 
 function showStatus(s) {
   if (!s) return;
-  if (document.activeElement !== $("tp-service")) showService(s.service || "tipeee");
+  saved = s;
+  showService(chosen || s.service || "tipeee");
   const [label, cls] = STATES[s.state] || [s.state, ""];
   $("tp-state").textContent = label;
   $("tp-state").className = "tp-state " + cls;
-  $("tp-key").placeholder = s.configured ? `Clé enregistrée (${s.hint}) : colle une autre adresse pour la remplacer`
-    : s.service === "tipeeestream" ? "Colle ta clé API" : "https://fr.tipeee.com/widgets/…";
-  if (document.activeElement !== $("tp-user")) $("tp-user").value = s.username || "";
+  if (!typing && document.activeElement !== $("tp-user")) $("tp-user").value = s.username || "";
   $("tp-clear").hidden = !s.configured;
   $("tp-retry").hidden = !s.configured || s.state === "connected" || s.state === "connecting";
   $("tp-save").textContent = s.configured ? "Enregistrer" : "Enregistrer et se connecter";
-  $("tp-live-state").textContent = label;
-  $("tp-live-state").className = "tp-state " + cls;
   heardAt = s.state === "connected" ? Date.parse(s.heardAt) : 0;
   showHeard();
   $("tp-last").textContent = s.last
     ? `Dernier événement reçu : ${EVENTS[s.last.type] || s.last.type} de ${s.last.name}${s.last.amount ? ", " + s.last.amount : ""}${s.last.test ? " (test)" : ""}, ${when(s.last.at)}`
-    : "Aucun événement reçu depuis le démarrage de Hark!.";
-  const detail = s.state === "connected" ? "" : s.detail || (s.configured ? "" : "Sans l'adresse du widget, seules les alertes de test fonctionnent.");
+    : s.configured ? "Aucun événement reçu depuis le démarrage de Hark!." : "";
+  const detail = s.state === "connected" ? "" : s.detail || (s.configured ? "" : `Sans ${s.service === "tipeeestream" ? "la clé API" : "l'adresse du widget"}, seules les alertes de test fonctionnent.`);
   $("tp-detail").textContent = detail;
   $("tp-detail").className = "tp-detail" + (s.state === "refused" || s.state === "error" ? " err" : "");
 }
@@ -64,7 +68,10 @@ async function saveKey(body) {
   $("tp-detail").className = "tp-detail";
   $("tp-detail").textContent = "Vérification…";
   try {
-    showStatus(await Hark.api("cle", body));
+    const state = await Hark.api("cle", body);
+    chosen = null;
+    typing = false;
+    showStatus(state);
     $("tp-key").value = "";
     $("tp-key").type = "password";
   } catch (err) {
@@ -78,7 +85,9 @@ $("tp-save").addEventListener("click", () => saveKey({ input: $("tp-key").value.
 $("tp-key").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); $("tp-save").click(); } });
 $("tp-show").addEventListener("click", () => { $("tp-key").type = $("tp-key").type === "password" ? "text" : "password"; });
 $("tp-clear").addEventListener("click", () => {
-  if (confirm("Effacer la clé ? Les alertes Tipeee s'arrêteront jusqu'à ce que tu colles de nouveau l'adresse du widget.")) saveKey({ clear: true });
+  if (confirm(saved?.service === "tipeeestream"
+    ? "Effacer la clé API ? Les alertes TipeeeStream s'arrêteront jusqu'à ce que tu la colles de nouveau."
+    : "Effacer l'adresse du widget ? Les alertes Tipeee s'arrêteront jusqu'à ce que tu la colles de nouveau.")) saveKey({ clear: true });
 });
 $("tp-retry").addEventListener("click", async () => { try { showStatus(await Hark.api("reconnecter", {})); } catch {} });
 Hark.api("etat").then(showStatus).catch(() => { $("tp-state").textContent = "?"; });
@@ -115,7 +124,7 @@ Hark.on("dons", loadDonations);
 loadDonations();
 
 // --- Réglages des alertes ------------------------------------------------------------------------
-const TWITCH_TOO = "TipeeeStream seulement. Twitch envoie déjà cet événement au plugin « Alertes » : ne l'active ici que si tu n'utilises pas Alertes pour ça, sinon il s'affichera deux fois.";
+const TWITCH_TOO = "TipeeeStream seulement. Twitch envoie déjà cet événement à l'outil « Alertes » : ne l'active ici que si tu n'utilises pas Alertes pour ça, sinon il s'affichera deux fois.";
 const DON_VARS = "{name}, {amount} (montant, ex. 5,00 €), {periode} (« par mois », « par contenu » ou rien), {message}";
 const tier = (n) => ["tier" + n, "Palier " + n, DON_VARS + ". Vide = le texte des tips",
   "Une autre alerte pour les gros tips : seul le palier le plus haut atteint est joué. Texte, image ou son vides : ceux de la partie « Tips ».", [
@@ -141,7 +150,6 @@ async function voices() {
 }
 
 let form = { setStatus: (text) => { $("status").textContent = text; } };
-HarkAlertsPanel.controls($("queue"));
 voices().then((list) => {
   form = HarkAlertsPanel.mount({
     types: TYPES,

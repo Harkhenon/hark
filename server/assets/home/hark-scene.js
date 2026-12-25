@@ -117,6 +117,14 @@
     Object.assign($("hs-stage").style, { width: Math.round(W * k) + "px", height: Math.round(H * k) + "px" });
     Object.assign($("hs-preview").style, { width: W + "px", height: H + "px" });
   }
+  // Le bouton ou le cadre qui avait la main a disparu (retiré, désélectionné, annulé) : elle passe à l'overlay choisi,
+  // sinon au premier de la liste, sinon au choix d'un overlay à ajouter.
+  function keepHere(draw) {
+    const had = document.activeElement, inside = pane.contains(had);
+    draw();
+    if (!inside || had.isConnected || pane.contains(document.activeElement)) return;
+    ((selected && $("hs-boxes").querySelector(`[data-id="${selected}"]`)) || $("hs-items").querySelector(".hs-item-name") || $("hs-add-src")).focus({ preventScroll: true });
+  }
   function render() {
     sizeStage();
     const k = scale();
@@ -306,7 +314,7 @@
       lastState = now;
     }
     preview();
-    if (full && !light) render();
+    if (full && !light) keepHere(() => HarkDom.keepFocus(["hs-boxes", "hs-sel"].map($).find((n) => n.contains(document.activeElement)) || $("hs-items"), render));
     clearTimeout(saveTimer);
     status("…");
     saveTimer = setTimeout(save, light ? 600 : 300);
@@ -357,8 +365,8 @@
   async function create(base) {
     await flush();
     const taken = new Set(data.layouts.map((l) => l.name.toLowerCase()));
-    let name = base ? base.name + " (copie)" : "Scène " + (data.layouts.length + 1);
-    for (let n = 2; taken.has(name.toLowerCase()); n++) name = (base ? base.name + " (copie " + n + ")" : "Scène " + (data.layouts.length + n));
+    let name = base ? base.name + " (copie)" : "Mise en page " + (data.layouts.length + 1);
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = (base ? base.name + " (copie " + n + ")" : "Mise en page " + (data.layouts.length + n));
     try {
       const r = await api("/save", { layout: { name, format: base?.format, items: base ? base.items : [] } });
       data.layouts = r.layouts;
@@ -566,7 +574,7 @@
     lastState = state;
     renderObs();
     preview();
-    render();
+    keepHere(render);
     clearTimeout(saveTimer);
     status("…");
     saveTimer = setTimeout(save, 300);
@@ -592,7 +600,7 @@
     if ((e.key === "Delete" || e.key === "Backspace") && it && !e.target.closest(".hs-box")) {
       e.preventDefault(); cur.items = cur.items.filter((x) => x !== it); selected = null; return changed();
     }
-    if (e.key === "Escape" && it) { selected = null; markSelected(); renderList(); }
+    if (e.key === "Escape" && it) { selected = null; markSelected(); keepHere(renderList); }
   });
 
   // Format de la mise en page : les overlays suivent (positions à la même proportion, tailles mises à l'échelle).

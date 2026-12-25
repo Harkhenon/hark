@@ -1,7 +1,7 @@
 {
   "id": "alertes",
   "name": "Alertes",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "author": "Harkhenon",
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
@@ -19,6 +19,7 @@
   "panel": [
     { "id": "reglages", "label": "Alertes", "page": "panel.html" }
   ],
+  "homePanel": { "title": "File des alertes", "icon": "🎉", "page": "accueil.html", "height": 150 },
   "sources": [
     { "label": "Alertes", "icon": "🎉", "description": "Follow, sub, bits, raid, points de chaîne… une seule source pour tout", "page": "alerts.html", "width": 800, "height": 600 }
   ],

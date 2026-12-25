@@ -41,7 +41,7 @@
     $("obs-retry").hidden = s.state === "connected" || !s.enabled;
     $("obs-control").checked = s.allowControl;
     if (s.state === "connected") $("obs-state-help").textContent = st.help + (s.allowControl
-      ? " Les plugins autorisés peuvent le piloter (scènes, sources, son)."
+      ? " Les outils autorisés peuvent le piloter (scènes, sources, son)."
       : " Il ne le pilote pas.");
     const dot = $("obs-alert");
     if (dot) dot.hidden = !(s.enabled && ["unreachable", "password", "auth-failed", "unsupported"].includes(s.state));
@@ -79,7 +79,11 @@
     } catch (err) { alert("Hark! : " + err.message); } finally { btn.disabled = false; }
   });
   $("obs-retry").addEventListener("click", async () => {
-    try { render(await post("reconnect")); setTimeout(load, 1500); } catch {}
+    const btn = $("obs-retry");
+    btn.disabled = true;
+    try { render(await post("reconnect")); setTimeout(load, 1500); }
+    catch (err) { $("obs-state-help").textContent = "Nouvel essai impossible : " + err.message + ". Vérifie que la fenêtre de Hark! est toujours ouverte."; }
+    finally { btn.disabled = false; }
   });
   // Pilotage : enregistré tout de suite, sans toucher à la connexion.
   $("obs-control").addEventListener("change", async (e) => {

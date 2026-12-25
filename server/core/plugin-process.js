@@ -32,7 +32,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
     const dataDir = dataDirOf(id);
     if (typeof Deno === "undefined") {
       if (process.env.HARK_TEST_NODE_PLUGINS !== "1") {
-        throw new Error("les plugins ont besoin de Deno (fourni dans le dossier runtime/ de Hark!) : lance Hark! avec start.bat ou start.sh.");
+        throw new Error("les outils ont besoin de Deno (fourni dans le dossier runtime/ de Hark!) : lance Hark! avec start.bat ou start.sh.");
       }
       return fork(HOST_FILE, [], {
         cwd: dataDir,
@@ -87,7 +87,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
     p.stopping = false;
     const prefix = `[${id}]`;
     // Un plugin bavard ne remplit pas le journal : 120 lignes par minute au plus (console, erreurs et hark.log).
-    p.logAllowed ??= limiter({ onDropped: (n) => log(prefix, `${n} ligne(s) de plus ignorée(s) en une minute (plugin trop bavard).`) });
+    p.logAllowed ??= limiter({ onDropped: (n) => log(prefix, `${n} ligne(s) de plus ignorée(s) en une minute (outil trop bavard).`) });
     p.log = (...a) => { if (p.logAllowed()) log(prefix, ...a); };
     const pipeLog = (stream) => stream.on("data", (d) => String(d).split(/\r?\n/).filter(Boolean).forEach((l) => p.log(l.slice(0, 2000))));
     pipeLog(child.stdout);
@@ -109,7 +109,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
       p.crashes = p.crashes.filter((t) => now - t < 60000).concat(now);
       if (p.crashes.length >= 3) {
         p.status = "error";
-        p.error = "Le plugin a planté plusieurs fois : il est arrêté. Réactive-le après correction.";
+        p.error = "L'outil a planté plusieurs fois : il est arrêté. Réactive-le après correction.";
         log(prefix, "arrêté après plusieurs plantages.");
         onPluginsChanged();
         return;
@@ -132,7 +132,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
     p.memory = 0; p.cpu = 0; p.cpuAt = 0;
     p.home = [];
     p.chatCommands = [];
-    pages.failPending(p, "Le plugin s'est arrêté");
+    pages.failPending(p, "L'outil s'est arrêté");
   }
 
   // Le processus a 3 s pour s'arrêter proprement ; ses pages sont fermées tout de suite.
@@ -152,7 +152,7 @@ function createProcesses({ dataDirOf, log, rpc, pages, getBroadcaster, isWanted,
     switch (msg.type) {
       case "ready":
         p.status = "active"; // les plantages de la dernière minute restent comptés
-        log(`Plugin ${p.manifest.name} démarré.`);
+        log(`Outil ${p.manifest.name} démarré.`);
         onPluginsChanged();
         break;
       case "log":

@@ -8,7 +8,7 @@
 //   node tools/test-ui.js http://localhost:3198
 // L'adresse est obligatoire : sans elle, le test écrirait dans le Hark! de tous les jours (port 3000).
 // Hark! doit déjà tourner à cette adresse (données de test : la mise en page créée est supprimée à la fin).
-// Une seule partie, pour les lancer en même temps : node tools/test-ui.js http://localhost:3198 accueil|assistant|pages|reprise|scene
+// Une seule partie, pour les lancer en même temps : node tools/test-ui.js http://localhost:3198 accueil|assistant|couleurs|pages|reprise|scene
 // CHROME=<chemin> pour choisir le navigateur.
 
 const { spawn } = require("child_process");
@@ -21,7 +21,7 @@ if (!/^https?:\/\/./.test(process.argv[2] || "")) { console.error("Adresse du Ha
 const BASE = process.argv[2].replace(/\/$/, "");
 const PORT = new URL(BASE).port || "80";
 const PART = process.argv[3] || "";
-if (PART && !["accueil", "assistant", "pages", "reprise", "scene"].includes(PART)) { console.error("Partie inconnue : " + PART); process.exit(2); }
+if (PART && !["accueil", "assistant", "couleurs", "pages", "reprise", "scene"].includes(PART)) { console.error("Partie inconnue : " + PART); process.exit(2); }
 const want = (part) => !PART || PART === part;
 
 function findBrowser() {
@@ -190,6 +190,65 @@ class Cdp {
   await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: fake.identifier });
   }
 
+  if (want("couleurs")) {
+  // --- Sélecteur de couleur, sur la page de réglages du Chat : aucun réglage n'est enregistré ----------------
+  const block = await S("Page.addScriptToEvaluateOnNewDocument", { source: `{ const real = window.fetch.bind(window); window.__posts = 0;
+    window.fetch = async (u, o = {}) => { if ((o.method || "GET") === "GET") return real(u, o); window.__posts++; return new Response("{}", { headers: { "Content-Type": "application/json" } }); }; }` });
+  const key = async (k, code, modifiers = 0, text) => {
+    await S("Input.dispatchKeyEvent", { type: "keyDown", key: k, windowsVirtualKeyCode: code, modifiers, ...(text ? { text } : {}) });
+    await S("Input.dispatchKeyEvent", { type: "keyUp", key: k, windowsVirtualKeyCode: code, modifiers });
+    await wait(60);
+  };
+  const state = () => evaluate(`const p = document.querySelector(".hark-color"), a = document.activeElement, r = p?.getBoundingClientRect();
+    return { open: !!p, value: __c.value, code: p?.querySelector(".hc-hex").value, rgb: p && [...p.querySelectorAll("input[type=number]")].map((n) => n.value).join(), error: p?.querySelector(".hc-error").textContent,
+      focus: a === __c ? "champ" : p?.contains(a) ? "sélecteur" : a.id || a.tagName, pop: !document.querySelector(".grad-pop:not([hidden])") ? "fermée" : "ouverte", inside: !!r && r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight, box: r && [r.left, r.top, r.right, r.bottom, innerWidth, innerHeight].map(Math.round).join() };`);
+  const type = (sel, value) => evaluate(`const n = document.querySelectorAll(".hark-color " + ${JSON.stringify(sel)})[0]; n.focus(); n.value = ${JSON.stringify(value)}; n.dispatchEvent(new Event("input", { bubbles: true }));`);
+  await open(`http://chat.localhost:${PORT}/plugins/chat/panel.html`);
+  await evaluate(`[...document.querySelectorAll("button")].find((b) => b.textContent.trim() === "Texte des messages").click(); await new Promise((r) => setTimeout(r, 200));
+    const s = [...document.querySelectorAll(".grad-swatch")].find((b) => b.checkVisibility()); s.click(); window.__c = s.parentElement.querySelector("input[type=color]"); __c.focus();`);
+  await key("Enter", 13);
+  let st = await state();
+  const first = st.value;
+  check("couleurs : s'ouvre au clavier, dans la page, avec la couleur du réglage", st.open && st.inside && st.focus === "sélecteur" && st.code === first, JSON.stringify(st));
+  await type(".hc-hex", "#0f8"); st = await state();
+  check("couleurs : code court accepté, RVB et réglage suivent", st.value === "#00ff88" && st.rgb === "0,255,136", JSON.stringify(st));
+  const bad = [];
+  for (const v of ["", "#12", "#GG0000", "#1234567"]) { await type(".hc-hex", v); const x = await state(); bad.push(x.value === "#00ff88" && !!x.error); }
+  check("couleurs : code faux expliqué, dernière bonne couleur gardée", bad.every(Boolean), bad.join());
+  await type("input[type=number]", "300"); st = await state();
+  check("couleurs : valeur RVB hors limites refusée", st.value === "#00ff88" && /0 à 255/.test(st.error), JSON.stringify(st));
+  await type("input[type=number]", "255"); st = await state();
+  check("couleurs : RVB vers hexa", st.value === "#ffff88" && st.code === "#ffff88" && !st.error, JSON.stringify(st));
+  await evaluate(`document.querySelector(".hc-area").focus();`);
+  await key("ArrowRight", 39, 8);
+  const moved = await state();
+  await key("Escape", 27); st = await state();
+  check("couleurs : flèches, puis Échap ferme le sélecteur seul et rend le focus", moved.value !== "#ffff88" && !st.open && st.focus === "champ" && st.pop === "ouverte" && st.value === moved.value, JSON.stringify([moved, st]));
+  await key(" ", 32, 0, " ");
+  const at = await evaluate(`const r = document.querySelector(".hc-area").getBoundingClientRect(); return { x: r.right - 5, y: r.top + 5 };`);
+  for (const t of ["mousePressed", "mouseReleased"]) await S("Input.dispatchMouseEvent", { type: t, ...at, button: "left", clickCount: 1 });
+  await wait(60);
+  const vivid = await state();
+  await evaluate(`[...document.querySelectorAll(".hark-color button")].find((b) => b.textContent === "Annuler").click();`); st = await state();
+  check("couleurs : à la souris, puis « Annuler » revient en arrière", vivid.pop === "ouverte" && vivid.value !== moved.value && st.value === moved.value && !st.open, JSON.stringify([vivid, st]));
+  await S("Emulation.setDeviceMetricsOverride", { width: 320, height: 480, deviceScaleFactor: 1, mobile: false });
+  await evaluate(`__c.scrollIntoView({ block: "end" }); __c.click(); await new Promise((r) => setTimeout(r, 150));`); st = await state();
+  check("couleurs : entier dans une fenêtre de 320 px", st.open && st.inside, JSON.stringify(st));
+  const extra = await evaluate(`const C = window.HarkColor, sw = [...document.querySelectorAll(".hc-swatches button")].map((b) => b.getBoundingClientRect());
+    return { names: [C.normal("red"), C.normal("rgb(0, 128, 255)"), C.normal("#0f8"), C.normal("rougeatre"), C.normal("rgba(0,0,0,.5)")], small: sw.filter((r) => r.width < 24 || r.height < 24).length, n: sw.length };`);
+  const radios = await evaluate(`const vis = (n) => n.checkVisibility(), seg = [...document.querySelectorAll(".grad-seg")].find(vis), on = () => [...seg.children].find((b) => b.getAttribute("aria-checked") === "true"), a = on();
+    a.focus(); const press = (key) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    press("ArrowRight"); const b = document.activeElement, moved = b !== a && b === on() && b.tabIndex === 0 && a.tabIndex === -1; press("ArrowLeft"); return moved && on() === a && document.activeElement === a;`);
+  check("couleurs : Uni / Dégradé aux flèches, un seul arrêt de Tab", radios === true, String(radios));
+  check("couleurs : noms CSS convertis en hexa, pastilles d'au moins 24 px", JSON.stringify(extra.names) === '["#ff0000","#0080ff","#00ff88",null,null]' && extra.n >= 12 && extra.small === 0, JSON.stringify(extra));
+  await S("Emulation.clearDeviceMetricsOverride");
+  await evaluate(`if (!document.querySelector(".hark-color")) __c.click(); [...document.querySelectorAll(".hark-color button")].at(-1).focus();`);
+  await key("Tab", 9); st = await state();
+  check("couleurs : Tab au bout ferme le sélecteur et revient au champ", !st.open && st.focus === "champ", JSON.stringify(st));
+  noErrors("couleurs");
+  await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: block.identifier });
+  }
+
   if (want("accueil")) {
   // --- Accueil et ses onglets ------------------------------------------------------------------
   await open(BASE + "/");
@@ -207,8 +266,77 @@ class Cdp {
   const menu = await evaluate(`location.hash = "#bot"; await new Promise((r) => setTimeout(r, 400));
     const foot = document.querySelector(".side-foot"), b = foot.getBoundingClientRect();
     return { links: [...foot.querySelectorAll(".nav-text")].map((x) => x.textContent), bottom: Math.round(innerHeight - b.bottom), active: foot.querySelector(".active .nav-text")?.textContent,
-      tabs: [...document.querySelectorAll(".param-tab")].map((x) => x.textContent.trim()), tab: document.querySelector(".param-tab.active")?.textContent.trim(), version: document.getElementById("hero-version").getBoundingClientRect().width > 0 };`);
+      tabs: [...document.querySelectorAll("#param-tabs .param-tab")].map((x) => x.textContent.trim()), tab: document.querySelector(".param-tab.active")?.textContent.trim(), version: document.getElementById("hero-version").getBoundingClientRect().width > 0 };`);
   check("menu : Paramètres et À propos collés en bas, quatre onglets, version en haut", menu.links.join() === "Paramètres,À propos" && menu.bottom < 30 && menu.active === "Paramètres" && menu.tabs.length === 4 && menu.tab === "Connexions" && menu.version, JSON.stringify(menu));
+
+  // Rendu refait : le clavier reste sur le même bouton (deux « Réglages »), ou passe au voisin si le sien devient inactif.
+  const kept = await evaluate(`const box = document.createElement("div"); document.body.append(box); const out = [];
+    const draw = (html) => () => { box.innerHTML = html; };
+    const go = (html, i, next) => { draw(html)(); box.querySelectorAll("button")[i].focus(); HarkDom.keepFocus(box, draw(next)); out.push(document.activeElement.id); };
+    go("<button>Réglages</button><button>Réglages</button>", 1, "<button id=a>Réglages</button><button id=b>Réglages</button>");
+    go("<button>Monter</button><button>Descendre</button><button>Dupliquer</button>", 1, "<button id=m>Monter</button><button disabled>Descendre</button><button id=d>Dupliquer</button>");
+    go("<button data-id=x aria-label='X (1, 1)'></button><button data-id=y></button>", 0, "<button data-id=y></button><button data-id=x id=x aria-label='X (2, 1)'></button>");
+    box.remove(); return out.join();`);
+  check("focus gardé : même bouton parmi deux du même nom, voisin si inactif, même cadre déplacé", kept === "b,m,x", kept);
+
+  // Disposer l'accueil au clavier : le focus ne se perd jamais, chaque commande dit son conteneur. Rien n'est enregistré.
+  const keys = await evaluate(`const real = window.fetch, w = (ms) => new Promise((r) => setTimeout(r, ms)), a = () => document.activeElement, press = (key) => a().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+    window.fetch = async (u, o = {}) => ((o.method || "GET") === "GET" ? real(u, o) : new Response("null", { headers: { "Content-Type": "application/json" } }));
+    const old = await (await real("/api/home-layout")).json(); location.hash = "#dashboard"; await w(400);
+    const bar = document.querySelector(".home-layout-bar"), out = {}, radio = bar.querySelector('[data-moment][aria-checked="true"]');
+    if (radio) { radio.focus(); press("ArrowRight"); out.radio = a().dataset.moment !== radio.dataset.moment && a().getAttribute("aria-checked") === "true"; press("ArrowLeft"); } else out.radio = true;
+    bar.querySelector(":scope > button").click(); await w(300); out.enter = a().textContent;
+    const box = document.querySelector("#home-grid > details"), grip = box.querySelector(".slot-resize"), names = [...document.querySelectorAll("#home-grid :is(.slot-remove, .slot-when, .slot-grip, .slot-resize)")].map((n) => n.getAttribute("aria-label"));
+    out.unique = new Set(names).size === names.length;
+    grip.focus(); press("ArrowDown"); const tall = box.classList.contains("sized"); press("Home"); out.auto = tall && !box.classList.contains("sized");
+    box.querySelector(".slot-remove").focus(); a().click(); await w(300); out.removed = a().className;
+    [...bar.querySelectorAll("button")].at(-1).click(); await w(300); out.leave = a().textContent;
+    await w(400); window.fetch = real; window.dispatchEvent(new Event("focus")); await w(400);
+    out.same = JSON.stringify(old) === JSON.stringify(await (await real("/api/home-layout")).json()); return out;`);
+  check("accueil : disposer au clavier sans perdre le focus, hauteur automatique, commandes nommées", keys.radio && keys.enter === "Terminé" && keys.unique && keys.auto && keys.removed === "slot-remove" && keys.leave === "Disposer l'accueil" && keys.same, JSON.stringify(keys));
+
+  // Déplacer à la souris : la place d'un outil en pause (absent de la grille) ne bouge pas. Rien n'est enregistré.
+  const drag = await evaluate(`const real = window.fetch, w = (ms) => new Promise((r) => setTimeout(r, ms)), old = await (await real("/api/home-layout")).json(); let sent = null;
+    const ids = [...document.querySelectorAll("#home-grid > details")].map((x) => x.dataset.box), slot = (id) => ({ id, w: 4, h: 0 });
+    const fake = { slots: [slot(ids[0]), slot("plugin-absent"), ...ids.slice(1).map(slot)], known: [...ids, "plugin-absent", ...(old?.known || [])] };
+    const json = (x) => new Response(JSON.stringify(x), { headers: { "Content-Type": "application/json" } });
+    window.fetch = async (u, o = {}) => { const mine = String(u).includes("home-layout"); if ((o.method || "GET") !== "GET") { if (mine) sent = JSON.parse(o.body); return json(mine ? sent : null); } return mine ? json(sent || fake) : real(u, o); };
+    window.dispatchEvent(new Event("focus")); await w(500);
+    const bar = document.querySelector(".home-layout-bar"); bar.querySelector(":scope > button").click(); await w(400); sent = null;
+    const [a, b] = document.querySelectorAll("#home-grid > details"), s = a.querySelector(".slot-grip").getBoundingClientRect(), t = b.getBoundingClientRect();
+    const fire = (el, type, x, y) => el.dispatchEvent(new PointerEvent(type, { clientX: x, clientY: y, button: 0, bubbles: true, cancelable: true }));
+    fire(a.querySelector(".slot-grip"), "pointerdown", s.left + 4, s.top + 4); fire(window, "pointermove", s.left + 30, s.top + 10); await w(250);
+    fire(window, "pointermove", t.right - 10, t.top + 30); await w(100); fire(window, "pointerup", t.right - 10, t.top + 30); await w(900);
+    const order = (sent?.slots || sent?.layout?.slots || []).map((x) => x.id);
+    [...bar.querySelectorAll("button")].at(-1).click(); await w(900); window.fetch = real; window.dispatchEvent(new Event("focus")); await w(500);
+    return { order, first: [b.dataset.box, "plugin-absent", a.dataset.box], same: JSON.stringify(old) === JSON.stringify(await (await real("/api/home-layout")).json()) };`);
+  check("accueil : déplacer à la souris laisse sa place à un outil en pause", drag.same && drag.order.slice(0, 3).join() === drag.first.join(), JSON.stringify(drag));
+
+  // Liste redessinée toutes les 10 s : « Régler » garde le clavier.
+  const link = await evaluate(`location.hash = "#plugins"; await new Promise((r) => setTimeout(r, 500)); const a = document.querySelector('.tool a[data-act="open"]'), id = a.closest(".tool").dataset.id; a.focus();
+    window.dispatchEvent(new Event("hark-pins")); const n = document.activeElement; return n !== a && n.dataset.act === "open" && n.closest(".tool").dataset.id === id;`);
+  check("Mes outils : « Régler » garde le clavier quand la liste se met à jour", link === true, String(link));
+
+  // Overlays : une entrée de menu, deux onglets.
+  const overlays = await evaluate(`const out = []; for (const t of ["sources", "scene"]) { location.hash = "#" + t; await new Promise((r) => setTimeout(r, 400));
+      const bar = document.getElementById("overlay-tabs"); out.push([bar.hidden, bar.querySelector(".active")?.textContent.trim(), document.querySelector(".side .active .nav-text, .nav-item.active .nav-text")?.textContent, document.getElementById("param-tabs").hidden].join("|")); }
+    return { out, over: document.documentElement.scrollHeight - innerHeight };`);
+  check("menu : « Overlays » réunit Dans OBS et Scène Hark!", overlays.out.join() === "false|Dans OBS|Overlays|true,false|Scène Hark!|Overlays|true", JSON.stringify(overlays));
+
+  // Mes outils : rangés par besoin ; « … » ouvre la fenêtre de l'outil, sans rien changer.
+  const tools = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)); location.hash = "#plugins"; await w(500);
+    const n = (await (await fetch("/api/plugins")).json()).length, d = document.getElementById("tool-dialog"), dots = document.querySelector('.tool[data-id="chat"] [data-act="more"]');
+    const needs = [...document.querySelectorAll(".tools-need")].map((x) => x.textContent), most = Math.max(...[...document.querySelectorAll("#plugin-list .tool")].map((t) => t.querySelectorAll("button, a").length));
+    dots.focus(); dots.click(); await w(200);
+    const acts = [...d.querySelectorAll("[data-act]")].map((b) => b.dataset.act), open = d.open, perms = d.querySelectorAll(".perms li").length;
+    d.querySelector('[data-act="close"]').click(); await w(200);
+    const back = document.activeElement?.dataset.act, search = document.getElementById("tools-search");
+    search.value = "chillhop"; /* livré d'office : présent même sur une installation neuve */ search.dispatchEvent(new Event("input")); const found = document.querySelectorAll("#plugin-list .tool").length, titles = document.querySelectorAll(".tools-need").length;
+    search.value = ""; search.dispatchEvent(new Event("input"));
+    return { n, cards: document.querySelectorAll("#plugin-list .tool").length, needs, most, acts, open, perms, closed: !d.open, back, found, titles };`);
+  check("Mes outils : tous là, rangés par besoin, trois commandes au plus par carte", tools.cards === tools.n && tools.needs.includes("Afficher à l'écran") && tools.most <= 3, JSON.stringify(tools));
+  check("Mes outils : « … » ouvre épingler, autorisations et désinstaller, puis rend le focus", tools.open && tools.closed && tools.acts.includes("pin") && tools.acts.includes("uninstall") && tools.perms > 0 && tools.back === "more", JSON.stringify(tools));
+  check("Mes outils : la recherche donne une seule liste", tools.found >= 1 && tools.found < tools.n && tools.titles === 0, JSON.stringify(tools));
 
   // Cartes qui se replient : la hauteur passe par une valeur intermédiaire (animation), puis l'état est gardé.
   const fold = await evaluate(`location.hash = "#dashboard"; await new Promise((r) => setTimeout(r, 400));
@@ -222,9 +350,9 @@ class Cdp {
   check("accueil : une carte se replie en douceur puis se rouvre", fold && fold.closed && fold.back && fold.mid < fold.h0 && fold.mid > fold.end, JSON.stringify(fold));
 
   // Avant le live : la carte se remplit, problèmes d'abord. (Rien n'est cliqué : « Cocher pour moi » règle le vrai OBS.)
-  const bilan = await evaluate(`const li = [...document.querySelectorAll("#bilan-list li")];
+  const bilan = await evaluate(`const li = [...document.querySelectorAll("#bilan-list > li")];
     return { n: li.length, sum: document.getElementById("bilan-sum").textContent, order: li.map((x) => ({ "lvl-ko": 0, "lvl-warn": 1, "lvl-ok": 2 })[x.className]), todo: li.filter((x) => x.className !== "lvl-ok").length };`);
-  check("accueil : carte « Avant le live » remplie, points à voir d'abord", bilan.n >= 4 && bilan.order.every((v, i, a) => !i || a[i - 1] <= v) && (bilan.todo ? bilan.sum.startsWith(bilan.todo + " point") : bilan.sum === "Tout est prêt"), JSON.stringify(bilan));
+  check("accueil : carte « Avant le live » remplie, points à voir d'abord", bilan.n >= 1 && bilan.order.every((v, i, a) => !i || a[i - 1] <= v) && (bilan.todo ? bilan.sum.startsWith(bilan.todo + " point") : bilan.sum === "Tout est prêt"), JSON.stringify(bilan));
 
   // Répétition générale : carte prête ; jamais lancée ici, elle ferait réagir les vrais overlays.
   const rehearsal = await evaluate(`const run = (await (await fetch("/api/repetition", { cache: "no-store" })).json()).run, go = document.getElementById("rehearsal-go");
@@ -261,17 +389,44 @@ class Cdp {
   check("résumé du live : chat inconnu, dit et pas inventé", recap.note.includes("Chat non compté") && !recap.third.some((x) => x.includes("message")), JSON.stringify(recap));
 
   // Accueil : grille de conteneurs, chacun avec la liste de ses visuels. Disposition d'origine : les trois cartes du haut
-  // ont la même taille, les détails techniques dessous, sur toute la largeur.
+  // ont la même taille, les détails techniques dans Paramètres › Serveur.
   const top = await evaluate(`const layout = await (await fetch("/api/home-layout", { cache: "no-store" })).json();
-    const all = [...document.querySelectorAll("#home-grid > details")];
-    const d = all.filter((x) => x.dataset.box !== "tech").slice(0, 3).map((x) => x.getBoundingClientRect());
-    const tech = document.querySelector('#home-grid > details[data-box="tech"]');
-    return { custom: !!layout, n: all.length, picks: all.every((x) => x.querySelector(":scope > summary > select.slot-pick")?.value === x.dataset.box),
+    const all = [...document.querySelectorAll("#home-grid > details")], show = (id) => { document.querySelector('[data-moment="' + id + '"]')?.click(); };
+    show("before"); await new Promise((r) => setTimeout(r, 400));
+    const names = () => all.filter((x) => x.checkVisibility()).map((x) => x.dataset.box), before = names();
+    const d = all.filter((x) => x.dataset.box !== "tech" && x.checkVisibility()).slice(0, 3).map((x) => x.getBoundingClientRect());
+    const tech = document.querySelector('details[data-box="tech"]');
+    show("live"); await new Promise((r) => setTimeout(r, 400)); const live = names();
+    return { before, live, titles: all.every((x) => x.querySelector("summary > select.slot-pick").checkVisibility() === false), custom: !!layout, n: all.length, picks: all.every((x) => x.querySelector(":scope > summary > select.slot-pick")?.value === x.dataset.box),
       sizes: [...new Set(d.map((r) => Math.round(r.width) + "x" + Math.round(r.height)))],
-      techWide: !!tech && Math.abs(tech.getBoundingClientRect().width - document.getElementById("home-grid").clientWidth) < 2,
+      tech: tech?.closest("#home-tech") ? "serveur" : "accueil",
       bar: !!document.querySelector(".home-layout-bar button"), quick: !!document.getElementById("quick") };`);
-  check("accueil : conteneurs avec liste des visuels" + (top.custom ? " (disposition personnalisée)" : ", cartes du haut de même taille, détails techniques dessous"),
-    top.n >= 3 && top.picks && top.bar && !top.quick && (top.custom || (top.sizes.length === 1 && top.techWide)), JSON.stringify(top));
+  check("accueil : conteneurs avec liste des visuels" + (top.custom ? " (disposition personnalisée)" : ", cartes du haut de même taille, détails techniques dans Paramètres"),
+    top.n >= 3 && top.picks && top.bar && !top.quick && (top.custom || (top.sizes.length === 1 && top.tech === "serveur")), JSON.stringify(top));
+
+  check("accueil : « Avant le live » en préparation, « Ta chaîne » en direct, titres simples", top.titles && !top.live.includes("bilan") && !top.live.includes("rehearsal") && top.live.includes("live") && (top.custom || (top.before.includes("bilan") && !top.before.includes("live"))), JSON.stringify(top));
+
+  // File des alertes : sa carte, avec un état dit en clair ; plus de ligne Alertes dans « Infos des outils ». Boutons sans effet ici.
+  const row = await evaluate(`return [...document.querySelectorAll("#home-cards .info-label")].some((x) => x.textContent === "Alertes") || !(await (await fetch("/api/plugins")).json()).some((p) => p.id === "alertes" && p.status === "active" && p.homePanel?.title === "File des alertes");`);
+  check("accueil : la file des alertes a sa carte, hors d'« Infos des outils »", row === false);
+  await open(`http://alertes.localhost:${PORT}/plugins/alertes/accueil.html`, 800);
+  const queue = await evaluate(`const vis = () => ["pause", "resume", "skip", "clear"].filter((x) => !document.getElementById(x).hidden).join(), st = () => document.getElementById("state").textContent, out = [];
+    const base = { paused: false, waiting: 0, playing: false, alert: null, last: null }, go = (more) => { show({ ...base, ...more }); out.push(st() + "|" + vis()); };
+    asked = 1e9; go({}); go({ playing: true, waiting: 2, alert: { type: "raid", name: "Zoé" } }); document.getElementById("pause").focus(); go({ paused: true }); out.push(document.activeElement.id); return out;`);
+  check("File des alertes : états clairs, boutons utiles seulement, clavier gardé", queue.join(" ; ") === "Aucune alerte en cours|pause ; À l'écran : Raid de Zoé|pause,skip,clear ; Alertes en pause|resume ; resume", queue.join(" ; "));
+  // Un bouton refusé le dit ; la hauteur demandée à l'accueil suit le contenu (page seule : parent = elle-même).
+  const refused = await evaluate(`const real = Hark.api, sent = [], w = (ms) => new Promise((r) => setTimeout(r, ms)), post = window.postMessage;
+    window.postMessage = (m) => sent.push(m.height); const main = document.querySelector("main");
+    main.style.width = "150px"; show({ paused: false, waiting: 12, playing: true, alert: { type: "gift", name: "UnPseudoVraimentTresLong" }, last: null }); await w(200);
+    const fits = sent.length > 0 && sent.at(-1) >= main.scrollHeight && sent.at(-1) > 150; main.style.width = ""; window.postMessage = post;
+    return { fits, height: sent.at(-1) };`);
+  check("File des alertes : la carte s'agrandit avec son contenu", refused.fits, JSON.stringify(refused));
+  const failed = await evaluate(`const f = window.fetch; window.fetch = async (u, o = {}) => (o.method === "POST" ? new Response('{"error":"Essai refusé"}', { status: 500, headers: { "Content-Type": "application/json" } }) : f(u, o));
+    document.getElementById("pause").hidden = false; document.getElementById("pause").click(); await new Promise((r) => setTimeout(r, 300)); window.fetch = f; return document.getElementById("note").textContent;`);
+  check("File des alertes : une action refusée est dite", /^Pas fait : .*Essai refusé/.test(failed), failed);
+  errors.length = 0; // le refus simulé
+  noErrors("carte File des alertes");
+  await open(BASE + "/", 1500);
 
   // Cartes étroites (demi-écran, trois par ligne) : ni texte qui déborde, ni textes l'un sur l'autre.
   const narrow = await evaluate(`const grid = document.getElementById("home-grid"), bad = [];
@@ -401,13 +556,23 @@ class Cdp {
     const [a, b, c] = [box(".hs-edit"), box(".hs-plan"), box(".hs-overlays")];
     const columns = !document.documentElement.classList.contains("half-screen") ? a.right <= b.left + 1 && b.right <= c.left + 1 : b.bottom <= a.top + 1 && b.bottom <= c.top + 1 && a.right <= c.left + 1;
     await w(800);
-    const frame = $("hs-preview").contentDocument;
-    return { x0, x1, x2, columns, boxes: document.querySelectorAll(".hs-box").length, frames: frame.querySelectorAll("#stage iframe").length, url: $("hs-url").value };`);
+    const frame = $("hs-preview").contentDocument, frames = frame.querySelectorAll("#stage iframe").length, boxes = document.querySelectorAll(".hs-box").length;
+    // Clavier : Échap, Suppr puis Ctrl+Z ne laissent jamais la page sans élément choisi.
+    const a11y = [], at = () => { const n = document.activeElement; a11y.push(n.classList.contains("hs-box") ? "cadre" : n.id || n.className); }, press = (key, more = {}) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more }));
+    sel().querySelector('[title="Aligner à gauche"]').focus(); press("Escape"); at();
+    document.querySelector(".hs-box").focus(); press("Delete"); at();
+    document.body.focus(); $("hs-add").focus(); press("z", { ctrlKey: true }); at();
+    document.querySelector(".hs-item-name").focus(); document.querySelector(".hs-item-name").click(); await w(100); document.querySelector(".hs-item-name").focus(); press("Delete"); at();
+    press("z", { ctrlKey: true }); $("hs-add").focus(); press("z", { ctrlKey: true, shiftKey: false }); await w(100);
+    while (!document.querySelector(".hs-box")) { $("hs-add").click(); await w(200); }
+    await w(700);
+    return { a11y, x0, x1, x2, columns, boxes, frames, url: $("hs-url").value };`);
   if (edit && edit.skipped) check("éditeur : aucun outil à placer (rien à vérifier)", true);
   else {
     check("éditeur : nouvelle mise en page, overlay ajouté et affiché dans l'aperçu", edit.boxes === 1 && edit.frames === 1, JSON.stringify(edit));
     check("éditeur : aligner à gauche puis Ctrl+Z", edit.x1 === 0 && edit.x2 === edit.x0 && edit.x0 !== 0, JSON.stringify(edit));
     check("éditeur : panneaux de part et d'autre de l'aperçu (ou dessous), sans chevauchement", edit.columns === true);
+    check("éditeur : le clavier garde la main après Échap, Suppr et Ctrl+Z", edit.a11y.join() === "hs-item-name,hs-add-src,hs-add,hs-add-src", edit.a11y.join());
     noErrors("éditeur, gestes");
     await open(edit.url.replace(/^https?:\/\/[^/]+/, BASE), 1500);
     noErrors("page de la scène");

@@ -301,6 +301,9 @@ globalThis.WebSocket = class {
 
   // --- Bilan avant le live
   const point = (b, id) => b.points.find((x) => x.id === id);
+  r = await post("/api/home-layout", { slots: [{ id: "bilan", w: 4, when: "before" }, { id: "live", w: 4, when: "nuit" }, { id: "lives", w: 8 }] });
+  check("accueil : moment d'un conteneur gardé, valeur inconnue ignorée", r.json?.slots.map((s) => String(s.when)).join() === "before,undefined,undefined", JSON.stringify(r.json));
+  await post("/api/home-layout", { reset: true });
   let bilan = (await get("/api/bilan")).json;
   check("bilan : Twitch non connecté, OBS connecté, overlays trouvés", point(bilan, "twitch").level === "ko" && point(bilan, "obs").level === "ok" && point(bilan, "overlays").level === "ok", JSON.stringify(bilan));
   check("bilan : case manquante signalée, seulement pour les sources de ce Hark!", point(bilan, "rafraichir")?.sources.join() === "Vieux chat", JSON.stringify(point(bilan, "rafraichir")));

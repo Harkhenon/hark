@@ -77,14 +77,13 @@ function createPages({ assetsDir, port, version, session, pluginManager, themeMa
   function pilotageNav(home) {
     const list = pluginManager.list();
     const sources = list.filter((p) => p.status === "active" && p.sources.length).length; // widgets (plugins avec sources)
-    const item = (tab, icon, label, extra = "") => `<a class="nav-item" href="${home ? "" : "/"}#${tab}"${home ? ` data-tab="${tab}"` : ""}>`
+    const item = (tab, icon, label, extra = "", also = "") => `<a class="nav-item" href="${home ? "" : "/"}#${tab}"${home ? ` data-tab="${tab}"` : ""}${home && also ? ` data-also="${also}"` : ""}>`
       + `<span class="nav-ico">${ICONS[icon]}</span><span class="nav-text">${label}</span>${extra}</a>`;
     const dot = (id) => (home ? `<span class="alert-dot" id="${id}" hidden></span>` : "");
     return [
       item("dashboard", "dashboard", "Accueil"),
       item("plugins", "plugins", "Mes outils", dot("plugins-alert") + `<span class="count"${home ? ' id="plugins-count"' : ""}>${list.length}</span>`),
-      item("sources", "sources", "Dans OBS", `<span class="count">${sources}</span>`),
-      item("scene", "scene", "Scène Hark!"),
+      item("sources", "scene", "Overlays", `<span class="count">${sources}</span>`, "scene"),
     ].join("\n    ");
   }
 
@@ -140,7 +139,7 @@ function createPages({ assetsDir, port, version, session, pluginManager, themeMa
     const heroParts = {
       logo: '<h1 class="logo">Hark<span>!</span></h1>',
       greeting: `<p class="hello">${connected ? `GG <b>${escapeHtml(login)}</b>, tout est prêt.` : "Bienvenue sur <b>Hark!</b>"}</p>`,
-      tagline: `<p class="tagline">Les outils de stream${connected ? ` de <b>${escapeHtml(login)}</b>` : ""}, à la carte grâce aux plugins.</p>`,
+      tagline: `<p class="tagline">Les outils de stream${connected ? ` de <b>${escapeHtml(login)}</b>` : ""}, à la carte grâce aux outils.</p>`,
       chips: `<div class="chips">${chip(connected, connected ? "Twitch : " + escapeHtml(login) : "Twitch non connecté")}${chip(eventSub === "connecté", "Temps réel : " + escapeHtml(eventSub))}</div>`,
       // La version et le bouton Twitch sont maintenant dans la barre du haut (topActions) : {{actions}} reste vide.
       actions: "",
@@ -169,7 +168,7 @@ function createPages({ assetsDir, port, version, session, pluginManager, themeMa
       "nav:pilotage": pilotageNav(true),
       "nav:foot": footNav(true),
       "version:url": encodeURIComponent(version),
-      "warn:twitch": !connected ? `<div class="warn" id="twitch-warn" data-icon="triangle-exclamation-point">Connecte ton compte Twitch pour que les plugins reçoivent les follows, subs, messages du chat… <a href="/auth">Connecter mon compte</a></div>` : "",
+      "warn:twitch": !connected ? `<div class="warn" id="twitch-warn" data-icon="triangle-exclamation-point">Connecte ton compte Twitch pour que les outils reçoivent les follows, subs, messages du chat… <a href="/auth">Connecter mon compte</a></div>` : "",
       "warn:scopes": missing.length ? `<div class="warn" data-icon="triangle-exclamation-point">Des autorisations manquent (${escapeHtml(missing.join(", "))}). <a href="/auth">Reconnecte ton compte Twitch</a> une fois pour les accorder.</div>` : "",
       "slot:home.hero": themeManager.slot("home.hero", heroParts, HOME_HERO),
       "slot:home.before-tabs": themeManager.slot("home.before-tabs", {}, ""),

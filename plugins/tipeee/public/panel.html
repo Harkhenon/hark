@@ -23,7 +23,8 @@
   .tp-detail { color: var(--muted); font-size: 12.5px; }
   .tp-detail.err { color: var(--err); }
   .tp-safe { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
-  .tp-live { display: grid; gap: 8px; padding: 12px 14px 4px; font-size: 13.5px; }
+  .tp-live { display: grid; gap: 4px; margin: 12px 0; font-size: 13.5px; }
+  .tp-live p:empty { display: none; }
   .tp-live p { margin: 0; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
   .tp-live .muted, .tp-don .muted { color: var(--muted); font-size: 12.5px; }
   .tp-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin-bottom: 12px; }
@@ -69,6 +70,10 @@
           </span>
         </label>
       </div>
+      <div class="tp-live">
+        <p id="tp-last"></p>
+        <p class="muted" id="tp-heard"></p>
+      </div>
       <div class="tp-tools">
         <button type="button" class="btn primary" id="tp-save">Enregistrer et se connecter</button>
         <button type="button" class="btn" id="tp-retry" hidden data-icon="refresh-cw">Reconnecter</button>
@@ -89,14 +94,6 @@
     <form id="form"></form>
   </div>
   <div class="previews">
-    <section class="preview">
-      <h2><span>En direct</span></h2>
-      <div class="tp-live">
-        <p><span class="tp-state" id="tp-live-state">…</span> <span class="muted" id="tp-heard"></span></p>
-        <p id="tp-last"></p>
-      </div>
-      <div id="queue"></div>
-    </section>
     <section class="preview">
       <h2><span>Aperçu des alertes — <code class="obs-url" data-page="alerts.html"></code></span></h2>
       <div class="stage"><iframe id="alerts-frame" src="alerts.html?preview=1" title="Aperçu des alertes Tipeee" style="height:420px"></iframe></div>

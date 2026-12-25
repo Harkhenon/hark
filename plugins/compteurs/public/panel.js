@@ -56,7 +56,7 @@ function messageField(c, key, placeholder) {
 }
 
 function card(c, i) {
-  const set = (k, v) => { c[k] = v; saveSoon(); summary(); };
+  const set = (k, v) => { c[k] = v; saveSoon(); summary(); if (k === "label") nameToggle(); };
   const text = (k, attrs = {}) => {
     const x = el("input", { type: "text", value: c[k] ?? "", spellcheck: "false", ...attrs });
     x.addEventListener("input", () => set(k, x.value));
@@ -105,10 +105,13 @@ function card(c, i) {
 
   // Réglages, construits au premier dépliage.
   const body = el("div", { class: "ct-body" });
+  function nameToggle() { toggle.setAttribute("aria-label", (body.hidden ? "Afficher" : "Masquer") + " les réglages : " + c.label); }
   const setOpen = (open) => {
     if (open && !body.childElementCount) fill();
     body.hidden = !open;
     fc.classList.toggle("open", open);
+    toggle.setAttribute("aria-expanded", String(open));
+    nameToggle();
     if (open) openIds.add(c.id); else openIds.delete(c.id);
   };
   fc.append(head, body);

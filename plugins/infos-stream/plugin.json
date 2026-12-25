@@ -6,7 +6,7 @@
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
   "icon": "📝",
-  "category": "autre",
+  "category": "live",
   "description": "Titre, catégorie, tags, langue et classification de ton live, réglés comme sur Twitch, avec des pré-réglages appliqués en un clic, au changement de scène, ou au début et à la fin du live.",
   "main": "main.js",
   "permissions": {

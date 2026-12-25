@@ -269,7 +269,7 @@
   }
 
   const askInstall = () => {
-    if (!confirm("Mettre Hark! à jour maintenant ?\n\nTes réglages, tes connexions et tes plugins sont gardés, ainsi qu'une copie de la version actuelle. "
+    if (!confirm("Mettre Hark! à jour maintenant ?\n\nTes réglages, tes connexions et tes outils sont gardés, ainsi qu'une copie de la version actuelle. "
       + "Hark! redémarre ensuite : les overlays sont coupés quelques secondes.")) return;
     install(false);
   };

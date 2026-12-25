@@ -68,8 +68,9 @@
   });
   $("report-copy").addEventListener("click", async () => {
     const area = $("report-text");
-    try { await navigator.clipboard.writeText(area.value); } catch { area.select(); document.execCommand("copy"); }
-    note.textContent = "✓ Rapport copié. " + NOTE;
+    let done = true;
+    try { await navigator.clipboard.writeText(area.value); } catch { area.select(); done = document.execCommand("copy"); }
+    note.textContent = done ? "✓ Rapport copié. " + NOTE : "Copie impossible : le texte est sélectionné, fais Ctrl+C.";
   });
   $("report-save").addEventListener("click", () => {
     if (fileUrl) URL.revokeObjectURL(fileUrl);

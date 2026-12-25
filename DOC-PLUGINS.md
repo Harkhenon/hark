@@ -145,11 +145,11 @@ l'utilisateur le souhaite, lors d'une désinstallation. Selon l'installation, le
 | `licenseUrl` | chaîne | non | lien vers la licence, `http(s)://` uniquement (sinon ignoré). Rend le nom de la licence cliquable. |
 | `description` | chaîne | non | 300 caractères max. |
 | `icon` | chaîne | non | un emoji (8 caractères max, défaut 🧩). |
-| `category` | chaîne | non | rayon de la page « Mes outils » : `ecran` (à l'écran), `chat` (chat et bot), `interaction`, `musique`, `dons` ou `autre` (défaut). |
+| `category` | chaîne | non | rayon de la page « Mes outils » : `ecran` (à l'écran), `chat` (chat et bot), `interaction`, `live` (préparer et annoncer le live), `musique`, `dons` ou `autre` (défaut). |
 | `main` | chaîne | non | chemin d'un fichier `.js` **à l'intérieur** du plugin. Sans `main`, le plugin n'a que des pages (pas de processus). |
 | `permissions` | objet | non | voir § 4. Tout ce qui n'est pas déclaré est refusé. |
 | `panel` | tableau | non | **6 onglets max** : `{ id (30 car.), label (30 car.), page }`. `page` est relatif à `public/`. |
-| `sources` | tableau | non | **12 max** : `{ label (40), description (160), icon, page, width, height }`. La page « Dans OBS » de l'accueil et le bouton « Ajouter dans OBS » des pages de réglages les créent dans OBS à cette taille (ou donnent le lien). Défauts : 800 × 600. |
+| `sources` | tableau | non | **12 max** : `{ label (40), description (160), icon, page, width, height }`. La page « Overlays » de l'accueil et le bouton « Ajouter dans OBS » des pages de réglages les créent dans OBS à cette taille (ou donnent le lien). Défauts : 800 × 600. |
 | `homePanel` | objet | non | boîte dépliable sur l'**accueil** de Hark!, qui affiche une page du plugin (de quoi agir sans ouvrir l'outil, pas tous ses réglages) : `{ title (40), icon, page, height }`. `page` est relatif à `public/` ; elle est ouverte avec `?home=1`. `height` (80 à 1200, défaut 300) est la hauteur de départ : la page peut l'ajuster en envoyant `parent.postMessage({ type: "hark:height", height }, "http://localhost:" + location.port)` (hauteur de son contenu, 40 à 3000 px). Mets un fond transparent quand `?home=1`. |
 | `settings` | objet | non | réglages et **valeurs par défaut** (voir § 5). |
 | `dependencies` | tableau (10 max) | non | autres plugins dont celui-ci se sert : `[{ plugin, name, features, required }]`. Voir « Dépendances entre plugins » ci-dessous. |
@@ -181,7 +181,7 @@ Un plugin peut se servir d'un autre (afficher le compteur de « Compteurs » dan
 Une dépendance est **disponible** quand l'autre plugin est installé et actif. Sinon (pas installé, en pause, arrêté
 après une erreur), Hark! :
 
-- marque l'outil dans « Mes outils » (« Fonctionnalités limitées », ou « Plugin nécessaire » pour une dépendance
+- marque l'outil dans « Mes outils » (« Fonctionnalités limitées », ou « Autre outil nécessaire » pour une dépendance
   `required`, qui le range aussi dans « À vérifier ») et liste ses dépendances dans ses détails ;
 - affiche en haut de son onglet du panel « Fonctionnalités limitées. Plugin nécessaire : … », avec un lien vers
   « Mes outils » ;
@@ -531,7 +531,7 @@ un simple F5 recharge tes modifications.
 
 ### Overlays (sources OBS)
 
-- Déclarés dans `sources` : l'utilisateur les ajoute dans OBS depuis l'accueil (page « Dans OBS », ou « Ajouter dans OBS » sur la carte de l'outil dans « Mes outils ») ou
+- Déclarés dans `sources` : l'utilisateur les ajoute dans OBS depuis l'accueil (page « Overlays », ou « Ajouter dans OBS » dans le menu « … » de l'outil, sur « Mes outils ») ou
   avec le bouton « Ajouter dans OBS » de la page de réglages. Hark! crée la source « Navigateur » à la taille
   indiquée, ou réutilise celle qui affiche déjà la même page. Sans connexion OBS, il donne le lien à copier.
 - Fond transparent : ne mets pas de couleur de fond sur `html`/`body`.
@@ -554,7 +554,7 @@ qui diffèrent de la Principale et hérite du reste. Une source OBS l'affiche av
   avec `?v=`, il reçoit les réglages de la version (Principale + différences), en direct.
 - Le code du plugin (`hark.settings`) ne voit que la Principale : déclare dans `sharedSettings` les réglages qu'il
   utilise, pour qu'ils restent communs (grisés dans une version).
-- **Selon la scène** : si l'utilisateur active « Changer de version selon la scène d'OBS » (page Dans OBS ou menu
+- **Selon la scène** : si l'utilisateur active « Changer de version selon la scène d'OBS » (page Overlays ou menu
   « ⋯ » des réglages), une page **sans** `?v=` ouverte seule (source OBS) reçoit la version liée à la scène en cours,
   et la Principale dans les autres scènes. Toujours par `Hark.settings()` / `Hark.on("settings", …)` : rien à faire.
   Les pages de réglages et leurs aperçus (dans un cadre) gardent la Principale. Une page `?v=` ne change jamais.

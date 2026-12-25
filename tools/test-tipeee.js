@@ -197,6 +197,8 @@ function fakeHark(id, { settings = {}, files: init = {}, stream = null, deps = {
   let al = fakeHark("alertes", { settings: { subEnabled: false } });
   const follow = (n, x = al) => x.handlers["twitch:channel.follow"]({ user_name: n });
   follow("A"); follow("B");
+  const seen = (await al.get("/carte"));
+  check("carte de l'accueil : alerte à l'écran, attente et dernière alerte", seen.playing && seen.waiting === 1 && seen.alert.name === "A" && seen.last.name === "A" && seen.alert.type === "follow", JSON.stringify(seen));
   check("une alerte à la fois, la suivante attend", al.alerts().map((a) => a.name).join() === "A" && (await al.get("/file")).waiting === 1);
   al.handlers["twitch:channel.subscribe"]({ user_name: "S", tier: "1000" });
   await sleep(20);
@@ -207,12 +209,12 @@ function fakeHark(id, { settings = {}, files: init = {}, stream = null, deps = {
   check("passer : la page est prévenue", al.skips() === 1);
   await sleep(60);
   check("puis la suivante arrive", al.alerts().map((a) => a.name).join() === "A,B");
-  await al.handlers["home:action"]("pause");
+  await al.post("/file", { action: "pause" });
   await al.post("/file", { action: "skip" });
   await sleep(60);
   follow("C");
   let q = await al.get("/file");
-  check("en pause : les alertes attendent", q.paused && q.waiting === 2 && al.alerts().length === 2 && al.home.at(-1)[0].value === "En pause", JSON.stringify(q));
+  check("en pause : les alertes attendent", q.paused && q.waiting === 2 && al.alerts().length === 2 && (await al.get("/carte")).paused, JSON.stringify(q));
   await al.post("/test", { type: "raid" });
   check("un test passe même en pause", al.alerts().at(-1).type === "raid");
   await al.post("/file", { action: "skip" });
@@ -238,6 +240,21 @@ function fakeHark(id, { settings = {}, files: init = {}, stream = null, deps = {
     h.receive = async (d) => { sock.onmessage({ data: "42" + JSON.stringify(["new-event", d]) }); await sleep(40); };
     return h;
   }
+  // Un tip qui attend la fin d'une alerte Twitch : compté dans l'attente, et « Vider » l'oublie partout.
+  al = fakeHark("alertes");
+  const tp0 = await tipeee({ deps: { alertes: al } });
+  follow("Avant");
+  await don(tp0, "Tip0", 5);
+  check("tip qui attend son tour : compté, et « Vider » proposé", (await tp0.get("/file")).waiting === 1 && tp0.home.at(-1)[0].buttons.some((b) => b.action === "clear"));
+  await tp0.post("/file", { action: "clear" });
+  await sleep(60);
+  check("« Vider » l'oublie aussi dans la file commune", (await tp0.get("/file")).waiting === 0 && (await al.get("/file")).waiting === 0 && (await al.get("/file")).playing);
+  await al.post("/file", { action: "skip" });
+  await sleep(120);
+  check("un tip oublié ne s'affiche jamais", tp0.alerts().length === 0);
+  tp0.plugin.stop();
+  al.plugin.stop();
+
   al = fakeHark("alertes");
   let tp2 = await tipeee({ deps: { alertes: al } });
   // Les deux à la même milliseconde : elles ont le même identifiant, et le tip doit quand même attendre.
@@ -312,6 +329,7 @@ function fakeHark(id, { settings = {}, files: init = {}, stream = null, deps = {
   check("nouveau live : total à zéro", (await tp2.get("/historique")).totals.live === 0);
   const s3 = (await tp2.r["GET /sample"]({ query: { type: "tier3" } })).json;
   check("exemple d'un palier : montant = son minimum", s3.tier === "tier3" && s3.value === 50 && s3.test);
+  check("accueil : Vider proposé seulement quand des alertes Tipeee attendent", tp2.home.every((h) => !h[0] || h[0].buttons.some((b) => b.action === "clear") === /en attente/.test(h[0].sub)) && tp2.home.some((h) => h[0]?.buttons.some((b) => b.action === "clear")));
   check("accueil : état et dernier don", tp2.home.at(-1)[0].value === "Connecté" && /Dernier : Petit/.test(tp2.home.at(-1)[0].sub), JSON.stringify(tp2.home.at(-1)));
   const etat = await tp2.get("/etat");
   check("connexion d'un coup d'œil : dernier signe et dernier événement", Date.now() - Date.parse(etat.heardAt) < 10000 && etat.last.name === "Simu" && etat.last.test === true);
@@ -319,7 +337,7 @@ function fakeHark(id, { settings = {}, files: init = {}, stream = null, deps = {
 
   // --- Pages --------------------------------------------------------------------------------------------------
   const icons = read("server/assets/core/icons.css");
-  const used = [...(read("plugins/tipeee/public/panel.html") + read("plugins/tipeee/public/panel.js")).matchAll(/data-icon"?[=:] ?"([\w-]+)"/g), ...read("server/assets/core/alerts-panel.js").matchAll(/button\("[^"]+", "([\w-]+)"/g)].map((m) => m[1]);
+  const used = [...["plugins/tipeee/public/panel.html", "plugins/tipeee/public/panel.js", "plugins/alertes/public/accueil.html", "server/assets/core/alerts-panel.js"].map(read).join("").matchAll(/data-icon"?[=:] ?"([\w-]+)"/g)].map((m) => m[1]);
   check("icônes des panels présentes dans le cœur", used.length >= 6 && used.every((i) => icons.includes(`"${i}"`)), used.join());
   finish();
 })().catch(interrupted);

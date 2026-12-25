@@ -1,0 +1,10 @@
+/* Hark! — Copyright (c) 2026 Harkhenon
+   Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. */
+
+/* Boîte de l'accueil : fond transparent, la carte est dessinée par Hark!. */
+html, body { background: transparent; overflow: hidden; } /* la hauteur du cadre suit le contenu */
+main { display: flex; flex-direction: column; gap: 14px; }
+.state { margin: 0; font-size: 15px; font-weight: 650; overflow-wrap: anywhere; }
+.state.wait { color: var(--warn-line); }
+.note { margin: 3px 0 0; color: var(--muted); font-size: 13.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }

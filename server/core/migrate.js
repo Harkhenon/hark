@@ -122,10 +122,10 @@ function migrate(dataDir, log) {
       const before = JSON.stringify(settings);
       const moved = step.run({ dataDir, pluginDir, settings });
       if (JSON.stringify(settings) !== before) settingsChanged = true;
-      if (moved.length) log(`Migration vers le plugin ${step.id} : ${moved.join(", ")}.`);
+      if (moved.length) log(`Migration vers l'outil ${step.id} : ${moved.join(", ")}.`);
       state.done.push(step.id);
     } catch (err) {
-      log(`Migration vers le plugin ${step.id} en échec (réessai au prochain lancement) :`, err.message);
+      log(`Migration vers l'outil ${step.id} en échec (réessai au prochain lancement) :`, err.message);
     }
   }
   // Tous les réglages sont partis dans les plugins : l'ancien settings.json n'a plus rien à garder

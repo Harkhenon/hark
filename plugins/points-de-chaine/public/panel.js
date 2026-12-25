@@ -163,7 +163,7 @@ function stepRow(r, step, i, redraw) {
     sync();
     fields.append(lab("Jeu", sel), amount, el("p", { class: "help wide", text: "Partie offerte, sans mise. Roue et dés : le texte saisi choisit la roue (son nom) ou les dés (« 2d20 »)." }));
   }
-  if (missing) fields.append(el("p", { class: "rw-warn wide", text: `⚠️ Le plugin ${dep} n'est pas installé ou est en pause : cette action échouera.` }));
+  if (missing) fields.append(el("p", { class: "rw-warn wide", text: `⚠️ L'outil ${dep} n'est pas installé ou est en pause : cette action échouera.` }));
   row.append(el("div", { class: "rw-step-head" }, [el("span", { class: "rw-step-n", text: String(i + 1) }), el("b", { text: kind }), el("span", { class: "grow" }), up, down, del]), fields);
   return row;
 }
@@ -402,5 +402,5 @@ obsLoad.then((o) => {
   listEl.querySelectorAll(".rw-card").forEach((c) => c._scenes?.());
   note.textContent = o.control
     ? "OBS connecté : les noms de tes scènes, sources et sons sont proposés dans les champs."
-    : "⚠️ Le pilotage d'OBS n'est pas autorisé : accueil de Hark! → Connexion OBS → « Autoriser les plugins à piloter OBS ».";
+    : "⚠️ Le pilotage d'OBS n'est pas autorisé : accueil de Hark! → Connexion OBS → « Autoriser les outils à piloter OBS ».";
 }).catch(() => {});

@@ -250,7 +250,7 @@ fs.mkdirSync(path.join(PLUGINS, ".install-reste"), { recursive: true });
   check("plugin qui plante en boucle : arrêté après 3 fois", !!(await until(() => one("boucle").status === "error", 25000)) && /planté plusieurs fois/.test(one("boucle").error) && !pm.wantedEvents().has("x"), one("boucle"));
   const t0 = Date.now();
   r = await get("/plugins/echo/api/plante");
-  check("plugin qui plante pendant une demande : réponse immédiate", r.status === 504 && r.text === "Le plugin s'est arrêté" && Date.now() - t0 < 5000, r.text);
+  check("plugin qui plante pendant une demande : réponse immédiate", r.status === 504 && r.text === "L'outil s'est arrêté" && Date.now() - t0 < 5000, r.text);
   check("plugin planté : relancé tout seul", !!(await active("echo")) && pm.get("echo").child !== child);
   check("consommation : plugins lancés seulement", pm.stats().map((s) => s.id).join() === "echo");
 

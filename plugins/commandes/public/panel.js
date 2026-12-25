@@ -71,7 +71,7 @@ function markDuplicates() {
   cmds.list.forEach((c, i) => {
     const card = document.querySelector(`.cmd-card[data-index="${i}"]`);
     for (const t of [c.name, ...String(c.aliases).split(/[\s,]+/)].map(triggerOf).filter(Boolean)) {
-      if (others.has(t)) { card?.classList.add("dup"); card?.setAttribute("title", t + " : déjà une commande du plugin " + others.get(t)); }
+      if (others.has(t)) { card?.classList.add("dup"); card?.setAttribute("title", t + " : déjà une commande de l'outil " + others.get(t)); }
       if (seen.has(t) && seen.get(t) !== i) card?.classList.add("dup");
       else seen.set(t, i);
     }
@@ -89,8 +89,8 @@ function buildCommands() {
     el("div", { class: "row" }, [el("label", { for: "cmd-enabled", text: "Activer les commandes" }), enabled]),
     el("div", { class: "row wide" }, [el("div", { class: "help info",
       text: "Le serveur lit le chat et répond avec ton compte Twitch. Les modos et toi n'êtes pas soumis aux délais. " +
-        "Pour masquer les commandes de l'overlay du chat, coche « Masquer les commandes !xxx » dans l'onglet Chat (plugin Chat). " +
-        "Un nom encadré de rouge est déjà pris par une autre commande (nom ou alias, ici ou dans un autre plugin) : une seule répond." })]),
+        "Pour masquer les commandes de l'overlay du chat, coche « Masquer les commandes !xxx » dans l'onglet Chat (outil Chat). " +
+        "Un nom encadré de rouge est déjà pris par une autre commande (nom ou alias, ici ou dans un autre outil) : une seule répond." })]),
   ], { open: true }));
   // Anti-spam : file d'envoi commune aux réponses et aux messages auto.
   const numSetting = (key, label, help, min, max, step = 1) => {
@@ -132,8 +132,8 @@ function buildCommands() {
   });
   part.append(reset);
   form.prepend(part);
-  form.append(el("div", { "data-section": "Autres plugins" }, [
-    el("p", { class: "help", text: "Commandes du chat des autres plugins actifs. Elles se règlent dans leur plugin ; celles ouvertes à tous apparaissent aussi dans {commands}. Une de tes commandes qui porte le même nom est encadrée de rouge." }),
+  form.append(el("div", { "data-section": "Autres outils" }, [
+    el("p", { class: "help", text: "Commandes du chat des autres outils actifs. Elles se règlent dans leur outil ; celles ouvertes à tous apparaissent aussi dans {commands}. Une de tes commandes qui porte le même nom est encadrée de rouge." }),
     el("div", { id: "other-cmds", class: "other-cmds" }),
   ]));
   form.append(el("div", { "data-section": "Statistiques" }, [el("div", { id: "cmd-stats", class: "stats" }, ["Chargement…"])]));
@@ -273,10 +273,10 @@ const VAR_GROUPS = [
     ["{random:pile|face}", "Choix au hasard", "Un des choix séparés par |"],
     ["{heure}", "Heure", "Heure actuelle"],
     ["{date}", "Date", "Date du jour"],
-    ["{commands}", "Liste des commandes", "Commandes ouvertes à tous, y compris celles des autres plugins"],
+    ["{commands}", "Liste des commandes", "Commandes ouvertes à tous, y compris celles des autres outils"],
   ]],
-  ["Autres plugins", [
-    ["{compteur:morts}", "Compteur", "Valeur d'un compteur du plugin Compteurs (nom, commande ou identifiant)", "compteurs"],
+  ["Autres outils", [
+    ["{compteur:morts}", "Compteur", "Valeur d'un compteur de l'outil Compteurs (nom, commande ou identifiant)", "compteurs"],
     ["{file}", "Taille de la file", "Nombre de personnes dans la file d'attente", "file-attente"],
     ["{place}", "Place dans la file", "Place de l'auteur dans la file (vide s'il n'y est pas)", "file-attente"],
     ["{musique}", "Morceau en cours", "Titre du morceau (vide en pause)", "chillhop"],
@@ -385,7 +385,7 @@ function buildBuilder(area) {
       if (v.group !== group) { group = v.group; out.push(el("div", { class: "var-cat", text: group })); }
       const ok = depOk(v.dep);
       const b = el("button", { type: "button", class: "var-item" + (ok ? "" : " missing"), role: "option",
-        title: v.help + (ok ? "" : "\nPlugin nécessaire : " + depName(v.dep) + " (vide en attendant)") }, [el("span", { text: v.label }), el("code", { text: v.code })]);
+        title: v.help + (ok ? "" : "\nOutil nécessaire : " + depName(v.dep) + " (vide en attendant)") }, [el("span", { text: v.label }), el("code", { text: v.code })]);
       b.dataset.i = i;
       b.addEventListener("mousedown", (e) => e.preventDefault()); // le curseur reste dans le texte
       b.addEventListener("mousemove", () => { if (active !== i) { active = i; highlight(); } });
@@ -486,7 +486,7 @@ function buildBuilder(area) {
     check.replaceChildren(
       ...errors.map((e) => el("div", { class: "tpl-err", text: "⚠ " + e })),
       ...(unknown.length ? [el("div", { class: "tpl-warn", text: "Inconnu (écrit tel quel) : " + unknown.join(" ") })] : []),
-      ...(missing.length ? [el("div", { class: "tpl-warn", text: "Plugin nécessaire : " + [...new Set(missing)].join(", ") + " (variable vide en attendant)" })] : []),
+      ...(missing.length ? [el("div", { class: "tpl-warn", text: "Outil nécessaire : " + [...new Set(missing)].join(", ") + " (variable vide en attendant)" })] : []),
     );
     area.classList.toggle("tpl-bad", errors.length > 0);
   };
@@ -523,7 +523,7 @@ function renderOthers() {
     el("span", { class: "other-desc", text: c.description || "" }),
     el("span", { class: "chip static", text: c.icon + " " + c.pluginName }),
     el("span", { class: "chip static", text: perm[c.permission] || c.permission }),
-  ])) : [el("p", { class: "help", text: "Aucun autre plugin actif ne répond à une commande du chat." })]));
+  ])) : [el("p", { class: "help", text: "Aucun autre outil actif ne répond à une commande du chat." })]));
 }
 
 // Statistiques d'utilisation (stats.json du plugin).
@@ -617,7 +617,7 @@ function buildObsRow(c, set) {
     note.textContent = !obsInfo.connected
       ? "OBS n'est pas connecté : tape le nom exact de la scène ou de la source. L'action ne marchera que quand OBS sera connecté."
       : !obsInfo.control
-        ? "⚠️ Le pilotage d'OBS n'est pas autorisé : accueil de Hark! → Connexion OBS → « Autoriser les plugins à piloter OBS »."
+        ? "⚠️ Le pilotage d'OBS n'est pas autorisé : accueil de Hark! → Connexion OBS → « Autoriser les outils à piloter OBS »."
         : "La réponse est facultative : laisse-la vide pour une commande qui agit sans rien écrire.";
   };
   action.addEventListener("change", () => { save(); refresh(); });
@@ -731,8 +731,13 @@ function buildTimers() {
     const scene = el("input", { type: "text", list: "obs-scenes", placeholder: "Toutes les scènes", value: t.scene || "" });
     // Rotation : l'ordre de la liste est l'ordre de passage.
     const move = (dir) => {
-      const btn = el("button", { type: "button", class: "btn icon", text: dir < 0 ? "↑" : "↓", title: dir < 0 ? "Passer avant" : "Passer après", disabled: !cmds.timers[i + dir] });
-      btn.addEventListener("click", () => { [cmds.timers[i], cmds.timers[i + dir]] = [cmds.timers[i + dir], cmds.timers[i]]; buildTimers(); saveCommandsSoon(); });
+      const btn = el("button", { type: "button", class: "btn icon timer-move", text: dir < 0 ? "↑" : "↓", title: dir < 0 ? "Passer avant" : "Passer après", disabled: !cmds.timers[i + dir] });
+      btn.addEventListener("click", () => { [cmds.timers[i], cmds.timers[i + dir]] = [cmds.timers[i + dir], cmds.timers[i]];
+        buildTimers();
+        const [up, down] = FORM_TIMERS.querySelectorAll(".cmd-card")[i + dir].querySelectorAll(".timer-move"), same = dir < 0 ? up : down;
+        (same.disabled ? (dir < 0 ? down : up) : same).focus(); // le clavier suit le message déplacé
+        saveCommandsSoon();
+      });
       return btn;
     };
     scene.addEventListener("input", () => set("scene", scene.value.trim()));
@@ -795,7 +800,7 @@ async function refreshTimerStatus() {
     box.textContent = lines.join("\n") || "Aucun message automatique.";
     box.style.whiteSpace = "pre-wrap";
   } catch {
-    box.textContent = "Plugin injoignable.";
+    box.textContent = "État des messages indisponible. Nouvel essai dans quelques secondes ; si rien ne change, vérifie que l'outil Commandes est en marche.";
   }
 }
 if (FORM_TIMERS) setInterval(refreshTimerStatus, 5000);

@@ -37,11 +37,11 @@ function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, depe
     const parts = url.pathname.split("/"); // ["", "plugins", id, ...]
     const rest = parts.slice(3).join("/");
     const p = plugins.get(parts[2] || "");
-    if (!p || p.status === "invalid") return send(res, 404, "text/plain", "Plugin introuvable");
+    if (!p || p.status === "invalid") return send(res, 404, "text/plain", "Outil introuvable");
 
     // Pages et réglages d'un plugin désactivé : page vide (pas d'erreur dans OBS).
     if (p.status !== "active" && p.status !== "starting") {
-      if (rest.startsWith("api/") || rest === "settings" || rest === "versions" || rest === "events" || rest === "dependencies") return send(res, 503, "text/plain", "Plugin désactivé");
+      if (rest.startsWith("api/") || rest === "settings" || rest === "versions" || rest === "events" || rest === "dependencies") return send(res, 503, "text/plain", "Outil désactivé");
       return send(res, 200, "text/html", EMPTY_PAGE);
     }
     if (rest === "events") return live(p, req, res);
@@ -107,7 +107,7 @@ function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, depe
 
   // Images et sons choisis par l'utilisateur (dossier media/ des données du plugin).
   function mediaDir(p, res, { send }) {
-    if (!p.manifest.permissions.media) { send(res, 403, "text/plain", "Ce plugin n'utilise pas de médias"); return null; }
+    if (!p.manifest.permissions.media) { send(res, 403, "text/plain", "Cet outil n'utilise pas de médias"); return null; }
     const dir = path.join(dataDirOf(p.id), "media");
     fs.mkdirSync(dir, { recursive: true });
     return dir;
@@ -144,11 +144,11 @@ function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, depe
   // Demande transmise au code du plugin, qui répond par un message (voir answer).
   async function api(p, req, res, url, route, web) {
     const { send } = web;
-    if (!p.child) return send(res, 503, "text/plain", "Plugin en cours de démarrage");
+    if (!p.child) return send(res, 503, "text/plain", "Outil en cours de démarrage");
     if (req.method !== "GET" && req.method !== "POST") return send(res, 405, "text/plain", "Méthode non autorisée");
     if (req.method === "POST" && !isJson(req, res, web)) return;
     const body = req.method === "POST" ? await web.readBody(req, 1024 * 1024) : "";
-    if (!p.child) return send(res, 503, "text/plain", "Plugin désactivé"); // arrêté pendant l'envoi
+    if (!p.child) return send(res, 503, "text/plain", "Outil désactivé"); // arrêté pendant l'envoi
     const r = await ask(p, { method: req.method, route, query: Object.fromEntries(url.searchParams), body });
     send(res, r.status, r.type, r.text);
   }
@@ -156,7 +156,7 @@ function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, depe
   // Demande au code d'un plugin → { status, type, text }. « from » : plugin qui la fait (lecture entre plugins),
   // le code du plugin n'y répond que pour une route partagée (hark.http.get(route, fn, { shared: true })).
   function ask(p, { method = "GET", route, query = {}, body = "", from = null }) {
-    if (!p.child) return Promise.resolve({ status: 503, type: "text/plain", text: "Plugin arrêté" });
+    if (!p.child) return Promise.resolve({ status: 503, type: "text/plain", text: "Outil arrêté" });
     const id = crypto.randomBytes(6).toString("hex");
     return new Promise((resolve) => {
       const reply = (status, type, text) => {
@@ -164,7 +164,7 @@ function createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, depe
         clearTimeout(timer);
         resolve({ status, type, text });
       };
-      const timer = setTimeout(() => reply(504, "text/plain", "Le plugin ne répond pas"), API_TIMEOUT);
+      const timer = setTimeout(() => reply(504, "text/plain", "L'outil ne répond pas"), API_TIMEOUT);
       p.httpPending.set(id, reply);
       p.child.send({ type: "http", id, method, path: "/" + route, query, body, ...(from ? { from } : {}) });
     });

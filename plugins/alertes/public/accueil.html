@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<!-- Hark! — Copyright (c) 2026 Harkhenon
+     Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE. -->
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>File des alertes</title>
+<!-- Carte « File des alertes » de l'accueil : ce qui passe à l'écran, pause, passer, vider. Les réglages sont dans panel.html. -->
+<link rel="stylesheet" href="/core/forms.css">
+<link rel="stylesheet" href="accueil.css">
+</head>
+<body>
+<main>
+  <div role="status">
+    <p class="state" id="state">Chargement…</p>
+    <p class="note" id="note"></p>
+  </div>
+  <div class="actions">
+    <button type="button" class="btn" id="pause" data-icon="pause">Pause</button>
+    <button type="button" class="btn primary" id="resume" data-icon="play" hidden>Reprendre</button>
+    <button type="button" class="btn" id="skip" data-icon="x" title="Retirer de l'écran l'alerte en cours" hidden>Passer</button>
+    <button type="button" class="btn" id="clear" data-icon="trash" title="Oublier les alertes en attente" hidden>Vider</button>
+  </div>
+  <p class="note" id="last" hidden></p>
+</main>
+<script src="/core/client.js"></script>
+<script src="accueil.js"></script>
+</body>
+</html>

@@ -46,5 +46,26 @@
   // Notification (shell.js, chargé après ce fichier).
   const toast = (icon, title, text) => window.HarkShell?.toast?.(icon, title, text);
 
-  window.HarkDom = Object.freeze({ $, el, esc, get, post, toast, setIcon, iconHtml });
+  // Rendu qui recrée des boutons ou des champs : le clavier reste sur le même (même data-id, sinon même nom,
+  // sinon même place). S'il est maintenant inactif (« Descendre » arrivé en bas), le bouton voisin prend la main.
+  function keepFocus(root, draw) {
+    const FOCUSABLE = "a[href],button,input,select,textarea,summary,[tabindex]";
+    const nameOf = (n) => n.tagName + "|" + (n.dataset.id || n.getAttribute("aria-label") || n.textContent.trim());
+    const list = () => [...root.querySelectorAll(FOCUSABLE)];
+    const active = document.activeElement;
+    if (!root?.contains(active) || active === root) return draw();
+    const before = list(), index = before.filter((n) => !n.disabled).indexOf(active), name = nameOf(active);
+    const rank = before.filter((n) => nameOf(n) === name).indexOf(active); // deux boutons « Réglages » : le même des deux
+    draw();
+    if (active.isConnected) return;
+    const all = list().filter((n) => !n.disabled), same = list().filter((n) => nameOf(n) === name);
+    let next = same[Math.min(rank, same.length - 1)];
+    if (next?.disabled) {
+      const near = [next.previousElementSibling, next.nextElementSibling];
+      next = near.find((n) => n?.matches(FOCUSABLE) && !n.disabled);
+    }
+    (next || all[Math.min(index, all.length - 1)])?.focus({ preventScroll: true });
+  }
+
+  window.HarkDom = Object.freeze({ $, el, esc, keepFocus, get, post, toast, setIcon, iconHtml });
 })();
