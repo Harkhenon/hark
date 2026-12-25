@@ -43,6 +43,7 @@ const tw = {
   drop: null,         // raison de refus d'un message
   offline: false,     // réseau coupé : aucun appel à Twitch n'aboutit
   hang: false,        // Twitch ne répond plus (l'appel attend jusqu'au délai maximum)
+  slow: {},           // adresse -> réponse retardée (ms)
   busy: 0,            // nombre de « trop de requêtes » (429) à renvoyer
   refuse: {},         // type d'événement -> statut renvoyé à l'abonnement
   deviceFor: {},      // device_code -> compte
@@ -64,7 +65,7 @@ globalThis.fetch = async (input, opts = {}) => {
   const form = opts.body instanceof URLSearchParams ? Object.fromEntries(opts.body) : null;
   const call = { method: opts.method || "GET", url: url.href, path: url.pathname, form, body: form || (opts.body ? JSON.parse(opts.body) : null), token: String(opts.headers?.Authorization || "").replace("Bearer ", "") };
   tw.calls.push(call);
-  await wait(20);
+  await wait(20 + (tw.slow[url.pathname] || 0));
   if (tw.offline) throw new Error("réseau coupé (test)");
   if (tw.hang) return new Promise((_, reject) => opts.signal?.addEventListener("abort", () => reject(opts.signal.reason)));
   if (tw.busy > 0 && url.hostname === "api.twitch.tv") {
@@ -234,6 +235,20 @@ const posted = () => callsTo("/helix/chat/messages").map((c) => c.body);
   check(`${scenario} : démarrage sans compte`, !st.connected && st.login === null && st.eventSub === "déconnecté" && st.missingScopes.length === 0, JSON.stringify(st));
 
   if (scenario === "classique") {
+    // Deux demandes avec le même jeton périmé, une réponse en retard : le jeton neuf n'est pas renouvelé pour rien.
+    const { createTwitchAuth, single } = require("../server/core/twitch-auth");
+    const auth = createTwitchAuth({ clientId: "monapp", clientSecret: "x" });
+    let token = "perime", renewed = 0;
+    const renew = single(async () => { renewed++; token = "neuf"; });
+    tw.valid.add("neuf");
+    tw.users.neuf = ME;
+    tw.slow["/helix/streams"] = 200;
+    const both = await Promise.all(["/users", "/streams"].map((p) => auth.helix("GET", p, null, () => token, renew)));
+    check("réponse en retard : un seul renouvellement, les deux demandes aboutissent", renewed === 1 && both.every((x) => x.data.length === 1), String(renewed));
+    tw.valid.delete("neuf");
+    await auth.helix("GET", "/users", null, () => token, async () => { renewed++; token = "neuf2"; tw.valid.add("neuf2"); tw.users.neuf2 = ME; });
+    check("jeton neuf refusé à son tour : bien renouvelé", renewed === 2, String(renewed));
+    tw.slow = {};
     let r = await get("/auth");
     const to = new URL(r.location);
     check("classique : /auth envoie sur Twitch", r.status === 302 && to.host === "id.twitch.tv" && to.searchParams.get("client_id") === "monapp" && to.searchParams.get("redirect_uri") === base + "/callback");

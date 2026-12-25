@@ -10,6 +10,10 @@ function single(fn) {
   return () => (running ??= fn().finally(() => { running = null; }));
 }
 
+// Jeton refusé par Twitch : faut-il le renouveler ? Non si une autre demande l'a déjà remplacé pendant l'attente de la
+// réponse (used : jeton envoyé, now : jeton actuel). Sans jeton, le renouvellement donne l'erreur à afficher.
+const outdated = (used, now) => !now || now === used;
+
 const TIMEOUT = Number(process.env.HARK_TEST_TWITCH_TIMEOUT) || 15000; // appel sans réponse abandonné au bout de 15 s (tests : plus court)
 const MAX_RATE_WAIT = 10000; // « trop de requêtes » : attente maximale avant le nouvel essai
 // Twitch demande de vérifier toutes les heures un jeton gardé ouvert (/oauth2/validate). Tests : plus souvent.
@@ -71,7 +75,7 @@ function createTwitchAuth({ clientId, clientSecret }) {
       if (!t) return;
       let ok;
       try { ok = await validate(t); } catch { return; } // panne passagère : prochaine vérification dans une heure
-      if (ok) return;
+      if (ok || !outdated(t, token())) return;
       try { await renew(); log(`${label} : jeton refusé à la vérification horaire, renouvelé.`); } catch (err) { log(`${label} : ${err.message}`); }
     }
     const timer = setInterval(check, VALIDATE_EVERY);
@@ -82,9 +86,10 @@ function createTwitchAuth({ clientId, clientSecret }) {
   // Appel à l'API Helix. getToken() : jeton actuel ; renew() : appelé une fois si Twitch le dit expiré, puis nouvel essai.
   // « Trop de requêtes » (429) : un seul nouvel essai, après l'attente demandée par Twitch (10 s au plus).
   async function helix(method, endpoint, body, getToken, renew = null) {
+    let used = null;
     const call = () => twitchFetch("https://api.twitch.tv/helix" + endpoint, {
       method,
-      headers: { "Client-Id": clientId, Authorization: "Bearer " + getToken(), ...(body ? { "Content-Type": "application/json" } : {}) },
+      headers: { "Client-Id": clientId, Authorization: "Bearer " + (used = getToken()), ...(body ? { "Content-Type": "application/json" } : {}) },
       body: body ? JSON.stringify(body) : undefined,
     });
     let res = await call();
@@ -93,7 +98,7 @@ function createTwitchAuth({ clientId, clientSecret }) {
       res = await call();
     }
     if (res.status === 401 && renew) {
-      await renew();
+      if (outdated(used, getToken())) await renew();
       res = await call();
     }
     const text = await res.text();
@@ -147,4 +152,4 @@ function createTwitchAuth({ clientId, clientSecret }) {
   return { exchange, refresh, revoke, validate, validateEvery, helix, deviceLogin };
 }
 
-module.exports = { createTwitchAuth, single };
+module.exports = { createTwitchAuth, single, outdated };

@@ -135,7 +135,7 @@ function createTwitch({ tokensFile, clientId, clientSecret, port, eventTypes, lo
 
   async function helix(method, endpoint, body) {
     if (!tokens) throw new Error("Non connecté à Twitch");
-    return oauth.helix(method, endpoint, body, () => tokens.access_token, refreshTokens);
+    return oauth.helix(method, endpoint, body, () => tokens?.access_token, refreshTokens);
   }
 
   // Démarrage manqué (réseau pas encore prêt quand OBS lance Hark!, panne de Twitch) : nouvel essai de plus en plus

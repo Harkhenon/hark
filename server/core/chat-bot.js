@@ -126,7 +126,7 @@ function createChatBot({ file, styleFile, clientId, clientSecret, log, onChange 
         sender_id: bot.user.id,
         message,
         ...(replyTo ? { reply_parent_message_id: replyTo } : {}),
-      }, () => bot.access_token, refresh);
+      }, () => bot?.access_token, refresh);
       lastError = null;
       return res;
     },

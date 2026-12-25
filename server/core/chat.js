@@ -7,6 +7,7 @@
 const path = require("path");
 const { createChatBot } = require("./chat-bot");
 const { createIrcSender } = require("./chat-irc");
+const { outdated } = require("./twitch-auth");
 
 function createChat({ dataDir, clientId, clientSecret, twitch, log, onChange }) {
   const bot = createChatBot({
@@ -85,13 +86,14 @@ function createChat({ dataDir, clientId, clientSecret, twitch, log, onChange }) 
   }
 
   async function ircAction(account, text, replyTo, retried = false) {
-    const token = account.bot ? bot.token() : twitch.token();
+    const current = () => (account.bot ? bot.token() : twitch.token());
+    const token = current();
     try {
       return await ircSender.sendAction({ login: account.login, token, channel: twitch.user().login, text, replyTo });
     } catch (err) {
       if (!err.auth || retried) throw err;
       ircSender.forget(account.login); // jeton expiré : on le rafraîchit et on réessaie une fois
-      if (account.bot) await bot.refresh(); else await twitch.refresh();
+      if (outdated(token, current())) await (account.bot ? bot : twitch).refresh();
       return ircAction(account, text, replyTo, true);
     }
   }
