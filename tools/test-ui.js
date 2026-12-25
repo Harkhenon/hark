@@ -331,7 +331,7 @@ class Cdp {
     const acts = [...d.querySelectorAll("[data-act]")].map((b) => b.dataset.act), open = d.open, perms = d.querySelectorAll(".perms li").length;
     d.querySelector('[data-act="close"]').click(); await w(200);
     const back = document.activeElement?.dataset.act, search = document.getElementById("tools-search");
-    search.value = "sondage"; search.dispatchEvent(new Event("input")); const found = document.querySelectorAll("#plugin-list .tool").length, titles = document.querySelectorAll(".tools-need").length;
+    search.value = "chillhop"; /* livré d'office : présent même sur une installation neuve */ search.dispatchEvent(new Event("input")); const found = document.querySelectorAll("#plugin-list .tool").length, titles = document.querySelectorAll(".tools-need").length;
     search.value = ""; search.dispatchEvent(new Event("input"));
     return { n, cards: document.querySelectorAll("#plugin-list .tool").length, needs, most, acts, open, perms, closed: !d.open, back, found, titles };`);
   check("Mes outils : tous là, rangés par besoin, trois commandes au plus par carte", tools.cards === tools.n && tools.needs.includes("Afficher à l'écran") && tools.most <= 3, JSON.stringify(tools));
