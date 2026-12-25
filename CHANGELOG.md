@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.8.0 — à venir
+## 0.8.0 — accueil, outils et réglages plus simples (25 décembre 2026)
 
 - **Sélecteur de couleur intégré**, le même dans tous les navigateurs : zone de couleur, teinte, code hexa, RVB, palette
   et couleurs déjà utilisées dans l'outil. « Annuler » revient à la couleur d'avant, et tout se fait aussi au clavier. Il
