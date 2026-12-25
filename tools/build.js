@@ -23,6 +23,7 @@ const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
 const { execFileSync } = require("child_process");
+const { download: fetchFile } = require("./download");
 
 const ROOT = path.resolve(__dirname, "..");
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
@@ -241,15 +242,7 @@ function createArchive(kind, srcParent, folderName, outFile) {
   }
 }
 
-async function download(url, file) {
-  if (fs.existsSync(file)) return;
-  log("Téléchargement", url);
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`Téléchargement impossible (${res.status}) : ${url}`);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file + ".part", Buffer.from(await res.arrayBuffer()));
-  fs.renameSync(file + ".part", file);
-}
+const download = (url, file) => fetchFile(url, file, { log });
 
 const sha256 = (file) => crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
