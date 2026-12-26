@@ -573,6 +573,42 @@ class Cdp {
     check("éditeur : aligner à gauche puis Ctrl+Z", edit.x1 === 0 && edit.x2 === edit.x0 && edit.x0 !== 0, JSON.stringify(edit));
     check("éditeur : panneaux de part et d'autre de l'aperçu (ou dessous), sans chevauchement", edit.columns === true);
     check("éditeur : le clavier garde la main après Échap, Suppr et Ctrl+Z", edit.a11y.join() === "hs-item-name,hs-add-src,hs-add,hs-add-src", edit.a11y.join());
+    // Vraie souris : poignées, mesures et repères, puis un nouveau clic pour l'overlay du dessous.
+    const ready = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)), $ = (id) => document.getElementById(id);
+      const set = async (label, v) => { const n = [...document.querySelectorAll("#hs-sel .hs-num input")].find((x) => x.getAttribute("aria-label") === label); n.value = v; n.dispatchEvent(new Event("change")); await w(60); };
+      const put = async (x, y, wide, high) => { await set("Largeur", wide); await set("Hauteur", high); await set("X", x); await set("Y", y); };
+      document.querySelector(".hs-item-name").click(); await w(100); await put(600, 300, 600, 400);
+      $("hs-add").click(); await w(200); await put(600, 300, 600, 400);
+      window.__g = (dir) => { const r = document.querySelector(".hs-grip." + dir).getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
+      window.__on = () => document.querySelector(".hs-box.on").getAttribute("aria-label").replace(/^.*\\(/, "(") + document.querySelector(".hs-box.on").dataset.id;
+      $("hs-stage").scrollIntoView({ block: "center" }); await w(100);
+      return { all: [...document.querySelectorAll(".hs-box")].map((b) => b.getAttribute("aria-label").replace(/^.*\\(/, "(") + b.dataset.id), k: $("hs-boxes").clientWidth / 1920, nw: __g("nw"), se: __g("se"), on: __on() };`);
+    const mouse = (type, x, y) => S("Input.dispatchMouseEvent", { type, x, y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+    const drag = async (from, dx, dy, look) => {
+      await mouse("mousePressed", from.x, from.y); await mouse("mouseMoved", from.x + dx / 2, from.y + dy / 2); await mouse("mouseMoved", from.x + dx, from.y + dy);
+      const seen = look ? await evaluate(look) : null;
+      await mouse("mouseReleased", from.x + dx, from.y + dy); await wait(150);
+      return seen;
+    };
+    const seen = await drag(ready.nw, -100 * ready.k, -60 * ready.k, `return { text: document.getElementById("hs-measure").textContent, shown: !document.getElementById("hs-measure").hidden };`);
+    const sized = (await evaluate("return __on();")).match(/-?\d+/g).slice(0, 4).map(Number);
+    check("éditeur : poignée en haut à gauche, le coin d'en face ne bouge pas", Math.abs(sized[0] - 500) <= 3 && Math.abs(sized[1] - 240) <= 3 && sized[0] + sized[2] === 1200 && sized[1] + sized[3] === 700, sized.join());
+    check("éditeur : position et taille affichées pendant le geste", seen.shown && seen.text.includes(`${sized[2]} × ${sized[3]}`), JSON.stringify(seen));
+    const mid = { x: (ready.nw.x + ready.se.x) / 2, y: (ready.nw.y + ready.se.y) / 2 };
+    const lines = await drag(mid, 0, 0, "return document.querySelectorAll('#hs-guides i').length;");
+    const under = await evaluate("return { on: __on(), hidden: document.getElementById('hs-measure').hidden };");
+    check("éditeur : cliquer de nouveau choisit l'overlay du dessous, sans rien déplacer", under.on.startsWith("(600, 300, 600×400)") && under.on !== ready.on && under.hidden && lines === 0, JSON.stringify({ under, ready }));
+    const guides = await drag(mid, -100 * ready.k, 0, "return document.querySelectorAll('#hs-guides i.v').length;");
+    check("éditeur : repère montré quand deux bords s'alignent", guides >= 1 && (await evaluate("return document.querySelectorAll('#hs-guides i').length;")) === 0, String(guides));
+    const edge = await evaluate(`const n = [...document.querySelectorAll("#hs-sel .hs-num input")][0]; n.value = -300; n.dispatchEvent(new Event("change")); await new Promise((r) => setTimeout(r, 100));
+      const g = __g("w"), hit = document.elementFromPoint(g.x - 6, g.y); return hit?.className;`);
+    check("éditeur : poignée entière au bord de la scène", edge === "hs-grip w", String(edge));
+    const copy = await evaluate(`const on = () => document.querySelector(".hs-box.on").dataset.id, a = on(); document.querySelector(".hs-box.on").focus();
+      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "d", ctrlKey: true, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 100));
+      const r = { a, b: on(), focus: document.activeElement.dataset.id }; document.querySelector('#hs-sel [title="Retirer de la scène"]').click(); return r;`);
+    check("éditeur : Ctrl+D choisit la copie", copy.b !== copy.a && copy.focus === copy.b, JSON.stringify(copy));
+    // L'ajout de trop s'en va : la suite n'attend qu'un overlay.
+    await evaluate(`document.querySelector(".hs-item-name").click(); document.querySelector('#hs-sel [title="Retirer de la scène"]').click(); await new Promise((r) => setTimeout(r, 900));`);
     noErrors("éditeur, gestes");
     await open(edit.url.replace(/^https?:\/\/[^/]+/, BASE), 1500);
     noErrors("page de la scène");

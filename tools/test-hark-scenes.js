@@ -104,5 +104,25 @@ check("suppression", r.layouts.length === 2 && !hs.get("ecran-d-accueil") && !!h
 for (let i = hs.list().length; i < 20; i++) hs.save({ name: "Scène " + i });
 check("au plus 20 mises en page", /20/.test(throws(() => hs.save({ name: "Une de trop" })) || ""));
 
+// Éditeur : déplacer, redimensionner, repères (assets/home/scene-geometry.js).
+global.window = {};
+require("../server/assets/home/scene-geometry.js");
+const G = window.HarkSceneGeometry, at = (o) => [o.x, o.y, o.w, o.h].join();
+const other = { id: "b", x: 1000, y: 500, w: 200, h: 100 }, lines = G.linesOf([other], 1920, 1080), it = { id: "a", x: 300, y: 200, w: 400, h: 200 };
+const off = { lines, W: 1920, H: 1080, tol: 1, grid: 0 }, on = { ...off, tol: 12, grid: 20 };
+check("éditeur : sans aimant, la place suit la souris", at(G.move(it, 33, 17, off)) === "333,217,400,200");
+check("éditeur : avec l'aimant, collé au bord d'un autre overlay", at(G.move(it, 293, 0, on)) === "600,200,400,200");
+check("éditeur : avec l'aimant, sinon la grille", at(G.move(it, 33, 17, on)) === "340,220,400,200");
+check("éditeur : 40 px restent toujours dans la scène", at(G.move(it, -9999, 9999, off)) === "-360,1040,400,200");
+const ends = { nw: "310,220,390,180", n: "300,220,400,180", ne: "300,220,410,180", e: "300,200,410,200", se: "300,200,410,220", s: "300,200,400,220", sw: "310,200,390,220", w: "310,200,390,200" };
+for (const [dir, want] of Object.entries(ends)) check(`éditeur : poignée ${dir}, le côté d'en face ne bouge pas`, at(G.resize(it, dir, 10, 20, off)) === want, at(G.resize(it, dir, 10, 20, off)));
+check("éditeur : proportions gardées depuis un coin", at(G.resize(it, "nw", -200, 0, { ...off, keep: true })) === "100,100,600,300");
+check("éditeur : proportions gardées depuis un côté (centré)", at(G.resize(it, "e", 200, 0, { ...off, keep: true })) === "300,150,600,300");
+check("éditeur : jamais plus petit que 20 px, sans se retourner", at(G.resize(it, "nw", 5000, 5000, off)) === "680,380,20,20");
+const shown = G.touching({ x: 600, y: 500, w: 400, h: 80 }, lines);
+check("éditeur : repères montrés seulement s'ils sont touchés", shown.x.join() === "1000" && shown.y.join() === "540,500", JSON.stringify(shown));
+const pile = [{ ...it, id: "1" }, { ...it, id: "2" }, other, { ...it, id: "3" }];
+check("éditeur : un nouveau clic descend dans la pile, puis repart du dessus", ["3", "2", "1"].map((id) => G.below(pile, id, 400, 300).id).join() === "2,1,3" && G.below(pile, "b", 1100, 550) === null);
+
 fs.rmSync(dir, { recursive: true, force: true });
 finish();

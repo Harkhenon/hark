@@ -135,6 +135,7 @@ const APP_FILES = [
   "server/assets/home/layout.js",
   "server/assets/home/report.js",
   "server/assets/home/server-info.js",
+  "server/assets/home/scene-geometry.js",
   "server/assets/home/hark-scene.js",
   "server/assets/theme/host.js",
   "server/assets/theme/runtime.js",

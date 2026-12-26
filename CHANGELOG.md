@@ -1,5 +1,13 @@
 # Journal des versions
 
+## 0.8.3 — en préparation
+
+- Scène Hark!, placer à la souris : des poignées sur les quatre coins et les quatre côtés, toujours entières au bord de la
+  scène ; des lignes de repère quand un overlay s'aligne avec un autre ou avec la scène ; la position et la taille
+  affichées pendant le geste. Un nouveau clic au même endroit choisit l'overlay du dessous.
+- L'aimant attire aussi vers les autres overlays. Il reste coupé par défaut.
+- Dupliquer avec Ctrl+D choisit la copie, et non plus l'original.
+
 ## 0.8.2 — Scène Hark! avec plusieurs onglets (26 décembre 2026)
 
 - Scène Hark! : avec deux onglets de Hark! ouverts, les changements ne s'enregistraient plus et « Poser dans mes scènes… »

@@ -136,15 +136,19 @@
         role: "button", "aria-label": labelOf(it) + ` (${it.x}, ${it.y}, ${it.w}×${it.h})`, "data-id": it.id });
       Object.assign(b.style, { left: it.x * k + "px", top: it.y * k + "px", width: it.w * k + "px", height: it.h * k + "px", zIndex: String(z + 1) });
       b.title = labelOf(it); // nom au survol (plus d'étiquette sur l'aperçu)
-      b.append(el("span", { class: "hs-handle", "aria-hidden": "true" }));
-      b.addEventListener("pointerdown", (e) => startDrag(e, it, e.target.classList.contains("hs-handle")));
+      b.addEventListener("pointerdown", (e) => startDrag(e, it, ""));
       b.addEventListener("keydown", (e) => keyMove(e, it));
       b.addEventListener("focus", () => { if (selected !== it.id) { selected = it.id; renderList(); markSelected(); } });
       return b;
     }));
+    placeGrips();
     renderList();
   }
-  const markSelected = () => $("hs-boxes").querySelectorAll(".hs-box").forEach((b) => b.classList.toggle("on", b.dataset.id === selected));
+  const boxOf = (it) => $("hs-boxes").querySelector(`[data-id="${it.id}"]`);
+  function markSelected() {
+    $("hs-boxes").querySelectorAll(".hs-box").forEach((b) => b.classList.toggle("on", b.dataset.id === selected));
+    placeGrips();
+  }
 
   // Liste des overlays : le premier de la liste est dessus (l'inverse de l'ordre d'empilement).
   function renderList() {
@@ -217,62 +221,100 @@
   const clampNum = (v, min, max, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
 
   // --- Déplacer, redimensionner ------------------------------------------------------------------
-  // Aimant : grille de 20 px, et les bords / le centre de la scène (à 12 px près).
-  function snap(v, size, limit, on) {
-    if (!on) return Math.round(v);
-    for (const t of [0, limit / 2 - size / 2, limit - size]) if (Math.abs(v - t) <= 12) return Math.round(t);
-    return Math.round(v / GRID) * GRID;
-  }
-  function startDrag(e, it, resize) {
+  // Repères : lignes montrées quand l'overlay s'aligne avec la scène ou un autre overlay. Aimant mis : il y est attiré à
+  // 12 px près, sinon la grille de 20 px. Aimant coupé (par défaut) : seulement au pixel de l'écran près, sans l'attirer.
+  const Geo = HarkSceneGeometry;
+  function startDrag(e, it, dir) {
     if (e.button !== 0) return;
     e.preventDefault();
+    const again = selected === it.id; // déjà choisi : un simple clic passe à l'overlay du dessous
     selected = it.id;
-    const box = e.currentTarget;
+    const box = boxOf(it), held = e.currentTarget;
     box.focus({ preventScroll: true });
     markSelected();
     const k = scale();
-    const start = { x: e.clientX, y: e.clientY, it: { ...it } };
-    const ratio = start.it.w / start.it.h;
-    try { box.setPointerCapture(e.pointerId); } catch {}
+    const start = { x: e.clientX, y: e.clientY, it: { x: it.x, y: it.y, w: it.w, h: it.h } };
+    const lines = Geo.linesOf(cur.items.filter((o) => o !== it && !o.hidden), W, H);
+    let moving = false; // un clic qui tremble un peu ne déplace rien
+    try { held.setPointerCapture(e.pointerId); } catch {}
     const move = (ev) => {
-      const dx = (ev.clientX - start.x) / k;
-      const dy = (ev.clientY - start.y) / k;
-      // Sans aimant par défaut ; Ctrl pendant le geste l'inverse (Alt aussi, comme avant).
-      const on = $("hs-snap").checked !== (ev.ctrlKey || ev.altKey);
-      if (resize) {
-        let w = Math.max(20, start.it.w + dx);
-        let h = Math.max(20, start.it.h + dy);
-        if (ev.shiftKey) h = w / ratio;
-        w = on ? snap(start.it.x + w, 0, W, true) - start.it.x : Math.round(w);
-        h = ev.shiftKey ? Math.round(w / ratio) : on ? snap(start.it.y + h, 0, H, true) - start.it.y : Math.round(h);
-        it.w = Math.max(20, w); it.h = Math.max(20, h);
-      } else {
-        // Un overlay peut dépasser du bord, mais 40 px au moins restent dans la scène (pour pouvoir le rattraper).
-        it.x = Math.min(W - 40, Math.max(40 - it.w, snap(start.it.x + dx, it.w, W, on)));
-        it.y = Math.min(H - 40, Math.max(40 - it.h, snap(start.it.y + dy, it.h, H, on)));
-      }
+      if (!moving && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 3) return;
+      moving = true;
+      const dx = (ev.clientX - start.x) / k, dy = (ev.clientY - start.y) / k;
+      const on = $("hs-snap").checked !== (ev.ctrlKey || ev.altKey); // Ctrl pendant le geste l'inverse (Alt aussi, comme avant)
+      const o = { lines, W, H, tol: on ? 12 : 1 / k, grid: on ? GRID : 0, keep: ev.shiftKey };
+      Object.assign(it, dir ? Geo.resize(start.it, dir, dx, dy, o) : Geo.move(start.it, dx, dy, o));
       place(box, it);
+      showGuides(Geo.touching(it, lines, dir));
+      measure(it);
       preview();
     };
-    const up = () => {
-      box.removeEventListener("pointermove", move);
-      box.removeEventListener("pointerup", up);
-      box.removeEventListener("pointercancel", up);
+    const up = (ev) => {
+      held.removeEventListener("pointermove", move);
+      held.removeEventListener("pointerup", up);
+      held.removeEventListener("pointercancel", up);
+      showGuides(null);
+      measure(null);
       if (it.x !== start.it.x || it.y !== start.it.y || it.w !== start.it.w || it.h !== start.it.h) changed();
-      else renderList();
+      else {
+        const r = $("hs-boxes").getBoundingClientRect();
+        const next = again && !dir && !moving && ev.type === "pointerup" && Geo.below(cur.items, it.id, (ev.clientX - r.left) / k, (ev.clientY - r.top) / k);
+        if (next) { selected = next.id; markSelected(); boxOf(next).focus({ preventScroll: true }); }
+        renderList();
+      }
       // Panneau qui défile tout seul (moitié d'écran) : les réglages de l'overlay choisi viennent à l'écran.
       const side = $("hs-sel").parentElement;
       const below = $("hs-sel").getBoundingClientRect().top - side.getBoundingClientRect().top;
       if (half.matches && side.scrollHeight > side.clientHeight) side.scrollTo({ top: side.scrollTop + below, behavior: "smooth" });
     };
-    box.addEventListener("pointermove", move);
-    box.addEventListener("pointerup", up);
-    box.addEventListener("pointercancel", up);
+    held.addEventListener("pointermove", move);
+    held.addEventListener("pointerup", up);
+    held.addEventListener("pointercancel", up);
   }
   function place(box, it) {
     const k = scale();
     Object.assign(box.style, { left: it.x * k + "px", top: it.y * k + "px", width: it.w * k + "px", height: it.h * k + "px" });
     box.setAttribute("aria-label", labelOf(it) + ` (${it.x}, ${it.y}, ${it.w}×${it.h})`);
+    placeGrips();
+  }
+
+  // Poignées de l'overlay choisi, au-dessus de la scène et jamais coupées par son bord : s'il en dépasse, elles restent au bord.
+  const grips = new Map(["nw", "n", "ne", "e", "se", "s", "sw", "w"].map((dir) => {
+    const g = el("span", { class: "hs-grip " + dir });
+    g.addEventListener("pointerdown", (e) => { const it = cur.items.find((x) => x.id === selected); if (it) startDrag(e, it, dir); });
+    $("hs-grips").append(g);
+    return [dir, g];
+  }));
+  const inside = (v, max) => Math.min(max, Math.max(0, v));
+  function placeGrips() {
+    const it = cur && cur.items.find((x) => x.id === selected);
+    $("hs-grips").hidden = !it;
+    if (!it) return;
+    const k = scale();
+    const l = inside(it.x * k, W * k), r = inside((it.x + it.w) * k, W * k), t = inside(it.y * k, H * k), b = inside((it.y + it.h) * k, H * k);
+    for (const [dir, g] of grips) {
+      g.style.left = (dir.includes("w") ? l : dir.includes("e") ? r : (l + r) / 2) + "px";
+      g.style.top = (dir.includes("n") ? t : dir.includes("s") ? b : (t + b) / 2) + "px";
+      // Petit cadre : les coins seulement, pour laisser de quoi l'attraper au milieu.
+      g.hidden = dir.length === 1 && (dir === "n" || dir === "s" ? r - l : b - t) < 48;
+    }
+  }
+  function showGuides(g) {
+    const k = scale();
+    $("hs-guides").replaceChildren(...(g ? [
+      ...g.x.map((v) => { const n = el("i", { class: "v" }); n.style.left = v * k + "px"; return n; }),
+      ...g.y.map((v) => { const n = el("i", { class: "h" }); n.style.top = v * k + "px"; return n; }),
+    ] : []));
+  }
+  // Position et taille à côté du cadre pendant le geste : dessous, sinon dessus, sinon dans le cadre.
+  function measure(it) {
+    const m = $("hs-measure");
+    m.hidden = !it;
+    if (!it) return;
+    m.textContent = `X ${it.x}  Y ${it.y}  ·  ${it.w} × ${it.h}`;
+    const k = scale(), top = it.y * k, bottom = (it.y + it.h) * k, half = m.offsetWidth / 2;
+    m.style.left = Math.min(W * k - half - 4, Math.max(half + 4, (it.x + it.w / 2) * k)) + "px";
+    m.style.top = (bottom + 38 <= H * k ? bottom + 12 : top >= 38 ? top - 36 : inside(bottom, H * k) - 40) + "px";
   }
   function keyMove(e, it) {
     const d = e.shiftKey ? 10 : 1;
@@ -314,7 +356,12 @@
       lastState = now;
     }
     preview();
-    if (full && !light) keepHere(() => HarkDom.keepFocus(["hs-boxes", "hs-sel"].map($).find((n) => n.contains(document.activeElement)) || $("hs-items"), render));
+    if (full && !light) {
+      const want = selected;
+      keepHere(() => HarkDom.keepFocus(["hs-boxes", "hs-sel"].map($).find((n) => n.contains(document.activeElement)) || $("hs-items"), render));
+      // Le clavier est revenu sur le cadre d'avant (Ctrl+D, ajout) : il passe à l'overlay choisi.
+      if (want && selected !== want) boxOf({ id: want })?.focus({ preventScroll: true });
+    }
     clearTimeout(saveTimer);
     status("…");
     saveTimer = setTimeout(save, light ? 600 : 300);
