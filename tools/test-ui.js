@@ -607,6 +607,25 @@ class Cdp {
       document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "d", ctrlKey: true, bubbles: true, cancelable: true })); await new Promise((r) => setTimeout(r, 100));
       const r = { a, b: on(), focus: document.activeElement.dataset.id }; document.querySelector('#hs-sel [title="Retirer de la scène"]').click(); return r;`);
     check("éditeur : Ctrl+D choisit la copie", copy.b !== copy.a && copy.focus === copy.b, JSON.stringify(copy));
+    // Perspective : un coin tiré à la souris puis au clavier, même déformation dans la page de la scène, puis remise à plat.
+    const tilt = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms));
+      const n = [...document.querySelectorAll("#hs-sel .hs-num input")][0]; n.value = 600; n.dispatchEvent(new Event("change")); await w(100);
+      window.__persp = () => [...document.querySelectorAll("#hs-sel .hs-switch")].find((x) => /perspective/.test(x.textContent)).querySelector("input");
+      __persp().click(); await w(100); return { se: __g("se"), n: [...document.querySelectorAll(".hs-grip")].filter((g) => !g.hidden).length };`);
+    await drag(tilt.se, 80 * ready.k, -100 * ready.k);
+    const warped = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)), id = document.querySelector(".hs-box.on").dataset.id, k = ${ready.k};
+      const press = (key) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, shiftKey: true, bubbles: true, cancelable: true }));
+      const label = document.activeElement.getAttribute("aria-label"); press("ArrowRight"); await w(900);
+      const mine = document.querySelector(".hs-box.on").getBoundingClientRect(), saved = (await (await fetch("/api/hark-scenes")).json()).layouts.flatMap((l) => l.items).find((i) => i.id === id);
+      const page = [...document.getElementById("hs-preview").contentDocument.querySelectorAll("#stage iframe")].map((f) => f.getBoundingClientRect()).some((r) => Math.abs(r.width * k - mine.width) < 1.5 && Math.abs(r.height * k - mine.height) < 1.5);
+      const persp = saved.persp; __persp().click(); await w(50);
+      const flat = !document.getElementById("hs-flat").hidden, eight = [...document.querySelectorAll(".hs-grip")].filter((g) => !g.hidden).length;
+      [...document.querySelectorAll("#hs-sel button")].find((b) => b.textContent === "Remettre à plat").click(); await w(100);
+      return { label, persp, page, flat, eight, end: document.querySelector(".hs-box.on").style.transform };`);
+    check("perspective : quatre coins à tirer, un seul bouge", tilt.n === 4 && warped.persp && Math.abs(warped.persp[4] - 90 / 700) < 0.01 && Math.abs(warped.persp[5] + 100 / 460) < 0.01 && warped.persp.filter(Boolean).length === 2, JSON.stringify(warped));
+    check("perspective : même déformation dans la page de la scène", warped.page === true);
+    check("perspective : coins nommés et déplacés au clavier", /bas à droite/.test(warped.label || ""), warped.label);
+    check("perspective : réglage de la taille gardé, puis remise à plat", warped.flat && warped.eight > 4 && warped.end === "", JSON.stringify(warped));
     // L'ajout de trop s'en va : la suite n'attend qu'un overlay.
     await evaluate(`document.querySelector(".hs-item-name").click(); document.querySelector('#hs-sel [title="Retirer de la scène"]').click(); await new Promise((r) => setTimeout(r, 900));`);
     noErrors("éditeur, gestes");

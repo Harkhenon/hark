@@ -134,7 +134,7 @@
     boxes.replaceChildren(...cur.items.map((it, z) => {
       const b = el("div", { class: "hs-box" + (it.id === selected ? " on" : "") + (it.hidden ? " off" : "") + (it.missing ? " missing" : ""), tabindex: "0",
         role: "button", "aria-label": labelOf(it) + ` (${it.x}, ${it.y}, ${it.w}×${it.h})`, "data-id": it.id });
-      Object.assign(b.style, { left: it.x * k + "px", top: it.y * k + "px", width: it.w * k + "px", height: it.h * k + "px", zIndex: String(z + 1) });
+      Object.assign(b.style, frameStyle(it, k), { zIndex: String(z + 1) });
       b.title = labelOf(it); // nom au survol (plus d'étiquette sur l'aperçu)
       b.addEventListener("pointerdown", (e) => startDrag(e, it, ""));
       b.addEventListener("keydown", (e) => keyMove(e, it));
@@ -144,6 +144,9 @@
     placeGrips();
     renderList();
   }
+  // Cadre de l'overlay dans l'aperçu, déformé comme lui s'il a une perspective.
+  const frameStyle = (it, k) => ({ left: it.x * k + "px", top: it.y * k + "px", width: it.w * k + "px", height: it.h * k + "px",
+    transform: it.persp ? HarkQuad.matrix(it.persp, it.w * k, it.h * k, it.w * k, it.h * k) : "" });
   const boxOf = (it) => $("hs-boxes").querySelector(`[data-id="${it.id}"]`);
   function markSelected() {
     $("hs-boxes").querySelectorAll(".hs-box").forEach((b) => b.classList.toggle("on", b.dataset.id === selected));
@@ -194,6 +197,12 @@
           changed();
         });
         const base = it.fit ? el("div", { class: "hs-nums hs-base" }, [num("bw", "Largeur prévue", 100, 3840), num("bh", "Hauteur prévue", 100, 2160)]) : null;
+        // Perspective : l'interrupteur montre les coins à tirer ; coupé, la déformation reste et les poignées règlent la taille.
+        const tilt = el("input", { type: "checkbox", role: "switch" });
+        tilt.checked = warp === it.id;
+        tilt.addEventListener("change", () => { warp = tilt.checked ? it.id : null; placeGrips(); });
+        const flat = it.persp ? el("div", { class: "hs-row" }, [el("button", { type: "button", class: "btn small", text: "Remettre à plat" })]) : null;
+        flat?.firstChild.addEventListener("click", () => { it.persp = null; changed(); });
         // Alignement sur les bords et le centre de la scène.
         const align = (icon, title, fn) => btn(icon, title, () => { fn(); changed(); });
         const aligns = el("div", { class: "hs-align", role: "group", "aria-label": "Aligner dans la scène" }, [
@@ -212,6 +221,8 @@
           el("label", { class: "hs-field" }, [el("span", { text: "Version affichée" }), vsel]),
           el("label", { class: "hs-switch" }, [el("span", {}, ["Adapter au cadre", el("small", { text: "Agrandit ou réduit le contenu sans le déformer." })]), adapt]),
           ...(base ? [base] : []),
+          el("label", { class: "hs-switch" }, [el("span", {}, ["Régler la perspective", el("small", { text: "Tire chaque coin pour coller l'overlay à ton décor." })]), tilt]),
+          ...(flat ? [flat] : []),
         );
       }
       return li;
@@ -224,17 +235,43 @@
   // Repères : lignes montrées quand l'overlay s'aligne avec la scène ou un autre overlay. Aimant mis : il y est attiré à
   // 12 px près, sinon la grille de 20 px. Aimant coupé (par défaut) : seulement au pixel de l'écran près, sans l'attirer.
   const Geo = HarkSceneGeometry;
+  const linesFor = (it) => Geo.linesOf(cur.items.filter((o) => o !== it && !o.hidden).map(HarkQuad.bounds), W, H);
+
+  // Perspective : « warp » est l'overlay dont on règle les coins (interrupteur de ses réglages). Un autre choisi : fini.
+  const CORNERS = ["nw", "ne", "se", "sw"]; // même ordre que quad.js
+  const CORNER_NAMES = { nw: "en haut à gauche", ne: "en haut à droite", se: "en bas à droite", sw: "en bas à gauche" };
+  let warp = null;
+  // r : résultat de Geo.corner ; null, le coin reste à sa dernière place possible.
+  function moveCorner(it, r, lines) {
+    if (!r) return;
+    it.persp = r.persp;
+    place(boxOf(it), it);
+    showGuides(lines && Geo.touching({ x: r.x, y: r.y, w: 0, h: 0 }, lines));
+    if (lines) measure(it, `Coin : X ${r.x}  Y ${r.y}`);
+    preview();
+  }
+  function cornerKey(e, dir) {
+    const it = cur.items.find((x) => x.id === selected), d = e.shiftKey ? 10 : 1;
+    const step = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
+    if (!step || !it || warp !== it.id) return;
+    e.preventDefault();
+    moveCorner(it, Geo.corner(it, CORNERS.indexOf(dir), ...step, { lines: { x: [], y: [] }, tol: 0, grid: 0 }));
+    changed(false, true);
+  }
+
   function startDrag(e, it, dir) {
     if (e.button !== 0) return;
     e.preventDefault();
     const again = selected === it.id; // déjà choisi : un simple clic passe à l'overlay du dessous
     selected = it.id;
     const box = boxOf(it), held = e.currentTarget;
-    box.focus({ preventScroll: true });
+    const point = dir && warp === it.id ? CORNERS.indexOf(dir) : -1; // perspective : un coin seul
+    (point >= 0 ? held : box).focus({ preventScroll: true });
     markSelected();
     const k = scale();
-    const start = { x: e.clientX, y: e.clientY, it: { x: it.x, y: it.y, w: it.w, h: it.h } };
-    const lines = Geo.linesOf(cur.items.filter((o) => o !== it && !o.hidden), W, H);
+    const start = { x: e.clientX, y: e.clientY, it: { x: it.x, y: it.y, w: it.w, h: it.h, persp: it.persp } };
+    const before = JSON.stringify(start.it), seen = HarkQuad.bounds(it);
+    const lines = linesFor(it);
     let moving = false; // un clic qui tremble un peu ne déplace rien
     try { held.setPointerCapture(e.pointerId); } catch {}
     const move = (ev) => {
@@ -242,10 +279,11 @@
       moving = true;
       const dx = (ev.clientX - start.x) / k, dy = (ev.clientY - start.y) / k;
       const on = $("hs-snap").checked !== (ev.ctrlKey || ev.altKey); // Ctrl pendant le geste l'inverse (Alt aussi, comme avant)
-      const o = { lines, W, H, tol: on ? 12 : 1 / k, grid: on ? GRID : 0, keep: ev.shiftKey };
+      const o = { lines, W, H, seen, tol: on ? 12 : 1 / k, grid: on ? GRID : 0, keep: ev.shiftKey };
+      if (point >= 0) return moveCorner(it, Geo.corner(start.it, point, dx, dy, o), lines);
       Object.assign(it, dir ? Geo.resize(start.it, dir, dx, dy, o) : Geo.move(start.it, dx, dy, o));
       place(box, it);
-      showGuides(Geo.touching(it, lines, dir));
+      showGuides(Geo.touching(dir ? it : HarkQuad.bounds(it), lines, dir));
       measure(it);
       preview();
     };
@@ -255,7 +293,7 @@
       held.removeEventListener("pointercancel", up);
       showGuides(null);
       measure(null);
-      if (it.x !== start.it.x || it.y !== start.it.y || it.w !== start.it.w || it.h !== start.it.h) changed();
+      if (JSON.stringify({ x: it.x, y: it.y, w: it.w, h: it.h, persp: it.persp }) !== before) changed();
       else {
         const r = $("hs-boxes").getBoundingClientRect();
         const next = again && !dir && !moving && ev.type === "pointerup" && Geo.below(cur.items, it.id, (ev.clientX - r.left) / k, (ev.clientY - r.top) / k);
@@ -273,7 +311,7 @@
   }
   function place(box, it) {
     const k = scale();
-    Object.assign(box.style, { left: it.x * k + "px", top: it.y * k + "px", width: it.w * k + "px", height: it.h * k + "px" });
+    Object.assign(box.style, frameStyle(it, k));
     box.setAttribute("aria-label", labelOf(it) + ` (${it.x}, ${it.y}, ${it.w}×${it.h})`);
     placeGrips();
   }
@@ -282,15 +320,45 @@
   const grips = new Map(["nw", "n", "ne", "e", "se", "s", "sw", "w"].map((dir) => {
     const g = el("span", { class: "hs-grip " + dir });
     g.addEventListener("pointerdown", (e) => { const it = cur.items.find((x) => x.id === selected); if (it) startDrag(e, it, dir); });
+    g.addEventListener("keydown", (e) => cornerKey(e, dir));
     $("hs-grips").append(g);
     return [dir, g];
   }));
+  // Cadres des overlays en perspective (l'overlay choisi en dernier, donc devant).
+  function drawQuads() {
+    const k = scale(), bent = (cur ? cur.items : []).filter((i) => i.persp).sort((a, b) => (a.id === selected) - (b.id === selected));
+    $("hs-quads").replaceChildren(...bent.map((i) => {
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+      p.setAttribute("points", HarkQuad.corners(i).map(([x, y]) => `${x * k},${y * k}`).join(" "));
+      p.setAttribute("class", [i.id === selected && "on", i.hidden && "off", i.missing && "missing"].filter(Boolean).join(" "));
+      return p;
+    }));
+    $("hs-boxes").querySelectorAll(".hs-box").forEach((b) => b.classList.toggle("bent", bent.some((i) => i.id === b.dataset.id)));
+  }
   const inside = (v, max) => Math.min(max, Math.max(0, v));
   function placeGrips() {
+    drawQuads();
     const it = cur && cur.items.find((x) => x.id === selected);
     $("hs-grips").hidden = !it;
     if (!it) return;
     const k = scale();
+    if (warp !== it.id) warp = null;
+    $("hs-grips").classList.toggle("warp", !!warp);
+    // Overlay déformé dont on règle la taille : son cadre d'origine, en pointillés, là où sont les poignées.
+    $("hs-flat").hidden = !!warp || !it.persp;
+    Object.assign($("hs-flat").style, frameStyle({ ...it, persp: null }, k));
+    const quad = warp && HarkQuad.corners(it);
+    for (const [dir, g] of grips) {
+      const i = warp ? CORNERS.indexOf(dir) : -1;
+      const attrs = { tabindex: "0", role: "button", "aria-label": `Coin ${CORNER_NAMES[dir]}, à déplacer avec les flèches` };
+      for (const [name, v] of Object.entries(attrs)) if (i >= 0) g.setAttribute(name, v); else g.removeAttribute(name);
+      g.setAttribute("aria-hidden", String(i < 0)); // à la souris seulement, sauf les coins de la perspective
+      if (i < 0) { if (warp) g.hidden = true; continue; }
+      g.hidden = false;
+      g.style.left = inside(quad[i][0] * k, W * k) + "px";
+      g.style.top = inside(quad[i][1] * k, H * k) + "px";
+    }
+    if (warp) return;
     const l = inside(it.x * k, W * k), r = inside((it.x + it.w) * k, W * k), t = inside(it.y * k, H * k), b = inside((it.y + it.h) * k, H * k);
     for (const [dir, g] of grips) {
       g.style.left = (dir.includes("w") ? l : dir.includes("e") ? r : (l + r) / 2) + "px";
@@ -307,13 +375,13 @@
     ] : []));
   }
   // Position et taille à côté du cadre pendant le geste : dessous, sinon dessus, sinon dans le cadre.
-  function measure(it) {
+  function measure(it, text) {
     const m = $("hs-measure");
     m.hidden = !it;
     if (!it) return;
-    m.textContent = `X ${it.x}  Y ${it.y}  ·  ${it.w} × ${it.h}`;
-    const k = scale(), top = it.y * k, bottom = (it.y + it.h) * k, half = m.offsetWidth / 2;
-    m.style.left = Math.min(W * k - half - 4, Math.max(half + 4, (it.x + it.w / 2) * k)) + "px";
+    m.textContent = text || `X ${it.x}  Y ${it.y}  ·  ${it.w} × ${it.h}`;
+    const k = scale(), b = HarkQuad.bounds(it), top = b.y * k, bottom = (b.y + b.h) * k, half = m.offsetWidth / 2;
+    m.style.left = Math.min(W * k - half - 4, Math.max(half + 4, (b.x + b.w / 2) * k)) + "px";
     m.style.top = (bottom + 38 <= H * k ? bottom + 12 : top >= 38 ? top - 36 : inside(bottom, H * k) - 40) + "px";
   }
   function keyMove(e, it) {
@@ -370,7 +438,7 @@
     clearTimeout(saveTimer);
     saveTimer = 0;
     const layout = { id: cur.id, name: cur.name, format: cur.format, bg: cur.bg, scenes: cur.scenes, fallback: cur.fallback,
-      items: cur.items.map(({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh }) => ({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh })) };
+      items: cur.items.map(({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp }) => ({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp })) };
     saving = saving.then(async () => {
       try {
         const r = await api("/save", { layout });

@@ -4,6 +4,7 @@
 // Calculs de l'éditeur de la Scène Hark! (sans toucher à la page) : déplacer, redimensionner, aligner.
 // Tout est en pixels de la scène. « lines » : { x: [...], y: [...] }, les repères sur lesquels un overlay peut s'aligner.
 (() => {
+  const Quad = HarkQuad;
   const MIN = 20; // plus petite largeur ou hauteur d'un overlay
 
   // Repères : bords et centre de la scène, puis bords et centre des autres overlays.
@@ -29,10 +30,11 @@
     return Math.round(d !== null ? v + d : grid ? Math.round(v / grid) * grid : v);
   }
 
-  // o : { lines, tol, grid, W, H }. Un overlay peut dépasser de la scène, mais 40 px au moins y restent (pour le rattraper).
+  // o : { lines, tol, grid, W, H, seen }. seen : la partie qui s'aligne, si ce n'est pas le cadre (perspective). Un overlay peut dépasser de la scène, mais 40 px au moins y restent (pour le rattraper).
   function move(s, dx, dy, o) {
-    const x = settle(s.x + dx, [0, s.w / 2, s.w], o.lines.x, o.tol, o.grid);
-    const y = settle(s.y + dy, [0, s.h / 2, s.h], o.lines.y, o.tol, o.grid);
+    const b = o.seen || s, bx = b.x - s.x, by = b.y - s.y;
+    const x = settle(s.x + dx, [bx, bx + b.w / 2, bx + b.w], o.lines.x, o.tol, o.grid);
+    const y = settle(s.y + dy, [by, by + b.h / 2, by + b.h], o.lines.y, o.tol, o.grid);
     return { x: Math.min(o.W - 40, Math.max(40 - s.w, x)), y: Math.min(o.H - 40, Math.max(40 - s.h, y)), w: s.w, h: s.h };
   }
 
@@ -56,6 +58,17 @@
     };
   }
 
+  // Perspective : le coin i (0 à 3, voir quad.js) tiré de (dx, dy). null : position impossible (coins croisés).
+  function corner(s, i, dx, dy, o) {
+    const [x, y] = Quad.corners(s)[i];
+    const nx = settle(x + dx, [0], o.lines.x, o.tol, o.grid), ny = settle(y + dy, [0], o.lines.y, o.tol, o.grid);
+    const flat = Quad.corners({ x: s.x, y: s.y, w: s.w, h: s.h })[i];
+    const persp = s.persp ? [...s.persp] : Array(8).fill(0);
+    persp[i * 2] = (nx - flat[0]) / s.w; persp[i * 2 + 1] = (ny - flat[1]) / s.h;
+    const p = Quad.clean(persp);
+    return p || persp.every((v) => Math.abs(v) < 1e-5) ? { persp: p, x: nx, y: ny } : null;
+  }
+
   // Repères à montrer : ceux que l'overlay touche vraiment. dir : seulement les bords que l'on tire.
   function touching(r, lines, dir) {
     const xs = !dir ? [r.x, r.x + r.w / 2, r.x + r.w] : dir.includes("w") ? [r.x] : dir.includes("e") ? [r.x + r.w] : [];
@@ -66,10 +79,10 @@
 
   // Overlay suivant sous le point (px, py), en descendant dans la pile puis en repartant du dessus.
   function below(items, id, px, py) {
-    const under = items.filter((i) => px >= i.x && px <= i.x + i.w && py >= i.y && py <= i.y + i.h).reverse();
+    const under = items.filter((i) => Quad.contains(i, px, py)).reverse();
     const at = under.findIndex((i) => i.id === id);
     return at < 0 || under.length < 2 ? null : under[(at + 1) % under.length];
   }
 
-  window.HarkSceneGeometry = Object.freeze({ linesOf, move, resize, touching, below });
+  window.HarkSceneGeometry = Object.freeze({ linesOf, move, resize, corner, touching, below });
 })();

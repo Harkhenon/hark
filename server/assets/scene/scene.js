@@ -58,7 +58,7 @@
       const k = url && it.fit && it.bw && it.bh ? Math.min(it.w / it.bw, it.h / it.bh) : 1;
       Object.assign(el.style, {
         left: it.x + "px", top: it.y + "px", width: it.w / k + "px", height: it.h / k + "px", zIndex: String(z + 1),
-        transform: k === 1 ? "" : `scale(${k})`, transformOrigin: "0 0",
+        transform: it.persp ? HarkQuad.matrix(it.persp, it.w / k, it.h / k, it.w, it.h) : k === 1 ? "" : `scale(${k})`, transformOrigin: "0 0",
       });
       el.hidden = !!it.hidden;
       if (el.parentNode !== stage) stage.append(el);

@@ -124,6 +124,7 @@ const APP_FILES = [
   "server/core/crash.js",
   "server/core/report.js",
   "server/core/hark-scenes.js",
+  "server/assets/scene/quad.js",
   "server/assets/scene/scene.js",
   "server/assets/scene/scene.css",
   "server/assets/home/settings.js",

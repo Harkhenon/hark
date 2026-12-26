@@ -105,6 +105,17 @@ for (let i = hs.list().length; i < 20; i++) hs.save({ name: "Scène " + i });
 check("au plus 20 mises en page", /20/.test(throws(() => hs.save({ name: "Une de trop" })) || ""));
 
 // Éditeur : déplacer, redimensionner, repères (assets/home/scene-geometry.js).
+const Q = global.HarkQuad = require("../server/assets/scene/quad.js");
+const bent = [0.1, 0.2, -0.1, 0, 0, 0.3, 0.05, -0.1];
+const through = (m, x, y) => { const v = m.match(/-?[\d.]+(?:e-?\d+)?/g).slice(1).map(Number), w = v[3] * x + v[7] * y + v[15]; return [(v[0] * x + v[4] * y + v[12]) / w, (v[1] * x + v[5] * y + v[13]) / w]; };
+const target = Q.corners({ x: 0, y: 0, w: 800, h: 400, persp: bent }), css = Q.matrix(bent, 1600, 800, 800, 400);
+const got = [[0, 0], [1600, 0], [1600, 800], [0, 800]].map(([x, y]) => through(css, x, y));
+check("perspective : chaque coin arrive à sa place, même avec un contenu adapté", got.every((p, i) => Math.hypot(p[0] - target[i][0], p[1] - target[i][1]) < 0.05), JSON.stringify({ got, target }));
+check("perspective : à plat, abîmée ou coins croisés, rien n'est gardé", [Array(8).fill(0), [1, 2], null, "x", [NaN, 0, 0, 0, 0, 0, 0, 0], [9, 0, 0, 0, 0, 0, 0, 0], [1.5, 0, 0, 0, 0, 0, 0, 0], [0.9, 0.9, 0, 0, 0, 0, 0, 0]].every((p) => Q.clean(p) === null));
+hs.remove(hs.list().at(-1).id); // une place
+r = hs.save({ name: "Décor", items: [{ plugin: "chat", page: "chat.html", x: 10, y: 20, w: 800, h: 400, persp: bent }, { plugin: "chat", page: "chat.html", persp: [5, 5] }] });
+check("perspective : enregistrée et relue", createHarkScenes({ dataDir: dir }).get("decor").items[0].persp.join() === bent.join() && r.layout.items[1].persp === null);
+hs.remove("decor");
 global.window = {};
 require("../server/assets/home/scene-geometry.js");
 const G = window.HarkSceneGeometry, at = (o) => [o.x, o.y, o.w, o.h].join();
@@ -119,6 +130,11 @@ for (const [dir, want] of Object.entries(ends)) check(`éditeur : poignée ${dir
 check("éditeur : proportions gardées depuis un coin", at(G.resize(it, "nw", -200, 0, { ...off, keep: true })) === "100,100,600,300");
 check("éditeur : proportions gardées depuis un côté (centré)", at(G.resize(it, "e", 200, 0, { ...off, keep: true })) === "300,150,600,300");
 check("éditeur : jamais plus petit que 20 px, sans se retourner", at(G.resize(it, "nw", 5000, 5000, off)) === "680,380,20,20");
+const pulled = G.corner(it, 2, 100, 40, off);
+check("éditeur : un coin tiré seul, les autres ne bougent pas", Q.corners({ ...it, persp: pulled.persp }).join(";") === "300,200;700,200;800,440;300,400", JSON.stringify(pulled));
+check("éditeur : coins croisés refusés", G.corner(it, 0, 500, 300, off) === null);
+check("éditeur : coin ramené à sa place, l'overlay est à plat", G.corner({ ...it, persp: pulled.persp }, 2, -100, -40, off).persp === null);
+check("éditeur : la perspective suit la taille", at(Q.bounds({ x: 0, y: 0, w: 800, h: 400, persp: pulled.persp })) === "0,0,1000,480");
 const shown = G.touching({ x: 600, y: 500, w: 400, h: 80 }, lines);
 check("éditeur : repères montrés seulement s'ils sont touchés", shown.x.join() === "1000" && shown.y.join() === "540,500", JSON.stringify(shown));
 const pile = [{ ...it, id: "1" }, { ...it, id: "2" }, other, { ...it, id: "3" }];

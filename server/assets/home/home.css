@@ -605,7 +605,7 @@
 .hs-bg { position: absolute; inset: 0; pointer-events: none; }
 #hs-bg-box { position: absolute; overflow: hidden; }
 #hs-bg-img { position: absolute; max-width: none; }
-.hs-box { position: absolute; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .55); border-radius: 3px; background: none; cursor: move; touch-action: none; outline: none; }
+.hs-box { position: absolute; transform-origin: 0 0; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .55); border-radius: 3px; background: none; cursor: move; touch-action: none; outline: none; }
 .hs-box:hover { border-color: #fff; }
 /* L'overlay choisi passe devant dans l'éditeur (pour le déplacer même s'il est sous un autre), sans changer l'ordre de la scène. */
 .hs-box.on { z-index: 1000 !important; }
@@ -624,6 +624,18 @@
 .hs-grip:is(.n, .s)::before { width: 20px; height: 9px; }
 .hs-grip:is(.e, .w)::before { width: 9px; height: 20px; }
 /* Cyan, quel que soit le thème : ni le blanc des cadres, ni la couleur de l'overlay choisi. */
+/* Perspective : quatre coins ronds, et le cadre d'origine en pointillés quand on règle la taille. */
+.hs-grips.warp .hs-grip { cursor: move; border-radius: 50%; }
+.hs-grips.warp .hs-grip::before { width: 16px; height: 16px; border-radius: 50%; }
+.hs-grips.warp .hs-grip:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+/* Cadre d'un overlay en perspective : dessiné à part, sinon la déformation épaissit son trait. */
+.hs-box.bent, .hs-box.bent:is(:hover, .on, :focus-visible) { border-color: transparent; box-shadow: none; }
+.hs-quads { width: 100%; height: 100%; }
+.hs-quads polygon { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 2; stroke-linejoin: round; }
+.hs-quads .off { stroke-dasharray: 6 4; opacity: .45; }
+.hs-quads .missing { stroke: #ff7b7b; stroke-dasharray: 6 4; }
+.hs-quads .on { stroke: var(--accent); }
+.hs-flat { position: absolute; box-sizing: border-box; border: 1px dashed var(--accent); }
 .hs-guides i { position: absolute; background: #22e1ff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); }
 .hs-guides .v { top: 0; bottom: 0; width: 2px; margin-left: -1px; }
 .hs-guides .h { left: 0; right: 0; height: 2px; margin-top: -1px; }

@@ -167,14 +167,15 @@
         <div class="hs-bg" id="hs-bg" hidden><div id="hs-bg-box"><img id="hs-bg-img" alt=""></div></div>
         <iframe id="hs-preview" title="Aperçu de la scène Hark!" tabindex="-1"></iframe>
         <div class="hs-boxes" id="hs-boxes"></div>
+        <svg class="hs-guides hs-quads" id="hs-quads" aria-hidden="true"></svg>
         <div class="hs-guides" id="hs-guides" aria-hidden="true"></div>
-        </div><div class="hs-grips" id="hs-grips" aria-hidden="true" hidden></div>
+        </div><div class="hs-grips" id="hs-grips" hidden><div class="hs-flat" id="hs-flat" hidden></div></div>
         <div class="hs-measure" id="hs-measure" aria-hidden="true" hidden></div>
       </div>
       <p class="sub hs-help" id="hs-obs-help" hidden></p>
       <p class="sub hs-help">Glisse un overlay pour le placer, ses poignées pour le redimensionner. Clique de nouveau pour choisir celui du dessous.</p>
       <details class="hs-keys"><summary>Tous les raccourcis</summary>
-        <p class="sub">Flèches : 1 px, Maj + flèches : 10 px. Maj en redimensionnant : garder les proportions. Ctrl pendant le geste : aimanter (ou l'inverse si l'aimant est mis). Ctrl+Z / Ctrl+Y : annuler / refaire. Ctrl+D : dupliquer. Suppr : retirer. Échap : désélectionner.</p></details>
+        <p class="sub">Flèches : 1 px, Maj + flèches : 10 px. Maj en redimensionnant : garder les proportions. Ctrl pendant le geste : aimanter (ou l'inverse si l'aimant est mis). Ctrl+Z / Ctrl+Y : annuler / refaire. Ctrl+D : dupliquer. Suppr : retirer. Échap : désélectionner. Perspective : Tab va d'un coin à l'autre, les flèches le déplacent.</p></details>
     </div>
   </div>
   <aside class="hs-side hs-overlays" aria-label="Overlays et leurs réglages">
@@ -499,6 +500,7 @@
 <script src="/assets/shell/test.js"></script>
 <script src="/assets/home/obs.js"></script>
 <script src="/assets/home/sources.js"></script>
+<script src="/assets/scene/quad.js"></script>
 <script src="/assets/home/scene-geometry.js"></script>
 <script src="/assets/home/hark-scene.js"></script>
 <script src="/assets/home/bot.js"></script>

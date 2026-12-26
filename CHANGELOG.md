@@ -5,6 +5,8 @@
 - Scène Hark!, placer à la souris : des poignées sur les quatre coins et les quatre côtés, toujours entières au bord de la
   scène ; des lignes de repère quand un overlay s'aligne avec un autre ou avec la scène ; la position et la taille
   affichées pendant le geste. Un nouveau clic au même endroit choisit l'overlay du dessous.
+- Scène Hark!, **perspective** : tire chaque coin d'un overlay pour le coller à un écran, un mur ou un panneau de ton décor.
+  Il reste animé, et le rendu est le même dans OBS. « Remettre à plat » annule la déformation. Aussi au clavier.
 - L'aimant attire aussi vers les autres overlays. Il reste coupé par défaut.
 - Dupliquer avec Ctrl+D choisit la copie, et non plus l'original.
 
