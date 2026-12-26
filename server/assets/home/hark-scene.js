@@ -701,6 +701,7 @@
       const r = await api("/save", { layout: { name, format: base?.format, items: base ? base.items : [] } });
       data.layouts = r.layouts;
       open(r.layout);
+      $("hs-fold-page").open = true; // le nom est à donner tout de suite
       $("hs-name").focus();
       $("hs-name").select();
     } catch (err) { toast("triangle-exclamation-point", "Scène Hark!", err.message); }
@@ -887,6 +888,12 @@
     const saved = localStorage.getItem("hark-" + id);
     if (saved !== null) $(id).checked = saved === "1";
     $(id).addEventListener("change", () => localStorage.setItem("hark-" + id, $(id).checked ? "1" : "0"));
+  }
+
+  // Blocs repliés au départ, puis comme on les a laissés.
+  for (const id of ["hs-fold-edit", "hs-fold-page"]) {
+    $(id).open = localStorage.getItem("hark-" + id) === "1";
+    $(id).addEventListener("toggle", () => localStorage.setItem("hark-" + id, $(id).open ? "1" : "0"));
   }
 
   $("hs-live").addEventListener("change", () => { $("hs-preview").style.visibility = $("hs-live").checked ? "" : "hidden"; });

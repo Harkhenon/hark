@@ -543,6 +543,7 @@ class Cdp {
   const before = (await (await coreFetch("/api/hark-scenes")).json()).layouts.map((l) => l.id);
   const edit = await evaluate(`const $ = (id) => document.getElementById(id), w = (ms) => new Promise((r) => setTimeout(r, ms));
     $("hs-new").click(); await w(800);
+    window.__named = document.activeElement === $("hs-name");
     if ($("hs-add").disabled) return { skipped: true };
     $("hs-add").click(); await w(500);
     const sel = () => document.querySelector("#hs-items li.on") && $("hs-sel");
@@ -566,10 +567,11 @@ class Cdp {
     press("z", { ctrlKey: true }); $("hs-add").focus(); press("z", { ctrlKey: true, shiftKey: false }); await w(100);
     while (!document.querySelector(".hs-box")) { $("hs-add").click(); await w(200); }
     await w(700);
-    return { a11y, x0, x1, x2, columns, boxes, frames, url: $("hs-url").value };`);
+    return { named: window.__named, a11y, x0, x1, x2, columns, boxes, frames, url: $("hs-url").value };`);
   if (edit && edit.skipped) check("éditeur : aucun outil à placer (rien à vérifier)", true);
   else {
     check("éditeur : nouvelle mise en page, overlay ajouté et affiché dans l'aperçu", edit.boxes === 1 && edit.frames === 1, JSON.stringify(edit));
+    check("éditeur : une nouvelle mise en page demande son nom", edit.named === true);
     check("éditeur : aligner à gauche puis Ctrl+Z", edit.x1 === 0 && edit.x2 === edit.x0 && edit.x0 !== 0, JSON.stringify(edit));
     check("éditeur : panneaux de part et d'autre de l'aperçu (ou dessous), sans chevauchement", edit.columns === true);
     check("éditeur : le clavier garde la main après Échap, Suppr et Ctrl+Z", edit.a11y.join() === "hs-item-name,hs-add-src,hs-add,hs-add-src", edit.a11y.join());

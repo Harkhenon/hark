@@ -14,6 +14,8 @@
   espace-les régulièrement ou centre-les dans la scène.
 - **Copier vers une autre mise en page**, à la même place et à la même taille. Si l'overlay y est déjà, Hark! propose de l'y
   replacer au lieu de le mettre en double.
+- Panneau de gauche plus clair : la **Scène Automatique Hark!** d'abord, puis « Ou intégrer cette scène uniquement » avec son
+  adresse. « Éditeur » et « Cette mise en page » se replient.
 - L'aimant attire aussi vers les autres overlays. Il reste coupé par défaut.
 - Un changement fait pendant que l'éditeur relit ses mises en page n'est plus perdu.
 - Dupliquer avec Ctrl+D choisit la copie, et non plus l'original.
