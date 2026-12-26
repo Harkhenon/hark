@@ -41,7 +41,12 @@
       worker.onerror = () => { clearTimeout(fallback); direct(); };
       port.start();
       addEventListener("pagehide", () => port && port.postMessage({ type: "bye" }));
-      addEventListener("pageshow", (e) => { if (e.persisted && port) for (const event of handlers.keys()) port.postMessage({ type: "listen", event }); });
+      // Page reprise par « Précédent » : elle se réinscrit, et relit ce qui a changé en son absence (« open »).
+      addEventListener("pageshow", (e) => {
+        if (!e.persisted || !port) return;
+        for (const event of handlers.keys()) if (event !== "open") port.postMessage({ type: "listen", event });
+        opened();
+      });
     } catch { direct(); }
   }
 

@@ -587,6 +587,11 @@ class Cdp {
   await wait(3000);
   const answered = await evaluate(`return fetch("/api/hark-scenes", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);`);
   for (const targetId of tabs) await cdp.send("Target.closeTarget", { targetId });
+  const back = await evaluate(`let opens = -1; const sent = []; HarkLive.on("open", () => opens++); if (opens < 0) opens = 0;
+    const real = MessagePort.prototype.postMessage; MessagePort.prototype.postMessage = function (m) { sent.push(m.event || m.type); return real.apply(this, arguments); };
+    dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })); dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+    MessagePort.prototype.postMessage = real; return { opens, sent };`);
+  check("page reprise par « Précédent » : réinscrite et relue une seule fois", back.opens === 1 && back.sent[0] === "bye" && back.sent.includes("appearance") && !back.sent.includes("open"), JSON.stringify(back));
   check("sept onglets ouverts : Hark! répond toujours", answered === true, "aucune réponse en 5 s");
 
   // Scène automatique : fausses mises en page et faux événements (rien n'est enregistré, OBS n'est pas touché).
