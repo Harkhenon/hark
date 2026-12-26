@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.8.1 — à venir
+## 0.8.1 — connexion Twitch plus fiable (26 décembre 2026)
 
 - Connexion Twitch : un jeton expiré n'est plus renouvelé deux fois quand plusieurs demandes partent en même temps.
 
