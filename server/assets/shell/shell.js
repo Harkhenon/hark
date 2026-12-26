@@ -217,10 +217,5 @@
     toast("power", "Hark! s'arrête", relaunch);
   });
 
-  // Un seul flux d'événements du cœur (/api/events) pour tous les scripts de la page (le navigateur limite le nombre
-  // de connexions ouvertes vers Hark!).
-  let stream = null;
-  const events = () => stream || (stream = new EventSource("/api/events"));
-
-  window.HarkShell = Object.freeze({ toast, pins, events });
+  window.HarkShell = Object.freeze({ toast, pins });
 })();

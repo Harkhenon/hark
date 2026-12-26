@@ -98,9 +98,7 @@ function openFirst() {
 async function loadPluginTabs() {
   try { renderPluginTabs(await get("/api/plugins")); return true; } catch { return false; }
 }
-try {
-  new EventSource("/api/events").addEventListener("plugins", (e) => renderPluginTabs(JSON.parse(e.data)));
-} catch {}
+HarkLive.on("plugins", (e) => renderPluginTabs(JSON.parse(e.data)));
 
 // Prévient si le compte Twitch doit être reconnecté pour accorder de nouvelles autorisations.
 async function checkScopes() {

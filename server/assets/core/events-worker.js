@@ -1,7 +1,8 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Événements en direct partagés entre toutes les pages d'un même plugin (utilisé par /core/client.js).
+// Événements en direct partagés entre toutes les pages d'un même plugin (utilisé par /core/client.js), et entre celles du
+// cœur (base « /api », utilisé par /core/live.js).
 // Le navigateur (et OBS) n'ouvre que 6 connexions à la fois vers une même adresse : avec une connexion
 // par page, la 7e source d'un plugin restait vide. Ici, une seule connexion par plugin, quel que soit le
 // nombre de pages ouvertes, et ses événements sont relayés à chacune.
@@ -31,7 +32,7 @@ function listen(event, port) {
 }
 
 function open() {
-  if (source || !/^\/plugins\/[a-z0-9][a-z0-9-]{1,39}$/.test(base)) return;
+  if (source || !/^(\/api|\/plugins\/[a-z0-9][a-z0-9-]{1,39})$/.test(base)) return;
   source = new EventSource(base + "/events");
   source.onmessage = () => {};
   source.onopen = () => send("hark:ready", null); // la page sait que le relais fonctionne

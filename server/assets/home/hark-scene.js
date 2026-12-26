@@ -25,7 +25,7 @@
   const snapshot = () => (cur ? JSON.stringify({ format: cur.format, width: cur.width, height: cur.height, items: cur.items }) : "");
   let saving = Promise.resolve();
 
-  const api = (path, body) => (body ? post("/api/hark-scenes" + path, body) : get("/api/hark-scenes" + path));
+  const api = (path, body) => (body ? post("/api/hark-scenes" + path, body, 15000) : get("/api/hark-scenes" + path));
   const status = (text, kind) => { $("hs-status").textContent = text || ""; $("hs-status").className = "hark-status" + (kind ? " " + kind : ""); };
 
   // --- Chargement -------------------------------------------------------------------------
@@ -330,7 +330,7 @@
         data.layouts = r.layouts;
         if (cur && cur.id === r.layout.id) { cur.url = r.layout.url; cur.items.forEach((it) => { const n = r.layout.items.find((x) => x.id === it.id); if (n) it.missing = n.missing; }); }
         status("✓ Enregistré", "ok");
-      } catch (err) { status(err.message, "err"); }
+      } catch (err) { status("Pas enregistré : " + err.message, "err"); }
     });
     return saving;
   }

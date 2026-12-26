@@ -30,18 +30,21 @@
   const iconHtml = (icon) => (isIconName(icon) ? '<span data-icon="' + icon + '"></span>' : "<span>" + esc(icon) + "</span>");
 
   // Demandes au serveur de Hark! : la réponse JSON, ou une erreur avec le texte du serveur.
-  async function request(url, options) {
-    const res = await fetch(url, options);
+  // « ms » : délai au-delà duquel la demande est abandonnée (sinon, elle peut attendre sans fin et sans rien dire).
+  async function request(url, options, ms) {
+    let res;
+    try { res = await fetch(url, ms ? { ...options, signal: AbortSignal.timeout(ms) } : options); }
+    catch (err) { throw err.name === "TimeoutError" ? new Error("Hark! ne répond pas. Ferme les autres onglets de Hark!, puis réessaie.") : err; }
     if (!res.ok) throw new Error((await res.text()) || "erreur " + res.status);
     return res.json();
   }
   const get = (url) => request(url, { cache: "no-store" });
   // Un fichier part tel quel, le reste en JSON.
-  const post = (url, body) => request(url, {
+  const post = (url, body, ms) => request(url, {
     method: "POST",
     headers: { "Content-Type": body instanceof Blob ? "application/octet-stream" : "application/json" },
     body: body instanceof Blob ? body : JSON.stringify(body || {}),
-  });
+  }, ms);
 
   // Notification (shell.js, chargé après ce fichier).
   const toast = (icon, title, text) => window.HarkShell?.toast?.(icon, title, text);

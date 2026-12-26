@@ -579,6 +579,16 @@ class Cdp {
     const stage = await evaluate(`return document.querySelectorAll("#stage iframe").length;`);
     check("page de la scène : l'overlay est là", stage === 1, String(stage));
   }
+  // Plusieurs onglets de Hark! : le navigateur n'accepte que 6 connexions vers une même adresse. Les pages en partagent une
+  // seule, sinon plus rien ne s'enregistre (lecture seule ici).
+  await open(BASE + "/#scene", 1500);
+  const tabs = [];
+  for (let i = 0; i < 6; i++) tabs.push((await cdp.send("Target.createTarget", { url: BASE + (i % 2 ? "/panel" : "/#scene"), background: true })).targetId);
+  await wait(3000);
+  const answered = await evaluate(`return fetch("/api/hark-scenes", { cache: "no-store", signal: AbortSignal.timeout(5000) }).then((r) => r.ok, () => false);`);
+  for (const targetId of tabs) await cdp.send("Target.closeTarget", { targetId });
+  check("sept onglets ouverts : Hark! répond toujours", answered === true, "aucune réponse en 5 s");
+
   // Scène automatique : fausses mises en page et faux événements (rien n'est enregistré, OBS n'est pas touché).
   const fake = await S("Page.addScriptToEvaluateOnNewDocument", { source: `if (location.pathname.startsWith("/scene/")) {
     const it = (id, n, x) => ({ id, url: "/assets/scene/scene.css?" + n, label: n, x, y: 0, w: 100, h: 100 });
@@ -586,6 +596,7 @@ class Cdp {
     window.__b = { width: 1920, height: 1080, items: [it("a2", "generique", 0), it("b9", "chat", 500)] };
     window.__scene = window.__a;
     window.fetch = async () => new Response(JSON.stringify(window.__scene), { headers: { "Content-Type": "application/json" } });
+    delete window.SharedWorker; // connexion directe, remplacée ici
     window.EventSource = class { constructor() { window.__es = this; this.on = {}; } addEventListener(n, f) { this.on[n] = f; } };
   }` });
   await open(BASE + "/scene/%40auto", 800);
