@@ -10,7 +10,12 @@
 - Éditeur de la Scène Hark! : **des exemples dans les overlays vides** (fausse alerte, faux chat, raid, sondage, jeu…), avec tes
   réglages, pour voir ce que tu places. Jamais dans le stream ; un interrupteur les coupe.
 - Un **cadenas** par overlay : il ne bouge plus par erreur, et le clic passe à celui du dessous.
+- **Plusieurs overlays à la fois** : Maj + clic, ou un cadre tracé dans le vide. Déplace-les ensemble, aligne-les entre eux,
+  espace-les régulièrement ou centre-les dans la scène.
+- **Copier vers une autre mise en page**, à la même place et à la même taille. Si l'overlay y est déjà, Hark! propose de l'y
+  replacer au lieu de le mettre en double.
 - L'aimant attire aussi vers les autres overlays. Il reste coupé par défaut.
+- Un changement fait pendant que l'éditeur relit ses mises en page n'est plus perdu.
 - Dupliquer avec Ctrl+D choisit la copie, et non plus l'original.
 
 ## 0.8.2 — Scène Hark! avec plusieurs onglets (26 décembre 2026)

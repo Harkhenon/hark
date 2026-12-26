@@ -641,6 +641,7 @@
 .hs-guides i { position: absolute; background: #22e1ff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); }
 .hs-guides .v { top: 0; bottom: 0; width: 2px; margin-left: -1px; }
 .hs-guides .h { left: 0; right: 0; height: 2px; margin-top: -1px; }
+.hs-band { position: absolute; z-index: 3; box-sizing: border-box; pointer-events: none; border: 1px dashed #22e1ff; background: rgba(34, 225, 255, .12); }
 .hs-measure { position: absolute; z-index: 4; transform: translateX(-50%); pointer-events: none; white-space: pre; padding: 3px 9px; border-radius: 6px; background: #000d; color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; }
 .hs-help { margin: 10px 0 0; }
 .hs-keys { margin-top: 6px; padding: 0; border: 0; background: none; font-size: 13px; }

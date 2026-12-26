@@ -141,6 +141,18 @@ check("éditeur : coin ramené à sa place, l'overlay est à plat", G.corner({ .
 check("éditeur : la perspective suit la taille", at(Q.bounds({ x: 0, y: 0, w: 800, h: 400, persp: pulled.persp })) === "0,0,1000,480");
 const shown = G.touching({ x: 600, y: 500, w: 400, h: 80 }, lines);
 check("éditeur : repères montrés seulement s'ils sont touchés", shown.x.join() === "1000" && shown.y.join() === "540,500", JSON.stringify(shown));
+const out = [0.1, 0, 0.1, 0, 0.1, 0, 0.1, 0], slid = { ...it, persp: out }, wide = (r) => Q.bounds({ ...slid, ...r });
+check("perspective : 40 px de ce qu'on voit restent dans la scène", wide(G.move(slid, 9999, 0, { ...off, seen: Q.bounds(slid) })).x === 1880 && wide({ x: it.x + G.moveAll([slid], 9999, 0, off).dx }).x === 1880 && wide(G.fitTo({ ...slid, x: 5000 }, 1.5, 1.5, 1920, 1080)).x <= 1880);
+const edge = require("../server/core/hark-scenes").cleanLayouts([{ id: "a", name: "A", items: [{ plugin: "chat", page: "chat.html", x: 1900, y: 0, w: 400, h: 200, persp: out }] }])[0].items[0];
+check("perspective : pareil à l'enregistrement", Q.bounds(edge).x === 1900, JSON.stringify(edge));
+const three = [{ x: 0, y: 0, w: 100, h: 50 }, { x: 500, y: 100, w: 200, h: 100 }, { x: 150, y: 300, w: 100, h: 50 }];
+const moved = (d, list = three) => list.map((i, n) => `${i.x + d[n].dx},${i.y + d[n].dy}`).join(" ");
+check("plusieurs : cadre de l'ensemble", at(G.union(three)) === "0,0,700,350");
+check("plusieurs : aligner entre eux", moved(G.align(three, "right", G.union(three))) === "600,0 500,100 600,300" && moved(G.align(three, "middle", G.union(three))) === "0,150 500,125 150,150");
+check("plusieurs : espacer régulièrement, bords gardés", moved(G.spread(three, "x")) === "0,0 500,100 250,300" && moved(G.spread(three, "y")) === "0,0 500,125 150,300");
+check("plusieurs : l'ensemble s'aimante, et chacun garde 40 px dans la scène", JSON.stringify(G.moveAll(three, 295, 0, on)) === '{"dx":300,"dy":0}' && JSON.stringify(G.moveAll(three, -9999, 0, off)) === '{"dx":-60,"dy":0}');
+check("plusieurs : cadre tracé, seulement ceux qui sont entièrement dedans", G.within(three, { x: 0, y: 0, w: 260, h: 360 }).length === 2);
+check("autre format : même proportion, taille à l'échelle", at(G.fitTo(it, 2 / 3, 2 / 3, 1280, 720)) === "200,133,267,133" && at(G.fitTo({ ...it, x: -385 }, 1, 1, 1920, 1080)) === "-385,200,400,200");
 const pile = [{ ...it, id: "1" }, { ...it, id: "2" }, other, { ...it, id: "3" }];
 check("éditeur : un nouveau clic descend dans la pile, puis repart du dessus", ["3", "2", "1"].map((id) => G.below(pile, id, 400, 300).id).join() === "2,1,3" && G.below(pile, "b", 1100, 550) === null);
 

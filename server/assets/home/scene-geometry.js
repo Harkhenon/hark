@@ -30,12 +30,60 @@
     return Math.round(d !== null ? v + d : grid ? Math.round(v / grid) * grid : v);
   }
 
-  // o : { lines, tol, grid, W, H, seen }. seen : la partie qui s'aligne, si ce n'est pas le cadre (perspective). Un overlay peut dépasser de la scène, mais 40 px au moins y restent (pour le rattraper).
+  // Place (x, y) où 40 px restent dans la scène. b : la partie visible, comptée depuis (x, y) (perspective comprise).
+  const keepIn = (x, y, b, W, H) => ({
+    x: Math.min(Math.floor(W - 40 - b.x), Math.max(Math.ceil(40 - b.x - b.w), x)),
+    y: Math.min(Math.floor(H - 40 - b.y), Math.max(Math.ceil(40 - b.y - b.h), y)),
+  });
+
+  // o : { lines, tol, grid, W, H, seen }. seen : la partie qui s'aligne, si ce n'est pas le cadre (perspective). Un overlay peut dépasser de la scène, mais 40 px au moins de ce qu'on voit y restent (pour le rattraper).
   function move(s, dx, dy, o) {
     const b = o.seen || s, bx = b.x - s.x, by = b.y - s.y;
     const x = settle(s.x + dx, [bx, bx + b.w / 2, bx + b.w], o.lines.x, o.tol, o.grid);
     const y = settle(s.y + dy, [by, by + b.h / 2, by + b.h], o.lines.y, o.tol, o.grid);
-    return { x: Math.min(o.W - 40, Math.max(40 - s.w, x)), y: Math.min(o.H - 40, Math.max(40 - s.h, y)), w: s.w, h: s.h };
+    return { ...keepIn(x, y, { x: bx, y: by, w: b.w, h: b.h }, o.W, o.H), w: s.w, h: s.h };
+  }
+
+  // --- Plusieurs overlays. Les écarts { dx, dy } sont entiers, un par overlay (sauf moveAll : le même pour tous).
+  function union(items) {
+    const b = items.map(Quad.bounds), x = Math.min(...b.map((r) => r.x)), y = Math.min(...b.map((r) => r.y));
+    return { x, y, w: Math.max(...b.map((r) => r.x + r.w)) - x, h: Math.max(...b.map((r) => r.y + r.h)) - y };
+  }
+  // L'ensemble s'aligne sur les repères, et chaque overlay garde 40 px dans la scène.
+  function moveAll(items, dx, dy, o) {
+    const all = union(items), to = move(all, dx, dy, o);
+    const boxes = items.map(Quad.bounds);
+    const hold = (d, pos, size, max) => boxes.reduce((v, b) => Math.min(Math.max(0, Math.floor(max - 40 - b[pos])), Math.max(Math.min(0, Math.ceil(40 - b[size] - b[pos])), v)), Math.round(d));
+    return { dx: hold(to.x - all.x, "x", "w", o.W), dy: hold(to.y - all.y, "y", "h", o.H) };
+  }
+  // side : left, center, right (en largeur), top, middle, bottom (en hauteur), dans le cadre « area ».
+  function align(items, side, area) {
+    const at = { left: 0, center: 0.5, right: 1, top: 0, middle: 0.5, bottom: 1 }[side], wide = ["left", "center", "right"].includes(side);
+    return items.map(Quad.bounds).map((b) => ({
+      dx: wide ? Math.round(area.x + (area.w - b.w) * at - b.x) : 0,
+      dy: wide ? 0 : Math.round(area.y + (area.h - b.h) * at - b.y),
+    }));
+  }
+  // Même espace entre chacun (axis : « x » ou « y ») ; les bords de l'ensemble ne bougent pas.
+  function spread(items, axis) {
+    const size = axis === "x" ? "w" : "h", all = union(items), boxes = items.map(Quad.bounds), out = items.map(() => ({ dx: 0, dy: 0 }));
+    const gap = (all[size] - boxes.reduce((n, b) => n + b[size], 0)) / Math.max(1, items.length - 1);
+    let at = all[axis];
+    for (const i of boxes.map((_, n) => n).sort((a, b) => boxes[a][axis] - boxes[b][axis] || a - b)) {
+      out[i]["d" + axis] = Math.round(at - boxes[i][axis]);
+      at += boxes[i][size] + gap;
+    }
+    return out;
+  }
+  const within = (items, area) => items.filter((i) => {
+    const b = Quad.bounds(i);
+    return b.x >= area.x && b.y >= area.y && b.x + b.w <= area.x + area.w && b.y + b.h <= area.y + area.h;
+  });
+  // Place dans une scène d'un autre format : position à la même proportion, taille à l'échelle.
+  function fitTo(it, kx, ky, W, H) {
+    if (kx === 1 && ky === 1) return { x: it.x, y: it.y, w: it.w, h: it.h };
+    const k = Math.min(kx, ky), w = Math.max(MIN, Math.round(it.w * k)), h = Math.max(MIN, Math.round(it.h * k));
+    return { ...keepIn(Math.round(it.x * kx), Math.round(it.y * ky), Quad.bounds({ x: 0, y: 0, w, h, persp: it.persp }), W, H), w, h };
   }
 
   // dir : poignée tirée (« n », « se »…) ; le bord ou le coin d'en face ne bouge pas. o.keep : garder les proportions.
@@ -84,5 +132,5 @@
     return at < 0 || under.length < 2 ? null : under[(at + 1) % under.length];
   }
 
-  window.HarkSceneGeometry = Object.freeze({ linesOf, move, resize, corner, touching, below });
+  window.HarkSceneGeometry = Object.freeze({ linesOf, union, move, moveAll, align, spread, within, fitTo, resize, corner, touching, below });
 })();

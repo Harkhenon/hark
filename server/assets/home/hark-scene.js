@@ -16,6 +16,7 @@
   let data = null; // { layouts, catalog, obs }
   let cur = null; // mise en page en cours (copie modifiable)
   let selected = null; // id de l'overlay choisi
+  let extra = new Set(); // choix multiple : les autres overlays choisis avec lui
   let saveTimer = 0;
   // Annuler / refaire (Ctrl+Z, Ctrl+Y) : états successifs de la mise en page ouverte (format et overlays).
   let undoStack = [];
@@ -28,9 +29,25 @@
   const api = (path, body) => (body ? post("/api/hark-scenes" + path, body, 15000) : get("/api/hark-scenes" + path));
   const status = (text, kind) => { $("hs-status").textContent = text || ""; $("hs-status").className = "hark-status" + (kind ? " " + kind : ""); };
 
+  // --- Choix : un overlay, ou plusieurs (Maj + clic, cadre tracé dans le vide, Ctrl+A) -----------------------
+  function pick(id, others = []) { selected = id; extra = new Set(id ? others : []); extra.delete(id); if (id !== warp || extra.size) warp = null; }
+  const isOn = (it) => it.id === selected || extra.has(it.id);
+  // Overlays choisis ensemble ; un overlay verrouillé reste seul.
+  function chosen() {
+    const all = cur ? cur.items.filter(isOn) : [];
+    return all.length > 1 ? all.filter((it) => !it.locked) : all;
+  }
+  const many = () => chosen().length > 1;
+  function toggle(it) {
+    if (it.locked) return sayLocked(it);
+    const ids = chosen().filter((o) => !o.locked).map((o) => o.id), rest = ids.filter((id) => id !== it.id);
+    if (rest.length < ids.length) pick(rest.at(-1) || null, rest); else pick(it.id, rest);
+  }
+
   // --- Chargement -------------------------------------------------------------------------
   async function load(keep) {
-    try { data = await api(""); } catch (err) { showEditor(false); $("hs-empty").textContent = "Impossible de lire les scènes Hark! : " + err.message; return; }
+    // Un changement pas encore enregistré (ou fait pendant la lecture) ne doit pas être remplacé par l'ancien état.
+    try { do { await flush(); data = await api(""); } while (saveTimer); } catch (err) { showEditor(false); $("hs-empty").textContent = "Impossible de lire les scènes Hark! : " + err.message; return; }
     const want = keep || cur?.id || location.hash.split("/")[1] || data.layouts[0]?.id;
     open(data.layouts.find((l) => l.id === want) || data.layouts[0] || null);
   }
@@ -43,8 +60,9 @@
   }
 
   function open(layout) {
+    if (layout?.id !== cur?.id) pick(null); // une copie garde les mêmes identifiants d'overlays
     cur = layout ? JSON.parse(JSON.stringify(layout)) : null;
-    if (cur && !cur.items.some((it) => it.id === selected)) selected = null;
+    pick(cur && cur.items.some((it) => it.id === selected) ? selected : null);
     renderTabs();
     showEditor(!!cur);
     if (!cur) {
@@ -126,7 +144,9 @@
   function keepHere(draw) {
     const had = document.activeElement, inside = pane.contains(had);
     draw();
-    if (!inside || had.isConnected || pane.contains(document.activeElement)) return;
+    const now = document.activeElement;
+    const kept = had.isConnected && had.getClientRects().length && !(had.matches(".hs-grip") && !had.hasAttribute("tabindex")); // coin de perspective redevenu simple poignée
+    if (!inside || kept || (now !== had && pane.contains(now))) return;
     ((selected && $("hs-boxes").querySelector(`[data-id="${selected}"]`)) || $("hs-items").querySelector(".hs-item-name") || $("hs-add-src")).focus({ preventScroll: true });
   }
   function render() {
@@ -136,13 +156,13 @@
     $("hs-preview").style.visibility = $("hs-live").checked ? "" : "hidden";
     const boxes = $("hs-boxes");
     boxes.replaceChildren(...cur.items.map((it, z) => {
-      const b = el("div", { class: "hs-box" + (it.id === selected ? " on" : "") + (it.hidden ? " off" : "") + (it.missing ? " missing" : "") + (it.locked ? " locked" : ""), tabindex: "0",
-        role: "button", "aria-label": labelOf(it) + ` (${it.x}, ${it.y}, ${it.w}×${it.h})`, "data-id": it.id });
+      const b = el("div", { class: "hs-box" + (isOn(it) ? " on" : "") + (it.hidden ? " off" : "") + (it.missing ? " missing" : "") + (it.locked ? " locked" : ""), tabindex: "0",
+        role: "button", "aria-label": labelOf(it) + ` (${it.x}, ${it.y}, ${it.w}×${it.h})`, "aria-pressed": String(isOn(it)), "data-id": it.id });
       Object.assign(b.style, frameStyle(it, k), { zIndex: String(z + 1) });
       b.title = labelOf(it); // nom au survol (plus d'étiquette sur l'aperçu)
       b.addEventListener("pointerdown", (e) => startDrag(e, it, ""));
       b.addEventListener("keydown", (e) => keyMove(e, it));
-      b.addEventListener("focus", () => { if (selected !== it.id) { selected = it.id; renderList(); markSelected(); } });
+      b.addEventListener("focus", () => { if (!isOn(it)) { pick(it.id); renderList(); markSelected(); } });
       return b;
     }));
     placeGrips();
@@ -153,7 +173,11 @@
     transform: it.persp ? HarkQuad.matrix(it.persp, it.w * k, it.h * k, it.w * k, it.h * k) : "" });
   const boxOf = (it) => $("hs-boxes").querySelector(`[data-id="${it.id}"]`);
   function markSelected() {
-    $("hs-boxes").querySelectorAll(".hs-box").forEach((b) => b.classList.toggle("on", b.dataset.id === selected));
+    $("hs-boxes").querySelectorAll(".hs-box").forEach((b) => {
+      const on = isOn({ id: b.dataset.id });
+      b.classList.toggle("on", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
     placeGrips();
   }
 
@@ -161,25 +185,32 @@
   function renderList() {
     const list = $("hs-items");
     $("hs-sel").hidden = !cur.items.length;
-    $("hs-sel").replaceChildren(el("h2", { text: "Réglages" }), el("p", { class: "sub", text: "Choisis un overlay, ici ou dans l'aperçu, pour le régler." }));
+    $("hs-sel").replaceChildren(el("h2", { text: "Réglages" }), el("p", { class: "sub", text: "Choisis un overlay, ici ou dans l'aperçu, pour le régler. Maj + clic : plusieurs à la fois." }));
+    const group = many();
     const rows = [...cur.items].reverse().map((it) => {
       const p = data.catalog.find((x) => x.id === it.plugin);
-      const li = el("li", { class: it.id === selected ? "on" : "" });
-      const name = el("button", { type: "button", class: "hs-item-name", text: labelOf(it) + (it.missing ? " — outil désactivé" : "") });
-      name.addEventListener("click", () => { selected = it.id; markSelected(); renderList(); $("hs-boxes").querySelector(`[data-id="${it.id}"]`)?.focus({ preventScroll: true }); });
+      const li = el("li", { class: isOn(it) ? "on" : "" });
+      const name = el("button", { type: "button", class: "hs-item-name", "aria-pressed": String(isOn(it)), "data-id": it.id, text: labelOf(it) + (it.missing ? " — outil désactivé" : "") });
+      name.addEventListener("click", (e) => {
+        if (e.shiftKey || e.ctrlKey || e.metaKey) {
+          toggle(it); markSelected(); renderList();
+          return list.querySelector(`.hs-item-name[data-id="${it.id}"]`).focus({ preventScroll: true });
+        }
+        pick(it.id); markSelected(); renderList(); $("hs-boxes").querySelector(`[data-id="${it.id}"]`)?.focus({ preventScroll: true });
+      });
       const vis = el("input", { type: "checkbox", role: "switch", title: "Visible", "aria-label": "Visible : " + labelOf(it) });
       vis.checked = !it.hidden;
       vis.addEventListener("change", () => { it.hidden = !vis.checked; changed(); });
-      const btn = (icon, title, fn, cls = "") => { const b = el("button", { type: "button", class: "btn icon small " + cls, title, "aria-label": title + " : " + labelOf(it), "data-icon": icon }); b.addEventListener("click", fn); return b; };
+      const btn = iconBtn(labelOf(it));
       if (it.locked) name.prepend(el("span", { "data-icon": "lock", role: "img", "aria-label": "Verrouillé" }));
       li.append(name, vis);
-      if (it.id === selected) {
+      if (it.id === selected && !group) {
         const i = cur.items.indexOf(it);
         const up = btn("chevron-up", "Monter (passer devant)", () => { cur.items.splice(i, 1); cur.items.splice(i + 1, 0, it); changed(); });
         up.disabled = i === cur.items.length - 1;
         const down = btn("chevron-down", "Descendre (passer derrière)", () => { cur.items.splice(i, 1); cur.items.splice(i - 1, 0, it); changed(); });
         down.disabled = i === 0;
-        const del = btn("x", "Retirer de la scène", () => { cur.items.splice(i, 1); selected = null; changed(); }, "danger");
+        const del = btn("x", "Retirer de la scène", () => { cur.items.splice(i, 1); pick(null); changed(); }, "danger");
         // Cadenas : ni la souris, ni les flèches, ni Suppr n'y touchent ; dans l'aperçu, le clic va à celui du dessous.
         const lock = btn(it.locked ? "lock" : "lock-open", "Verrouiller la place", () => { it.locked = !it.locked; changed(); }, it.locked ? "on" : "");
         lock.setAttribute("aria-pressed", String(!!it.locked));
@@ -223,7 +254,7 @@
           fit,
         ]);
         $("hs-sel").replaceChildren(
-          el("div", { class: "hs-sel-head" }, [el("h2", { text: labelOf(it) }), up, down, lock, btn("copy", "Dupliquer (Ctrl+D)", () => duplicate(it)), del]),
+          el("div", { class: "hs-sel-head" }, [el("h2", { text: labelOf(it) }), up, down, lock, btn("copy", "Dupliquer (Ctrl+D)", () => duplicate([it])), del]),
           el("fieldset", { class: "hs-place", disabled: it.locked, "aria-label": "Place et taille" }, [
           el("div", { class: "hs-nums" }, [num("x", "X", -W, W), num("y", "Y", -H, H), num("w", "Largeur", 20, W * 2), num("h", "Hauteur", 20, H * 2)]),
           aligns,
@@ -233,19 +264,96 @@
           ...(flat ? [flat] : []),
           ]),
           el("label", { class: "hs-field" }, [el("span", { text: "Version affichée" }), vsel]),
+          ...copyRow([it]),
         );
       }
       return li;
     });
     list.replaceChildren(...(rows.length ? rows : [el("li", { class: "sub", text: "Aucun overlay : choisis-en un, puis « Ajouter »." })]));
+    if (group) renderGroup(chosen());
   }
+  const iconBtn = (who) => (icon, title, fn, cls = "") => {
+    const b = el("button", { type: "button", class: "btn icon small " + cls, title, "aria-label": title + " : " + who, "data-icon": icon });
+    b.addEventListener("click", fn);
+    return b;
+  };
+
+  // Réglages de plusieurs overlays : les aligner entre eux, les espacer, placer l'ensemble dans la scène.
+  const SIDES = [["left", "align-start-vertical", "Aligner à gauche"], ["center", "align-center-vertical", "Centrer horizontalement"], ["right", "align-end-vertical", "Aligner à droite"],
+    ["top", "align-start-horizontal", "Aligner en haut"], ["middle", "align-center-horizontal", "Centrer verticalement"], ["bottom", "align-end-horizontal", "Aligner en bas"]];
+  function renderGroup(items) {
+    const n = items.length, btn = iconBtn(n + " overlays");
+    const shift = (moves) => { items.forEach((it, i) => { it.x += moves[i].dx; it.y += moves[i].dy; }); changed(); };
+    const row = (name, buttons) => el("div", { class: "hs-field" }, [el("span", { text: name }), el("div", { class: "hs-align", role: "group", "aria-label": name }, buttons)]);
+    const spread = (text, axis) => { const b = el("button", { type: "button", class: "btn small", text }); b.addEventListener("click", () => shift(Geo.spread(items, axis))); return b; };
+    $("hs-sel").replaceChildren(
+      el("div", { class: "hs-sel-head" }, [el("h2", { text: n + " overlays choisis" }),
+        btn("lock-open", "Verrouiller la place", () => { items.forEach((it) => { it.locked = true; }); pick(null); changed(); }),
+        btn("copy", "Dupliquer (Ctrl+D)", () => duplicate(items)),
+        btn("x", "Retirer de la scène", removeChosen, "danger")]),
+      row("Aligner entre eux", SIDES.map(([side, icon, title]) => btn(icon, title + ", entre eux", () => shift(Geo.align(items, side, Geo.union(items)))))),
+      ...(n > 2 ? [row("Espacer régulièrement", [spread("En largeur", "x"), spread("En hauteur", "y")])] : []),
+      row("Placer l'ensemble dans la scène", SIDES.map(([side, icon, title]) => btn(icon, title + ", ensemble", () => {
+        const d = Geo.align([Geo.union(items)], side, { x: 0, y: 0, w: W, h: H })[0];
+        shift(items.map(() => d));
+      }))),
+      ...copyRow(items),
+    );
+  }
+  function removeChosen() {
+    const gone = chosen();
+    if (gone.length === 1 && gone[0].locked) return sayLocked(gone[0]);
+    cur.items = cur.items.filter((it) => !gone.includes(it));
+    pick(null);
+    changed();
+  }
+
+  // Copier vers une autre mise en page, à la même place et à la même taille.
+  let copyTarget = "", copying = false;
+  function copyRow(items) {
+    const others = data.layouts.filter((l) => l.id !== cur.id);
+    if (!others.length) return [];
+    const to = el("select", { "aria-label": "Mise en page où copier" }, others.map((l) => el("option", { value: l.id, text: l.name })));
+    if (others.some((l) => l.id === copyTarget)) to.value = copyTarget;
+    to.addEventListener("change", () => { copyTarget = to.value; });
+    const go = el("button", { type: "button", class: "btn small", text: "Copier" });
+    go.addEventListener("click", async () => { if (copying) return; copying = true; await copyTo(items, to.value); copying = false; });
+    return [el("div", { class: "hs-field" }, [el("span", { text: "Copier vers une autre mise en page" }), el("div", { class: "hs-row" }, [to, go])])];
+  }
+  async function copyTo(items, id) {
+    const from = { w: W, h: H }, list = JSON.parse(JSON.stringify(items)), names = list.map((it) => `« ${labelOf(it)} »`);
+    await flush();
+    try {
+      const to = (await api("")).layouts.find((l) => l.id === id); // relue : elle a pu changer dans un autre onglet
+      if (!to) throw new Error("Cette mise en page n'existe plus.");
+      // Déjà dans l'autre mise en page (même overlay, même version) : il y prend cette place, au lieu d'être en double.
+      const free = [...to.items], twins = list.map((it) => {
+        const i = free.findIndex((o) => o.plugin === it.plugin && o.page === it.page && (o.version || "") === (it.version || ""));
+        return i < 0 ? null : free.splice(i, 1)[0];
+      });
+      const stuck = names.filter((_, i) => twins[i]?.locked), there = names.filter((_, i) => twins[i] && !twins[i].locked);
+      if (there.length && !confirm(`Déjà dans « ${to.name} » : ${there.join(", ")}. Lui donner la même place et la même taille qu'ici ?`.replace("Lui", there.length > 1 ? "Leur" : "Lui"))) return;
+      if (to.items.length + twins.filter((t) => !t).length > 30) throw new Error("30 overlays au maximum par mise en page.");
+      const kx = to.width / from.w, ky = to.height / from.h;
+      list.forEach((it, i) => {
+        const place = { ...Geo.fitTo(it, kx, ky, to.width, to.height), fit: it.fit, bw: it.bw, bh: it.bh, persp: it.persp };
+        if (!twins[i]) to.items.push({ ...it, ...place, id: newId(), locked: false });
+        else if (!twins[i].locked) Object.assign(twins[i], place);
+      });
+      if (stuck.length < list.length) data.layouts = (await api("/save", { layout: payload(to) })).layouts;
+      const done = list.length - stuck.length;
+      toast(done ? "copy" : "lock", "Scène Hark!", [done && `${done > 1 ? done + " overlays copiés" : names.find((n) => !stuck.includes(n)) + " copié"} dans « ${to.name} ».`,
+        stuck.length && `Verrouillé dans « ${to.name} », pas changé : ${stuck.join(", ")}.`].filter(Boolean).join(" "));
+    } catch (err) { toast("triangle-exclamation-point", "Scène Hark!", "Pas copié : " + err.message); }
+  }
+  const newId = () => "i" + Math.random().toString(36).slice(2, 8);
   const clampNum = (v, min, max, def) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : def; };
 
   // --- Déplacer, redimensionner ------------------------------------------------------------------
   // Repères : lignes montrées quand l'overlay s'aligne avec la scène ou un autre overlay. Aimant mis : il y est attiré à
   // 12 px près, sinon la grille de 20 px. Aimant coupé (par défaut) : seulement au pixel de l'écran près, sans l'attirer.
   const Geo = HarkSceneGeometry;
-  const linesFor = (it) => Geo.linesOf(cur.items.filter((o) => o !== it && !o.hidden).map(HarkQuad.bounds), W, H);
+  const linesFor = (moved) => Geo.linesOf(cur.items.filter((o) => !moved.includes(o) && !o.hidden).map(HarkQuad.bounds), W, H);
 
   // Perspective : « warp » est l'overlay dont on règle les coins (interrupteur de ses réglages). Un autre choisi : fini.
   const CORNERS = ["nw", "ne", "se", "sw"]; // même ordre que quad.js
@@ -272,8 +380,10 @@
   function startDrag(e, it, dir) {
     if (e.button !== 0) return;
     e.preventDefault();
-    const again = selected === it.id; // déjà choisi : un simple clic passe à l'overlay du dessous
-    selected = it.id;
+    const again = selected === it.id && !many(); // déjà choisi : un simple clic passe à l'overlay du dessous
+    const more = e.shiftKey && !dir, was = isOn(it); // Maj + clic : l'ajoute aux autres, ou l'enlève (au relâchement)
+    if (more && !was) toggle(it); else if (!was) pick(it.id);
+    if (many()) return dragGroup(e, it, more, was);
     const box = boxOf(it), held = e.currentTarget;
     const point = dir && warp === it.id ? CORNERS.indexOf(dir) : -1; // perspective : un coin seul
     (point >= 0 ? held : box).focus({ preventScroll: true });
@@ -281,7 +391,7 @@
     const k = scale();
     const start = { x: e.clientX, y: e.clientY, it: { x: it.x, y: it.y, w: it.w, h: it.h, persp: it.persp } };
     const before = JSON.stringify(start.it), seen = HarkQuad.bounds(it);
-    const lines = linesFor(it);
+    const lines = linesFor([it]);
     let moving = false; // un clic qui tremble un peu ne déplace rien
     try { held.setPointerCapture(e.pointerId); } catch {}
     const move = (ev) => {
@@ -307,18 +417,85 @@
       else {
         const r = $("hs-boxes").getBoundingClientRect();
         const next = again && !dir && !moving && ev.type === "pointerup" && Geo.below(cur.items.filter((i) => !i.locked), it.id, (ev.clientX - r.left) / k, (ev.clientY - r.top) / k);
-        if (next) { selected = next.id; markSelected(); boxOf(next).focus({ preventScroll: true }); }
+        if (next) { pick(next.id); markSelected(); boxOf(next).focus({ preventScroll: true }); }
         renderList();
       }
-      // Panneau qui défile tout seul (moitié d'écran) : les réglages de l'overlay choisi viennent à l'écran.
-      const side = $("hs-sel").parentElement;
-      const below = $("hs-sel").getBoundingClientRect().top - side.getBoundingClientRect().top;
-      if (half.matches && side.scrollHeight > side.clientHeight) side.scrollTo({ top: side.scrollTop + below, behavior: "smooth" });
+      showSettings();
     };
     held.addEventListener("pointermove", move);
     held.addEventListener("pointerup", up);
     held.addEventListener("pointercancel", up);
   }
+  // Panneau qui défile tout seul (moitié d'écran) : les réglages de l'overlay choisi viennent à l'écran.
+  function showSettings() {
+    const side = $("hs-sel").parentElement;
+    const below = $("hs-sel").getBoundingClientRect().top - side.getBoundingClientRect().top;
+    if (half.matches && side.scrollHeight > side.clientHeight) side.scrollTo({ top: side.scrollTop + below, behavior: "smooth" });
+  }
+  // Plusieurs overlays : ils bougent ensemble, l'ensemble s'aligne sur les repères. Un simple clic ne garde que celui-ci.
+  function dragGroup(e, it, more, was) {
+    const items = chosen(), held = e.currentTarget, k = scale(), lines = linesFor(items);
+    const start = items.map((o) => ({ ...o }));
+    let moving = false, gone = false;
+    boxOf(it).focus({ preventScroll: true });
+    markSelected();
+    try { held.setPointerCapture(e.pointerId); } catch {}
+    const move = (ev) => {
+      if (!moving && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 3) return;
+      moving = true;
+      const on = $("hs-snap").checked !== (ev.ctrlKey || ev.altKey);
+      const d = Geo.moveAll(start, (ev.clientX - e.clientX) / k, (ev.clientY - e.clientY) / k, { lines, W, H, tol: on ? 12 : 1 / k, grid: on ? GRID : 0 });
+      items.forEach((o, i) => { o.x = start[i].x + d.dx; o.y = start[i].y + d.dy; place(boxOf(o), o); });
+      gone = !!(d.dx || d.dy);
+      const all = Geo.union(items);
+      showGuides(Geo.touching(all, lines));
+      measure(all, `X ${Math.round(all.x)}  Y ${Math.round(all.y)}  ·  ${items.length} overlays`);
+      preview();
+    };
+    const up = (ev) => {
+      for (const [type, fn] of listeners) held.removeEventListener(type, fn);
+      showGuides(null);
+      measure(null);
+      if (gone) return changed();
+      if (!moving && ev.type === "pointerup" && (was || !more)) {
+        if (more) toggle(it); else pick(it.id);
+        markSelected();
+        if (selected) boxOf({ id: selected }).focus({ preventScroll: true });
+      }
+      renderList();
+      showSettings();
+    };
+    const listeners = [["pointermove", move], ["pointerup", up], ["pointercancel", up]];
+    for (const [type, fn] of listeners) held.addEventListener(type, fn);
+  }
+  // Cadre tracé dans le vide de l'aperçu : choisit les overlays entièrement dedans (Maj : en plus des autres). Un clic : aucun.
+  $("hs-boxes").addEventListener("pointerdown", (e) => {
+    const boxes = e.currentTarget;
+    if (e.button !== 0 || e.target !== boxes || !cur) return;
+    e.preventDefault();
+    const r = boxes.getBoundingClientRect(), k = scale(), band = el("div", { class: "hs-band" });
+    const x0 = e.clientX - r.left, y0 = e.clientY - r.top, before = e.shiftKey ? chosen().filter((it) => !it.locked).map((it) => it.id) : [];
+    let area = null;
+    try { boxes.setPointerCapture(e.pointerId); } catch {}
+    const show = (ids) => { pick(ids.at(-1) || null, ids); markSelected(); };
+    const move = (ev) => {
+      const x1 = ev.clientX - r.left, y1 = ev.clientY - r.top;
+      if (!area && Math.hypot(x1 - x0, y1 - y0) < 4) return;
+      if (!area) $("hs-guides").parentElement.append(band);
+      area = { x: Math.min(x0, x1), y: Math.min(y0, y1), w: Math.abs(x1 - x0), h: Math.abs(y1 - y0) };
+      Object.assign(band.style, { left: area.x + "px", top: area.y + "px", width: area.w + "px", height: area.h + "px" });
+      show([...new Set([...before, ...Geo.within(cur.items.filter((it) => !it.locked), { x: area.x / k, y: area.y / k, w: area.w / k, h: area.h / k }).map((it) => it.id)])]);
+    };
+    const up = () => {
+      for (const [type, fn] of listeners) boxes.removeEventListener(type, fn);
+      band.remove();
+      if (!area) show(before);
+      renderList();
+      if (selected) boxOf({ id: selected }).focus({ preventScroll: true });
+    };
+    const listeners = [["pointermove", move], ["pointerup", up], ["pointercancel", up]];
+    for (const [type, fn] of listeners) boxes.addEventListener(type, fn);
+  });
   function place(box, it) {
     const k = scale();
     Object.assign(box.style, frameStyle(it, k));
@@ -336,11 +513,11 @@
   }));
   // Cadres des overlays en perspective (l'overlay choisi en dernier, donc devant).
   function drawQuads() {
-    const k = scale(), bent = (cur ? cur.items : []).filter((i) => i.persp).sort((a, b) => (a.id === selected) - (b.id === selected));
+    const k = scale(), bent = (cur ? cur.items : []).filter((i) => i.persp).sort((a, b) => isOn(a) - isOn(b));
     $("hs-quads").replaceChildren(...bent.map((i) => {
       const p = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
       p.setAttribute("points", HarkQuad.corners(i).map(([x, y]) => `${x * k},${y * k}`).join(" "));
-      p.setAttribute("class", [i.id === selected && "on", i.hidden && "off", i.missing && "missing"].filter(Boolean).join(" "));
+      p.setAttribute("class", [isOn(i) && "on", i.hidden && "off", i.missing && "missing"].filter(Boolean).join(" "));
       return p;
     }));
     $("hs-boxes").querySelectorAll(".hs-box").forEach((b) => b.classList.toggle("bent", bent.some((i) => i.id === b.dataset.id)));
@@ -349,8 +526,10 @@
   function placeGrips() {
     drawQuads();
     const it = cur && cur.items.find((x) => x.id === selected);
-    $("hs-grips").hidden = !it || !!it.locked;
-    if (!it) return;
+    const group = many(); // plusieurs : on les déplace, sans poignées
+    $("hs-grips").hidden = !it || !!it.locked || group;
+    if (group) warp = null;
+    if (!it || group) return;
     const k = scale();
     if (warp !== it.id || it.locked) warp = null;
     $("hs-grips").classList.toggle("warp", !!warp);
@@ -401,14 +580,13 @@
     if (it.locked && (moves[e.key] || e.key === "Delete")) { e.preventDefault(); return sayLocked(it); }
     if (moves[e.key]) {
       e.preventDefault();
-      it.x += moves[e.key][0]; it.y += moves[e.key][1];
-      place(e.currentTarget, it);
+      const items = many() ? chosen() : [it];
+      const step = Geo.moveAll(items, ...moves[e.key], { lines: { x: [], y: [] }, tol: 0, grid: 0, W, H });
+      for (const o of items) { o.x += step.dx; o.y += step.dy; place(boxOf(o), o); }
       changed(false, true);
     } else if (e.key === "Delete") {
       e.preventDefault();
-      cur.items = cur.items.filter((x) => x !== it);
-      selected = null;
-      changed();
+      removeChosen();
     }
   }
 
@@ -437,20 +615,27 @@
     }
     preview();
     if (full && !light) {
-      const want = selected;
+      const want = selected, others = extra;
       keepHere(() => HarkDom.keepFocus(["hs-boxes", "hs-sel"].map($).find((n) => n.contains(document.activeElement)) || $("hs-items"), render));
       // Le clavier est revenu sur le cadre d'avant (Ctrl+D, ajout) : il passe à l'overlay choisi.
-      if (want && selected !== want) boxOf({ id: want })?.focus({ preventScroll: true });
+      if (want && selected !== want) {
+        pick(want, others);
+        markSelected();
+        renderList();
+        boxOf({ id: want })?.focus({ preventScroll: true });
+      }
     }
     clearTimeout(saveTimer);
     status("…");
     saveTimer = setTimeout(save, light ? 600 : 300);
   }
+  // Mise en page telle qu'elle est enregistrée (sans les adresses et noms ajoutés par le serveur).
+  const payload = (l) => ({ id: l.id, name: l.name, format: l.format, bg: l.bg, scenes: l.scenes, fallback: l.fallback,
+      items: l.items.map(({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked }) => ({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked })) });
   function save() {
     clearTimeout(saveTimer);
     saveTimer = 0;
-    const layout = { id: cur.id, name: cur.name, format: cur.format, bg: cur.bg, scenes: cur.scenes, fallback: cur.fallback,
-      items: cur.items.map(({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked }) => ({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked })) };
+    const layout = payload(cur);
     saving = saving.then(async () => {
       try {
         const r = await api("/save", { layout });
@@ -473,10 +658,10 @@
     let h = Math.min(H, s.height || 600);
     // Décalé à chaque ajout, pour ne pas empiler les cadres exactement au même endroit.
     const n = cur.items.length % 8;
-    const it = { id: "i" + Math.random().toString(36).slice(2, 8), plugin, page, version: null, x: Math.round((W - w) / 2) + n * 40 - 140, y: Math.round((H - h) / 2) + n * 40 - 140, w, h, hidden: false };
+    const it = { id: newId(), plugin, page, version: null, x: Math.round((W - w) / 2) + n * 40 - 140, y: Math.round((H - h) / 2) + n * 40 - 140, w, h, hidden: false };
     it.x = Math.max(0, Math.min(W - w, it.x)); it.y = Math.max(0, Math.min(H - h, it.y));
     cur.items.push(it);
-    selected = it.id;
+    pick(it.id);
     changed();
   });
 
@@ -698,7 +883,7 @@
     Object.assign(cur, { format: s.format, width: s.width, height: s.height, items: s.items });
     W = cur.width || 1920; H = cur.height || 1080;
     $("hs-format").value = cur.format || "1080p";
-    if (!cur.items.some((it) => it.id === selected)) selected = null;
+    if (!cur.items.some((it) => it.id === selected)) pick(null);
     lastState = state;
     renderObs();
     preview();
@@ -709,14 +894,17 @@
   }
   function undo() { if (!undoStack.length) return status("Rien à annuler"); redoStack.push(lastState); restore(undoStack.pop()); }
   function redo() { if (!redoStack.length) return status("Rien à refaire"); undoStack.push(lastState); restore(redoStack.pop()); }
-  function duplicate(it) {
-    if (cur.items.length >= 30) return toast("triangle-exclamation-point", "Scène Hark!", "30 overlays au maximum par mise en page.");
-    const copy = { ...it, id: "i" + Math.random().toString(36).slice(2, 8), x: Math.min(W - 40, it.x + 40), y: Math.min(H - 40, it.y + 40), locked: false };
-    cur.items.splice(cur.items.indexOf(it) + 1, 0, copy);
-    selected = copy.id;
+  function duplicate(items) {
+    if (cur.items.length + items.length > 30) return toast("triangle-exclamation-point", "Scène Hark!", "30 overlays au maximum par mise en page.");
+    const ids = items.map((it) => {
+      const copy = { ...it, id: newId(), x: Math.min(W - 40, it.x + 40), y: Math.min(H - 40, it.y + 40), locked: false };
+      cur.items.splice(cur.items.indexOf(it) + 1, 0, copy);
+      return copy.id;
+    });
+    pick(ids.at(-1), ids);
     changed();
   }
-  // Raccourcis de l'onglet (hors champs de saisie) : Ctrl+Z / Ctrl+Y (ou Ctrl+Maj+Z), Ctrl+D, Suppr, Échap.
+  // Raccourcis de l'onglet (hors champs de saisie) : Ctrl+Z / Ctrl+Y (ou Ctrl+Maj+Z), Ctrl+D, Ctrl+A, Suppr, Échap.
   document.addEventListener("keydown", (e) => {
     if (pane.hidden || !cur || e.altKey) return;
     if (e.target.closest && e.target.closest("input, select, textarea, [contenteditable]")) return;
@@ -724,24 +912,25 @@
     const it = cur.items.find((x) => x.id === selected);
     if ((e.ctrlKey || e.metaKey) && k === "z") { e.preventDefault(); return e.shiftKey ? redo() : undo(); }
     if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); return redo(); }
-    if ((e.ctrlKey || e.metaKey) && k === "d" && it) { e.preventDefault(); return duplicate(it); }
-    if ((e.key === "Delete" || e.key === "Backspace") && it && !e.target.closest(".hs-box")) {
-      e.preventDefault(); if (it.locked) return sayLocked(it);
-      cur.items = cur.items.filter((x) => x !== it); selected = null; return changed();
+    if ((e.ctrlKey || e.metaKey) && k === "d" && it) { e.preventDefault(); return duplicate(chosen()); }
+    if ((e.ctrlKey || e.metaKey) && k === "a") {
+      e.preventDefault();
+      const ids = cur.items.filter((x) => !x.locked).map((x) => x.id);
+      pick(ids.at(-1) || null, ids); keepHere(() => { markSelected(); renderList(); });
+      return;
     }
-    if (e.key === "Escape" && it) { selected = null; markSelected(); keepHere(renderList); }
+    if ((e.key === "Delete" || e.key === "Backspace") && it && !e.target.closest(".hs-box")) {
+      e.preventDefault(); return removeChosen();
+    }
+    if (e.key === "Escape" && it) { pick(null); keepHere(() => { markSelected(); renderList(); }); }
   });
 
   // Format de la mise en page : les overlays suivent (positions à la même proportion, tailles mises à l'échelle).
   $("hs-format").addEventListener("change", () => {
     const f = data.formats[$("hs-format").value];
     if (!f || !cur) return;
-    const kx = f.width / W, ky = f.height / H, k = Math.min(kx, ky);
-    for (const it of cur.items) {
-      it.w = Math.max(20, Math.round(it.w * k)); it.h = Math.max(20, Math.round(it.h * k));
-      it.x = Math.round(it.x * kx); it.y = Math.round(it.y * ky);
-      it.x = Math.min(f.width - 40, Math.max(40 - it.w, it.x)); it.y = Math.min(f.height - 40, Math.max(40 - it.h, it.y));
-    }
+    const kx = f.width / W, ky = f.height / H;
+    for (const it of cur.items) Object.assign(it, Geo.fitTo(it, kx, ky, f.width, f.height));
     cur.format = $("hs-format").value;
     cur.width = W = f.width; cur.height = H = f.height;
     renderObs();

@@ -20,7 +20,7 @@
 const fs = require("fs");
 const path = require("path");
 const { readJson, writeJson } = require("./files");
-const { clean: cleanPersp } = require("../assets/scene/quad");
+const { clean: cleanPersp, bounds } = require("../assets/scene/quad");
 
 // Formats de la scène (taille de la source navigateur d'OBS). x, y, w, h sont en pixels du format choisi.
 const FORMATS = {
@@ -62,17 +62,19 @@ function cleanItem(it, ids, { width: WIDTH, height: HEIGHT } = FORMATS["1080p"])
   ids.add(id);
   const w = int(it.w, 20, WIDTH * 2, 640);
   const h = int(it.h, 20, HEIGHT * 2, 360);
+  const persp = cleanPersp(it.persp);
+  const seen = bounds({ x: 0, y: 0, w, h, persp }); // ce qu'on voit, perspective comprise : 20 px au moins restent dans la scène
   return {
     id, plugin, page,
     version: ID_RE.test(String(it.version || "")) ? String(it.version) : null,
-    x: int(it.x, -w + 20, WIDTH - 20, 0),
-    y: int(it.y, -h + 20, HEIGHT - 20, 0),
+    x: int(it.x, Math.ceil(20 - seen.x - seen.w), Math.floor(WIDTH - 20 - seen.x), 0),
+    y: int(it.y, Math.ceil(20 - seen.y - seen.h), Math.floor(HEIGHT - 20 - seen.y), 0),
     w, h,
     hidden: !!it.hidden,
     fit: !!it.fit,
     bw: int(it.bw, 100, 3840, w),
     bh: int(it.bh, 100, 2160, h),
-    persp: cleanPersp(it.persp),
+    persp,
     locked: !!it.locked,
   };
 }
