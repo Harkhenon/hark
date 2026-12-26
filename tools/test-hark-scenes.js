@@ -153,6 +153,7 @@ check("plusieurs : espacer régulièrement, bords gardés", moved(G.spread(three
 check("plusieurs : l'ensemble s'aimante, et chacun garde 40 px dans la scène", JSON.stringify(G.moveAll(three, 295, 0, on)) === '{"dx":300,"dy":0}' && JSON.stringify(G.moveAll(three, -9999, 0, off)) === '{"dx":-60,"dy":0}');
 check("plusieurs : cadre tracé, seulement ceux qui sont entièrement dedans", G.within(three, { x: 0, y: 0, w: 260, h: 360 }).length === 2);
 check("autre format : même proportion, taille à l'échelle", at(G.fitTo(it, 2 / 3, 2 / 3, 1280, 720)) === "200,133,267,133" && at(G.fitTo({ ...it, x: -385 }, 1, 1, 1920, 1080)) === "-385,200,400,200");
+check("plusieurs : après un alignement, 40 px restent visibles", at({ ...it, ...G.hold({ ...it, x: -500 }, 1920, 1080) }) === "-360,200,400,200" && wide(G.hold({ ...slid, x: 1900 }, 1920, 1080)).x === 1880);
 const pile = [{ ...it, id: "1" }, { ...it, id: "2" }, other, { ...it, id: "3" }];
 check("éditeur : un nouveau clic descend dans la pile, puis repart du dessus", ["3", "2", "1"].map((id) => G.below(pile, id, 400, 300).id).join() === "2,1,3" && G.below(pile, "b", 1100, 550) === null);
 

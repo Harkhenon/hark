@@ -56,6 +56,8 @@
     const hold = (d, pos, size, max) => boxes.reduce((v, b) => Math.min(Math.max(0, Math.floor(max - 40 - b[pos])), Math.max(Math.min(0, Math.ceil(40 - b[size] - b[pos])), v)), Math.round(d));
     return { dx: hold(to.x - all.x, "x", "w", o.W), dy: hold(to.y - all.y, "y", "h", o.H) };
   }
+  // Place corrigée pour que 40 px de ce qu'on voit restent dans la scène.
+  const hold = (it, W, H) => keepIn(it.x, it.y, Quad.bounds({ ...it, x: 0, y: 0 }), W, H);
   // side : left, center, right (en largeur), top, middle, bottom (en hauteur), dans le cadre « area ».
   function align(items, side, area) {
     const at = { left: 0, center: 0.5, right: 1, top: 0, middle: 0.5, bottom: 1 }[side], wide = ["left", "center", "right"].includes(side);
@@ -132,5 +134,5 @@
     return at < 0 || under.length < 2 ? null : under[(at + 1) % under.length];
   }
 
-  window.HarkSceneGeometry = Object.freeze({ linesOf, union, move, moveAll, align, spread, within, fitTo, resize, corner, touching, below });
+  window.HarkSceneGeometry = Object.freeze({ linesOf, union, move, moveAll, hold, align, spread, within, fitTo, resize, corner, touching, below });
 })();

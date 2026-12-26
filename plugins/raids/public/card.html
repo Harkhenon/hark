@@ -192,8 +192,10 @@
     $("card").classList.remove("on", "off");
   }
 
-  Hark.on("raid", (i) => { $("count").hidden = true; show(i); });
-  Hark.on("countdown", countdown);
+  if (!Hark.example) {
+    Hark.on("raid", (i) => { $("count").hidden = true; show(i); });
+    Hark.on("countdown", countdown);
+  }
   // Raid en préparation, d'après l'état du plugin : au chargement de l'overlay (source chargée ou rechargée après le
   // lancement du raid) et à chaque changement. L'envoi « countdown » seul n'arrive qu'aux pages déjà ouvertes.
   let counting = "";

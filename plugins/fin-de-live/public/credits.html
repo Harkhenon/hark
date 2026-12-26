@@ -160,7 +160,7 @@
     S = s || {};
     const r = document.documentElement.style;
     // Fond uni ou en dégradé (l'aperçu garde un fond sombre quand l'opacité est à 0).
-    if (PREVIEW && !(Number(S.bgOpacity) > 0)) { r.setProperty("--bg", "#14141a"); r.removeProperty("--bg-bg"); }
+    if (PREVIEW && !Hark.example && !(Number(S.bgOpacity) > 0)) { r.setProperty("--bg", "#14141a"); r.removeProperty("--bg-bg"); }
     else Hark.paint({ ...S, bgColor: S.bgColor || "#000000" }, "bgColor", "bg", Number(S.bgOpacity) || 0);
     Hark.fill({ ...S, headingColor: S.headingColor || "#bf94ff" }, "headingColor", "heading"); // uni ou dégradé
     Hark.fill({ ...S, textColor: S.textColor || "#ffffff" }, "textColor", "text");

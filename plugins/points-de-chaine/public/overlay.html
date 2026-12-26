@@ -103,7 +103,7 @@
   // Chaque envoi une seule fois, qu'il arrive en direct ou par /en-cours.
   const seen = new Set();
   const isNew = (x) => { if (!x.showId) return true; if (seen.has(x.showId)) return false; seen.add(x.showId); return true; };
-  const addPlay = (p) => { if (p && isNew(p)) { queue.push(p); next(); } };
+  const addPlay = (p) => { if (p && !Hark.example && isNew(p)) { queue.push(p); next(); } };
   Hark.on("play", addPlay);
 
   // --- Carte « X a utilisé Y » ----------------------------------------------------------------

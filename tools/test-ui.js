@@ -636,7 +636,7 @@ class Cdp {
       await w(900);
       const r = box().getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
       const saved = (await (await fetch("/api/hark-scenes")).json()).layouts.flatMap((l) => l.items).find((i) => i.id === id);
-      const out = { kept, pressed, same: box().getAttribute("aria-label") === before && document.querySelectorAll(".hs-box").length === n, through: hit?.closest(".hs-box")?.dataset.id !== id,
+      const out = { kept, pressed, same: box().getAttribute("aria-label") === before && document.querySelectorAll(".hs-box").length === n, through: !!hit && !!hit.closest("#hs-boxes") && hit.closest(".hs-box")?.dataset.id !== id,
         grips: document.getElementById("hs-grips").hidden, fields: document.querySelector("#hs-sel .hs-num input").matches(":disabled"), saved: saved.locked };
       btn().click(); await w(100);
       return { ...out, open: !document.getElementById("hs-grips").hidden && !document.querySelector("#hs-sel .hs-num input").matches(":disabled") };`);
@@ -663,8 +663,18 @@ class Cdp {
     const one = await evaluate(ons);
     await shiftClick(pair.mid[1]);
     await drag(pair.mid[0], 100 * ready.k, 60 * ready.k);
-    const together = await evaluate(`return { at: __boxes(), on: document.querySelectorAll(".hs-box.on").length, grips: $h("hs-grips").hidden, title: document.querySelector("#hs-sel h2").textContent };`.replace("$h", "document.getElementById"));
+    const together = await evaluate(`return { at: __boxes(), mid: __mid(), on: document.querySelectorAll(".hs-box.on").length, grips: $h("hs-grips").hidden, title: document.querySelector("#hs-sel h2").textContent };`.replace("$h", "document.getElementById"));
     const gap = together.at.map((p, i) => p.map((v, j) => v - pair.at[i][j]));
+    const alone = await evaluate(`document.querySelectorAll(".hs-item-name")[1].click(); await new Promise((r) => setTimeout(r, 100)); return document.querySelectorAll(".hs-box.on").length;`);
+    await shiftClick(together.mid[0]);
+    const freed = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)), key = (k, more = {}) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...more }));
+      const on = document.querySelectorAll(".hs-box.on").length, names = () => [...document.querySelectorAll(".hs-item-name")], before = JSON.stringify(__boxes()), at = document.activeElement.className;
+      names()[0].click(); await w(80); key("Escape"); await w(50); const escape = document.activeElement.className; key("ArrowRight"); await w(50); const still = JSON.stringify(__boxes()) === before;
+      names()[0].click(); await w(80); const lock = () => document.querySelector('#hs-sel [title="Verrouiller la place"]').click(); lock(); await w(80); document.querySelector(".hs-box.on").focus();
+      key("a", { ctrlKey: true }); await w(50); const follows = document.activeElement === document.querySelector(".hs-box.on") && !document.activeElement.classList.contains("locked");
+      names()[0].click(); await w(80); lock(); await w(80); key("a", { ctrlKey: true }); await w(50);
+      return { on, at, escape, still, follows };`);
+    check("clavier : l'overlay libéré (Maj + clic, Échap) ne bouge plus aux flèches, Ctrl+A quitte l'overlay verrouillé", alone === 1 && freed.on === 0 && freed.escape === "hs-item-name" && freed.still && freed.follows, JSON.stringify({ alone, freed }));
     check("plusieurs : Maj + clic ajoute puis enlève", pair.n === 2 && two === 2 && one === 1, JSON.stringify({ pair, two, one }));
     check("plusieurs : déplacés ensemble, du même écart", gap[0].join() === gap[1].join() && Math.abs(gap[0][0] - 100) <= 3 && Math.abs(gap[0][1] - 60) <= 3 && together.on === 2 && together.grips && /^2 overlays/.test(together.title), JSON.stringify({ gap, together }));
     const group = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)), key = (k, more = {}) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...more }));
@@ -694,11 +704,18 @@ class Cdp {
       const n = [...document.querySelectorAll("#hs-sel .hs-num input")][0]; n.value = 77; n.dispatchEvent(new Event("change")); await w(100);
       window.confirm = (t) => { asked.push(t); return false; }; const no = await copy();
       window.confirm = (t) => { asked.push(t); return true; }; const yes = await copy();
+      window.confirm = (t) => { asked.push(t); return true; };
+      // L'autre mise en page change pendant la question : rien n'est écrasé.
+      const fetched = window.fetch, mine = (await read(there)); let n2 = 0;
+      window.fetch = async (u, o) => { const r = await fetched(u, o); if (String(u).endsWith("/api/hark-scenes") && !o?.body && ++n2 === 2) { const d = await r.json(); d.layouts.find((l) => l.id === there).items[0].y += 5; return new Response(JSON.stringify(d), { headers: { "Content-Type": "application/json" } }); } return r; };
+      const n3 = [...document.querySelectorAll("#hs-sel .hs-num input")][0]; n3.value = 99; n3.dispatchEvent(new Event("change")); await w(500);
+      const s = document.querySelector('[aria-label="Mise en page où copier"]'); s.nextElementSibling.click(); await w(900); window.fetch = fetched;
+      const kept = (await read(there)).items[0].x === mine.items[0].x && n2 >= 2;
       window.confirm = real;
       await fetch("/api/hark-scenes/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: there }) });
-      const same = await read(here); return { x, y, first, no, yes, asked, here: same.items.length };`);
+      const same = await read(here); return { x, y, first, no, yes, kept, asked, here: same.items.length };`);
     check("copier : même place et même taille dans l'autre mise en page", cp.first.length === 1 && cp.first[0].x === cp.x && cp.first[0].y === cp.y && cp.first[0].w === 400 && cp.here === 2, JSON.stringify(cp));
-    check("copier : déjà là, il y est replacé après accord, jamais en double", cp.asked.length === 2 && cp.no.length === 1 && cp.no[0].x === cp.x && cp.yes.length === 1 && cp.yes[0].x === 77, JSON.stringify(cp));
+    check("copier : déjà là, il y est replacé après accord, jamais en double", cp.asked.length === 3 && cp.no.length === 1 && cp.no[0].x === cp.x && cp.yes.length === 1 && cp.yes[0].x === 77, JSON.stringify(cp));
     // Perspective : Ctrl+D depuis un coin passe le clavier à la copie ; le réglage des coins ne se rallume pas après Suppr puis Ctrl+Z.
     const bend = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)), grips = () => document.getElementById("hs-grips"), n = document.querySelectorAll(".hs-box").length;
       const key = (k, more = {}) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true, ...more })), at = () => document.activeElement.className;
@@ -718,6 +735,7 @@ class Cdp {
       window.dispatchEvent(new Event("hark-tab")); document.getElementById("hs-add").click(); await w(1200);
       const kept = count(); document.querySelector(".hs-item-name").click(); document.querySelector('#hs-sel [title="Retirer de la scène"]').click(); await w(500); return { n, kept, end: count() };`);
     check("éditeur : un changement fait pendant une relecture n'est pas perdu", race.kept === race.n + 1 && race.end === race.n, JSON.stringify(race));
+    check("copier : l'autre mise en page a changé pendant la question, elle n'est pas écrasée", cp.kept === true, JSON.stringify(cp));
     // L'ajout de trop s'en va : la suite n'attend qu'un overlay.
     await evaluate(`document.querySelector(".hs-item-name").click(); document.querySelector('#hs-sel [title="Retirer de la scène"]').click(); await new Promise((r) => setTimeout(r, 900));`);
     noErrors("éditeur, gestes");

@@ -25,6 +25,8 @@
   let lastPush = 0;
   const snapshot = () => (cur ? JSON.stringify({ format: cur.format, width: cur.width, height: cur.height, items: cur.items }) : "");
   let saving = Promise.resolve();
+  let edits = 0; // compte les changements : une lecture commencée avant l'un d'eux est périmée
+  let unsaved = false; // le dernier enregistrement a échoué
 
   const api = (path, body) => (body ? post("/api/hark-scenes" + path, body, 15000) : get("/api/hark-scenes" + path));
   const status = (text, kind) => { $("hs-status").textContent = text || ""; $("hs-status").className = "hark-status" + (kind ? " " + kind : ""); };
@@ -47,7 +49,9 @@
   // --- Chargement -------------------------------------------------------------------------
   async function load(keep) {
     // Un changement pas encore enregistré (ou fait pendant la lecture) ne doit pas être remplacé par l'ancien état.
-    try { do { await flush(); data = await api(""); } while (saveTimer); } catch (err) { showEditor(false); $("hs-empty").textContent = "Impossible de lire les scènes Hark! : " + err.message; return; }
+    let seen;
+    try { do { await flush(); seen = edits; data = await api(""); } while (saveTimer || edits !== seen); } catch (err) { showEditor(false); $("hs-empty").textContent = "Impossible de lire les scènes Hark! : " + err.message; return; }
+    if (unsaved && cur && data.layouts.some((l) => l.id === cur.id)) return renderTabs(); // garde ce qui n'a pas pu être enregistré
     const want = keep || cur?.id || location.hash.split("/")[1] || data.layouts[0]?.id;
     open(data.layouts.find((l) => l.id === want) || data.layouts[0] || null);
   }
@@ -145,9 +149,10 @@
     const had = document.activeElement, inside = pane.contains(had);
     draw();
     const now = document.activeElement;
-    const kept = had.isConnected && had.getClientRects().length && !(had.matches(".hs-grip") && !had.hasAttribute("tabindex")); // coin de perspective redevenu simple poignée
+    // Perdu aussi : un coin de perspective redevenu simple poignée, ou un cadre qui n'est plus choisi (les flèches y resteraient).
+    const kept = had.isConnected && had.getClientRects().length && !(had.matches(".hs-grip") && !had.hasAttribute("tabindex")) && !(had.matches(".hs-box") && !had.classList.contains("on"));
     if (!inside || kept || (now !== had && pane.contains(now))) return;
-    ((selected && $("hs-boxes").querySelector(`[data-id="${selected}"]`)) || $("hs-items").querySelector(".hs-item-name") || $("hs-add-src")).focus({ preventScroll: true });
+    ((selected && $("hs-boxes").querySelector(`[data-id="${selected}"]`)) || $("hs-items").querySelector(`[data-id="${had.dataset.id || ""}"]`) || $("hs-items").querySelector(".hs-item-name") || $("hs-add-src")).focus({ preventScroll: true });
   }
   function render() {
     sizeStage();
@@ -283,7 +288,7 @@
     ["top", "align-start-horizontal", "Aligner en haut"], ["middle", "align-center-horizontal", "Centrer verticalement"], ["bottom", "align-end-horizontal", "Aligner en bas"]];
   function renderGroup(items) {
     const n = items.length, btn = iconBtn(n + " overlays");
-    const shift = (moves) => { items.forEach((it, i) => { it.x += moves[i].dx; it.y += moves[i].dy; }); changed(); };
+    const shift = (moves) => { items.forEach((it, i) => { it.x += moves[i].dx; it.y += moves[i].dy; Object.assign(it, Geo.hold(it, W, H)); }); changed(); };
     const row = (name, buttons) => el("div", { class: "hs-field" }, [el("span", { text: name }), el("div", { class: "hs-align", role: "group", "aria-label": name }, buttons)]);
     const spread = (text, axis) => { const b = el("button", { type: "button", class: "btn small", text }); b.addEventListener("click", () => shift(Geo.spread(items, axis))); return b; };
     $("hs-sel").replaceChildren(
@@ -324,25 +329,35 @@
     const from = { w: W, h: H }, list = JSON.parse(JSON.stringify(items)), names = list.map((it) => `« ${labelOf(it)} »`);
     await flush();
     try {
-      const to = (await api("")).layouts.find((l) => l.id === id); // relue : elle a pu changer dans un autre onglet
-      if (!to) throw new Error("Cette mise en page n'existe plus.");
+      const read = async () => { // relue : elle a pu changer dans un autre onglet
+        const l = (await api("")).layouts.find((x) => x.id === id);
+        if (!l) throw new Error("Cette mise en page n'existe plus.");
+        return l;
+      };
+      const to = await read(), asSeen = JSON.stringify(payload(to)), kx = to.width / from.w, ky = to.height / from.h;
+      const places = list.map((it) => Geo.fitTo(it, kx, ky, to.width, to.height));
       // Déjà dans l'autre mise en page (même overlay, même version) : il y prend cette place, au lieu d'être en double.
-      const free = [...to.items], twins = list.map((it) => {
-        const i = free.findIndex((o) => o.plugin === it.plugin && o.page === it.page && (o.version || "") === (it.version || ""));
-        return i < 0 ? null : free.splice(i, 1)[0];
+      // Plusieurs pareils là-bas : celui d'une copie précédente (même identifiant), sinon le plus proche.
+      const free = [...to.items], twins = list.map(() => null);
+      const like = (o, it) => o.plugin === it.plugin && o.page === it.page && (o.version || "") === (it.version || "");
+      const take = (i, o) => { if (o) twins[i] = free.splice(free.indexOf(o), 1)[0]; };
+      list.forEach((it, i) => take(i, free.find((o) => o.id === it.id && like(o, it))));
+      list.forEach((it, i) => {
+        const far = (o) => Math.hypot(o.x - places[i].x, o.y - places[i].y);
+        if (!twins[i]) take(i, free.filter((o) => like(o, it)).sort((a, b) => far(a) - far(b))[0]);
       });
       const stuck = names.filter((_, i) => twins[i]?.locked), there = names.filter((_, i) => twins[i] && !twins[i].locked);
       if (there.length && !confirm(`Déjà dans « ${to.name} » : ${there.join(", ")}. Lui donner la même place et la même taille qu'ici ?`.replace("Lui", there.length > 1 ? "Leur" : "Lui"))) return;
       if (to.items.length + twins.filter((t) => !t).length > 30) throw new Error("30 overlays au maximum par mise en page.");
-      const kx = to.width / from.w, ky = to.height / from.h;
+      if (there.length && JSON.stringify(payload(await read())) !== asSeen) throw new Error(`« ${to.name} » vient de changer ailleurs. Recommence.`);
       list.forEach((it, i) => {
-        const place = { ...Geo.fitTo(it, kx, ky, to.width, to.height), fit: it.fit, bw: it.bw, bh: it.bh, persp: it.persp };
-        if (!twins[i]) to.items.push({ ...it, ...place, id: newId(), locked: false });
+        const place = { ...places[i], fit: it.fit, bw: it.bw, bh: it.bh, persp: it.persp };
+        if (!twins[i]) to.items.push({ ...it, ...place, id: to.items.some((o) => o.id === it.id) ? newId() : it.id, locked: false });
         else if (!twins[i].locked) Object.assign(twins[i], place);
       });
       if (stuck.length < list.length) data.layouts = (await api("/save", { layout: payload(to) })).layouts;
       const done = list.length - stuck.length;
-      toast(done ? "copy" : "lock", "Scène Hark!", [done && `${done > 1 ? done + " overlays copiés" : names.find((n) => !stuck.includes(n)) + " copié"} dans « ${to.name} ».`,
+      toast(done ? "copy" : "lock", "Scène Hark!", [done && `${done > 1 ? done + " overlays copiés" : names[twins.findIndex((t) => !t?.locked)] + " copié"} dans « ${to.name} ».`,
         stuck.length && `Verrouillé dans « ${to.name} », pas changé : ${stuck.join(", ")}.`].filter(Boolean).join(" "));
     } catch (err) { toast("triangle-exclamation-point", "Scène Hark!", "Pas copié : " + err.message); }
   }
@@ -383,7 +398,7 @@
     const again = selected === it.id && !many(); // déjà choisi : un simple clic passe à l'overlay du dessous
     const more = e.shiftKey && !dir, was = isOn(it); // Maj + clic : l'ajoute aux autres, ou l'enlève (au relâchement)
     if (more && !was) toggle(it); else if (!was) pick(it.id);
-    if (many()) return dragGroup(e, it, more, was);
+    if (many() || (more && was)) return dragGroup(e, it, more, was);
     const box = boxOf(it), held = e.currentTarget;
     const point = dir && warp === it.id ? CORNERS.indexOf(dir) : -1; // perspective : un coin seul
     (point >= 0 ? held : box).focus({ preventScroll: true });
@@ -449,7 +464,7 @@
       gone = !!(d.dx || d.dy);
       const all = Geo.union(items);
       showGuides(Geo.touching(all, lines));
-      measure(all, `X ${Math.round(all.x)}  Y ${Math.round(all.y)}  ·  ${items.length} overlays`);
+      measure(all, `X ${Math.round(all.x)}  Y ${Math.round(all.y)}  ·  ${items.length > 1 ? items.length + " overlays" : `${items[0].w} × ${items[0].h}`}`);
       preview();
     };
     const up = (ev) => {
@@ -459,7 +474,7 @@
       if (gone) return changed();
       if (!moving && ev.type === "pointerup" && (was || !more)) {
         if (more) toggle(it); else pick(it.id);
-        markSelected();
+        keepHere(() => { markSelected(); renderList(); });
         if (selected) boxOf({ id: selected }).focus({ preventScroll: true });
       }
       renderList();
@@ -625,6 +640,7 @@
         boxOf({ id: want })?.focus({ preventScroll: true });
       }
     }
+    edits++;
     clearTimeout(saveTimer);
     status("…");
     saveTimer = setTimeout(save, light ? 600 : 300);
@@ -635,14 +651,16 @@
   function save() {
     clearTimeout(saveTimer);
     saveTimer = 0;
+    edits++;
     const layout = payload(cur);
     saving = saving.then(async () => {
       try {
         const r = await api("/save", { layout });
         data.layouts = r.layouts;
         if (cur && cur.id === r.layout.id) { cur.url = r.layout.url; cur.items.forEach((it) => { const n = r.layout.items.find((x) => x.id === it.id); if (n) it.missing = n.missing; }); }
+        unsaved = false;
         status("✓ Enregistré", "ok");
-      } catch (err) { status("Pas enregistré : " + err.message, "err"); }
+      } catch (err) { unsaved = true; status("Pas enregistré : " + err.message, "err"); }
     });
     return saving;
   }
@@ -888,6 +906,7 @@
     renderObs();
     preview();
     keepHere(render);
+    edits++;
     clearTimeout(saveTimer);
     status("…");
     saveTimer = setTimeout(save, 300);
@@ -896,8 +915,9 @@
   function redo() { if (!redoStack.length) return status("Rien à refaire"); undoStack.push(lastState); restore(redoStack.pop()); }
   function duplicate(items) {
     if (cur.items.length + items.length > 30) return toast("triangle-exclamation-point", "Scène Hark!", "30 overlays au maximum par mise en page.");
+    const d = Geo.moveAll(items, 40, 40, { lines: { x: [], y: [] }, tol: 0, grid: 0, W, H });
     const ids = items.map((it) => {
-      const copy = { ...it, id: newId(), x: Math.min(W - 40, it.x + 40), y: Math.min(H - 40, it.y + 40), locked: false };
+      const copy = { ...it, id: newId(), x: it.x + d.dx, y: it.y + d.dy, locked: false };
       cur.items.splice(cur.items.indexOf(it) + 1, 0, copy);
       return copy.id;
     });

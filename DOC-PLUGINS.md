@@ -592,7 +592,8 @@ if (params.get("preview") === "1") {
 
 Dans l'éditeur, un overlay vide tant qu'il ne se passe rien (alerte, carte, sondage…) est difficile à placer. Il y est
 ouvert avec `?exemple=1`, et `Hark.example` vaut `true` : montre alors un faux contenu, avec les vrais réglages
-(`Hark.on("settings", …)`), sans son, sans fond ajouté, et sans traiter les vrais événements. Jamais le cas dans OBS.
+(`Hark.on("settings", …)`), sans son, sans fond ajouté, et sans traiter les vrais événements. Un overlay qui a déjà un
+vrai contenu (titre en cours, compteur…) le garde. Jamais le cas dans OBS.
 
 ```js
 if (Hark.example) show({ name: "Alice", text: "Merci !" });
