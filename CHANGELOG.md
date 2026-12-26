@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.8.3 — en préparation
+## 0.8.3 — placer les overlays dans la Scène Hark! (26 décembre 2026)
 
 - Scène Hark!, placer à la souris : des poignées sur les quatre coins et les quatre côtés, toujours entières au bord de la
   scène ; des lignes de repère quand un overlay s'aligne avec un autre ou avec la scène ; la position et la taille
