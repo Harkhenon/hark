@@ -254,6 +254,7 @@ function scenePage(id) {
 <link rel="stylesheet" href="/assets/scene/scene.css"></head>
 <body data-scene="${escapeHtml(id)}"><div id="stage"></div>
 <script src="/core/live.js"></script>
+<script src="/assets/scene/quad.js"></script>
 <script src="/assets/scene/scene.js"></script></body></html>`;
 }
 

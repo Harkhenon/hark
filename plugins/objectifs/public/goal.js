@@ -7,8 +7,8 @@
 (() => {
   const params = new URLSearchParams(location.search);
   const WANT = params.get("goal") || "all";
-  const PREVIEW = params.get("preview") === "1";
-  if (PREVIEW) document.documentElement.classList.add("preview-bg");
+  const PREVIEW = params.get("preview") === "1" || Hark.example;
+  if (PREVIEW && !Hark.example) document.documentElement.classList.add("preview-bg");
   const box = document.getElementById("goals");
   let S = {};
   let snap = null;

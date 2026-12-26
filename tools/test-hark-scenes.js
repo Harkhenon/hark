@@ -104,5 +104,58 @@ check("suppression", r.layouts.length === 2 && !hs.get("ecran-d-accueil") && !!h
 for (let i = hs.list().length; i < 20; i++) hs.save({ name: "Scène " + i });
 check("au plus 20 mises en page", /20/.test(throws(() => hs.save({ name: "Une de trop" })) || ""));
 
+// Éditeur : déplacer, redimensionner, repères (assets/home/scene-geometry.js).
+const Q = global.HarkQuad = require("../server/assets/scene/quad.js");
+const bent = [0.1, 0.2, -0.1, 0, 0, 0.3, 0.05, -0.1];
+const through = (m, x, y) => { const v = m.match(/-?[\d.]+(?:e-?\d+)?/g).slice(1).map(Number), w = v[3] * x + v[7] * y + v[15]; return [(v[0] * x + v[4] * y + v[12]) / w, (v[1] * x + v[5] * y + v[13]) / w]; };
+const target = Q.corners({ x: 0, y: 0, w: 800, h: 400, persp: bent }), css = Q.matrix(bent, 1600, 800, 800, 400);
+const got = [[0, 0], [1600, 0], [1600, 800], [0, 800]].map(([x, y]) => through(css, x, y));
+check("perspective : chaque coin arrive à sa place, même avec un contenu adapté", got.every((p, i) => Math.hypot(p[0] - target[i][0], p[1] - target[i][1]) < 0.05), JSON.stringify({ got, target }));
+check("perspective : à plat, abîmée ou coins croisés, rien n'est gardé", [Array(8).fill(0), [1, 2], null, "x", [NaN, 0, 0, 0, 0, 0, 0, 0], [9, 0, 0, 0, 0, 0, 0, 0], [1.5, 0, 0, 0, 0, 0, 0, 0], [0.9, 0.9, 0, 0, 0, 0, 0, 0]].every((p) => Q.clean(p) === null));
+hs.remove(hs.list().at(-1).id); // une place
+r = hs.save({ name: "Décor", items: [{ plugin: "chat", page: "chat.html", x: 10, y: 20, w: 800, h: 400, persp: bent }, { plugin: "chat", page: "chat.html", persp: [5, 5] }] });
+check("perspective : enregistrée et relue", createHarkScenes({ dataDir: dir }).get("decor").items[0].persp.join() === bent.join() && r.layout.items[1].persp === null);
+hs.remove("decor");
+hs.save({ name: "Cadenas", items: [{ plugin: "chat", page: "chat.html", locked: true }, { plugin: "chat", page: "chat.html" }] });
+check("cadenas : enregistré et relu", createHarkScenes({ dataDir: dir }).get("cadenas").items.map((i) => i.locked).join() === "true,false");
+hs.remove("cadenas");
+hs.remove("decor");
+global.window = {};
+require("../server/assets/home/scene-geometry.js");
+const G = window.HarkSceneGeometry, at = (o) => [o.x, o.y, o.w, o.h].join();
+const other = { id: "b", x: 1000, y: 500, w: 200, h: 100 }, lines = G.linesOf([other], 1920, 1080), it = { id: "a", x: 300, y: 200, w: 400, h: 200 };
+const off = { lines, W: 1920, H: 1080, tol: 1, grid: 0 }, on = { ...off, tol: 12, grid: 20 };
+check("éditeur : sans aimant, la place suit la souris", at(G.move(it, 33, 17, off)) === "333,217,400,200");
+check("éditeur : avec l'aimant, collé au bord d'un autre overlay", at(G.move(it, 293, 0, on)) === "600,200,400,200");
+check("éditeur : avec l'aimant, sinon la grille", at(G.move(it, 33, 17, on)) === "340,220,400,200");
+check("éditeur : 40 px restent toujours dans la scène", at(G.move(it, -9999, 9999, off)) === "-360,1040,400,200");
+const ends = { nw: "310,220,390,180", n: "300,220,400,180", ne: "300,220,410,180", e: "300,200,410,200", se: "300,200,410,220", s: "300,200,400,220", sw: "310,200,390,220", w: "310,200,390,200" };
+for (const [dir, want] of Object.entries(ends)) check(`éditeur : poignée ${dir}, le côté d'en face ne bouge pas`, at(G.resize(it, dir, 10, 20, off)) === want, at(G.resize(it, dir, 10, 20, off)));
+check("éditeur : proportions gardées depuis un coin", at(G.resize(it, "nw", -200, 0, { ...off, keep: true })) === "100,100,600,300");
+check("éditeur : proportions gardées depuis un côté (centré)", at(G.resize(it, "e", 200, 0, { ...off, keep: true })) === "300,150,600,300");
+check("éditeur : jamais plus petit que 20 px, sans se retourner", at(G.resize(it, "nw", 5000, 5000, off)) === "680,380,20,20");
+const pulled = G.corner(it, 2, 100, 40, off);
+check("éditeur : un coin tiré seul, les autres ne bougent pas", Q.corners({ ...it, persp: pulled.persp }).join(";") === "300,200;700,200;800,440;300,400", JSON.stringify(pulled));
+check("éditeur : coins croisés refusés", G.corner(it, 0, 500, 300, off) === null);
+check("éditeur : coin ramené à sa place, l'overlay est à plat", G.corner({ ...it, persp: pulled.persp }, 2, -100, -40, off).persp === null);
+check("éditeur : la perspective suit la taille", at(Q.bounds({ x: 0, y: 0, w: 800, h: 400, persp: pulled.persp })) === "0,0,1000,480");
+const shown = G.touching({ x: 600, y: 500, w: 400, h: 80 }, lines);
+check("éditeur : repères montrés seulement s'ils sont touchés", shown.x.join() === "1000" && shown.y.join() === "540,500", JSON.stringify(shown));
+const out = [0.1, 0, 0.1, 0, 0.1, 0, 0.1, 0], slid = { ...it, persp: out }, wide = (r) => Q.bounds({ ...slid, ...r });
+check("perspective : 40 px de ce qu'on voit restent dans la scène", wide(G.move(slid, 9999, 0, { ...off, seen: Q.bounds(slid) })).x === 1880 && wide({ x: it.x + G.moveAll([slid], 9999, 0, off).dx }).x === 1880 && wide(G.fitTo({ ...slid, x: 5000 }, 1.5, 1.5, 1920, 1080)).x <= 1880);
+const edge = require("../server/core/hark-scenes").cleanLayouts([{ id: "a", name: "A", items: [{ plugin: "chat", page: "chat.html", x: 1900, y: 0, w: 400, h: 200, persp: out }] }])[0].items[0];
+check("perspective : pareil à l'enregistrement", Q.bounds(edge).x === 1900, JSON.stringify(edge));
+const three = [{ x: 0, y: 0, w: 100, h: 50 }, { x: 500, y: 100, w: 200, h: 100 }, { x: 150, y: 300, w: 100, h: 50 }];
+const moved = (d, list = three) => list.map((i, n) => `${i.x + d[n].dx},${i.y + d[n].dy}`).join(" ");
+check("plusieurs : cadre de l'ensemble", at(G.union(three)) === "0,0,700,350");
+check("plusieurs : aligner entre eux", moved(G.align(three, "right", G.union(three))) === "600,0 500,100 600,300" && moved(G.align(three, "middle", G.union(three))) === "0,150 500,125 150,150");
+check("plusieurs : espacer régulièrement, bords gardés", moved(G.spread(three, "x")) === "0,0 500,100 250,300" && moved(G.spread(three, "y")) === "0,0 500,125 150,300");
+check("plusieurs : l'ensemble s'aimante, et chacun garde 40 px dans la scène", JSON.stringify(G.moveAll(three, 295, 0, on)) === '{"dx":300,"dy":0}' && JSON.stringify(G.moveAll(three, -9999, 0, off)) === '{"dx":-60,"dy":0}');
+check("plusieurs : cadre tracé, seulement ceux qui sont entièrement dedans", G.within(three, { x: 0, y: 0, w: 260, h: 360 }).length === 2);
+check("autre format : même proportion, taille à l'échelle", at(G.fitTo(it, 2 / 3, 2 / 3, 1280, 720)) === "200,133,267,133" && at(G.fitTo({ ...it, x: -385 }, 1, 1, 1920, 1080)) === "-385,200,400,200");
+check("plusieurs : après un alignement, 40 px restent visibles", at({ ...it, ...G.hold({ ...it, x: -500 }, 1920, 1080) }) === "-360,200,400,200" && wide(G.hold({ ...slid, x: 1900 }, 1920, 1080)).x === 1880);
+const pile = [{ ...it, id: "1" }, { ...it, id: "2" }, other, { ...it, id: "3" }];
+check("éditeur : un nouveau clic descend dans la pile, puis repart du dessus", ["3", "2", "1"].map((id) => G.below(pile, id, 400, 300).id).join() === "2,1,3" && G.below(pile, "b", 1100, 550) === null);
+
 fs.rmSync(dir, { recursive: true, force: true });
 finish();

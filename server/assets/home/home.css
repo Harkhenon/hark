@@ -569,15 +569,15 @@
 .hs-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .hs-bar select { width: 190px; }
 .hs-bar .hark-status { flex: 1; margin: 0; }
-.hs-side { background: var(--sidebar-bg); overflow-y: auto; scrollbar-width: thin; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-content: start; }
+.hs-side { background: var(--sidebar-bg); overflow-y: auto; scrollbar-width: thin; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
 .hs-edit { border-right: 1px solid var(--line); }
 .hs-overlays { border-left: 1px solid var(--line); }
 .hs-side :is(h2, p) { margin: 0; }
 .hs-side h2 { font-size: 16px; }
 .hs-side section, .hs-from { display: grid; gap: 14px; align-content: start; grid-template-columns: minmax(0, 1fr); }
-.hs-side section + section { padding-top: 22px; border-top: 1px solid var(--line); }
+.hs-side > * + * { padding-top: 18px; border-top: 1px solid var(--line); }
 .hs.vide { grid-template-columns: minmax(0, 1fr); }
-.hs.vide :is(.hs-side, #hs-obs-scene, #hs-obs-add) { display: none; }
+.hs.vide .hs-side { display: none; }
 /* Moitié d'écran : l'aperçu au-dessus, les deux panneaux dessous. */
 .half-screen .hs { grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; min-height: var(--hs-h); grid-template-rows: auto 1fr; }
 .half-screen .hs-plan { order: -1; grid-column: 1 / -1; overflow: visible; }
@@ -592,28 +592,67 @@
   .hs-edit { order: 1; border-right: 0; }
   .hs-overlays { border-left: 0; }
 }
-.hs-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; margin: 0 auto; overflow: clip; border-radius: 10px; border: 1px solid var(--line);
+.hs-stage { position: relative; width: 100%; aspect-ratio: 16 / 9; margin: 0 auto; border-radius: 10px; border: 1px solid var(--line);
   background-color: #1a1a1f; background-image: linear-gradient(45deg, #24242b 25%, transparent 25%, transparent 75%, #24242b 75%), linear-gradient(45deg, #24242b 25%, transparent 25%, transparent 75%, #24242b 75%);
   background-size: 24px 24px; background-position: 0 0, 12px 12px; user-select: none; }
 /* color-scheme comme la page de la scène : sinon le navigateur peint un fond opaque sous le cadre (accueil en mode sombre). */
 .hs-stage iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; pointer-events: none; background: transparent; color-scheme: normal; }
-.hs-boxes { position: absolute; inset: 0; }
+.hs-clip { position: absolute; inset: 0; overflow: clip; border-radius: 9px; }
+.hs-boxes, .hs-guides { position: absolute; inset: 0; }
+.hs-guides { pointer-events: none; z-index: 2; }
+.hs-boxes { isolation: isolate; }
 /* Fond de l'aperçu (capture de la scène d'OBS ou image du PC), sous les overlays : jamais dans le stream. */
 .hs-bg { position: absolute; inset: 0; pointer-events: none; }
 #hs-bg-box { position: absolute; overflow: hidden; }
 #hs-bg-img { position: absolute; max-width: none; }
-.hs-box { position: absolute; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .55); border-radius: 3px; background: none; cursor: move; touch-action: none; outline: none; }
+.hs-box { position: absolute; transform-origin: 0 0; box-sizing: border-box; border: 2px solid rgba(255, 255, 255, .55); border-radius: 3px; background: none; cursor: move; touch-action: none; outline: none; }
 .hs-box:hover { border-color: #fff; }
-/* L'overlay choisi passe devant dans l'éditeur (pour attraper sa poignée), sans changer l'ordre de la scène. */
+/* L'overlay choisi passe devant dans l'éditeur (pour le déplacer même s'il est sous un autre), sans changer l'ordre de la scène. */
 .hs-box.on { z-index: 1000 !important; }
 /* Seulement la bordure : l'overlay reste visible tel quel dessous (son nom est dans la liste à droite). */
 .hs-box.on, .hs-box:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); }
 .hs-box.off { border-style: dashed; opacity: .45; background: none; }
+/* Cadenas : le clic passe à travers. */
+.hs-box.locked { pointer-events: none; border-style: dotted; }
 .hs-box.missing { border-color: #ff7b7b; border-style: dashed; }
-.hs-handle { position: absolute; right: -6px; bottom: -6px; width: 14px; height: 14px; border-radius: 3px; background: var(--accent); border: 2px solid #fff; cursor: nwse-resize; }
-.hs-box:not(.on) .hs-handle { opacity: 0; }
-.hs-box:hover .hs-handle { opacity: 1; }
+/* Poignées : hors de .hs-clip, pour rester entières au bord de la scène. Zone à attraper plus large que le dessin. */
+.hs-grips { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.hs-grip { position: absolute; width: 20px; height: 20px; margin: -10px 0 0 -10px; pointer-events: auto; touch-action: none; display: grid; place-items: center; cursor: nwse-resize; }
+.hs-grip[hidden] { display: none; }
+.hs-grip::before { content: ""; box-sizing: border-box; width: 13px; height: 13px; border-radius: 3px; background: var(--accent); border: 2px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); }
+.hs-grip:is(.ne, .sw) { cursor: nesw-resize; }
+.hs-grip:is(.n, .s) { cursor: ns-resize; }
+.hs-grip:is(.e, .w) { cursor: ew-resize; }
+.hs-grip:is(.n, .s)::before { width: 20px; height: 9px; }
+.hs-grip:is(.e, .w)::before { width: 9px; height: 20px; }
+/* Cyan, quel que soit le thème : ni le blanc des cadres, ni la couleur de l'overlay choisi. */
+/* Perspective : quatre coins ronds, et le cadre d'origine en pointillés quand on règle la taille. */
+.hs-grips.warp .hs-grip { cursor: move; border-radius: 50%; }
+.hs-grips.warp .hs-grip::before { width: 16px; height: 16px; border-radius: 50%; }
+.hs-grips.warp .hs-grip:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+/* Cadre d'un overlay en perspective : dessiné à part, sinon la déformation épaissit son trait. */
+.hs-box.bent, .hs-box.bent:is(:hover, .on, :focus-visible) { border-color: transparent; box-shadow: none; }
+.hs-quads { width: 100%; height: 100%; }
+.hs-quads polygon { fill: none; stroke: rgba(255, 255, 255, .55); stroke-width: 2; stroke-linejoin: round; }
+.hs-quads .off { stroke-dasharray: 6 4; opacity: .45; }
+.hs-quads .missing { stroke: #ff7b7b; stroke-dasharray: 6 4; }
+.hs-quads .on { stroke: var(--accent); }
+.hs-flat { position: absolute; box-sizing: border-box; border: 1px dashed var(--accent); }
+.hs-guides i { position: absolute; background: #22e1ff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .45); }
+.hs-guides .v { top: 0; bottom: 0; width: 2px; margin-left: -1px; }
+.hs-guides .h { left: 0; right: 0; height: 2px; margin-top: -1px; }
+.hs-band { position: absolute; z-index: 3; box-sizing: border-box; pointer-events: none; border: 1px dashed #22e1ff; background: rgba(34, 225, 255, .12); }
+.hs-measure { position: absolute; z-index: 4; transform: translateX(-50%); pointer-events: none; white-space: pre; padding: 3px 9px; border-radius: 6px; background: #000d; color: #fff; font-size: 13px; font-variant-numeric: tabular-nums; }
 .hs-help { margin: 10px 0 0; }
+.hs-fold { margin: 0; padding: 18px 0 0; border-width: 1px 0 0; border-radius: 0; background: none; }
+.hs-fold > summary { list-style: none; display: flex; align-items: center; gap: 10px; cursor: pointer; border-radius: 6px; user-select: none; }
+.hs-fold > summary::-webkit-details-marker { display: none; }
+.hs-fold > summary h2 { flex: 1; }
+.hs-fold > summary::after { content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 0; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.hs-fold[open] > summary::after { transform: rotate(45deg); margin-bottom: 4px; }
+.hs-fold > summary:hover::after { border-color: var(--text); }
+.hs-fold > summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.hs-fold > div { padding-top: 14px; }
 .hs-keys { margin-top: 6px; padding: 0; border: 0; background: none; font-size: 13px; }
 .hs-keys summary { color: var(--muted); font-weight: 550; }
 .hs-keys p { margin: 6px 0 0; }
@@ -647,6 +686,9 @@
 .hs-sel-head h2 { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; }
 .hs-sel-head .btn, .hs-align .btn { padding: 5px 9px; }
 .hs-align { display: flex; gap: 4px; flex-wrap: wrap; }
+.hs-place { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 14px; }
+.hs-place:disabled { opacity: .5; }
+.hs-sel-head .btn.on { background: var(--active); color: var(--on-active); }
 .hs-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .hs-nums.hs-base { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .hs-num { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }

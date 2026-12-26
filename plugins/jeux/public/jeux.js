@@ -6,8 +6,8 @@
 // Classes pour le CSS personnalisé : .box (#game, #lobby, #gift), .head, .who, .body, .result, .done, .good, .wait, .cmd.
 (() => {
   const params = new URLSearchParams(location.search);
-  const PREVIEW = params.get("preview") === "1", MUTE = params.get("muet") === "1";
-  if (PREVIEW) document.documentElement.classList.add("preview-bg");
+  const PREVIEW = params.get("preview") === "1" || Hark.example, MUTE = params.get("muet") === "1";
+  if (PREVIEW && !Hark.example) document.documentElement.classList.add("preview-bg");
   const $ = (id) => document.getElementById(id);
   const box = $("game");
   let S = {};

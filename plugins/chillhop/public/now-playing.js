@@ -6,7 +6,7 @@
 // ?cover=0 sans pochette, ?preview=1 (aperçu du panel : exemple si rien ne joue, toujours visible).
 (function () {
   const params = new URLSearchParams(location.search);
-  const PREVIEW = params.get("preview") === "1";
+  const PREVIEW = params.get("preview") === "1" || Hark.example;
   const STYLES = ["carte", "neon", "pilule", "vinyle", "minimal"];
   const STYLE_OVERRIDE = params.get("style");
   const LABEL_OVERRIDE = params.has("label") ? params.get("label") : null;
@@ -21,7 +21,7 @@
   const np = $("np");
   const root = document.documentElement.style;
   const body = document.body;
-  if (PREVIEW) document.documentElement.classList.add("preview-bg");
+  if (PREVIEW && !Hark.example) document.documentElement.classList.add("preview-bg");
 
   let S = null;
   let state = null;
@@ -137,7 +137,7 @@
     render();
   }
 
-  if (PREVIEW) {
+  if (PREVIEW && !Hark.example) {
     Hark.fromPanel("settings", (m) => { S = m.settings; render(); });
     Hark.settings().then((r) => { S = S || r.settings; render(); });
   } else {

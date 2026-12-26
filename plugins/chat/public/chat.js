@@ -3,7 +3,7 @@
 
 (() => {
   const params = new URLSearchParams(location.search);
-  const DEMO = params.get("demo") === "1";
+  const DEMO = params.get("demo") === "1" || Hark.example;
   // Réglages par défaut (identiques à ceux du serveur), remplacés par ceux du panel dès réception.
   let S = {
     channel: "", max: 20, fade: 0, fadeOldest: false, fadeOldestOpacity: 50, hide: "", hideCmd: false,
@@ -799,6 +799,7 @@
   if (DEMO) {
     // Aperçu du panel : les réglages arrivent directement de la page de réglages.
     Hark.fromPanel("settings", (m) => applySettings(m.settings || {}));
+    if (Hark.example) Hark.on("settings", (s) => applySettings(s || {})); // éditeur de la scène Hark!
   } else {
     const account = Hark.api("channel").then(setAccountChannel).catch(() => {});
     Hark.on("settings", (s) => { applySettings(s || {}); account.then(ready.settings); });

@@ -11,6 +11,7 @@
   const stage = document.getElementById("stage");
   const AUTO = id === "@auto";
   const EDIT = new URLSearchParams(location.search).get("edit") === "1";
+  const EXAMPLES = new URLSearchParams(location.search).get("exemples") === "1"; // éditeur : faux contenu dans les overlays vides
   if (EDIT) document.body.classList.add("edit");
   const frames = new Map(); // id de l'overlay → élément
 
@@ -38,7 +39,7 @@
       seen.add(it.id);
       let el = frames.get(it.id);
       // Dans l'éditeur, les overlays sont muets (une alerte ou la musique ne doit pas jouer pendant qu'on les place).
-      const url = it.url && EDIT ? it.url + (it.url.includes("?") ? "&" : "?") + "muet=1" : it.url;
+      const url = it.url && EDIT ? it.url + (it.url.includes("?") ? "&" : "?") + "muet=1" + (EXAMPLES ? "&exemple=1" : "") : it.url;
       const kind = url ? "iframe" : "div";
       if (el && (el.tagName.toLowerCase() !== kind || (url && el.dataset.src !== url))) { el.remove(); el = null; }
       if (!el) {
@@ -58,7 +59,7 @@
       const k = url && it.fit && it.bw && it.bh ? Math.min(it.w / it.bw, it.h / it.bh) : 1;
       Object.assign(el.style, {
         left: it.x + "px", top: it.y + "px", width: it.w / k + "px", height: it.h / k + "px", zIndex: String(z + 1),
-        transform: k === 1 ? "" : `scale(${k})`, transformOrigin: "0 0",
+        transform: it.persp ? HarkQuad.matrix(it.persp, it.w / k, it.h / k, it.w, it.h) : k === 1 ? "" : `scale(${k})`, transformOrigin: "0 0",
       });
       el.hidden = !!it.hidden;
       if (el.parentNode !== stage) stage.append(el);
