@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.8.2 — en préparation
+## 0.8.2 — Scène Hark! avec plusieurs onglets (26 décembre 2026)
 
 - Scène Hark! : avec deux onglets de Hark! ouverts, les changements ne s'enregistraient plus et « Poser dans mes scènes… »
   ne faisait rien. Toutes les pages de Hark! partagent maintenant une seule connexion.
