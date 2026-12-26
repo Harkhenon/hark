@@ -34,6 +34,9 @@ function createIrcSender({ log }) {
             clearTimeout(timeout);
             const err = new Error("IRC : connexion refusée par Twitch (jeton expiré ou sans l'autorisation chat:edit)");
             err.auth = true;
+            // Jeton refusé : pas forcément celui du message, qui a pu reprendre une connexion déjà en cours. Non énumérable :
+            // il ne doit jamais apparaître si l'erreur est affichée.
+            Object.defineProperty(err, "token", { value: token });
             reject(err);
             try { ws.close(); } catch {}
             continue;
@@ -60,7 +63,7 @@ function createIrcSender({ log }) {
 
   const clean = (s) => String(s).replace(/[\r\n\u0001]+/g, " ").trim();
 
-  // Envoie « /me texte ». Renvoie { sent, reason }. Lance une erreur si la connexion échoue (err.auth : jeton refusé).
+  // Envoie « /me texte ». Renvoie { sent, reason }. Lance une erreur si la connexion échoue (err.auth : jeton refusé, dans err.token).
   async function sendAction({ login, token, channel, text, replyTo }) {
     login = String(login).toLowerCase();
     channel = String(channel).toLowerCase();

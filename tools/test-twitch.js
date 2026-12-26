@@ -43,6 +43,8 @@ const tw = {
   drop: null,         // raison de refus d'un message
   offline: false,     // réseau coupé : aucun appel à Twitch n'aboutit
   hang: false,        // Twitch ne répond plus (l'appel attend jusqu'au délai maximum)
+  slow: {},           // adresse -> réponse retardée (ms)
+  ircWait: 0,         // réponse du chat IRC à la connexion retardée (ms)
   busy: 0,            // nombre de « trop de requêtes » (429) à renvoyer
   refuse: {},         // type d'événement -> statut renvoyé à l'abonnement
   deviceFor: {},      // device_code -> compte
@@ -64,7 +66,7 @@ globalThis.fetch = async (input, opts = {}) => {
   const form = opts.body instanceof URLSearchParams ? Object.fromEntries(opts.body) : null;
   const call = { method: opts.method || "GET", url: url.href, path: url.pathname, form, body: form || (opts.body ? JSON.parse(opts.body) : null), token: String(opts.headers?.Authorization || "").replace("Bearer ", "") };
   tw.calls.push(call);
-  await wait(20);
+  await wait(20 + (tw.slow[url.pathname] || 0));
   if (tw.offline) throw new Error("réseau coupé (test)");
   if (tw.hang) return new Promise((_, reject) => opts.signal?.addEventListener("abort", () => reject(opts.signal.reason)));
   if (tw.busy > 0 && url.hostname === "api.twitch.tv") {
@@ -118,7 +120,7 @@ globalThis.WebSocket = class {
     if (!this.irc) return;
     const say = (l) => setTimeout(() => this.onmessage?.({ data: l + "\r\n" }), 5);
     if (text.startsWith("PASS ")) this.pass = text.slice("PASS oauth:".length);
-    if (text.startsWith("NICK ")) say(tw.valid.has(this.pass) ? ":tmi.twitch.tv 001 x :Welcome" : ":tmi.twitch.tv NOTICE * :Login authentication failed");
+    if (text.startsWith("NICK ")) setTimeout(() => say(tw.valid.has(this.pass) ? ":tmi.twitch.tv 001 x :Welcome" : ":tmi.twitch.tv NOTICE * :Login authentication failed"), tw.ircWait);
     if (text.startsWith("JOIN ")) say(":x!x@x.tmi.twitch.tv " + text);
   }
   close() {
@@ -234,6 +236,46 @@ const posted = () => callsTo("/helix/chat/messages").map((c) => c.body);
   check(`${scenario} : démarrage sans compte`, !st.connected && st.login === null && st.eventSub === "déconnecté" && st.missingScopes.length === 0, JSON.stringify(st));
 
   if (scenario === "classique") {
+    // Deux demandes avec le même jeton périmé, une réponse en retard : le jeton neuf n'est pas renouvelé pour rien.
+    const { createTwitchAuth, single } = require("../server/core/twitch-auth");
+    const auth = createTwitchAuth({ clientId: "monapp", clientSecret: "x" });
+    let token = "perime", renewed = 0;
+    const renew = single(async () => { renewed++; token = "neuf"; });
+    tw.valid.add("neuf");
+    tw.users.neuf = ME;
+    tw.slow["/helix/streams"] = 200;
+    const both = await Promise.all(["/users", "/streams"].map((p) => auth.helix("GET", p, null, () => token, renew)));
+    check("réponse en retard : un seul renouvellement, les deux demandes aboutissent", renewed === 1 && both.every((x) => x.data.length === 1), String(renewed));
+    tw.valid.delete("neuf");
+    await auth.helix("GET", "/users", null, () => token, async () => { renewed++; token = "neuf2"; tw.valid.add("neuf2"); tw.users.neuf2 = ME; });
+    check("jeton neuf refusé à son tour : bien renouvelé", renewed === 2, String(renewed));
+    tw.slow = {};
+
+    // Deux /me pendant la même connexion au chat, ouverte avec un jeton remplacé entre-temps.
+    const { createChat } = require("../server/core/chat");
+    const dir2 = fs.mkdtempSync(path.join(os.tmpdir(), "hark-chat-"));
+    let mine = "T0", again = 0, normal = 0;
+    const chat = createChat({ dataDir: dir2, clientId: "monapp", clientSecret: "x", log() {}, onChange() {}, twitch: {
+      user: () => ME, token: () => mine, hasScope: () => true,
+      refresh: async () => { mine = "R" + ++again; tw.valid.add(mine); },
+      helix: async () => { normal++; return { data: [{ is_sent: true, message_id: "x" }] }; } } });
+    chat.bot.setStyle({ action: true });
+    tw.valid.add("T1");
+    tw.ircWait = 100;
+    const me = (t) => chat.send(t);
+    const a = me("un");
+    await wait(20);
+    mine = "T1"; // renouvelé par une autre demande
+    const both2 = await Promise.all([a, me("deux")]);
+    check("/me en même temps qu'un renouvellement : jeton neuf gardé, les deux partent en /me", again === 0 && normal === 0 && both2.every((x) => x.sent), `${again} renouvellement(s), ${normal} message(s) normal(aux)`);
+    tw.valid.delete("T1");
+    for (const x of sockets) if (x.irc) x.close();
+    await wait(30);
+    const last = await me("trois");
+    check("/me : jeton vraiment refusé, un seul renouvellement", again === 1 && normal === 0 && last.sent, `${again}, ${normal}`);
+    for (const x of sockets) if (x.irc) x.close();
+    tw.ircWait = 0;
+    fs.rmSync(dir2, { recursive: true, force: true });
     let r = await get("/auth");
     const to = new URL(r.location);
     check("classique : /auth envoie sur Twitch", r.status === 302 && to.host === "id.twitch.tv" && to.searchParams.get("client_id") === "monapp" && to.searchParams.get("redirect_uri") === base + "/callback");

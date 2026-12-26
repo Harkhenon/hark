@@ -1,5 +1,9 @@
 # Journal des versions
 
+## 0.8.1 — à venir
+
+- Connexion Twitch : un jeton expiré n'est plus renouvelé deux fois quand plusieurs demandes partent en même temps.
+
 ## 0.8.0 — accueil, outils et réglages plus simples (25 décembre 2026)
 
 - **Sélecteur de couleur intégré**, le même dans tous les navigateurs : zone de couleur, teinte, code hexa, RVB, palette
