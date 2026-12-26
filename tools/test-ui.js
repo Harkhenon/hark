@@ -626,13 +626,32 @@ class Cdp {
     check("perspective : même déformation dans la page de la scène", warped.page === true);
     check("perspective : coins nommés et déplacés au clavier", /bas à droite/.test(warped.label || ""), warped.label);
     check("perspective : réglage de la taille gardé, puis remise à plat", warped.flat && warped.eight > 4 && warped.end === "", JSON.stringify(warped));
+    // Cadenas : ni la souris, ni les flèches, ni Suppr n'y touchent, et le clic passe à travers. Exemples : dans l'éditeur seulement.
+    const lock = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)), btn = () => document.querySelector('#hs-sel [title="Verrouiller la place"]');
+      const box = () => document.querySelector(".hs-box.on"), id = box().dataset.id, n = document.querySelectorAll(".hs-box").length;
+      btn().focus(); btn().click(); await w(100);
+      const kept = document.activeElement === btn(), pressed = btn().getAttribute("aria-pressed"), before = box().getAttribute("aria-label");
+      box().focus();
+      for (const key of ["ArrowRight", "Delete"]) document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true }));
+      await w(900);
+      const r = box().getBoundingClientRect(), hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      const saved = (await (await fetch("/api/hark-scenes")).json()).layouts.flatMap((l) => l.items).find((i) => i.id === id);
+      const out = { kept, pressed, same: box().getAttribute("aria-label") === before && document.querySelectorAll(".hs-box").length === n, through: hit?.closest(".hs-box")?.dataset.id !== id,
+        grips: document.getElementById("hs-grips").hidden, fields: document.querySelector("#hs-sel .hs-num input").matches(":disabled"), saved: saved.locked };
+      btn().click(); await w(100);
+      return { ...out, open: !document.getElementById("hs-grips").hidden && !document.querySelector("#hs-sel .hs-num input").matches(":disabled") };`);
+    check("cadenas : rien ne bouge, le clic passe à travers, retenu, puis rouvert", Object.entries(lock).every(([k, v]) => (k === "pressed" ? v === "true" : v === true)), JSON.stringify(lock));
+    const examples = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)), lever = document.getElementById("hs-examples"), was = lever.checked;
+      const srcs = async (on) => { if (lever.checked !== on) { lever.click(); await w(1500); } return [...document.getElementById("hs-preview").contentDocument.querySelectorAll("#stage iframe")].map((f) => f.src.includes("exemple=1")); };
+      const on = await srcs(true), off = await srcs(false); await srcs(was); return { on, off };`);
+    check("exemples : demandés aux overlays, ou pas, selon l'interrupteur", examples.on.length > 0 && examples.on.every(Boolean) && examples.off.length === examples.on.length && !examples.off.some(Boolean), JSON.stringify(examples));
     // L'ajout de trop s'en va : la suite n'attend qu'un overlay.
     await evaluate(`document.querySelector(".hs-item-name").click(); document.querySelector('#hs-sel [title="Retirer de la scène"]').click(); await new Promise((r) => setTimeout(r, 900));`);
     noErrors("éditeur, gestes");
     await open(edit.url.replace(/^https?:\/\/[^/]+/, BASE), 1500);
     noErrors("page de la scène");
-    const stage = await evaluate(`return document.querySelectorAll("#stage iframe").length;`);
-    check("page de la scène : l'overlay est là", stage === 1, String(stage));
+    const stage = await evaluate(`const f = [...document.querySelectorAll("#stage iframe")]; return { n: f.length, example: f.some((x) => /exemple|muet/.test(x.src)) };`);
+    check("page de la scène : l'overlay est là, sans exemple", stage.n === 1 && !stage.example, JSON.stringify(stage));
   }
   // Plusieurs onglets de Hark! : le navigateur n'accepte que 6 connexions vers une même adresse. Les pages en partagent une
   // seule, sinon plus rien ne s'enregistre (lecture seule ici).

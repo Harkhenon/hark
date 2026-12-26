@@ -116,6 +116,10 @@ hs.remove(hs.list().at(-1).id); // une place
 r = hs.save({ name: "Décor", items: [{ plugin: "chat", page: "chat.html", x: 10, y: 20, w: 800, h: 400, persp: bent }, { plugin: "chat", page: "chat.html", persp: [5, 5] }] });
 check("perspective : enregistrée et relue", createHarkScenes({ dataDir: dir }).get("decor").items[0].persp.join() === bent.join() && r.layout.items[1].persp === null);
 hs.remove("decor");
+hs.save({ name: "Cadenas", items: [{ plugin: "chat", page: "chat.html", locked: true }, { plugin: "chat", page: "chat.html" }] });
+check("cadenas : enregistré et relu", createHarkScenes({ dataDir: dir }).get("cadenas").items.map((i) => i.locked).join() === "true,false");
+hs.remove("cadenas");
+hs.remove("decor");
 global.window = {};
 require("../server/assets/home/scene-geometry.js");
 const G = window.HarkSceneGeometry, at = (o) => [o.x, o.y, o.w, o.h].join();

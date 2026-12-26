@@ -59,8 +59,7 @@
     const fsel = $("hs-format");
     fsel.replaceChildren(...Object.entries(data.formats || {}).map(([id, f]) => el("option", { value: id, text: f.label })));
     fsel.value = cur.format || "1080p";
-    const src = `/scene/${encodeURIComponent(cur.id)}?edit=1`;
-    if ($("hs-preview").dataset.src !== src) { $("hs-preview").dataset.src = src; $("hs-preview").src = src; }
+    loadPreview();
     $("hs-name").value = cur.name;
     $("hs-url").value = cur.url;
     renderObs();
@@ -68,6 +67,11 @@
     renderBg();
     renderLinks();
     render();
+  }
+
+  function loadPreview() {
+    const src = `/scene/${encodeURIComponent(cur.id)}?edit=1${$("hs-examples").checked ? "&exemples=1" : ""}`;
+    if ($("hs-preview").dataset.src !== src) { $("hs-preview").dataset.src = src; $("hs-preview").src = src; }
   }
 
   function renderTabs() {
@@ -132,7 +136,7 @@
     $("hs-preview").style.visibility = $("hs-live").checked ? "" : "hidden";
     const boxes = $("hs-boxes");
     boxes.replaceChildren(...cur.items.map((it, z) => {
-      const b = el("div", { class: "hs-box" + (it.id === selected ? " on" : "") + (it.hidden ? " off" : "") + (it.missing ? " missing" : ""), tabindex: "0",
+      const b = el("div", { class: "hs-box" + (it.id === selected ? " on" : "") + (it.hidden ? " off" : "") + (it.missing ? " missing" : "") + (it.locked ? " locked" : ""), tabindex: "0",
         role: "button", "aria-label": labelOf(it) + ` (${it.x}, ${it.y}, ${it.w}×${it.h})`, "data-id": it.id });
       Object.assign(b.style, frameStyle(it, k), { zIndex: String(z + 1) });
       b.title = labelOf(it); // nom au survol (plus d'étiquette sur l'aperçu)
@@ -167,6 +171,7 @@
       vis.checked = !it.hidden;
       vis.addEventListener("change", () => { it.hidden = !vis.checked; changed(); });
       const btn = (icon, title, fn, cls = "") => { const b = el("button", { type: "button", class: "btn icon small " + cls, title, "aria-label": title + " : " + labelOf(it), "data-icon": icon }); b.addEventListener("click", fn); return b; };
+      if (it.locked) name.prepend(el("span", { "data-icon": "lock", role: "img", "aria-label": "Verrouillé" }));
       li.append(name, vis);
       if (it.id === selected) {
         const i = cur.items.indexOf(it);
@@ -175,6 +180,9 @@
         const down = btn("chevron-down", "Descendre (passer derrière)", () => { cur.items.splice(i, 1); cur.items.splice(i - 1, 0, it); changed(); });
         down.disabled = i === 0;
         const del = btn("x", "Retirer de la scène", () => { cur.items.splice(i, 1); selected = null; changed(); }, "danger");
+        // Cadenas : ni la souris, ni les flèches, ni Suppr n'y touchent ; dans l'aperçu, le clic va à celui du dessous.
+        const lock = btn(it.locked ? "lock" : "lock-open", "Verrouiller la place", () => { it.locked = !it.locked; changed(); }, it.locked ? "on" : "");
+        lock.setAttribute("aria-pressed", String(!!it.locked));
         const versions = p ? p.versions : [];
         const vsel = el("select", { "aria-label": "Version d'affichage" }, [el("option", { value: "", text: p?.follow ? "Principale (ou selon la scène d'OBS)" : "Principale" }),
           ...versions.map((v) => el("option", { value: v.id, text: v.name }))]);
@@ -215,14 +223,16 @@
           fit,
         ]);
         $("hs-sel").replaceChildren(
-          el("div", { class: "hs-sel-head" }, [el("h2", { text: labelOf(it) }), up, down, btn("copy", "Dupliquer (Ctrl+D)", () => duplicate(it)), del]),
+          el("div", { class: "hs-sel-head" }, [el("h2", { text: labelOf(it) }), up, down, lock, btn("copy", "Dupliquer (Ctrl+D)", () => duplicate(it)), del]),
+          el("fieldset", { class: "hs-place", disabled: it.locked, "aria-label": "Place et taille" }, [
           el("div", { class: "hs-nums" }, [num("x", "X", -W, W), num("y", "Y", -H, H), num("w", "Largeur", 20, W * 2), num("h", "Hauteur", 20, H * 2)]),
           aligns,
-          el("label", { class: "hs-field" }, [el("span", { text: "Version affichée" }), vsel]),
           el("label", { class: "hs-switch" }, [el("span", {}, ["Adapter au cadre", el("small", { text: "Agrandit ou réduit le contenu sans le déformer." })]), adapt]),
           ...(base ? [base] : []),
           el("label", { class: "hs-switch" }, [el("span", {}, ["Régler la perspective", el("small", { text: "Tire chaque coin pour coller l'overlay à ton décor." })]), tilt]),
           ...(flat ? [flat] : []),
+          ]),
+          el("label", { class: "hs-field" }, [el("span", { text: "Version affichée" }), vsel]),
         );
       }
       return li;
@@ -296,7 +306,7 @@
       if (JSON.stringify({ x: it.x, y: it.y, w: it.w, h: it.h, persp: it.persp }) !== before) changed();
       else {
         const r = $("hs-boxes").getBoundingClientRect();
-        const next = again && !dir && !moving && ev.type === "pointerup" && Geo.below(cur.items, it.id, (ev.clientX - r.left) / k, (ev.clientY - r.top) / k);
+        const next = again && !dir && !moving && ev.type === "pointerup" && Geo.below(cur.items.filter((i) => !i.locked), it.id, (ev.clientX - r.left) / k, (ev.clientY - r.top) / k);
         if (next) { selected = next.id; markSelected(); boxOf(next).focus({ preventScroll: true }); }
         renderList();
       }
@@ -339,10 +349,10 @@
   function placeGrips() {
     drawQuads();
     const it = cur && cur.items.find((x) => x.id === selected);
-    $("hs-grips").hidden = !it;
+    $("hs-grips").hidden = !it || !!it.locked;
     if (!it) return;
     const k = scale();
-    if (warp !== it.id) warp = null;
+    if (warp !== it.id || it.locked) warp = null;
     $("hs-grips").classList.toggle("warp", !!warp);
     // Overlay déformé dont on règle la taille : son cadre d'origine, en pointillés, là où sont les poignées.
     $("hs-flat").hidden = !!warp || !it.persp;
@@ -384,9 +394,11 @@
     m.style.left = Math.min(W * k - half - 4, Math.max(half + 4, (b.x + b.w / 2) * k)) + "px";
     m.style.top = (bottom + 38 <= H * k ? bottom + 12 : top >= 38 ? top - 36 : inside(bottom, H * k) - 40) + "px";
   }
+  const sayLocked = (it) => status(`« ${labelOf(it)} » est verrouillé : ouvre son cadenas pour le changer.`);
   function keyMove(e, it) {
     const d = e.shiftKey ? 10 : 1;
     const moves = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] };
+    if (it.locked && (moves[e.key] || e.key === "Delete")) { e.preventDefault(); return sayLocked(it); }
     if (moves[e.key]) {
       e.preventDefault();
       it.x += moves[e.key][0]; it.y += moves[e.key][1];
@@ -438,7 +450,7 @@
     clearTimeout(saveTimer);
     saveTimer = 0;
     const layout = { id: cur.id, name: cur.name, format: cur.format, bg: cur.bg, scenes: cur.scenes, fallback: cur.fallback,
-      items: cur.items.map(({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp }) => ({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp })) };
+      items: cur.items.map(({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked }) => ({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked })) };
     saving = saving.then(async () => {
       try {
         const r = await api("/save", { layout });
@@ -668,13 +680,14 @@
   });
 
   // Leviers retenus d'une visite à l'autre (aimant coupé par défaut).
-  for (const id of ["hs-snap", "hs-live"]) {
+  for (const id of ["hs-snap", "hs-live", "hs-examples"]) {
     const saved = localStorage.getItem("hark-" + id);
     if (saved !== null) $(id).checked = saved === "1";
     $(id).addEventListener("change", () => localStorage.setItem("hark-" + id, $(id).checked ? "1" : "0"));
   }
 
   $("hs-live").addEventListener("change", () => { $("hs-preview").style.visibility = $("hs-live").checked ? "" : "hidden"; });
+  $("hs-examples").addEventListener("change", () => { if (cur) loadPreview(); });
   // L'aperçu (page de la scène) est prêt : il reçoit la mise en page en cours, même pas encore enregistrée.
   $("hs-preview").addEventListener("load", () => { if (cur) preview(); });
   new ResizeObserver(() => { if (cur && !pane.hidden) render(); }).observe($("hs-stage").parentElement);
@@ -698,7 +711,7 @@
   function redo() { if (!redoStack.length) return status("Rien à refaire"); undoStack.push(lastState); restore(redoStack.pop()); }
   function duplicate(it) {
     if (cur.items.length >= 30) return toast("triangle-exclamation-point", "Scène Hark!", "30 overlays au maximum par mise en page.");
-    const copy = { ...it, id: "i" + Math.random().toString(36).slice(2, 8), x: Math.min(W - 40, it.x + 40), y: Math.min(H - 40, it.y + 40) };
+    const copy = { ...it, id: "i" + Math.random().toString(36).slice(2, 8), x: Math.min(W - 40, it.x + 40), y: Math.min(H - 40, it.y + 40), locked: false };
     cur.items.splice(cur.items.indexOf(it) + 1, 0, copy);
     selected = copy.id;
     changed();
@@ -713,7 +726,8 @@
     if ((e.ctrlKey || e.metaKey) && k === "y") { e.preventDefault(); return redo(); }
     if ((e.ctrlKey || e.metaKey) && k === "d" && it) { e.preventDefault(); return duplicate(it); }
     if ((e.key === "Delete" || e.key === "Backspace") && it && !e.target.closest(".hs-box")) {
-      e.preventDefault(); cur.items = cur.items.filter((x) => x !== it); selected = null; return changed();
+      e.preventDefault(); if (it.locked) return sayLocked(it);
+      cur.items = cur.items.filter((x) => x !== it); selected = null; return changed();
     }
     if (e.key === "Escape" && it) { selected = null; markSelected(); keepHere(renderList); }
   });

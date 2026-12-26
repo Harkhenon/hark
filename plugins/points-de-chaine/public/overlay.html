@@ -63,8 +63,8 @@
 <script src="/core/client.js"></script>
 <script>
 (() => {
-  const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
-  if (PREVIEW) document.documentElement.classList.add("preview-bg");
+  const PREVIEW = new URLSearchParams(location.search).get("preview") === "1" || Hark.example;
+  if (PREVIEW && !Hark.example) document.documentElement.classList.add("preview-bg");
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let S = {};
 

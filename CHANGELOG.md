@@ -7,6 +7,9 @@
   affichées pendant le geste. Un nouveau clic au même endroit choisit l'overlay du dessous.
 - Scène Hark!, **perspective** : tire chaque coin d'un overlay pour le coller à un écran, un mur ou un panneau de ton décor.
   Il reste animé, et le rendu est le même dans OBS. « Remettre à plat » annule la déformation. Aussi au clavier.
+- Éditeur de la Scène Hark! : **des exemples dans les overlays vides** (fausse alerte, faux chat, raid, sondage, jeu…), avec tes
+  réglages, pour voir ce que tu places. Jamais dans le stream ; un interrupteur les coupe.
+- Un **cadenas** par overlay : il ne bouge plus par erreur, et le clic passe à celui du dessous.
 - L'aimant attire aussi vers les autres overlays. Il reste coupé par défaut.
 - Dupliquer avec Ctrl+D choisit la copie, et non plus l'original.
 

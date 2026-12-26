@@ -4,11 +4,12 @@
 // Scène Hark! : plusieurs overlays des outils dans une seule source navigateur plein écran (1920×1080 par défaut,
 // ou 1440p, 720p, vertical : champ format).
 // Chaque mise en page (« Jeu », « Discussion »…) a sa propre adresse : /scene/<id>. Stockées dans scenes-hark.json :
-//   [{ id, name, format, bg, scenes, fallback, items: [{ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp }] }]
+//   [{ id, name, format, bg, scenes, fallback, items: [{ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked }] }]
 // x, y, w, h en pixels de la scène 1920×1080 ; l'ordre des items est l'ordre d'empilement (le dernier dessus).
 // fit : « Adapter le contenu » : la page est affichée à sa taille prévue (bw×bh) puis agrandie ou réduite pour
 // remplir le cadre, sans déformer (comme une source mise à l'échelle dans OBS).
 // persp : perspective (coins déplacés un par un, voir assets/scene/quad.js), null : à plat.
+// locked : cadenas de l'éditeur (la place ne change plus par erreur), sans effet dans OBS.
 // bg : fond de l'aperçu dans l'éditeur seulement (jamais dans le stream) : { mode: none|obs|image, scene, source (vide : toute la scène), opacity }.
 // L'image de fond est dans scenes-hark/<id>.jpg.
 // Scène automatique (/scene/@auto) : une seule source dans OBS, qui affiche la mise en page liée à la scène en cours
@@ -72,6 +73,7 @@ function cleanItem(it, ids, { width: WIDTH, height: HEIGHT } = FORMATS["1080p"])
     bw: int(it.bw, 100, 3840, w),
     bh: int(it.bh, 100, 2160, h),
     persp: cleanPersp(it.persp),
+    locked: !!it.locked,
   };
 }
 

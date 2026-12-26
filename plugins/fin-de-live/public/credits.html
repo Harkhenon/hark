@@ -90,7 +90,7 @@
 <script>
 // Classes pour le CSS personnalisé : .roll, .page, .wall, .cards, .card, .ticker, h1, .sub, h2, .names, .stats, .typing
 (() => {
-  const MODE = new URLSearchParams(location.search).get("preview");
+  const MODE = Hark.example ? "1" : new URLSearchParams(location.search).get("preview");
   const PREVIEW = MODE === "1" || MODE === "live";
   const SAMPLE = {
     startedAt: new Date(Date.now() - 3 * 3600000 - 12 * 60000).toISOString(), duration: "3 h 12",

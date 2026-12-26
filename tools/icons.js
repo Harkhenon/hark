@@ -13,7 +13,7 @@ const NAMES = `
   align-center-horizontal align-center-vertical align-end-horizontal align-end-vertical align-start-horizontal align-start-vertical
   ban bot check chevron-down chevron-up circle-check circle-pause circle-stop clapperboard clipboard-list code copy crown
   download ellipsis external-link eye file-text flask-conical face-slightly-smiling flame folder-open gamepad-2 gem gift globe headphones heart
-  image info key-round layout-template link maximize message-circle monitor moon package palette party-popper pause pencil pin
+  image info key-round layout-template link lock lock-open maximize message-circle monitor moon package palette party-popper pause pencil pin
   play plug plus power puzzle radio refresh-cw repeat rocket rotate-ccw satellite-dish save search settings shuffle sparkles
   square star sun sun-moon timer trash triangle-exclamation-point trophy undo-2 unplug video volume-x x zap
 `.trim().split(/\s+/);

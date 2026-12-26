@@ -207,6 +207,11 @@
       Hark.fromPanel("alert", (m) => enqueue(m.alert));
       Hark.fromPanel("hold", (m) => hold(m.alert));
     } else {
+      // Éditeur de la scène Hark! : une alerte d'exemple gardée à l'écran, sans son ni vraies alertes.
+      if (Hark.example) {
+        Hark.on("settings", (s) => { applySettings(s); showHeld(); });
+        return Hark.api("sample?type=" + (options.example || "")).then((a) => a && hold(a)).catch(() => {});
+      }
       let ready = false;
       Hark.on("settings", (s) => { applySettings(s); if (!ready) { ready = true; resume(); } });
       Hark.on("alert", enqueue);

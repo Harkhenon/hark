@@ -313,7 +313,7 @@
   const cards = [];
   const realData = () => data || { follower: null, subscriber: null, live: { online: false }, channel: {}, counts: {}, countdown: { status: "idle" }, login: null };
 
-  // Galerie : exemple à la place des valeurs absentes, pour voir à quoi ressemble chaque carte.
+  // Galerie et éditeur de la scène Hark! : exemple à la place des valeurs absentes, pour voir à quoi ressemble chaque carte.
   function withDemo(d) {
     const live = d.live.online ? d.live : DEMO.live;
     return {
@@ -329,7 +329,7 @@
 
   function draw() {
     if (!loaded) return; // en attente des réglages
-    const d = GALLERY ? withDemo(realData()) : realData();
+    const d = GALLERY || Hark.example ? withDemo(realData()) : realData();
     for (const c of cards) c.render(d);
   }
 

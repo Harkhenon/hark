@@ -50,8 +50,8 @@
 <script>
 // Classes pour le CSS personnalisé : .box, .title, .now, .now .player, ol, li, li.sub, li .since, .more, .enter, .leave
 (() => {
-  const PREVIEW = new URLSearchParams(location.search).get("preview") === "1";
-  if (PREVIEW) document.documentElement.classList.add("preview-bg");
+  const PREVIEW = new URLSearchParams(location.search).get("preview") === "1" || Hark.example;
+  if (PREVIEW && !Hark.example) document.documentElement.classList.add("preview-bg");
   const $ = (id) => document.getElementById(id);
   const t = Date.now();
   let S = {}, q = PREVIEW ? { open: true, current: [{ id: "a", name: "Alice" }],

@@ -612,6 +612,8 @@
 /* Seulement la bordure : l'overlay reste visible tel quel dessous (son nom est dans la liste à droite). */
 .hs-box.on, .hs-box:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 1px rgba(0, 0, 0, .6); }
 .hs-box.off { border-style: dashed; opacity: .45; background: none; }
+/* Cadenas : le clic passe à travers. */
+.hs-box.locked { pointer-events: none; border-style: dotted; }
 .hs-box.missing { border-color: #ff7b7b; border-style: dashed; }
 /* Poignées : hors de .hs-clip, pour rester entières au bord de la scène. Zone à attraper plus large que le dessin. */
 .hs-grips { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
@@ -674,6 +676,9 @@
 .hs-sel-head h2 { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; }
 .hs-sel-head .btn, .hs-align .btn { padding: 5px 9px; }
 .hs-align { display: flex; gap: 4px; flex-wrap: wrap; }
+.hs-place { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; gap: 14px; }
+.hs-place:disabled { opacity: .5; }
+.hs-sel-head .btn.on { background: var(--active); color: var(--on-active); }
 .hs-nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .hs-nums.hs-base { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .hs-num { display: grid; gap: 4px; font-size: 12.5px; color: var(--muted); }

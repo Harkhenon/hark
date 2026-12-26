@@ -588,6 +588,17 @@ if (params.get("preview") === "1") {
 }
 ```
 
+### Exemple dans l'éditeur de la Scène Hark! (`Hark.example`)
+
+Dans l'éditeur, un overlay vide tant qu'il ne se passe rien (alerte, carte, sondage…) est difficile à placer. Il y est
+ouvert avec `?exemple=1`, et `Hark.example` vaut `true` : montre alors un faux contenu, avec les vrais réglages
+(`Hark.on("settings", …)`), sans son, sans fond ajouté, et sans traiter les vrais événements. Jamais le cas dans OBS.
+
+```js
+if (Hark.example) show({ name: "Alice", text: "Merci !" });
+else Hark.on("card", show);
+```
+
 ### Styles fournis par `/core/forms.css`
 
 Variables CSS : `--bg --panel --panel-2 --side --field --line --line-strong --text --muted --accent --accent-2 --on-accent --active --on-active --ok --err`.

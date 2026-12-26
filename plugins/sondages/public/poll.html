@@ -76,8 +76,8 @@
 // Classes pour le CSS personnalisé : .poll (.prediction, .won), .q, .meta, .opts, .opt, .opt.win, .bar, .row, .label, .pct, .time
 (() => {
   const params = new URLSearchParams(location.search);
-  const PREVIEW = params.get("preview") === "1";
-  if (PREVIEW) document.documentElement.classList.add("preview-bg");
+  const PREVIEW = params.get("preview") === "1" || Hark.example;
+  if (PREVIEW && !Hark.example) document.documentElement.classList.add("preview-bg");
   const boxes = { poll: document.getElementById("poll"), prediction: document.getElementById("prediction") };
   const nf = new Intl.NumberFormat("fr-FR");
 

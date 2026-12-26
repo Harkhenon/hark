@@ -93,8 +93,8 @@
 // compte à rebours : .count, .what, .time
 (() => {
   const params = new URLSearchParams(location.search);
-  const PREVIEW = params.get("preview") === "1";
-  if (PREVIEW) document.documentElement.classList.add("preview-bg");
+  const PREVIEW = params.get("preview") === "1" || Hark.example;
+  if (PREVIEW && !Hark.example) document.documentElement.classList.add("preview-bg");
   const $ = (id) => document.getElementById(id);
   let S = {};
   const sample = { raider: "PseudoAmi", login: "pseudoami", viewers: params.get("big") ? 87 : 12, game: "Jeu de test", title: "Chill et découvertes indés 🎮", fois: 3,

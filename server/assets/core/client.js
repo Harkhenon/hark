@@ -48,6 +48,10 @@
     document.head.append(script);
   }
 
+  // Exemple (?exemple=1, éditeur de la scène Hark!) : un overlay vide tant qu'il ne se passe rien montre un faux contenu, avec
+  // les vrais réglages et sans fond ajouté. Jamais dans OBS.
+  const example = new URLSearchParams(location.search).get("exemple") === "1";
+
   const id = (location.pathname.match(/^\/plugins\/([a-z0-9-]+)\//) || [])[1] || "";
   const base = "/plugins/" + id;
   const handlers = {};
@@ -357,6 +361,7 @@
   window.Hark = Object.freeze({
     id,
     base,
+    example,
     fill,
     paint,
     gradient,
