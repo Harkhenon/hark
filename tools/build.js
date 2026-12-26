@@ -86,6 +86,7 @@ const APP_FILES = [
   "server/core/chat-irc.js",
   "server/assets/core/client.js",
   "server/assets/core/events-worker.js",
+  "server/assets/core/live.js",
   "server/assets/core/forms.js",
   "server/assets/core/color.js",
   "server/assets/core/forms.css",

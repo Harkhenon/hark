@@ -109,10 +109,9 @@
   });
 
   load();
-  const events = new EventSource("/api/events");
-  events.addEventListener("hark-scene", (e) => {
+  HarkLive.on("hark-scene", (e) => {
     let d = null; try { d = JSON.parse(e.data); } catch {}
     if (!d || !d.id || d.id === id || AUTO) load();
   });
-  events.addEventListener("open", () => load()); // Hark! relancé : on relit la mise en page
+  HarkLive.on("open", () => load()); // Hark! relancé : on relit la mise en page
 })();

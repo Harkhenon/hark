@@ -1,5 +1,11 @@
 # Journal des versions
 
+## 0.8.2 — en préparation
+
+- Scène Hark! : avec deux onglets de Hark! ouverts, les changements ne s'enregistraient plus et « Poser dans mes scènes… »
+  ne faisait rien. Toutes les pages de Hark! partagent maintenant une seule connexion.
+- Si un enregistrement n'aboutit pas, l'éditeur le dit au lieu de rester sur « … ».
+
 ## 0.8.1 — connexion Twitch plus fiable (26 décembre 2026)
 
 - Connexion Twitch : un jeton expiré n'est plus renouvelé deux fois quand plusieurs demandes partent en même temps.

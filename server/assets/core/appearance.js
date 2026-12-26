@@ -73,7 +73,7 @@
     // Changement fait ailleurs (onglet Réglages, autre fenêtre) : le mode s'applique aussitôt,
     // un nouveau thème recharge la page (ses styles et gabarits viennent du serveur).
     try {
-      new EventSource("/api/events").addEventListener("appearance", (e) => {
+      HarkLive.on("appearance", (e) => {
         const next = read(e.data);
         if (!next) return;
         if (look && next.stamp !== look.stamp) location.reload();
