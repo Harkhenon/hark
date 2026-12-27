@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.8.4 — en préparation
+## 0.8.4 — Hark! reconnaît ton jeu (27 décembre 2026)
 
 - Hark! sait maintenant **à quel jeu tu joues**, grâce à la source « Capture de jeu » d'OBS. Pour l'instant, l'accueil affiche
   seulement une alerte « Jeu détecté » ; les outils s'en serviront plus tard. Redémarre OBS une fois après la mise à jour. Se
