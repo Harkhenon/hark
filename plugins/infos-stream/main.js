@@ -54,6 +54,37 @@ const latinOnly = (t) => /^[\p{Script=Latin}\p{N}]+$/u.test(t);
 // Forme comparable d'un tag : minuscules, sans accents ni symboles, lettres « pleine largeur » ramenées (ＶＡＬＯ → valo).
 const norm = (t) => String(t).normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g, "").replace(/[^\p{L}\p{N}]/gu, "");
 
+// Recherche de jeu : mots d'un nom, sans majuscules, accents, apostrophes ni ™. Les lettres que Unicode ne décompose
+// pas (œ, æ, ß, ø, ł…) sont écrites comme on les tape.
+const LETTERS = { œ: "oe", æ: "ae", ß: "ss", ø: "o", ł: "l", đ: "d", ð: "d", þ: "th", ı: "i" };
+const gameWords = (s) => String(s).replace(/[™®©℠'’‘`´]/g, "").normalize("NFKD").toLowerCase().replace(/[\u0300-\u036f]/g, "")
+  .replace(/[œæßøłđðþı]/g, (c) => LETTERS[c]).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+
+// Ressemblance entre le texte tapé et un nom de jeu : 5 = même nom, ponctuation comprise (« C » et
+// « C++ » sont deux catégories), 4 = même nom sans elle, 3 = tous les mots tapés y sont (le dernier peut être
+// en cours de frappe), 2 = pareil avec un nombre inachevé (« 6 » pour « 64 »), 1 = même suite de lettres, 0 = le reste.
+function gameMatch(query, name) {
+  if (query.toLowerCase() === String(name).trim().toLowerCase()) return 5;
+  const q = gameWords(query), n = gameWords(name);
+  if (!q.length) return 0;
+  const typed = q.join(""), full = n.join("");
+  if (typed === full) return 4;
+  const last = q[q.length - 1];
+  if (q.slice(0, -1).every((w) => n.includes(w))) {
+    if (n.includes(last)) return 3;
+    if (n.some((w) => w.startsWith(last))) return /^\d+$/.test(last) ? 2 : 3;
+  }
+  return full.includes(typed) ? 1 : 0;
+}
+
+// Écritures essayées pour demander un jeu par son nom exact : Twitch y tient compte des majuscules.
+function nameForms(q) {
+  const title = q.toLowerCase().split(" ").map((w) => (/^[ivx]+$/.test(w) ? w.toUpperCase() : w.charAt(0).toUpperCase() + w.slice(1))).join(" ");
+  return [...new Set([q, title, q.toUpperCase()])];
+}
+
+const SEARCH_STATS = 20; // jeux dont on demande les spectateurs, et longueur de la liste
+
 // Tags les plus propres à une catégorie : fréquents dans ses lives, mais rares sur l'ensemble de Twitch (les tags
 // « Vtuber », « chill »… qu'on voit partout descendent). Les tags de langue sont écartés, ceux qui reprennent le nom
 // du jeu passent devant. game = { streams, tags: Map(minuscules → { n, forms }) }, base = idem pour tout Twitch.
@@ -325,13 +356,13 @@ module.exports = {
       try { return { json: await state() }; } catch (err) { return twitchError(err); }
     });
 
-    // Recherches : 30 par minute au plus (jusqu'à 21 appels à l'API Twitch chacune), et le même mot
+    // Recherches : 30 par minute au plus (jusqu'à 22 appels à l'API Twitch chacune), et le même mot
     // n'est pas recherché deux fois en une minute. Quelqu'un qui tape n'atteint jamais la limite ;
     // une page web qui appellerait /search en boucle n'use pas le quota de l'API Twitch.
     const searches = new Map(); // mot -> { at, results }
     let searchTimes = [];
     hark.http.get("/search", async ({ query }) => {
-      const q = String(query.q || "").trim().slice(0, 100);
+      const q = String(query.q || "").replace(/\s+/g, " ").trim().slice(0, 100);
       if (!q || !me()) return { json: { results: [] } };
       const now = Date.now();
       const key = q.toLowerCase();
@@ -341,14 +372,23 @@ module.exports = {
       if (searchTimes.length >= 30) return { status: 429, text: "Trop de recherches : attends un instant." };
       searchTimes.push(now);
       try {
-        // Comme sur Twitch : les catégories les plus regardées d'abord (l'API les classe seulement par ressemblance du nom).
-        const r = await hark.twitch.helix("GET", "/search/categories?first=20&query=" + encodeURIComponent(q));
-        const games = (r?.data || []).map((g, i) => ({ id: g.id, name: g.name, boxArt: boxArt(g.box_art_url), rank: i }));
+        // Le nom tapé d'abord, puis, à ressemblance égale, les catégories les plus regardées. Sans cela, un jeu peu
+        // regardé d'une grande série (Resident Evil 6) n'apparaissait pas, même écrit en entier. Le nom exact est aussi
+        // demandé à part : la recherche de Twitch peut l'oublier.
+        const [r, named] = await Promise.all([
+          hark.twitch.helix("GET", "/search/categories?first=100&query=" + encodeURIComponent(q)),
+          hark.twitch.helix("GET", "/games?" + nameForms(q).map((n) => "name=" + encodeURIComponent(n)).join("&")).catch(() => null),
+        ]);
+        const byId = new Map(); // deux jeux différents peuvent avoir le même nom (Resident Evil 4) : les deux restent
+        for (const g of [...(named?.data || []), ...(r?.data || [])]) {
+          if (!byId.has(g.id)) byId.set(g.id, { id: g.id, name: g.name, boxArt: boxArt(g.box_art_url), rank: byId.size, match: gameMatch(q, g.name) });
+        }
+        const games = [...byId.values()].sort((a, b) => b.match - a.match || a.rank - b.rank).slice(0, SEARCH_STATS);
         await Promise.all(games.map(async (g) => {
           try { const s = await stats(g.id); g.viewers = s.total; g.capped = s.capped; } catch {}
         }));
-        games.sort((a, b) => (b.viewers || 0) - (a.viewers || 0) || a.rank - b.rank);
-        const results = games.slice(0, 8).map(({ rank, ...g }) => g);
+        games.sort((a, b) => b.match - a.match || (b.viewers || 0) - (a.viewers || 0) || a.rank - b.rank);
+        const results = games.map(({ rank, match, ...g }) => g);
         if (searches.size >= 200) searches.clear();
         searches.set(key, { at: now, results });
         return { json: { results } };

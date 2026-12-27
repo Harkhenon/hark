@@ -327,6 +327,13 @@
     });
     list.hidden = false;
     input.setAttribute("aria-expanded", "true");
+    // Au clavier, le jeu choisi reste visible dans la liste.
+    const row = active >= 0 && !message ? list.children[active] : null;
+    if (row) {
+      const box = list.getBoundingClientRect(), r = row.getBoundingClientRect();
+      if (r.bottom > box.bottom) list.scrollTop += r.bottom - box.bottom + 4;
+      else if (r.top < box.top) list.scrollTop -= box.top - r.top + 4;
+    }
     if (active >= 0) input.setAttribute("aria-activedescendant", "game-opt-" + active); else input.removeAttribute("aria-activedescendant");
   }
   function pick(g) {

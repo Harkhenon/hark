@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.8.5 — en préparation
+
+- Infos de stream : **un jeu écrit en entier apparaît toujours**, en premier, même peu regardé (Resident Evil 6 restait
+  introuvable). La liste montre jusqu'à 20 jeux, et les majuscules, accents et apostrophes ne comptent plus.
+
 ## 0.8.4 — Hark! reconnaît ton jeu (27 décembre 2026)
 
 - Hark! sait maintenant **à quel jeu tu joues**, grâce à la source « Capture de jeu » d'OBS. Pour l'instant, l'accueil affiche

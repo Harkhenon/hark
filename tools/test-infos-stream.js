@@ -16,14 +16,32 @@ const channel = {
 };
 const calls = [];
 let patchError = null;
+// Jeux de la fausse recherche, dans l'ordre où Twitch les donne. hidden : la recherche l'oublie, le nom exact le trouve.
+let namesDown = false;
+const catalog = [
+  ...["Resident Evil 2", "RESIDENT EVIL: requiem", "Resident Evil Village", "Resident Evil 4", "Resident Evil 3: Nemesis", "RESIDENT EVIL 7 biohazard",
+    "Resident Evil 4", "Resident Evil 2", "Resident Evil 5", "Resident Evil: Revelations"].map((name, i) => ({ name, v: 3000 - i * 100 })),
+  ...Array.from({ length: 30 }, (_, i) => ({ name: "Autre jeu " + (i + 100), v: 9000 })),
+  { name: "Resident Evil 6", v: 1 }, { name: "Resident Evil 64", v: 500 }, { name: "Pokémon Écarlate", v: 5 }, { name: "Le Cœur du Dragon", v: 2 },
+  { name: "Assassin's Creed", v: 4 }, { name: "ELDEN RING™", v: 6 }, { name: "Fortnite", v: 8000 }, { name: "Fort Triumph", v: 1 },
+  { name: "Final Fantasy VI", v: 3 }, { name: "Jeu Oublié IV", v: 0, hidden: true }, { name: "Jeu en Panne", broken: true }, { name: "C++", v: 700 }, { name: "C", v: 1 },
+].map((g, i) => ({ id: String(5000 + i), box_art_url: "https://cdn/b/x-52x72.jpg", ...g }));
 async function helix(method, route, body) {
   calls.push({ method, route, body });
   const u = new URL("https://x" + route);
   if (method === "GET" && u.pathname === "/channels") return { data: [{ ...channel }] };
   if (method === "GET" && u.pathname === "/games/top") return { data: [{ name: "Counter-Strike" }, { name: "Minecraft" }, { name: "Dead by Daylight" }] };
+  if (method === "GET" && u.pathname === "/games" && u.searchParams.has("name")) {
+    if (namesDown) throw new Error("Helix GET /games -> 500 : {}");
+    const names = u.searchParams.getAll("name"); // Twitch : nom exact, majuscules comprises
+    return { data: catalog.filter((g) => names.includes(g.name)) };
+  }
   if (method === "GET" && u.pathname === "/games") return { data: [{ id: u.searchParams.get("id"), name: "Minecraft", box_art_url: "https://cdn/b/27471-{width}x{height}.jpg" }] };
   if (method === "GET" && u.pathname === "/content_classification_labels") {
     return { data: ["DebatedSocialIssuesAndPolitics", "MatureGame", "ProfanityVulgarity"].map((id) => ({ id, name: "N-" + id, description: "D" })) };
+  }
+  if (method === "GET" && u.pathname === "/search/categories" && u.searchParams.get("query") !== "mine") {
+    return { data: catalog.filter((g) => !g.hidden).slice(0, Number(u.searchParams.get("first"))) };
   }
   if (method === "GET" && u.pathname === "/search/categories") {
     return { data: [{ id: "9", name: "Petit jeu", box_art_url: "https://cdn/b/9-52x72.jpg" }, { id: "27471", name: "Minecraft", box_art_url: "https://cdn/b/27471-52x72.jpg" }] };
@@ -32,6 +50,11 @@ async function helix(method, route, body) {
     const g = u.searchParams.get("game_id");
     if (g === "27471") {
       return { data: Array.from({ length: 100 }, (_, i) => ({ viewer_count: 10, tags: i % 3 ? ["minecraft", "English", "Vtuber", "SMP", "CS2"] : ["Minecraft", "chill", "Survie"] })), pagination: { cursor: "x" } };
+    }
+    const known = catalog.find((x) => x.id === g);
+    if (known) {
+      if (known.broken) throw new Error("Helix GET /streams -> 500 : {}");
+      return { data: [{ viewer_count: known.v, tags: [] }] };
     }
     if (g === "9") return { data: [{ viewer_count: 3, tags: [] }, { viewer_count: 4, tags: [] }], pagination: { cursor: "y" } };
     // Ensemble de Twitch : « chill » partout, « Survie » nulle part.
@@ -84,6 +107,30 @@ const hark = {
   check("recherche : jaquette au format commun", mc.boxArt === "https://cdn/b/27471-{width}x{height}.jpg", mc.boxArt);
   check("recherche : spectateurs estimés, « plus de » à 100 lives", mc.viewers === 1000 && mc.capped === true, JSON.stringify(mc));
   check("recherche : petit jeu exact malgré un curseur de page", small.viewers === 7 && small.capped === false, JSON.stringify(small));
+  const names = async (q) => (await get("/search", { q })).json.results.map((g) => g.name);
+  let found = await names("Resident Evil 6");
+  check("recherche : jeu exact en premier, même peu regardé", found[0] === "Resident Evil 6", found);
+  check("recherche : les suites ensuite, sans doublon ni coupure à 8", found[1] === "Resident Evil 64" && found.length === 20, found);
+  check("recherche : majuscules sans importance", (await names("resident evil 6"))[0] === "Resident Evil 6");
+  found = await names("Resident Ev");
+  check("recherche : frappe en cours, toute la série par spectateurs", found[0] === "Resident Evil 2" && found.slice(0, 12).every((n) => /^resident evil/i.test(n)) && found.includes("Resident Evil 6"), found);
+  check("recherche : deux jeux du même nom gardés", (await names("Resident Evil 4")).slice(0, 2).join() === "Resident Evil 4,Resident Evil 4");
+  for (const [q, want] of [["pokemon ecarlate", "Pokémon Écarlate"], ["coeur du dragon", "Le Cœur du Dragon"], ["assassins creed", "Assassin's Creed"], ["assassin’s creed", "Assassin's Creed"], ["elden ring", "ELDEN RING™"], ["residentevil6", "Resident Evil 6"]]) {
+    found = await names(q);
+    check(`recherche : « ${q} » trouve « ${want} »`, found[0] === want, found);
+  }
+  check("recherche : « fort » garde le plus regardé devant", (await names("fort"))[0] === "Fortnite");
+  check("recherche : nom oublié par Twitch retrouvé, même en minuscules", (await names("jeu oublié iv"))[0] === "Jeu Oublié IV");
+  check("recherche : spectateurs indisponibles, le jeu reste premier", (await names("Jeu en panne"))[0] === "Jeu en Panne");
+  check("recherche : « 6 » n'est pas pris pour « VI »", (await names("Final Fantasy 6"))[0] !== "Final Fantasy VI");
+  check("recherche : « C » et « C++ » ne sont pas confondus", (await names("c"))[0] === "C" && (await names("c++"))[0] === "C++");
+  namesDown = true;
+  check("recherche : nom exact en panne chez Twitch, la liste arrive quand même", (await names("Resident  Evil 6 "))[0] === "Resident Evil 6" && (await names("Resident Evil 5"))[0] === "Resident Evil 5");
+  namesDown = false;
+  const before = calls.length;
+  await names("Resident Evil");
+  check("recherche : 22 demandes à Twitch au plus", calls.length - before <= 22, String(calls.length - before));
+  check("recherche déjà faite : aucune nouvelle demande", await (async () => { const n = calls.length; await names("resident evil"); return calls.length === n; })());
   r = await get("/search", { q: "" });
   check("recherche vide : aucun appel", r.json.results.length === 0);
 
