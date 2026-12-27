@@ -3,7 +3,7 @@
 
 // Adresses d'OBS : réglages de la connexion, sources de Hark! posées dans OBS, et leur ajout.
 
-module.exports = ({ http, home, matchHarkUrl, obs, pluginManager, log }) => {
+module.exports = ({ http, home, matchHarkUrl, obs, game, pluginManager, log }) => {
   const { send, sendJson, readJsonBody, fromHome, isJson } = http;
 
   // Réglages de la connexion à OBS, depuis l'accueil (POST JSON, page du cœur uniquement).
@@ -81,6 +81,11 @@ module.exports = ({ http, home, matchHarkUrl, obs, pluginManager, log }) => {
         // comme /api/sources — les pages des plugins passent par hark.obs (permission « obs »).
         if (req.headers.origin && req.headers.origin !== home) return send(res, 403, "text/plain", "Réservé à l'accueil de Hark!");
         return sendJson(res, obs.snapshot());
+      },
+      "/api/game": (req, res) => {
+        // Jeu capturé par OBS : pour les pages du cœur seulement (titre de la fenêtre).
+        if (req.headers.origin && req.headers.origin !== home) return send(res, 403, "text/plain", "Réservé à l'accueil de Hark!");
+        return sendJson(res, game.status());
       },
       "/api/sources": async (req, res) => {
         // Noms des sources et des scènes d'OBS : pour les pages du cœur seulement (pas pour les pages des plugins).

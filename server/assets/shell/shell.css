@@ -217,6 +217,8 @@
     background: var(--card); border: 1px solid var(--highlight-line); box-shadow: 0 10px 30px #0006, 0 0 24px var(--accent-shadow);
     animation: toast-in .35s cubic-bezier(.2, 1.4, .4, 1), toast-out .3s ease-in 3.2s forwards;
   }
+  .toast.wait { animation: toast-in .35s cubic-bezier(.2, 1.4, .4, 1); }
+  .toast > div { min-width: 0; overflow-wrap: anywhere; }
   .toast b { display: block; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent2); }
   .toast-ico { font-size: 24px; color: var(--accent2); }
   @keyframes toast-in { from { transform: translateX(40px) scale(.9); opacity: 0; } }

@@ -19,6 +19,7 @@ const { createPluginManager, RENAMED_PLUGINS, EVENT_TYPES } = require("./core/pl
 const { createThemeManager } = require("./core/themes");
 const { migrate } = require("./core/migrate");
 const { createObsClient } = require("./core/obs");
+const { createGameWatch } = require("./core/game");
 const { createTwitch } = require("./core/twitch");
 const { createChat } = require("./core/chat");
 const { createUpdateChecker } = require("./core/updates");
@@ -168,6 +169,9 @@ const obs = createObsClient({ file: path.join(DATA_DIR, "obs.json"), log, onScen
   try { harkScenes.follow(scene); } catch {} // la scène automatique change de mise en page, après son délai
 }, onConnected: refreshObsAfterUpdate });
 
+// Jeu capturé par OBS, transmis par hark.lua (core/game.js) : seulement quand c'est OBS qui a lancé Hark!.
+const game = createGameWatch({ serverDir: DIR, enabled: LAUNCHER === "obs", log, onChange: (g) => broadcast("game", g) });
+
 // Après une mise à jour de Hark! : OBS garde ouvertes les pages de ses sources, avec les anciens fichiers.
 // À la première connexion à OBS dans une nouvelle version, on actualise une fois les sources de Hark!.
 async function refreshObsAfterUpdate() {
@@ -271,7 +275,7 @@ function liveEvents(req, res) {
 const shared = {
   http: web, home: HOME, port: PORT, version: APP_VERSION, rootDir: ROOT_DIR, serverDir: DIR, dataDir: DATA_DIR, assetsDir: ASSETS_DIR,
   logFile: LOG_FILE, previousLogFile: PREVIOUS_LOG_FILE, launcher: LAUNCHER, matchHarkUrl: addresses.matchHarkUrl,
-  log, broadcast, crashGuard, stats, channelStats, twitch, chat, obs, updates, updater, updateState, pluginManager, themeManager, harkScenes, autoBackup, liveHistory, isLive,
+  log, broadcast, crashGuard, stats, channelStats, twitch, chat, obs, game, updates, updater, updateState, pluginManager, themeManager, harkScenes, autoBackup, liveHistory, isLive,
 };
 const themeRoutes = require("./routes/themes")(shared);
 const routes = [
@@ -398,6 +402,7 @@ server.listen(PORT, "127.0.0.1", () => {
   pluginManager.scan();
   twitch.start();
   obs.connect();
+  game.start();
   updater.start();
   supporters.refresh();
   autoBackup.start();

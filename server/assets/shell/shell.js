@@ -7,8 +7,9 @@
   const root = document.documentElement;
 
   // --- Notifications : HarkShell.toast("🏆", "Succès débloqué", "texte") ---
+  // untilSeen : reste affichée tant que la personne n'est pas revenue sur la page.
   let box = null;
-  function toast(icon, title, text) {
+  function toast(icon, title, text, { untilSeen = false } = {}) {
     if (!box) { box = document.createElement("div"); box.className = "toasts"; box.setAttribute("role", "status"); document.body.append(box); }
     const t = document.createElement("div");
     t.className = "toast";
@@ -18,7 +19,14 @@
     body.append(b, text);
     t.append(i, body);
     box.append(t);
-    setTimeout(() => t.remove(), 3600);
+    const leave = () => { t.classList.remove("wait"); setTimeout(() => t.remove(), 3600); };
+    if (!untilSeen || document.hasFocus()) leave();
+    else {
+      t.classList.add("wait");
+      const seen = new AbortController();
+      for (const type of ["focus", "pointermove"]) addEventListener(type, () => { seen.abort(); leave(); }, { signal: seen.signal });
+    }
+    return t;
   }
 
   // --- Horloge de la barre du haut ---
