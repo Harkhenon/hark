@@ -18,9 +18,12 @@
 -- s'arrête avant d'avoir été validée (fichier "maj-a-verifier"), le script remet l'ancienne version avec la copie
 -- de rollback.js gardée dans ".version-precedente", puis relance le serveur.
 -- Après une erreur fatale, le serveur pose le fichier "plantage" : le script le relance (voir core/crash.js).
+-- Jeu capturé : le script demande aux sources « Capture de jeu » ce qu'elles ont accroché, et le note dans le
+-- fichier "jeu-capture", lu par le serveur (voir core/game.js).
 
 local obs = obslua
 local ffi = require("ffi")
+local bit = require("bit")
 
 local IS_WINDOWS = ffi.os == "Windows"
 
@@ -28,10 +31,102 @@ local IS_WINDOWS = ffi.os == "Windows"
 -- Outils communs
 -- ---------------------------------------------------------------------------
 
-local function file_exists(p)
-  local f = io.open(p, "r")
-  if f ~= nil then f:close() return true end
-  return false
+-- Fichiers : sous Windows, io.open, os.remove et os.getenv ne comprennent pas les accents d'un chemin donné par OBS
+-- (UTF-8). On passe alors par les fonctions « larges » (UTF-16) de Windows.
+local file_exists, read_file, write_file, remove_file, get_env
+local to_wide -- Windows seulement : texte UTF-8 (Lua, OBS) -> UTF-16
+
+if IS_WINDOWS then
+  ffi.cdef[[
+  int MultiByteToWideChar(uint32_t cp, uint32_t flags, const char* s, int n, uint16_t* w, int wn);
+  int WideCharToMultiByte(uint32_t cp, uint32_t flags, const uint16_t* w, int wn, char* s, int n, const char* def, int* used);
+  uint32_t GetEnvironmentVariableW(const uint16_t* name, uint16_t* buf, uint32_t size);
+  uint32_t GetFileAttributesW(const uint16_t* path);
+  int DeleteFileW(const uint16_t* path);
+  void* CreateFileW(const uint16_t* path, uint32_t access, uint32_t share, void* sec, uint32_t mode, uint32_t flags, void* tpl);
+  int ReadFile(void* h, void* buf, uint32_t n, uint32_t* done, void* ov);
+  int WriteFile(void* h, const void* buf, uint32_t n, uint32_t* done, void* ov);
+  int CloseHandle(void* h);
+  ]]
+  local k32 = ffi.load("kernel32")
+  local CP_UTF8 = 65001
+  local NOT_FOUND, IS_DIRECTORY = 0xFFFFFFFF, 0x10
+  local GENERIC_READ, GENERIC_WRITE, SHARE_ALL = 0x80000000, 0x40000000, 7
+  local CREATE_ALWAYS, OPEN_EXISTING = 2, 3
+
+  to_wide = function(s)
+    local n = k32.MultiByteToWideChar(CP_UTF8, 0, s, -1, nil, 0)
+    local buf = ffi.new("uint16_t[?]", n)
+    k32.MultiByteToWideChar(CP_UTF8, 0, s, -1, buf, n)
+    return buf
+  end
+
+  local function open_file(p, access, mode)
+    local h = k32.CreateFileW(to_wide(p), access, SHARE_ALL, nil, mode, 0x80, nil)
+    if ffi.cast("intptr_t", h) == -1 then return nil end
+    return h
+  end
+
+  file_exists = function(p)
+    local a = k32.GetFileAttributesW(to_wide(p))
+    return a ~= NOT_FOUND and bit.band(a, IS_DIRECTORY) == 0
+  end
+
+  read_file = function(p)
+    local h = open_file(p, GENERIC_READ, OPEN_EXISTING)
+    if h == nil then return nil end
+    local parts, buf, done = {}, ffi.new("char[4096]"), ffi.new("uint32_t[1]")
+    while k32.ReadFile(h, buf, 4096, done, nil) ~= 0 and done[0] > 0 do parts[#parts + 1] = ffi.string(buf, done[0]) end
+    k32.CloseHandle(h)
+    return table.concat(parts)
+  end
+
+  write_file = function(p, text)
+    local h = open_file(p, GENERIC_WRITE, CREATE_ALWAYS)
+    if h == nil then return false end
+    local done = ffi.new("uint32_t[1]")
+    local ok = k32.WriteFile(h, text, #text, done, nil) ~= 0 and done[0] == #text
+    k32.CloseHandle(h)
+    return ok
+  end
+
+  remove_file = function(p) return k32.DeleteFileW(to_wide(p)) ~= 0 end
+
+  get_env = function(name)
+    local wide = to_wide(name)
+    local size = k32.GetEnvironmentVariableW(wide, nil, 0)
+    if size == 0 then return nil end
+    local buf = ffi.new("uint16_t[?]", size)
+    k32.GetEnvironmentVariableW(wide, buf, size)
+    local n = k32.WideCharToMultiByte(CP_UTF8, 0, buf, -1, nil, 0, nil, nil)
+    local out = ffi.new("char[?]", n)
+    k32.WideCharToMultiByte(CP_UTF8, 0, buf, -1, out, n, nil, nil)
+    return ffi.string(out)
+  end
+else
+  file_exists = function(p)
+    local f = io.open(p, "r")
+    if f ~= nil then f:close() return true end
+    return false
+  end
+
+  read_file = function(p)
+    local f = io.open(p, "rb")
+    if f == nil then return nil end
+    local text = f:read("*a")
+    f:close()
+    return text
+  end
+
+  write_file = function(p, text)
+    local f = io.open(p, "wb")
+    if f == nil then return false end
+    local ok = f:write(text)
+    return (f:close() and ok) and true or false
+  end
+
+  remove_file = os.remove
+  get_env = os.getenv
 end
 
 -- Dossier de ce script (sans séparateur final), au format du système.
@@ -51,18 +146,16 @@ end
 -- Port du serveur : config.json du dossier du script (installation à la main), puis celui
 -- du dossier de données de Hark!, sinon 3000.
 local function data_dir()
-  if os.getenv("HARK_DATA") then return os.getenv("HARK_DATA") end
-  if IS_WINDOWS then return (os.getenv("APPDATA") or "") .. "\\Hark" end
-  local home = os.getenv("HOME") or ""
+  if get_env("HARK_DATA") then return get_env("HARK_DATA") end
+  if IS_WINDOWS then return (get_env("APPDATA") or "") .. "\\Hark" end
+  local home = get_env("HOME") or ""
   if ffi.os == "OSX" then return home .. "/Library/Application Support/Hark" end
-  return (os.getenv("XDG_CONFIG_HOME") or (home .. "/.config")) .. "/hark"
+  return (get_env("XDG_CONFIG_HOME") or (home .. "/.config")) .. "/hark"
 end
 
 local function read_port(file)
-  local f = io.open(file, "r")
-  if f == nil then return nil end
-  local content = f:read("*a")
-  f:close()
+  local content = read_file(file)
+  if content == nil then return nil end
   return tonumber(content:match('"port"%s*:%s*(%d+)'))
 end
 
@@ -126,11 +219,9 @@ if IS_WINDOWS then
                      STARTUPINFOW* si, PROCESS_INFORMATION* pi);
   int TerminateProcess(void* hProcess, uint32_t exitCode);
   uint32_t WaitForSingleObject(void* h, uint32_t ms);
-  int CloseHandle(void* h);
   uint32_t GetLastError(void);
   uint32_t GetCurrentProcessId(void);
   int SetEnvironmentVariableW(const uint16_t* name, const uint16_t* value);
-  int MultiByteToWideChar(uint32_t cp, uint32_t flags, const char* s, int n, uint16_t* w, int wn);
   void* ShellExecuteW(void* hwnd, const uint16_t* op, const uint16_t* file, const uint16_t* params,
                       const uint16_t* dir, int show);
   ]]
@@ -138,18 +229,9 @@ if IS_WINDOWS then
   local kernel32 = ffi.load("kernel32")
   local shell32 = ffi.load("shell32")
   local SW_SHOWNORMAL = 1
-  local CP_UTF8 = 65001
   local CREATE_NO_WINDOW = 0x08000000
 
   local process = nil -- PROCESS_INFORMATION du serveur lancé
-
-  -- Chaîne UTF-8 (Lua/OBS) -> UTF-16 (API Windows), nécessaire pour les accents du chemin.
-  local function to_wide(s)
-    local n = kernel32.MultiByteToWideChar(CP_UTF8, 0, s, -1, nil, 0)
-    local buf = ffi.new("uint16_t[?]", n)
-    kernel32.MultiByteToWideChar(CP_UTF8, 0, s, -1, buf, n)
-    return buf
-  end
 
   start_server = function()
     local dir = script_dir()
@@ -286,14 +368,14 @@ local function rollback()
   local root = parent_dir(script_dir())
   local script = root .. SEP .. ".version-precedente" .. SEP .. "rollback.js"
   if not file_exists(script) then
-    os.remove(marker("maj-a-verifier"))
+    remove_file(marker("maj-a-verifier"))
     return
   end
   local e = engine()
   local exe = e.system and e.exe or quote_arg(e.exe)
   obs.script_log(obs.LOG_WARNING, "La nouvelle version de Hark! s'est arrêtée au démarrage : retour à la version précédente.")
   run_and_wait(exe .. (e.args ~= "" and (" " .. e.args) or "") .. " " .. quote_arg(script) .. " " .. quote_arg(root), script_dir())
-  os.remove(marker("maj-a-verifier")) -- au cas où le retour arrière n'aurait pas pu le faire
+  remove_file(marker("maj-a-verifier")) -- au cas où le retour arrière n'aurait pas pu le faire
 end
 
 local refresh_browser_sources
@@ -301,19 +383,128 @@ local refresh_browser_sources
 local function watch_server()
   if server_running() then return end
   if file_exists(marker("redemarrer")) then
-    os.remove(marker("redemarrer"))
+    remove_file(marker("redemarrer"))
     obs.script_log(obs.LOG_INFO, "Redémarrage de Hark! après une mise à jour.")
   elseif file_exists(marker("maj-a-verifier")) then
     rollback()
   elseif file_exists(marker("plantage")) then
     -- Erreur fatale : le serveur a demandé à être relancé (3 fois en 5 minutes au plus, voir core/crash.js).
-    os.remove(marker("plantage"))
+    remove_file(marker("plantage"))
     obs.script_log(obs.LOG_WARNING, "Hark! s'est arrêté après une erreur : redémarrage (détails dans plantages.log).")
   else
     return -- arrêt normal, ou plantages en boucle : rien à relancer
   end
   start_server()
   obs.timer_add(refresh_browser_sources, 3000)
+end
+
+-- ---------------------------------------------------------------------------
+-- Jeu capturé par OBS (sources « Capture de jeu »)
+-- ---------------------------------------------------------------------------
+-- Rien ici ne doit pouvoir gêner le lancement de Hark! ni OBS : minuterie à part, chaque relevé protégé, arrêt après
+-- 3 erreurs. Si OBS lui-même a planté pendant le tout premier relevé (fichier "jeu-essai" resté là), la détection
+-- se décoche toute seule au lancement suivant.
+
+local GAME_FILE, GAME_TRIAL = "jeu-capture", "jeu-essai"
+local GAME_EVERY, GAME_MAX_ERRORS = 2000, 3
+local game = { loaded = false, on = false, tried = false, errors = 0, written = nil, exe = nil }
+
+-- Une ligne par information : pas de retour à la ligne dans le texte, longueur limitée.
+local function one_line(s)
+  return (tostring(s or ""):gsub("%c", " "):sub(1, 300))
+end
+
+-- Ce que cette source a accroché : { exe, title, class }, ou nil.
+local function hooked_game(source)
+  local ph = obs.obs_source_get_proc_handler(source)
+  if ph == nil then return nil end
+  local cd = obs.calldata_create()
+  local ok, found = pcall(function()
+    if not obs.proc_handler_call(ph, "get_hooked", cd) or not obs.calldata_bool(cd, "hooked") then return nil end
+    return {
+      exe = one_line(obs.calldata_string(cd, "executable")),
+      title = one_line(obs.calldata_string(cd, "title")),
+      class = one_line(obs.calldata_string(cd, "class")),
+    }
+  end)
+  obs.calldata_destroy(cd)
+  if not ok then error(found, 0) end
+  return found
+end
+
+-- Jeu accroché par une source « Capture de jeu ». Plusieurs à la fois : on garde celui du relevé précédent.
+local function read_game()
+  local sources = obs.obs_enum_sources()
+  if sources == nil then return nil end
+  local ok, found = pcall(function()
+    local first = nil
+    for _, source in ipairs(sources) do
+      if obs.obs_source_get_unversioned_id(source) == "game_capture" then
+        if not game.tried then write_file(marker(GAME_TRIAL), "") end
+        local g = hooked_game(source)
+        if not game.tried then
+          remove_file(marker(GAME_TRIAL))
+          game.tried = true
+        end
+        if g ~= nil then
+          if g.exe == game.exe then return g end
+          first = first or g
+        end
+      end
+    end
+    return first
+  end)
+  obs.source_list_release(sources)
+  if not ok then error(found, 0) end
+  return found
+end
+
+local check_game
+
+local function game_stop()
+  if game.on then obs.timer_remove(check_game) end
+  game.on = false
+  game.written, game.exe = nil, nil
+  remove_file(marker(GAME_FILE))
+end
+
+local function game_start()
+  if game.on then return end
+  game.on, game.errors = true, 0
+  obs.timer_add(check_game, GAME_EVERY)
+end
+
+check_game = function()
+  local ok, found = pcall(read_game)
+  if not ok then
+    game.errors = game.errors + 1
+    if game.errors >= GAME_MAX_ERRORS then
+      game_stop()
+      obs.script_log(obs.LOG_WARNING, "Détection du jeu arrêtée après plusieurs erreurs (le reste de Hark! continue) : " .. tostring(found))
+    end
+    return
+  end
+  game.errors = 0
+  game.exe = found and found.exe or nil
+  -- « fin » : le serveur ne lit jamais un fichier écrit à moitié.
+  local text = found and table.concat({ "hark-jeu 1", found.exe, found.title, found.class, "fin", "" }, "\n") or ""
+  if text == game.written then return end
+  if text == "" then
+    remove_file(marker(GAME_FILE))
+    game.written = not file_exists(marker(GAME_FILE)) and "" or nil
+  elseif write_file(marker(GAME_FILE), text) then
+    game.written = text
+  end
+end
+
+local function game_load(settings)
+  if file_exists(marker(GAME_TRIAL)) then
+    remove_file(marker(GAME_TRIAL))
+    obs.obs_data_set_bool(settings, "detect_game", false)
+    obs.script_log(obs.LOG_WARNING, "OBS s'est arrêté pendant la première détection du jeu : elle est décochée par prudence (Outils › Scripts › hark.lua).")
+  end
+  game.loaded = true
+  if obs.obs_data_get_bool(settings, "detect_game") then game_start() end
 end
 
 -- ---------------------------------------------------------------------------
@@ -364,11 +555,13 @@ end
 
 function script_defaults(settings)
   obs.obs_data_set_default_bool(settings, "open_panel", true)
+  obs.obs_data_set_default_bool(settings, "detect_game", true)
 end
 
 function script_properties()
   local props = obs.obs_properties_create()
   obs.obs_properties_add_bool(props, "open_panel", "Ouvrir l'accueil de Hark! dans le navigateur au lancement d'OBS")
+  obs.obs_properties_add_bool(props, "detect_game", "Détecter le jeu de la source « Capture de jeu »")
   obs.obs_properties_add_button(props, "open_panel_now", "Ouvrir l'accueil de Hark!", function()
     open_home()
     return false
@@ -387,16 +580,26 @@ function script_properties()
   return props
 end
 
+function script_update(settings)
+  if not game.loaded then return end
+  pcall(function()
+    if obs.obs_data_get_bool(settings, "detect_game") then game_start() else game_stop() end
+  end)
+end
+
 function script_load(settings)
+  pcall(remove_file, marker(GAME_FILE)) -- jeu d'un lancement précédent
   start_server()
   obs.timer_add(watch_server, 2000)
   obs.timer_add(refresh_browser_sources, 2000)
   if obs.obs_data_get_bool(settings, "open_panel") then
     obs.timer_add(open_home_delayed, 3000)
   end
+  pcall(game_load, settings) -- en dernier : une erreur ici n'empêche rien d'autre
 end
 
 function script_unload()
   obs.timer_remove(watch_server)
   stop_server()
+  pcall(game_stop)
 end

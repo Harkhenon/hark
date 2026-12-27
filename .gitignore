@@ -32,6 +32,8 @@ hark-build.json
 server/redemarrer
 server/plantage
 server/maj-a-verifier
+server/jeu-capture
+server/jeu-essai
 server/maj-annulee.json
 *.maj-tmp
 *.ancien

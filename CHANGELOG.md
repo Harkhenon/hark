@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.8.4 — en préparation
+
+- Hark! sait maintenant **à quel jeu tu joues**, grâce à la source « Capture de jeu » d'OBS. Pour l'instant, l'accueil affiche
+  seulement une alerte « Jeu détecté » ; les outils s'en serviront plus tard. Redémarre OBS une fois après la mise à jour. Se
+  coupe dans Outils › Scripts › hark.lua.
+- Sous Windows, Hark! se lance bien depuis OBS même rangé dans un dossier dont le nom contient un accent.
+
 ## 0.8.3 — placer les overlays dans la Scène Hark! (26 décembre 2026)
 
 - Scène Hark!, placer à la souris : des poignées sur les quatre coins et les quatre côtés, toujours entières au bord de la

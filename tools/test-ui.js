@@ -252,6 +252,14 @@ class Cdp {
   if (want("accueil")) {
   // --- Accueil et ses onglets ------------------------------------------------------------------
   await open(BASE + "/");
+  // Alerte « Jeu détecté » : elle attend le retour sur la page, puis s'en va.
+  if (want("accueil")) {
+    await open(BASE + "/", 1000);
+    const t = await evaluate(`const w = (ms) => new Promise((r) => setTimeout(r, ms)), real = document.hasFocus; document.hasFocus = () => false;
+      const n = HarkShell.toast("gamepad-2", "Jeu détecté", "essai.exe", { untilSeen: true }); await w(4200); const stays = n.isConnected && getComputedStyle(n).opacity === "1";
+      window.dispatchEvent(new Event("focus")); await w(3900); document.hasFocus = real; return { stays, gone: !n.isConnected };`);
+    check("alerte de jeu : attend le retour sur la page, puis disparaît", t.stays && t.gone, t);
+  }
   noErrors("accueil");
   const tabs = await evaluate(`return [...document.querySelectorAll(".home-pane[data-pane]")].map((p) => p.dataset.pane);`);
   check("accueil : onglets trouvés", tabs.length >= 6, JSON.stringify(tabs));
