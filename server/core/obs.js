@@ -11,6 +11,7 @@
 
 const { readJson, writeJson } = require("./files");
 const { createStreamHealth } = require("./stream-health");
+const { createLiveClock } = require("./live-clock");
 const crypto = require("crypto");
 
 const POLL_EVERY = 2000; // relevé de l'état d'OBS
@@ -27,7 +28,8 @@ const CLOSE_UNSUPPORTED_RPC = 4010;
 
 const sha256 = (s) => crypto.createHash("sha256").update(s).digest("base64");
 
-function createObsClient({ file, log, onScene = () => {}, onConnected = () => {} }) {
+// liveStartedAt : heure de début du live d'après Twitch (ms, ou null), si Hark! arrive en cours de live.
+function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}, liveStartedAt }) {
   let settings = load();
   let ws = null;
   let state = "off"; // off | connecting | connected | unreachable | password | auth-failed | unsupported
@@ -42,6 +44,7 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
   let last = null; // { bytes, at } pour calculer le débit
   let history = [];
   const health = createStreamHealth({ log }); // alertes du live : débit, images perdues
+  const clock = createLiveClock({ startedAt: liveStartedAt }); // durée du live
   let session = { max: 0, sum: 0, count: 0 }; // débit du live en cours
 
   function load() {
@@ -85,6 +88,7 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
     stream = record = perf = null;
     last = null;
     scene = null;
+    clock.lost();
     health.reset();
   }
 
@@ -186,8 +190,8 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
         if (t === "CurrentProgramSceneChanged") sceneIs(data.sceneName); // fin de la transition : la scène qui fait foi
         if (t === "SceneTransitionStarted") transitionStarted();
         if (t === "StreamStateChanged") {
-          if (data.outputState === "OBS_WEBSOCKET_OUTPUT_STARTED") { session = { max: 0, sum: 0, count: 0 }; log("OBS : live lancé."); }
-          if (data.outputState === "OBS_WEBSOCKET_OUTPUT_STOPPED") log("OBS : live arrêté.");
+          if (data.outputState === "OBS_WEBSOCKET_OUTPUT_STARTED") { clock.started(); session = { max: 0, sum: 0, count: 0 }; log("OBS : live lancé."); }
+          if (data.outputState === "OBS_WEBSOCKET_OUTPUT_STOPPED") { clock.stopped(); log("OBS : live arrêté."); }
           poll();
         }
         if (t === "RecordStateChanged") poll();
@@ -210,6 +214,7 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
   async function poll() {
     if (polling || state !== "connected") return;
     polling = true;
+    const asked = Date.now();
     try {
       const [s, r, st] = await Promise.all([request("GetStreamStatus"), request("GetRecordStatus"), request("GetStats")]);
       const now = Date.now();
@@ -221,8 +226,9 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
         session.sum += kbps;
         session.count++;
       }
+      clock.update(!!s.outputActive, s.outputDuration || 0, asked);
       stream = {
-        active: !!s.outputActive, reconnecting: !!s.outputReconnecting, duration: s.outputDuration || 0,
+        active: !!s.outputActive, reconnecting: !!s.outputReconnecting,
         congestion: Number(s.outputCongestion) || 0, bytes: s.outputBytes || 0,
         skipped: s.outputSkippedFrames || 0, total: s.outputTotalFrames || 0, kbps: Math.round(kbps),
       };
@@ -233,7 +239,8 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
         renderSkipped: st.renderSkippedFrames || 0, renderTotal: st.renderTotalFrames || 0,
         encoderSkipped: st.outputSkippedFrames || 0, encoderTotal: st.outputTotalFrames || 0,
       };
-      health.add({ ...stream, ...perf, at: now });
+      // Durée inconnue : live pris en cours, il n'est donc plus au démarrage.
+      health.add({ ...stream, ...perf, duration: clock.duration() ?? Infinity, at: now });
       history.push({ t: now, kbps: stream.kbps, live: stream.active });
       if (history.length > HISTORY) history.shift();
     } catch {} finally { polling = false; }
@@ -243,7 +250,8 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
   function snapshot() {
     return {
       enabled: settings.enabled, port: settings.port, hasPassword: !!settings.password, allowControl: settings.allowControl,
-      state, detail, since, version, scene, stream, record, perf,
+      state, detail, since, version, scene, record, perf,
+      stream: stream && { ...stream, duration: stream.active ? clock.duration() : 0 }, // null : durée inconnue
       bitrate: { now: stream ? stream.kbps : 0, max: Math.round(session.max), avg: session.count ? Math.round(session.sum / session.count) : 0 },
       every: POLL_EVERY, history, alerts: health.alerts(),
     };

@@ -167,7 +167,7 @@ const supporters = createSupporters({ file: path.join(DATA_DIR, "supporters.json
 const obs = createObsClient({ file: path.join(DATA_DIR, "obs.json"), log, onScene: (scene) => {
   try { pluginManager.sceneChanged(scene); } catch {} // (pas encore créé au tout début)
   try { harkScenes.follow(scene); } catch {} // la scène automatique change de mise en page, après son délai
-}, onConnected: refreshObsAfterUpdate });
+}, onConnected: refreshObsAfterUpdate, liveStartedAt });
 
 // Jeu capturé par OBS, transmis par hark.lua (core/game.js) : seulement quand c'est OBS qui a lancé Hark!.
 const game = createGameWatch({ serverDir: DIR, enabled: LAUNCHER === "obs", log, onChange: (g) => broadcast("game", g) });
@@ -194,13 +194,15 @@ const updates = createUpdateChecker({
   onChange: () => broadcast("update", updateState()),
 });
 updates.start();
-// En live d'après Twitch ? Lance une erreur si Twitch ne répond pas.
-async function isLive() {
+// Live en cours d'après Twitch, ou null. Lance une erreur si Twitch ne répond pas.
+async function currentLive() {
   const user = twitch.user();
-  if (!user) return false;
+  if (!user) return null;
   const r = await twitch.helix("GET", "/streams?user_id=" + encodeURIComponent(user.id));
-  return Array.isArray(r && r.data) && r.data.length > 0;
+  return (Array.isArray(r && r.data) && r.data[0]) || null;
 }
+async function isLive() { return !!(await currentLive()); }
+async function liveStartedAt() { return Date.parse((await currentLive())?.started_at) || null; }
 
 // Mise à jour en un clic (voir core/updater.js).
 const updater = createUpdater({

@@ -4,6 +4,9 @@
 
 - Infos de stream : **un jeu écrit en entier apparaît toujours**, en premier, même peu regardé (Resident Evil 6 restait
   introuvable). La liste montre jusqu'à 20 jeux, et les majuscules, accents et apostrophes ne comptent plus.
+- **La durée du live est juste** avec la diffusion améliorée de Twitch : elle pouvait avancer plusieurs fois trop vite sur
+  l'accueil et dans la barre du haut (9 h affichées pour moins de 2 h de live). Le succès « Stream parfait » attend
+  vraiment une heure.
 
 ## 0.8.4 — Hark! reconnaît ton jeu (27 décembre 2026)
 

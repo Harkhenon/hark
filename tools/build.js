@@ -115,6 +115,7 @@ const APP_FILES = [
   "server/core/backup.js",
   "server/core/auto-backup.js",
   "server/core/live-history.js",
+  "server/core/live-clock.js",
   "server/core/updates.js",
   "server/core/updater.js",
   "server/core/rollback.js",
