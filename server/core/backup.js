@@ -2,7 +2,7 @@
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
 // Sauvegarde et restauration des réglages, dans un seul fichier .json (fichiers en base64).
-// Contenu : réglages de Hark! (apparence, style du chat, OBS sans mot de passe, état des plugins) et dossier de
+// Contenu : réglages de Hark! (apparence, style du chat, pseudos exclus, OBS sans mot de passe, état des plugins) et dossier de
 // données de chaque plugin (réglages, commandes, compteurs, images et sons choisis…).
 // Jamais : les connexions Twitch (tokens.json, bot.json), config.json, le mot de passe d'OBS, le journal, ni les
 // secrets des plugins (fichiers « *.secret.json » de leur dossier de données : clés API…).
@@ -13,8 +13,10 @@ const path = require("path");
 
 const { mergeHistory, isIntact, FILE: LIVES_FILE } = require("./live-history");
 
+const { FILE: EXCLUDED_FILE } = require("./excluded");
+
 const FORMAT = "hark-sauvegarde";
-const ROOT_FILES = ["appearance.json", "chat-style.json", "obs.json", "plugins.json", "migrations.json", "updates.json", "scenes-hark.json", "scenes-hark-auto.json", "home-layout.json", LIVES_FILE];
+const ROOT_FILES = ["appearance.json", "chat-style.json", "obs.json", "plugins.json", "migrations.json", "updates.json", "scenes-hark.json", "scenes-hark-auto.json", "home-layout.json", EXCLUDED_FILE, LIVES_FILE];
 const MAX_TOTAL = 150 * 1024 * 1024; // 150 Mo de fichiers
 const MAX_FILES = 5000;
 const SEGMENT_RE = /^[\w.\- ()]{1,120}$/; // morceau de chemin sûr (pas de « .. », pas de séparateur)

@@ -25,7 +25,7 @@ HarkForms.mount({
       { key: "joinSeconds", label: "Temps pour s'inscrire (s)", type: "range", min: 10, max: 300 },
       { key: "roundCooldown", label: "Attente entre deux jeux à plusieurs (s)", type: "range", min: 0, max: 1800, help: "Les modérateurs et les boutons du panel n'attendent pas" },
       { key: "sayRefusals", label: "Expliquer les refus dans le chat", type: "checkbox", help: "« Encore 12 s », « pas assez de jetons »… Un message toutes les 10 secondes au plus" },
-      { key: "ignored", label: "Bots ignorés", type: "text", wide: true, help: "Pseudos séparés par des virgules : ni jetons, ni jeux" },
+      { key: "excludedInfo", type: "info", help: "Bots ignorés : la liste est maintenant commune à tous les outils, dans Paramètres › Connexions › Bots et pseudos exclus." },
     ] },
     { legend: "Jetons", fields: [
       { key: "tokens", label: "Jouer avec des jetons", type: "checkbox", help: "Sans jetons, tous les jeux restent, pour le plaisir" },

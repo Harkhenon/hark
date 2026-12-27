@@ -1,7 +1,7 @@
 {
   "id": "chat",
   "name": "Chat",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "author": "Harkhenon",
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
@@ -40,6 +40,7 @@
     "fadeOldest": false,
     "fadeOldestOpacity": 50,
     "hide": "",
+    "hideExcluded": false,
     "hideCmd": false,
     "fontFamily": "Segoe UI",
     "googleFont": false,

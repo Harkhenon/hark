@@ -28,6 +28,7 @@ const { createCrashGuard } = require("./core/crash");
 const { createHarkScenes, AUTO } = require("./core/hark-scenes");
 const { createStats } = require("./core/stats");
 const { createAutoBackup } = require("./core/auto-backup");
+const { createExcluded } = require("./core/excluded");
 const { createLiveHistory } = require("./core/live-history");
 const { createChannelStats } = require("./core/channel-stats");
 const { createHttp } = require("./core/http");
@@ -154,7 +155,10 @@ const chat = createChat({
 const channelStats = createChannelStats({ twitch });
 
 // Historique des lives : durée, spectateurs, followers (core/live-history.js).
-const liveHistory = createLiveHistory({ dataDir: DATA_DIR, twitch, log });
+const liveHistory = createLiveHistory({ dataDir: DATA_DIR, twitch, log, isExcluded: (...names) => excluded.has(...names) });
+
+// Bots et pseudos exclus, communs à Hark! et à ses outils (core/excluded.js).
+const excluded = createExcluded({ dataDir: DATA_DIR, log, onChange: () => pluginManager.excludedChanged() });
 
 // Sauvegarde automatique des réglages, une par jour (core/auto-backup.js).
 const autoBackup = createAutoBackup({ dataDir: DATA_DIR, version: APP_VERSION, log });
@@ -218,6 +222,7 @@ const updater = createUpdater({
 const updateState = () => ({ ...updates.state(), updater: updater.state() });
 
 const pluginManager = createPluginManager({
+  excluded: () => excluded.list(),
   rootDir: ROOT_DIR,
   dataDir: DATA_DIR,
   outputDir: OUTPUT_DIR,
@@ -277,7 +282,7 @@ function liveEvents(req, res) {
 const shared = {
   http: web, home: HOME, port: PORT, version: APP_VERSION, rootDir: ROOT_DIR, serverDir: DIR, dataDir: DATA_DIR, assetsDir: ASSETS_DIR,
   logFile: LOG_FILE, previousLogFile: PREVIOUS_LOG_FILE, launcher: LAUNCHER, matchHarkUrl: addresses.matchHarkUrl,
-  log, broadcast, crashGuard, stats, channelStats, twitch, chat, obs, game, updates, updater, updateState, pluginManager, themeManager, harkScenes, autoBackup, liveHistory, isLive,
+  log, broadcast, crashGuard, stats, channelStats, twitch, chat, obs, game, updates, updater, updateState, pluginManager, themeManager, harkScenes, autoBackup, liveHistory, excluded, isLive,
 };
 const themeRoutes = require("./routes/themes")(shared);
 const routes = [

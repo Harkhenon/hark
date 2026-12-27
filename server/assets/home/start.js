@@ -2,7 +2,7 @@
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
 // Accueil : « Mise en route » (la prochaine étape en une ligne, qui ouvre l'assistant ; masquée une fois finie ou à la demande), boîtes
-// des outils, et page « Connexions » (Twitch, OBS, bot du chat : état et lien vers leurs réglages).
+// des outils, et page « Connexions » (Twitch, OBS, bot du chat, pseudos exclus : état et lien vers leurs réglages).
 (() => {
   const { $, el, get, post, toast } = HarkDom;
   // Volet de l'accueil affiché (le bloc lui-même peut être masqué : c'est le volet qui compte).
@@ -93,7 +93,7 @@
   async function refreshConnexions() {
     const box = $("connexions-list");
     if (!box) return;
-    const [status, obs] = await Promise.all([get("/api/status").catch(() => null), get("/api/obs").catch(() => null)]);
+    const [status, obs, excluded] = await Promise.all([get("/api/status").catch(() => null), get("/api/obs").catch(() => null), get("/api/excluded").catch(() => null)]);
     const card = (icon, title, state, ok, help, actions) => el("div", { class: "conn-card panel-card" + (ok ? " ok" : "") }, [
       el("div", { class: "conn-head" }, [el("span", { class: "conn-icon", "aria-hidden": "true", "data-icon": icon }), el("b", { text: title }),
         el("span", { class: "conn-state " + (ok ? "ok" : "ko"), text: state })]),
@@ -114,10 +114,14 @@
     const botCard = card("bot", "Bot du chat", bot.connected ? (bot.enabled ? "Actif : " + bot.login : "Connecté, pas utilisé") : "Facultatif", true,
       bot.connected ? "Hark! peut écrire dans le chat avec ce second compte." : "Sans bot, Hark! écrit dans le chat avec ton compte. Tu peux régler le style de ses messages.",
       [el("a", { class: "btn small", href: "#bot", text: "Réglages" })]);
+    const n = excluded?.names.length || 0;
+    const excludedCard = card("ban", "Bots et pseudos exclus", n ? `${n} pseudo${n > 1 ? "s" : ""}` : "Personne", true,
+      "Ces comptes ne sont pas comptés ni cités par Hark! et ses outils : générique de fin, jeux, votes, résumé du live…",
+      [el("a", { class: "btn small", href: "#excluded", text: "Modifier la liste" })]);
     // Événements qu'un outil attend mais que Twitch n'envoie pas : dits clairement, pas seulement dans le journal.
     if (refused.length) twitch.querySelector(".sub").after(el("ul", { class: "conn-refused" },
       refused.map((r) => el("li", {}, [el("b", { text: r.label[0].toUpperCase() + r.label.slice(1) }), " : " + r.reason + "."]))));
-    HarkDom.keepFocus(box, () => box.replaceChildren(twitch, obsCard, botCard));
+    HarkDom.keepFocus(box, () => box.replaceChildren(twitch, obsCard, botCard, excludedCard));
   }
 
   // --- Message de bienvenue (« GG pseudo, tout est prêt ») : se ferme d'une croix, revient depuis Apparence ---

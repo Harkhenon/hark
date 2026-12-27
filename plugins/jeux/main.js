@@ -422,7 +422,7 @@ module.exports = {
       const text = String(e.message?.text || "").trim(), id = String(e.chatter_user_id || "");
       const owner = has(e.badges, "broadcaster"), mod = owner || has(e.badges, "moderator");
       const u = { id, login: String(e.chatter_user_login || e.chatter_user_name || "").toLowerCase(), name: String(e.chatter_user_name || e.chatter_user_login || "?"), test: !!e._test, owner, mod, sub: has(e.badges, "subscriber", "founder") };
-      if (!u.test && String(S().ignored || "").toLowerCase().split(/[\s,;]+/).some((x) => x && x.replace(/^@/, "") === u.login)) return; // autres bots
+      if (!u.test && hark.excluded?.has(u.login, u.name)) return; // bots et pseudos exclus dans Hark!
       if (!u.test && id) {
         known.delete(u.login);
         known.set(u.login, { id, login: u.login, name: u.name });

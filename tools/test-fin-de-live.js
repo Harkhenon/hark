@@ -8,10 +8,10 @@
 const plugin = require("../plugins/fin-de-live/main.js");
 const manifest = require("../plugins/fin-de-live/plugin.json");
 const template = require("../server/assets/core/template.js");
-const { check, finish, wait, interrupted } = require("./test-lib");
+const { fakeExcluded, check, finish, wait, interrupted } = require("./test-lib");
 
 const stops = [];
-function fakeHark({ settings = {}, files: init = {}, deps = {}, avatarsFail = false } = {}) {
+function fakeHark({ settings = {}, files: init = {}, deps = {}, avatarsFail = false, excluded = [] } = {}) {
   const files = structuredClone(init), routes = {}, handlers = {}, said = [], sent = [], helix = [], scenes = [], logs = [], set = [];
   const S = { ...manifest.settings, ...settings };
   const hark = {
@@ -32,6 +32,7 @@ function fakeHark({ settings = {}, files: init = {}, deps = {}, avatarsFail = fa
     dependencies: { has: (id) => id in deps, read: async (id) => deps[id] },
     obs: { setScene: async (n) => { scenes.push(n); return { scene: n }; }, scenes: async () => ({ current: "Jeu", scenes: ["Jeu", "Fin"] }) },
     template,
+    excluded: fakeExcluded(excluded),
     broadcast: (ev, d) => sent.push([ev, d]),
     http: { get: (r, fn) => { routes["GET " + r] = fn; }, post: (r, fn) => { routes["POST " + r] = fn; } },
     on: (ev, fn) => { handlers[ev] = fn; },
@@ -104,6 +105,31 @@ function fakeHark({ settings = {}, files: init = {}, deps = {}, avatarsFail = fa
   h = fakeHark({ settings: { endScene: "Pause", endAction: "boucle" } });
   await h.routes["POST /ended"]({});
   check("en boucle : pas de changement de scène", !h.scenes.length);
+
+  // --- Bots et pseudos exclus ----------------------------------------------------------------------
+  const excluded = [];
+  h = fakeHark({ settings: { thanksEnabled: true, thanksText: "{follows}/{subs}/{bits}/{raids}/{chatters}/{messages}/{top}" }, excluded });
+  h.emit("stream.online", { started_at: new Date().toISOString() });
+  for (const [who, n] of [["Nightbot", 9], ["Léa", 2], ["Max", 1]]) for (let i = 0; i < n; i++) h.chat(who);
+  for (const [user_name, user_login] of [["Bot Affiché", "robot_1"], ["Léa", "lea"]]) {
+    h.emit("channel.follow", { user_name, user_login });
+    h.emit("channel.subscribe", { user_name, user_login });
+    h.emit("channel.subscription.gift", { user_name, user_login, total: 2 });
+    h.emit("channel.cheer", { user_name, user_login, bits: 100 });
+    h.emit("channel.raid", { from_broadcaster_user_name: user_name, from_broadcaster_user_login: user_login, viewers: 3 });
+  }
+  let x = await h.get("/recap");
+  check("personne d'exclu : tout le monde y est", x.first[0] === "Nightbot" && x.top[0].name === "Nightbot" && x.messages === 12 && x.follows.length === 2);
+  excluded.push("nightbot", "robot_1");
+  h.handlers.excluded(excluded);
+  x = await h.get("/recap");
+  check("exclus : retirés du live déjà noté (premiers, top, chat, messages)", x.first.join() === "Léa,Max" && x.top.map((t) => t.name).join() === "Léa,Max" && x.chatters.join() === "Léa,Max" && x.chatterCount === 2 && x.messages === 3, x);
+  check("exclus : aussi par identifiant (follows, subs, dons, bits, raids)", x.follows.join() === "Léa" && [x.subs, x.gifts, x.bits, x.raids].every((l) => l.map((y) => y.name).join() === "Léa"), x);
+  await h.emit("stream.offline", {});
+  check("exclus : absents du message de fin", h.said[0] === "1/3/100/1/2/3/Léa", h.said);
+  excluded.length = 0;
+  x = await h.get("/recap");
+  check("liste vidée : rien n'était perdu", x.messages === 12 && x.top[0].name === "Nightbot");
 
   // --- Avatars -------------------------------------------------------------------------------------
   h = fakeHark();

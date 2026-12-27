@@ -156,6 +156,9 @@
     if (!DEMO && channel() !== previous && ws) ws.close(); // reconnexion sur la bonne chaîne
   }
   const hiddenUsers = () => String(S.hide || "").toLowerCase().split(",").map(s => s.trim()).filter(Boolean);
+  let excluded = new Set(); // bots et pseudos exclus dans Hark!
+  const setExcluded = (names) => { excluded = new Set((Array.isArray(names) ? names : []).map((n) => String(n).toLowerCase())); };
+  const isHidden = (login, name) => hiddenUsers().includes(login) || (S.hideExcluded && (excluded.has(login) || excluded.has(String(name || "").toLowerCase())));
 
   function escapeHtml(s) {
     return s.replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -682,7 +685,7 @@
     const notice = msg.command === "USERNOTICE";
     const login = notice ? msg.tags["login"] || "" : msg.prefix.split("!")[0];
     const text = msg.params[1] || "";
-    if (hiddenUsers().includes(login)) return;
+    if (isHidden(login, msg.tags["display-name"])) return;
     if (notice) return addNotice(msg.tags, login, text);
     if (S.hideCmd && text.startsWith("!")) return;
     addMessage(msg.tags, login, text);
@@ -801,9 +804,10 @@
     Hark.fromPanel("settings", (m) => applySettings(m.settings || {}));
     if (Hark.example) Hark.on("settings", (s) => applySettings(s || {})); // éditeur de la scène Hark!
   } else {
-    const account = Hark.api("channel").then(setAccountChannel).catch(() => {});
+    const account = Promise.all([Hark.api("channel").then(setAccountChannel).catch(() => {}), Hark.api("excluded").then(setExcluded).catch(() => {})]);
     Hark.on("settings", (s) => { applySettings(s || {}); account.then(ready.settings); });
     Hark.on("channel", setAccountChannel);
+    Hark.on("excluded", setExcluded);
   }
 
   applySettings({});

@@ -76,7 +76,8 @@ function mergeHistory(currentRaw, incomingRaw) {
 // Historique d'une sauvegarde relu en entier ? Sinon, la restauration le dit.
 const isIntact = (raw) => !parse(raw).bad;
 
-function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
+// isExcluded(identifiant, pseudo) : bots et pseudos exclus (core/excluded.js), absents des messages et des viewers du chat.
+function createLiveHistory({ dataDir, twitch, log, now = () => Date.now(), isExcluded = () => false }) {
   const file = path.join(dataDir, FILE);
   let lives = [], notice = "", readOnly = false, saveError = "", unsaved = false;
   let first = null, timer = null, busy = false, stopped = false;
@@ -146,6 +147,7 @@ function createLiveHistory({ dataDir, twitch, log, now = () => Date.now() }) {
       who = String(e.chatter_user_id || "");
       if (who === String(channel)) return; // le streamer lui-même
       if (e.source_broadcaster_user_id && String(e.source_broadcaster_user_id) !== String(channel)) return; // chat partagé
+      if (isExcluded(e.chatter_user_login, e.chatter_user_name)) return;
     }
     const at = now(), x = { at, channel, type, n, who };
     const live = lives.find((l) => l.open && l.channel === channel && at - time(l.lastSeen) <= GAP);

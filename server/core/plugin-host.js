@@ -12,7 +12,7 @@ const path = require("path");
 // Moteur des messages (variables et conditions), le même que celui des pages (/core/template.js).
 const template = require(path.join(__dirname, "..", "assets", "core", "template.js"));
 
-let ctx = null; // { id, dir, dataDir, manifest, settings, broadcaster, dependencies }
+let ctx = null; // { id, dir, dataDir, manifest, settings, broadcaster, dependencies, excluded }
 let plugin = null; // ce qu'exporte le main.js du plugin
 const listeners = new Map(); // nom d'événement -> [fonctions]
 const routes = new Map(); // "GET /chemin" -> fonction
@@ -20,6 +20,12 @@ const shared = new Set(); // routes GET lisibles par les plugins qui dépendent 
 const sharedPost = new Set(); // routes POST que ces plugins peuvent appeler (actions)
 const pending = new Map(); // numéro de requête -> { resolve, reject, timer }
 let nextId = 1;
+const nameKey = (n) => String(n ?? "").trim().replace(/^@/, "").toLowerCase();
+let excludedKeys = new Set();
+function setExcluded(names) {
+  ctx.excluded = Array.isArray(names) ? names : [];
+  excludedKeys = new Set(ctx.excluded.map(nameKey));
+}
 
 const send = (msg) => process.send && process.send(msg);
 
@@ -77,6 +83,12 @@ function makeApi() {
     twitch: Object.freeze({
       get broadcaster() { return ctx.broadcaster; },
       helix: (method, endpoint, body) => rpc("helix", { method, endpoint, body }),
+    }),
+    // Bots et pseudos que le streamer a exclus (Paramètres › Connexions), communs à tous les outils : à ne pas compter ni citer.
+    // has(identifiant, pseudo…) : un seul de ces noms dans la liste suffit. hark.on("excluded", fn) prévient d'un changement.
+    excluded: Object.freeze({
+      list: () => [...(ctx.excluded || [])],
+      has: (...names) => names.some((n) => excludedKeys.has(nameKey(n))),
     }),
     chat: Object.freeze({
       send: (message, replyTo) => rpc("chat.send", { message, replyTo }),
@@ -169,6 +181,7 @@ process.on("message", async (msg) => {
   switch (msg.type) {
     case "init": {
       ctx = msg.ctx;
+      setExcluded(ctx.excluded);
       const api = makeApi();
       try {
         if (ctx.manifest.main) {
@@ -202,6 +215,10 @@ process.on("message", async (msg) => {
     case "dependencies":
       ctx.dependencies = Array.isArray(msg.dependencies) ? msg.dependencies : [];
       emit("dependencies", ctx.dependencies.map((d) => ({ ...d })));
+      break;
+    case "excluded":
+      setExcluded(msg.names);
+      emit("excluded", [...ctx.excluded]);
       break;
     case "obs-scene":
       emit("obs:scene", msg.scene || null);

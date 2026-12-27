@@ -5,6 +5,7 @@
 // pic de spectateurs) et le montre en générique de fin (credits.html). Remis à zéro au début de chaque live.
 // À la fin du live, message de remerciement facultatif dans le chat ; un autre quand tu lances un raid.
 // Le générique repart quand OBS passe sur la scène choisie, et peut changer de scène à la fin.
+// Les bots et pseudos exclus (hark.excluded) sont retirés à la lecture : la liste vaut aussi pour le live déjà noté.
 // Les événements de test de l'accueil ne comptent pas ; « Fin du live » en test relance le générique, sans message.
 
 const empty = () => ({
@@ -69,12 +70,18 @@ module.exports = {
 
     function recap() {
       const end = session.endedAt ? Date.parse(session.endedAt) : Date.now();
-      const top = Object.entries(session.chatCounts).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, count]) => ({ name, count }));
+      const out = (name) => !!hark.excluded?.has(name, session.logins[name]);
+      const keep = (list) => list.filter((x) => !out(x.name));
+      const counts = Object.entries(session.chatCounts);
+      const hidden = counts.reduce((n, [name, c]) => n + (out(name) ? c : 0), 0);
+      const top = counts.filter(([name]) => !out(name)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([name, count]) => ({ name, count }));
       const rewardsTop = Object.entries(session.rewards).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([title, count]) => ({ title, count }));
-      const list = [...chatters];
+      const list = [...chatters].filter((name) => !out(name));
       return {
         ...session, chatCounts: undefined, logins: undefined,
-        chatters: list.slice(0, 300), chatterCount: chatters.size, first: list.slice(0, 3), top, rewardsTop, counters, polls,
+        follows: session.follows.filter((name) => !out(name)), subs: keep(session.subs), gifts: keep(session.gifts), bits: keep(session.bits), raids: keep(session.raids),
+        messages: Math.max(0, session.messages - hidden),
+        chatters: list.slice(0, 300), chatterCount: list.length, first: list.slice(0, 3), top, rewardsTop, counters, polls,
         duration: session.startedAt ? duration(Date.parse(session.startedAt), end) : "",
       };
     }
@@ -153,12 +160,12 @@ module.exports = {
     function values(extra = {}) {
       const r = recap();
       return {
-        follows: session.follows.length,
-        subs: session.subs.length + session.gifts.reduce((n, g) => n + (g.count || 1), 0),
-        bits: session.bits.reduce((n, b) => n + b.amount, 0),
-        raids: session.raids.length,
-        chatters: chatters.size,
-        messages: session.messages,
+        follows: r.follows.length,
+        subs: r.subs.length + r.gifts.reduce((n, g) => n + (g.count || 1), 0),
+        bits: r.bits.reduce((n, b) => n + b.amount, 0),
+        raids: r.raids.length,
+        chatters: r.chatterCount,
+        messages: r.messages,
         duree: r.duration,
         pic: session.peakViewers,
         top: r.top[0]?.name || "",
@@ -191,6 +198,7 @@ module.exports = {
       if (scene && s.autoScene && scene === s.autoScene) { hark.broadcast("restart", recap()); hark.log(`Scène « ${scene} » : générique relancé.`); }
     });
     hark.on("dependencies", () => changed());
+    hark.on("excluded", () => changed());
 
     // Pic de spectateurs, relevé toutes les 2 minutes pendant le live.
     const peak = setInterval(async () => {

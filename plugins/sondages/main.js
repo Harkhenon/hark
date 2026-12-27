@@ -407,6 +407,7 @@ module.exports = {
         catch (err) { say("📊 " + err.message + (parts.length < 3 ? " : " + pollCmd + " Question ? | Choix 1 | Choix 2" : ""), e); }
         return;
       }
+      if (!e._test && hark.excluded?.has(e.chatter_user_login, e.chatter_user_name)) return; // bots et pseudos exclus dans Hark!
       if (lower === voteCmd || lower.startsWith(voteCmd + " ")) vote(e.chatter_user_id, text.slice(voteCmd.length), isSub(e.badges));
     });
 

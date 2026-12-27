@@ -25,6 +25,7 @@ HarkForms.mount({
       { box: "Chaîne lue", fields: [
         { key: "channel", label: "Chaîne", type: "text", help: "Vide = la chaîne du compte Twitch connecté" },
         { key: "hide", label: "Pseudos masqués", type: "text", help: "Séparés par des virgules : nightbot, streamelements" },
+        { key: "hideExcluded", label: "Masquer aussi les bots et pseudos exclus", type: "checkbox", help: "La liste commune à tous les outils : Paramètres › Connexions" },
       ]},
       { box: "Messages", fields: [
         { key: "affichage", type: "lines", lines: [
