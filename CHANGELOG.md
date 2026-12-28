@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.8.6 — en préparation
+## 0.8.6 — overlays selon le jeu (28 décembre 2026)
 
 - Scène Hark! : **tes overlays se placent autrement quand un jeu est détecté**. Dans l'éditeur, choisis « Avec un jeu », puis
   change la place, la taille, la visibilité ou la version de ceux que tu veux ; les autres restent comme sans jeu. Hark! passe
