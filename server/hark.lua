@@ -18,7 +18,7 @@
 -- s'arrête avant d'avoir été validée (fichier "maj-a-verifier"), le script remet l'ancienne version avec la copie
 -- de rollback.js gardée dans ".version-precedente", puis relance le serveur.
 -- Après une erreur fatale, le serveur pose le fichier "plantage" : le script le relance (voir core/crash.js).
--- Jeu capturé : le script demande aux sources « Capture de jeu » ce qu'elles ont accroché, et le note dans le
+-- Jeu capturé : le script demande aux sources de capture (jeu, fenêtre, écran) ce qu'elles montrent, et le note dans le
 -- fichier "jeu-capture", lu par le serveur (voir core/game.js).
 
 local obs = obslua
@@ -399,7 +399,7 @@ local function watch_server()
 end
 
 -- ---------------------------------------------------------------------------
--- Jeu capturé par OBS (sources « Capture de jeu »)
+-- Jeu capturé par OBS (sources de capture : jeu, fenêtre, écran)
 -- ---------------------------------------------------------------------------
 -- Rien ici ne doit pouvoir gêner le lancement de Hark! ni OBS : minuterie à part, chaque relevé protégé, arrêt après
 -- 3 erreurs. Si OBS lui-même a planté pendant le tout premier relevé (fichier "jeu-essai" resté là), la détection
@@ -407,56 +407,106 @@ end
 
 local GAME_FILE, GAME_TRIAL = "jeu-capture", "jeu-essai"
 local GAME_EVERY, GAME_MAX_ERRORS = 500, 3 -- lecture seule : environ 0,06 ms avec 200 sources
-local game = { loaded = false, on = false, tried = false, errors = 0, written = nil, exe = nil }
+local GAME_MAX_SOURCES = 60
+local game = { loaded = false, on = false, tried = {}, errors = 0, written = nil, since = {} }
 
--- Une ligne par information : pas de retour à la ligne dans le texte, longueur limitée.
+-- Sources d'OBS qui capturent quelque chose, sur Windows, Linux et macOS.
+local CAPTURES = {
+  ["game_capture"] = "game", ["vkcapture-source"] = "game", ["syphon-input"] = "game",
+  ["window_capture"] = "window", ["xcomposite_input"] = "window", ["pipewire-window-capture-source"] = "window",
+  ["monitor_capture"] = "screen", ["xshm_input"] = "screen", ["display_capture"] = "screen",
+  ["pipewire-screen-capture-source"] = "screen", ["pipewire-desktop-capture-source"] = "screen",
+  ["screen_capture"] = "screen", -- macOS : écran, fenêtre ou application, selon son réglage
+}
+
+-- Une ligne par information : pas de retour à la ligne ni de tabulation dans le texte, longueur limitée.
 local function one_line(s)
   return (tostring(s or ""):gsub("%c", " "):sub(1, 300))
 end
 
--- Ce que cette source a accroché : { exe, title, class }, ou nil.
-local function hooked_game(source)
+-- Programme accroché par cette source : { exe, title }, false si rien n'est accroché, nil si OBS ne le dit pas pour ce
+-- type de capture (écrans, macOS, Wayland).
+local function hooked_program(source)
   local ph = obs.obs_source_get_proc_handler(source)
   if ph == nil then return nil end
   local cd = obs.calldata_create()
   local ok, found = pcall(function()
-    if not obs.proc_handler_call(ph, "get_hooked", cd) or not obs.calldata_bool(cd, "hooked") then return nil end
-    return {
-      exe = one_line(obs.calldata_string(cd, "executable")),
-      title = one_line(obs.calldata_string(cd, "title")),
-      class = one_line(obs.calldata_string(cd, "class")),
-    }
+    if not obs.proc_handler_call(ph, "get_hooked", cd) then return nil end
+    if not obs.calldata_bool(cd, "hooked") then return false end
+    local function text(name) return one_line(obs.calldata_string(cd, name)) end
+    local exe, title = text("executable"), text("title")
+    if exe == "" then exe = text("class") end -- Linux (X11) : pas de nom de programme
+    if title == "" then title = text("name") end
+    return { exe = exe, title = title }
   end)
   obs.calldata_destroy(cd)
   if not ok then error(found, 0) end
   return found
 end
 
--- Jeu accroché par une source « Capture de jeu ». Plusieurs à la fois : on garde celui du relevé précédent.
-local function read_game()
+local function capture_kind(source, id)
+  if id ~= "screen_capture" then return CAPTURES[id] end
+  local settings = obs.obs_source_get_settings(source)
+  if settings == nil then return "screen" end
+  local kind = obs.obs_data_get_int(settings, "type")
+  obs.obs_data_release(settings)
+  return kind == 0 and "screen" or "window"
+end
+
+-- État d'une capture. « on » : son programme est accroché et son œil est ouvert ; quand OBS ne dit pas le programme,
+-- elle est à l'antenne et montre une image.
+local function read_capture(source, id)
+  local program = hooked_program(source)
+  local shown = obs.obs_source_showing(source)
+  local on
+  if program ~= nil then
+    on = program and shown
+  else
+    on = obs.obs_source_active(source) and obs.obs_source_get_width(source) > 0
+  end
+  return {
+    kind = capture_kind(source, id), known = program ~= nil, shown = shown, on = on and true or false,
+    name = one_line(obs.obs_source_get_name(source)), exe = program and program.exe or "", title = program and program.title or "",
+  }
+end
+
+local function read_captures()
+  local list = {}
   local sources = obs.obs_enum_sources()
-  if sources == nil then return nil end
-  local ok, found = pcall(function()
-    local first = nil
+  if sources == nil then return list end
+  local ok, err = pcall(function()
     for _, source in ipairs(sources) do
-      if obs.obs_source_get_unversioned_id(source) == "game_capture" then
-        if not game.tried then write_file(marker(GAME_TRIAL), "") end
-        local g = hooked_game(source)
-        if not game.tried then
+      local id = obs.obs_source_get_unversioned_id(source)
+      if CAPTURES[id] and #list < GAME_MAX_SOURCES then
+        local tried = game.tried[id]
+        if not tried then write_file(marker(GAME_TRIAL), "") end
+        list[#list + 1] = read_capture(source, id)
+        if not tried then
           remove_file(marker(GAME_TRIAL))
-          game.tried = true
-        end
-        if g ~= nil then
-          if g.exe == game.exe then return g end
-          first = first or g
+          game.tried[id] = true
         end
       end
     end
-    return first
   end)
   obs.source_list_release(sources)
-  if not ok then error(found, 0) end
-  return found
+  if not ok then error(err, 0) end
+  return list
+end
+
+-- Texte du fichier, une ligne par capture : genre, programme connu, visible, compte, depuis quand, nom, programme, titre.
+local function captures_text(list)
+  local lines, since = { "hark-jeu 2" }, {}
+  for _, c in ipairs(list) do
+    if c.on then
+      local before = game.since[c.name]
+      since[c.name] = before and before.exe == c.exe and before or { exe = c.exe, at = os.time() }
+    end
+    lines[#lines + 1] = table.concat({ c.kind, c.known and 1 or 0, c.shown and 1 or 0, c.on and 1 or 0,
+      c.on and since[c.name].at or 0, c.name, c.exe, c.title }, "\t")
+  end
+  game.since = since
+  lines[#lines + 1] = "fin\n" -- le serveur ne lit jamais un fichier écrit à moitié
+  return table.concat(lines, "\n")
 end
 
 local check_game
@@ -464,7 +514,7 @@ local check_game
 local function game_stop()
   if game.on then obs.timer_remove(check_game) end
   game.on = false
-  game.written, game.exe = nil, nil
+  game.written, game.since = nil, {}
   remove_file(marker(GAME_FILE))
 end
 
@@ -475,7 +525,7 @@ local function game_start()
 end
 
 check_game = function()
-  local ok, found = pcall(read_game)
+  local ok, found = pcall(function() return captures_text(read_captures()) end)
   if not ok then
     game.errors = game.errors + 1
     if game.errors >= GAME_MAX_ERRORS then
@@ -485,16 +535,7 @@ check_game = function()
     return
   end
   game.errors = 0
-  game.exe = found and found.exe or nil
-  -- « fin » : le serveur ne lit jamais un fichier écrit à moitié.
-  local text = found and table.concat({ "hark-jeu 1", found.exe, found.title, found.class, "fin", "" }, "\n") or ""
-  if text == game.written then return end
-  if text == "" then
-    remove_file(marker(GAME_FILE))
-    game.written = not file_exists(marker(GAME_FILE)) and "" or nil
-  elseif write_file(marker(GAME_FILE), text) then
-    game.written = text
-  end
+  if found ~= game.written and write_file(marker(GAME_FILE), found) then game.written = found end
 end
 
 local function game_load(settings)
@@ -561,7 +602,7 @@ end
 function script_properties()
   local props = obs.obs_properties_create()
   obs.obs_properties_add_bool(props, "open_panel", "Ouvrir l'accueil de Hark! dans le navigateur au lancement d'OBS")
-  obs.obs_properties_add_bool(props, "detect_game", "Détecter le jeu de la source « Capture de jeu »")
+  obs.obs_properties_add_bool(props, "detect_game", "Détecter le jeu montré par tes sources de capture")
   obs.obs_properties_add_button(props, "open_panel_now", "Ouvrir l'accueil de Hark!", function()
     open_home()
     return false

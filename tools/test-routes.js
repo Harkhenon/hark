@@ -280,6 +280,9 @@ globalThis.WebSocket = class {
   obs.current = "Jeu"; goScene("Jeu");
   await until(async () => (await get("/api/hark-scenes/@auto")).json.id === "jeu", 3000);
   // Délai (point de transition d'un stinger).
+  r = await post("/api/game/sources", { sources: { "Écran": true, x: 1 } });
+  check("sources du jeu : choix enregistré", r.status === 200 && r.json.captures === null, JSON.stringify(r));
+  check("sources du jeu : réservées à l'accueil", (await post("/api/game/sources", { sources: {} }, { origin: "http://chat.localhost:1" })).status === 403 && (await post("/api/game/autre", {})).status === 404);
   check("délai : réglé, borné, relu", (await post("/api/hark-scenes/delay", { delay: 600 })).json?.delay === 600 && (await get("/api/hark-scenes")).json.autoDelay === 600);
   check("délai : autre chose qu'un nombre refusé, trop grand ramené à 20 s", (await post("/api/hark-scenes/delay", { delay: "" })).status === 400 && (await post("/api/hark-scenes/delay", { delay: "abc" })).status === 400 && (await post("/api/hark-scenes/delay", { delay: 1e9 })).json?.delay === 20000 && (await post("/api/hark-scenes/delay", { delay: 600 })).json?.delay === 600);
   const shows = async () => (await get("/api/hark-scenes/@auto")).json.id;

@@ -42,7 +42,7 @@
   function renderWhen() {
     for (const [id, on] of [["hs-when-off", !playing], ["hs-when-on", playing]]) { $(id).classList.toggle("active", on); $(id).setAttribute("aria-pressed", String(on)); }
     $("hs-when-help").hidden = !playing;
-    $("hs-when-help").textContent = "Affiché quand la « Capture de jeu » d'OBS détecte un jeu. Ce que tu ne changes pas reste comme sans jeu."
+    $("hs-when-text").textContent = "Affiché quand OBS montre un jeu. Ce que tu ne changes pas reste comme sans jeu."
       + (data.game?.available ? "" : " Détection inactive pour l'instant : elle marche quand c'est OBS qui lance Hark!.");
   }
   for (const [id, on] of [["hs-when-off", false], ["hs-when-on", true]]) $(id).addEventListener("click", () => {

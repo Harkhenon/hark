@@ -573,7 +573,13 @@
 .hs-bar select { width: 190px; }
 .hs-bar .segmented button { padding: 6px 12px; }
 .hs.vide #hs-when { display: none; }
-.hs-when-help { margin: 0 0 12px; }
+.hs-when-help { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
+.hs-when-help[hidden] { display: none; }
+.hs-when-help p { margin: 0; }
+.hs-when-help .btn { flex: none; }
+#game-dialog { max-height: calc(100dvh - 40px); overflow: auto; }
+#game-dialog .game-now { color: var(--text); font-weight: 600; }
+#game-list .hs-switch { justify-content: space-between; gap: 16px; margin: 0; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .hs-bar .hark-status { flex: 1; margin: 0; }
 .hs-side { background: var(--sidebar-bg); overflow-y: auto; scrollbar-width: thin; padding: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; align-content: start; }
 .hs-edit { border-right: 1px solid var(--line); }

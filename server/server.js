@@ -19,7 +19,7 @@ const { createPluginManager, RENAMED_PLUGINS, EVENT_TYPES } = require("./core/pl
 const { createThemeManager } = require("./core/themes");
 const { migrate } = require("./core/migrate");
 const { createObsClient } = require("./core/obs");
-const { createGameWatch } = require("./core/game");
+const { createGameWatch, CHOICES: GAME_CHOICES } = require("./core/game");
 const { createTwitch } = require("./core/twitch");
 const { createChat } = require("./core/chat");
 const { createUpdateChecker } = require("./core/updates");
@@ -174,7 +174,7 @@ const obs = createObsClient({ file: path.join(DATA_DIR, "obs.json"), log, onScen
 }, onConnected: refreshObsAfterUpdate, liveStartedAt });
 
 // Jeu capturé par OBS, transmis par hark.lua (core/game.js) : seulement quand c'est OBS qui a lancé Hark!.
-const game = createGameWatch({ serverDir: DIR, enabled: LAUNCHER === "obs", log, onChange: (g) => {
+const game = createGameWatch({ serverDir: DIR, choices: path.join(DATA_DIR, GAME_CHOICES), enabled: LAUNCHER === "obs", log, onChange: (g) => {
   broadcast("game", g);
   broadcast("hark-scene", { id: null }); // overlays placés autrement quand un jeu est détecté
 } });

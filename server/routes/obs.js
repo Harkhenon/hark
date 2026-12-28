@@ -74,6 +74,19 @@ module.exports = ({ http, home, matchHarkUrl, obs, game, pluginManager, log }) =
     }
   }
 
+  // POST /api/game/sources { sources: { nom: true | false } } : captures qui comptent comme un jeu (accueil seulement).
+  async function gameAction(req, res, action) {
+    if (!fromHome(req, res)) return;
+    if (action !== "sources") return send(res, 404, "text/plain", "Action inconnue");
+    if (!isJson(req, res)) return;
+    try {
+      game.choose((await readJsonBody(req, 100000)).sources);
+      return sendJson(res, game.status());
+    } catch (err) {
+      return send(res, 400, "text/plain", err.message);
+    }
+  }
+
   return {
     exact: {
       "/api/obs": (req, res) => {
@@ -93,6 +106,6 @@ module.exports = ({ http, home, matchHarkUrl, obs, game, pluginManager, log }) =
         return sendJson(res, await sourcesState());
       },
     },
-    under: { "/api/obs/": obsAction, "/api/sources/": sourcesAction },
+    under: { "/api/obs/": obsAction, "/api/sources/": sourcesAction, "/api/game/": gameAction },
   };
 };
