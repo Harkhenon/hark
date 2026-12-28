@@ -5,7 +5,8 @@
 // « Capture de jeu » a accroché (obs-websocket ne transmet pas cette information). Lancé autrement que par OBS,
 // Hark! n'a pas cette information.
 // Un jeu est annoncé dès qu'un second relevé le confirme (environ 1 s après OBS). Une capture lâche et reprend souvent
-// (Alt+Tab, écran de chargement) : il n'est terminé que s'il ne revient pas. Aucune erreur d'ici ne doit remonter au serveur.
+// (Alt+Tab, écran de chargement) : il n'est terminé que s'il ne revient pas. Déjà là quand Hark! démarre (relancé en
+// pleine partie : hark.lua efface celui d'un ancien OBS avant de lancer Hark!) : annoncé tout de suite. Aucune erreur d'ici ne doit remonter au serveur.
 
 const fs = require("fs");
 const path = require("path");
@@ -30,7 +31,7 @@ function parseGame(text) {
 
 function createGameWatch({ serverDir, enabled, log = () => {}, onChange = () => {}, now = Date.now }) {
   const file = path.join(serverDir, FILE);
-  let current = null; // { exe, title, since }
+  let current = null; // { exe, title, since } ; since : quand hark.lua l'a noté, donc le même si Hark! est relancé
   let seen = { key: "", since: 0 }; // dernier relevé, et depuis quand il ne change plus
   let timer = null;
 
@@ -42,6 +43,10 @@ function createGameWatch({ serverDir, enabled, log = () => {}, onChange = () => 
       const buf = Buffer.alloc(MAX_BYTES);
       return parseGame(buf.toString("utf8", 0, fs.readSync(fd, buf, 0, MAX_BYTES, 0)));
     } catch { return undefined; } finally { try { fs.closeSync(fd); } catch {} }
+  }
+
+  function noted() {
+    try { return Math.round(fs.statSync(file).mtimeMs); } catch { return now(); }
   }
 
   function change(next) {
@@ -62,7 +67,7 @@ function createGameWatch({ serverDir, enabled, log = () => {}, onChange = () => 
         if (g) current.title = g.title; // certains jeux changent le titre de leur fenêtre
         return;
       }
-      if (now() - seen.since >= (g ? START_AFTER : END_AFTER)) change(g ? { ...g, since: now() } : null);
+      if (now() - seen.since >= (g ? START_AFTER : END_AFTER)) change(g ? { ...g, since: noted() } : null);
     } catch (err) {
       try { log("Détection du jeu :", err.message); } catch {}
     }
@@ -71,6 +76,11 @@ function createGameWatch({ serverDir, enabled, log = () => {}, onChange = () => 
   return {
     start() {
       if (!enabled || timer) return;
+      const already = read();
+      if (already) {
+        seen = { key: already.exe.toLowerCase(), since: now() };
+        try { change({ ...already, since: noted() }); } catch {}
+      }
       timer = setInterval(tick, READ_EVERY);
       timer.unref?.();
     },

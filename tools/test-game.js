@@ -70,6 +70,17 @@ let thrown = null;
 try { run(30); } catch (err) { thrown = err; }
 check("erreur pendant l'annonce : le serveur continue", !thrown, thrown);
 
+// Hark! relancé en pleine partie : le jeu est là tout de suite, avec la même heure (la notification ne revient pas).
+put(text("jeu.exe", "Jeu")); events = [];
+w = make(); run(1); const since = w.status().game.since;
+w = make(); events = []; w.start(); w.stop();
+check("jeu déjà là au démarrage : annoncé tout de suite, même heure qu'avant", events.join() === "jeu.exe" && w.status().game.since === since, JSON.stringify([events, w.status(), since]));
+run(5);
+check("jeu déjà là au démarrage : pas annoncé deux fois", events.length === 1, events);
+drop(); w = make(); events = []; w.start(); w.stop();
+check("pas de jeu au démarrage : rien", events.length === 0 && w.status().game === null);
+put(text("jeu.exe"));
+
 w = make({ enabled: false });
 w.start();
 check("lancé sans OBS : détection indisponible", w.status().available === false && w.status().game === null);

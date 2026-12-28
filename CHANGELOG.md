@@ -4,7 +4,7 @@
 
 - Scène Hark! : **tes overlays se placent autrement quand un jeu est détecté**. Dans l'éditeur, choisis « Avec un jeu », puis
   change la place, la taille, la visibilité ou la version de ceux que tu veux ; les autres restent comme sans jeu. Hark! passe
-  de l'un à l'autre tout seul.
+  de l'un à l'autre tout seul, même s'il est relancé en pleine partie.
 - Fin de live : la scène de fin est bien lancée quand OBS s'ouvre directement sur la scène du générique.
 
 ## 0.8.5 — corrections après un vrai live (28 décembre 2026)
