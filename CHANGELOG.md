@@ -1,5 +1,22 @@
 # Journal des versions
 
+## 0.8.5 — en préparation
+
+- Infos de stream : **un jeu écrit en entier apparaît toujours**, en premier, même peu regardé (Resident Evil 6 restait
+  introuvable). La liste montre jusqu'à 20 jeux, et les majuscules, accents et apostrophes ne comptent plus.
+- **La durée du live est juste** avec la diffusion améliorée de Twitch : elle pouvait avancer plusieurs fois trop vite sur
+  l'accueil et dans la barre du haut (9 h affichées pour moins de 2 h de live). Le succès « Stream parfait » attend
+  vraiment une heure.
+- **Bots et pseudos exclus** : une seule liste pour tout Hark!, dans Paramètres › Connexions. Ces comptes disparaissent du
+  générique de fin (même pour le live déjà enregistré) et du résumé du live, ne jouent pas et ne votent pas. Le Chat peut aussi
+  les masquer, avec une case à cocher. Elle remplace les « Bots ignorés » de Jeux, repris automatiquement.
+- Fin de live : **le passage sur la scène choisie marche aussi dans une version** (« Outro »…), chacune avec la sienne. Il était
+  ignoré ailleurs que dans la Principale. Un générique qui n'est plus à l'antenne ne change jamais ta scène.
+- Raids, Points de chaîne, Macros : les réglages que les versions ne pouvaient pas changer (sons, textes de la carte, scène de
+  pause, protection…) sont maintenant marqués « Commun à toutes les versions », au lieu d'être ignorés sans le dire.
+- **Le jeu est détecté bien plus vite** : environ 1 seconde après son accroche par OBS, au lieu de 5, et sa fin en 10 secondes au
+  lieu de 20. Redémarre OBS une fois après la mise à jour.
+
 ## 0.8.4 — Hark! reconnaît ton jeu (27 décembre 2026)
 
 - Hark! sait maintenant **à quel jeu tu joues**, grâce à la source « Capture de jeu » d'OBS. Pour l'instant, l'accueil affiche

@@ -21,6 +21,7 @@ const TABS = {
   connexions: ["Paramètres", "Twitch, OBS et le bot du chat : leur état et leurs réglages"],
   obs: ["Paramètres", "Live, débit et images perdues sur le tableau de bord, et pilotage par les outils si tu l'autorises"],
   bot: ["Paramètres", "Les réponses de Hark! dans le chat, avec un autre pseudo que le tien"],
+  excluded: ["Paramètres", "Les comptes que Hark! et ses outils ne comptent pas et ne citent pas"],
   backup: ["Paramètres", "Tes réglages dans un fichier : avant une mise à jour, pour changer de PC ou revenir en arrière"],
   settings: ["Paramètres", "Mode clair ou sombre, et thèmes"],
   server: ["Paramètres", "Le cœur de Hark! : aucun outil ne peut le modifier"],

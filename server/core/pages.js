@@ -93,7 +93,7 @@ function createPages({ assetsDir, port, version, session, pluginManager, themeMa
       + `<span class="nav-ico">${ICONS[icon]}</span><span class="nav-text">${label}</span>${extra}</a>`;
     const dot = (id) => (home ? `<span class="alert-dot" id="${id}" hidden></span>` : "");
     return [
-      item("connexions", "settings", "Paramètres", dot("obs-alert") + dot("bot-alert"), "obs bot backup settings server"),
+      item("connexions", "settings", "Paramètres", dot("obs-alert") + dot("bot-alert"), "obs bot excluded backup settings server"),
       item("about", "about", "À propos", dot("update-alert")),
     ].join("\n    ");
   }

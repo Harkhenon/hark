@@ -326,6 +326,8 @@ module.exports = {
 | `hark.settings.set(partiel)` | objet | `Promise<objet>` | modifie seulement les clés données ; renvoie les réglages complets après nettoyage. Prévient aussi les pages. |
 | `hark.twitch.broadcaster` | `{ id, login, scopes }` ou `null` | | compte Twitch connecté (getter, toujours à jour) ; `scopes` = autorisations accordées par le streamer |
 | `hark.twitch.helix(méthode, route, corps?)` | | `Promise<objet\|null>` | appel Helix (`https://api.twitch.tv/helix` + route). Route avec ses paramètres (`"/users?login=x"`). Renvoie le JSON de Twitch. Erreur si route non déclarée, compte non connecté, ou réponse non-2xx (`"Helix GET /… -> 404 : …"`, avec `err.status` = le code HTTP de Twitch). Le jeton est rafraîchi automatiquement. |
+| `hark.excluded.has(...noms)` | chaînes | booléen | bots et pseudos exclus par le streamer (Paramètres › Connexions), communs à tous les plugins : `true` si l'un des noms donnés y est, sans tenir compte des majuscules ni du `@`. Donner l'identifiant **et** le pseudo : `hark.excluded.has(e.chatter_user_login, e.chatter_user_name)`. À ne pas compter ni citer ; ce n'est **pas** une liste de comptes de confiance. Depuis Hark! 0.8.5. |
+| `hark.excluded.list()` | | tableau | les pseudos exclus, tels qu'écrits par le streamer |
 | `hark.chat.send(message, répondreA?)` | chaîne, id de message | `Promise<{ sent, id, reason, sender }>` | écrit dans le chat (500 caractères max). `répondreA` = `message_id` d'un `channel.chat.message` pour répondre en fil. `sent: false` + `reason` si Twitch refuse (AutoMod, doublon…). Part avec le **compte bot du chat** s'il est connecté et activé (accueil, « Connexions → Bot du chat »), sinon avec le compte du streamer ; `sender` = pseudo qui a envoyé le message. Le **style des messages** choisi par le streamer (préfixe, `/me`) est appliqué tout seul : n'ajoute pas ton propre « 🤖 ». Un message envoyé en `/me` renvoie `id: null` (pas d'identifiant côté IRC). Le plugin n'a rien à faire pour en profiter. |
 | `hark.output.write(nom, texte)` | | `Promise<true>` | écrit `output/<nom>` (10 000 caractères max). Nom déclaré dans `permissions.output`. |
 | `hark.storage.read(nom, défaut = null)` | | valeur | lit un fichier JSON du dossier de données ; `défaut` si absent ou illisible. |
@@ -360,6 +362,7 @@ renvoient une **promesse** et échouent après **15 s** sans réponse.
 | `"connected"` | `{ id, login }` | compte Twitch connecté ou reconnecté **après** le démarrage du plugin |
 | `"settings"` | réglages complets | réglages modifiés (panel ou `settings.set`) |
 | `"dependencies"` | même tableau que `hark.dependencies.get()` | un plugin dont celui-ci se sert est activé, mis en pause, installé ou désinstallé. Pas rejoué au démarrage : lire `hark.dependencies.get()` dans `start` |
+| `"excluded"` | tableau des pseudos | la liste des bots et pseudos exclus a changé. Pas rejoué au démarrage : `hark.excluded` est déjà rempli dans `start` |
 | `"home:action"` | `action` (chaîne) | clic sur un bouton d'une carte de l'accueil (`buttons` de `hark.home.set`) |
 | `"obs:scene"` | nom de la scène (ou `null`) | la scène affichée dans OBS a changé, ou OBS vient de se connecter. Plugins avec une permission `obs`. Pas rejoué au démarrage : lire `hark.obs.status().scene` dans `start` |
 
@@ -552,7 +555,7 @@ qui diffèrent de la Principale et hérite du reste. Une source OBS l'affiche av
 
 - **Rien à faire dans un overlay** qui lit ses réglages par `Hark.settings()` et `Hark.on("settings", …)` :
   avec `?v=`, il reçoit les réglages de la version (Principale + différences), en direct.
-- Le code du plugin (`hark.settings`) ne voit que la Principale : déclare dans `sharedSettings` les réglages qu'il
+- Le code du plugin (`hark.settings`) ne voit que la Principale (une page peut lui envoyer le réglage de sa version) : déclare dans `sharedSettings` les réglages qu'il
   utilise, pour qu'ils restent communs (grisés dans une version).
 - **Selon la scène** : si l'utilisateur active « Changer de version selon la scène d'OBS » (page Overlays ou menu
   « ⋯ » des réglages), une page **sans** `?v=` ouverte seule (source OBS) reçoit la version liée à la scène en cours,

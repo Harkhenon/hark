@@ -7,7 +7,7 @@
 
 const plugin = require("../plugins/sondages/main.js");
 const manifest = require("../plugins/sondages/plugin.json");
-const { check, finish, wait } = require("./test-lib");
+const { fakeExcluded, check, finish, wait } = require("./test-lib");
 
 Object.assign(plugin.T, { late: 20, retry: 40, giveUp: 100, notice: 60 });
 const ALL = ["channel:manage:polls", "channel:manage:predictions"];
@@ -41,6 +41,7 @@ function fakeHark({ settings = {}, files: init = {}, scopes = ALL, fail = {}, re
     http: { get: (r, fn, o) => { routes["GET " + r] = fn; if (o?.shared) shared.add("GET " + r); }, post: (r, fn, o) => { routes["POST " + r] = fn; if (o?.shared) shared.add("POST " + r); } },
     on: (ev, fn) => { handlers[ev] = fn; },
     log: () => {},
+    excluded: fakeExcluded(["Nightbot"]),
   };
   stops.push(plugin.start(hark).stop);
   const emit = (ev, e) => handlers["twitch:" + ev](e);
@@ -61,6 +62,8 @@ function fakeHark({ settings = {}, files: init = {}, scopes = ALL, fail = {}, re
   h.chat("!vote 1", "1"); h.chat("!vote plateforme", "2"); h.chat("!vote 2", "3"); h.chat("!vote 2", "1"); h.chat("!vote 9", "4");
   let v = (await h.get("/poll")).poll;
   check("votes : numéro ou texte, un par viewer, changement d'avis", v.counts.join() === "0,3", v.counts);
+  h.chat("!vote 1", "77", [], { chatter_user_login: "nightbot", chatter_user_name: "Nightbot" });
+  check("vote d'un bot ou pseudo exclu : pas compté", (await h.get("/poll")).poll.counts.join() === "0,3");
   check("vote d'un autre plugin (Points de chaîne)", h.shared.has("POST /vote") && (await h.post("/vote", { user_id: "8", choice: "1" })).json.ok && !(await h.post("/vote", { user_id: "8", choice: "x" })).json.ok);
   check("accueil : Arrêter et +1 min", h.card("Sondage en cours").buttons.map((b) => b.action).join() === "stop,more");
   const before = v.endsAt;

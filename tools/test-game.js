@@ -21,33 +21,33 @@ let clock = 1000000;
 let events = [], logs = [];
 const make = (extra = {}) => createGameWatch({ serverDir: dir, enabled: true, log: (...a) => logs.push(a.join(" ")), onChange: (g) => events.push(g && g.exe), now: () => clock, ...extra });
 let w = make();
-const run = (s) => { for (let i = 0; i < s; i++) { clock += 1000; w.tick(); } };
+const run = (s) => { for (let i = 0; i < s * 2; i++) { clock += 500; w.tick(); } };
 
 run(30);
 check("aucun jeu : rien n'est annoncé", events.length === 0 && w.status().game === null);
 
 put(text("eldenring.exe", "ELDEN RING™"));
-run(3);
-check("jeu accroché depuis 2 s : pas encore annoncé", events.length === 0);
-run(3);
-check("jeu stable : annoncé une fois", events.join() === "eldenring.exe" && w.status().game.title === "ELDEN RING™", events);
+run(0.5);
+check("premier relevé du jeu : pas encore annoncé", events.length === 0);
+run(0.5);
+check("second relevé, une demi-seconde après : annoncé une fois", events.join() === "eldenring.exe" && w.status().game.title === "ELDEN RING™", events);
 run(60);
 check("le jeu continue : pas de nouvelle annonce", events.length === 1);
 
-drop(); run(10); put(text("eldenring.exe")); run(10);
-check("Alt+Tab de 10 s : ni fin, ni nouvelle annonce", events.length === 1, events);
+drop(); run(9); put(text("eldenring.exe")); run(10);
+check("Alt+Tab de 9 s : ni fin, ni nouvelle annonce", events.length === 1, events);
 put(text("EldenRing.exe", "Autre titre")); run(10);
 check("titre de la fenêtre changé : suivi sans annonce", events.length === 1 && w.status().game.title === "Autre titre");
 
-put(text("hades2.exe")); run(8);
-check("autre jeu : annoncé à la place", events.join() === "eldenring.exe,hades2.exe", events);
-drop(); run(25);
+put(text("hades2.exe")); run(1);
+check("autre jeu : annoncé à la place en 1 s", events.join() === "eldenring.exe,hades2.exe", events);
+drop(); run(11);
 check("jeu quitté : terminé après le délai", events.length === 3 && events[2] === null && w.status().game === null, events);
 check("journal : le programme, jamais le titre de la fenêtre", logs.some((l) => l.includes("eldenring.exe")) && !logs.some((l) => /ELDEN RING|titre/i.test(l)), logs);
 
 // Va-et-vient rapide entre deux fenêtres : rien n'est annoncé.
 events = [];
-for (let i = 0; i < 10; i++) { put(text(i % 2 ? "a.exe" : "b.exe")); run(2); }
+for (let i = 0; i < 10; i++) { put(text(i % 2 ? "a.exe" : "b.exe")); run(0.5); }
 check("va-et-vient rapide : rien n'est annoncé", events.length === 0, events);
 drop(); run(30);
 

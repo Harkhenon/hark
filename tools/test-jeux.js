@@ -9,7 +9,7 @@ const plugin = require("../plugins/jeux/main.js");
 const G = require("../plugins/jeux/tirages.js");
 const manifest = require("../plugins/jeux/plugin.json");
 const template = require("../server/assets/core/template.js");
-const { check, finish, interrupted, until } = require("./test-lib");
+const { fakeExcluded, check, finish, interrupted, until } = require("./test-lib");
 
 const FAST = { roue: 5, des: 5, duel: 5, piece: 5, slot: 5, roulette: 5, course: 5, survieStep: 2, tirage: 5, save: 5, publish: 1, refuse: 0 };
 Object.assign(plugin.T, FAST);
@@ -23,7 +23,7 @@ function fakeHark({ settings = {}, files = {}, followers = [] } = {}) {
   const S = { ...manifest.settings, userCooldown: 0, wheelCooldown: 0, roundCooldown: 0, ...settings };
   let commands = [];
   const hark = {
-    template, log: () => {},
+    template, log: () => {}, excluded: fakeExcluded(["Nightbot"]),
     settings: { get: () => S },
     storage: { read: (n, d = null) => (f[n] != null ? structuredClone(f[n]) : d), write: (n, v) => { f[n] = structuredClone(v); } },
     twitch: { broadcaster: { id: "1", name: "Streamer" }, helix: async (m, url) => {

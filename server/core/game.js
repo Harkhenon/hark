@@ -4,8 +4,8 @@
 // Jeu capturé par OBS : hark.lua note dans le fichier « jeu-capture », à côté de server.js, ce que la source
 // « Capture de jeu » a accroché (obs-websocket ne transmet pas cette information). Lancé autrement que par OBS,
 // Hark! n'a pas cette information.
-// Une capture lâche et reprend souvent (Alt+Tab, écran de chargement) : un jeu est annoncé quand il tient quelques
-// secondes, et terminé seulement s'il ne revient pas. Aucune erreur d'ici ne doit remonter au serveur.
+// Un jeu est annoncé dès qu'un second relevé le confirme (environ 1 s après OBS). Une capture lâche et reprend souvent
+// (Alt+Tab, écran de chargement) : il n'est terminé que s'il ne revient pas. Aucune erreur d'ici ne doit remonter au serveur.
 
 const fs = require("fs");
 const path = require("path");
@@ -13,9 +13,9 @@ const path = require("path");
 const FILE = "jeu-capture";
 const HEADER = "hark-jeu 1";
 const MAX_BYTES = 4096;
-const READ_EVERY = 1000;
-const START_AFTER = 4000; // le jeu doit rester accroché ce temps-là
-const END_AFTER = 20000; // et absent ce temps-là pour être terminé
+const READ_EVERY = 500;
+const START_AFTER = 400; // un relevé de confirmation (un peu moins que READ_EVERY : la minuterie n'est pas exacte)
+const END_AFTER = 10000; // et absent ce temps-là pour être terminé
 
 const clean = (s) => s.replace(/[\u0000-\u001f\u007f\ufffd]/g, " ").trim().slice(0, 200);
 

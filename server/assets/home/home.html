@@ -40,7 +40,7 @@
 </div>
 
 <nav class="param-tabs" id="param-tabs" aria-label="Paramètres" hidden>
-  <a class="param-tab" href="#connexions" data-tab="connexions" data-also="obs bot" data-icon="plug">Connexions</a>
+  <a class="param-tab" href="#connexions" data-tab="connexions" data-also="obs bot excluded" data-icon="plug">Connexions</a>
   <a class="param-tab" href="#backup" data-tab="backup" data-icon="save">Sauvegarde</a>
   <a class="param-tab" href="#settings" data-tab="settings" data-icon="sun">Apparence</a>
   <a class="param-tab" href="#server" data-tab="server" data-icon="monitor">Serveur</a>
@@ -208,7 +208,7 @@
 </section>
 
 <section class="home-pane" data-pane="connexions" hidden>
-<p class="pane-help">Ce qui relie Hark! à ton live. Twitch est indispensable, OBS très conseillé, le bot facultatif.</p>
+<p class="pane-help">Ce qui relie Hark! à ton live. Twitch est indispensable, OBS très conseillé, le reste facultatif.</p>
 <div class="conn-list" id="connexions-list"><div class="empty">Chargement…</div></div>
 <p class="pane-help assistant-again"><button type="button" class="btn small" id="assistant-open">Assistant de démarrage</button> Twitch, OBS, outils et premier overlay, pas à pas.</p>
 </section>
@@ -255,6 +255,27 @@
       programmes qui l'utilisent. Autorise Hark! (deno.exe) si on te le demande.</li>
   </ul>
 </details>
+</section>
+
+<section class="home-pane" data-pane="excluded" id="excluded-pane" hidden>
+<p class="pane-back wide"><a href="#connexions">Connexions</a> / <b>Bots et pseudos exclus</b></p>
+<form class="panel-card obs-form" id="excluded-form" autocomplete="off">
+  <label class="field" for="excluded-names">Pseudos exclus, un par ligne<textarea id="excluded-names" rows="10" spellcheck="false" aria-describedby="excluded-help"></textarea></label>
+  <p class="sub" id="excluded-help">Majuscules et @ ne comptent pas. Une seule liste pour Hark! et tous ses outils, appliquée dès l'enregistrement.</p>
+  <div class="row"><button class="btn primary">Enregistrer</button><button type="button" class="btn" id="excluded-common">Remettre les bots courants</button></div>
+  <p class="sub" id="excluded-note" role="status"></p>
+</form>
+<div class="panel-card obs-form">
+  <h3 class="bot-h">Ce que ça change</h3>
+  <ul class="excluded-uses">
+    <li><b>Fin de live</b> : absents du générique et du message de fin, même pour le live déjà enregistré.</li>
+    <li><b>Résumé et historique des lives</b> : plus comptés dans les messages et les viewers du chat, à partir de maintenant.</li>
+    <li><b>Jeux</b> : ni jetons, ni parties.</li>
+    <li><b>Sondages</b> : leurs votes ne comptent pas.</li>
+    <li><b>Chat</b> : masqués à l'écran seulement si tu coches « Masquer aussi les bots et pseudos exclus » dans ses réglages.</li>
+  </ul>
+  <p class="sub">Leurs commandes marchent toujours, et la Sécurité du chat les surveille comme les autres.</p>
+</div>
 </section>
 
 <section class="home-pane" data-pane="bot" id="bot-pane" hidden>
@@ -506,6 +527,7 @@
 <script src="/assets/home/scene-geometry.js"></script>
 <script src="/assets/home/hark-scene.js"></script>
 <script src="/assets/home/bot.js"></script>
+<script src="/assets/home/excluded.js"></script>
 <script src="/assets/home/backup.js"></script>
 <script src="/assets/home/dashboard.js"></script>
 <script src="/assets/home/settings.js"></script>

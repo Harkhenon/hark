@@ -330,12 +330,13 @@
       HarkShell.toast("gem", "Succès débloqué", "Stream parfait : une heure sans aucune image perdue.");
     }
     obsWasLive = st.active;
-    liveBase = st.active ? { ms: st.duration, at: Date.now() } : null;
+    liveBase = st.active && st.duration != null ? { ms: st.duration, at: Date.now() } : null;
     recBase = rec.active && !rec.paused ? { ms: rec.duration, at: Date.now() } : null;
 
     const state = h("div", "on-air-state");
     state.append(h("span", "dot"), h("b", null, st.active ? (st.reconnecting ? "Reconnexion…" : "En direct") : "Hors ligne"));
-    const timer = h("div", "on-air-time", st.active ? clock(st.duration) : "00:00:00");
+    const timer = h("div", "on-air-time", !st.active ? "00:00:00" : liveBase ? clock(st.duration) : "--:--:--");
+    if (st.active && !liveBase) timer.title = "Début du live inconnu : Hark! le demande à Twitch";
     timer.id = "obs-live-time";
     const rows = h("ul", "obs-facts");
     const fact = (k, v, id) => { const li = h("li"); const val = h("b", null, v); if (id) val.id = id; li.append(h("span", null, k), val); rows.append(li); };

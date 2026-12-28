@@ -2,9 +2,10 @@
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
 // Plugin « Chat » : l'overlay (chat.html) lit le chat Twitch lui-même, en anonyme et en lecture seule.
-// Ce code ne fait que deux choses pour lui :
+// Ce code ne fait que trois choses pour lui :
 //  - donner la chaîne du compte connecté (quand aucune chaîne n'est réglée dans le panel) ;
-//  - récupérer les images des badges et des cheermotes via l'API Twitch (mises en cache 1 h).
+//  - récupérer les images des badges et des cheermotes via l'API Twitch (mises en cache 1 h) ;
+//  - transmettre les bots et pseudos exclus dans Hark!, masqués si le streamer le demande.
 
 const CACHE_MS = 3600 * 1000;
 
@@ -47,6 +48,8 @@ module.exports = {
       }
     });
     hark.http.get("/channel", () => ({ json: hark.twitch.broadcaster?.login || "" }));
+    hark.http.get("/excluded", () => ({ json: hark.excluded?.list() || [] }));
+    hark.on("excluded", (names) => hark.broadcast("excluded", names));
     hark.on("connected", (b) => hark.broadcast("channel", b?.login || ""));
   },
 };

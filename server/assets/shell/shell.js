@@ -48,7 +48,7 @@
       return a;
     };
     const clockText = (ms) => { const s = Math.max(0, Math.floor(ms / 1000)), p = (n) => String(n).padStart(2, "0"); return Math.floor(s / 3600) + ":" + p(Math.floor(s / 60) % 60) + ":" + p(s % 60); };
-    const liveText = () => "En live " + clockText(live.ms + Date.now() - live.at);
+    const liveText = () => "En live" + (live.ms == null ? "" : " " + clockText(live.ms + Date.now() - live.at)); // null : durée inconnue
     const show = async () => {
       if (document.hidden) return;
       let s;
@@ -64,7 +64,7 @@
       live = o.stream && o.stream.active ? { ms: o.stream.duration, at: Date.now() } : null;
       const rt = t.eventSub === "connecté";
       states.replaceChildren(
-        ...(live ? [item("on-air", liveText(), "/#dashboard", "Durée du live, donnée par OBS")] : []),
+        ...(live ? [item("on-air", liveText(), "/#dashboard", "Durée du live")] : []),
         t.connected ? item(rt && !t.refused ? "ok" : "", "Twitch", "/#connexions", "Compte : " + t.login + " · temps réel : " + t.eventSub + (t.refused ? " · " + t.refused + " type(s) d'événements non reçus" : ""))
           : item("", "Twitch non connecté", "/#connexions", "Connecter le compte Twitch"),
         item(o.state === "connected" ? "ok" : o.state === "off" ? "off" : "", OBS_STATE[o.state] || "OBS fermé", "/#connexions", o.state === "connected" ? "Scène en cours : " + (o.scene || "?") : "Connexion à OBS"),

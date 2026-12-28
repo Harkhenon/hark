@@ -28,6 +28,7 @@ const { createCrashGuard } = require("./core/crash");
 const { createHarkScenes, AUTO } = require("./core/hark-scenes");
 const { createStats } = require("./core/stats");
 const { createAutoBackup } = require("./core/auto-backup");
+const { createExcluded } = require("./core/excluded");
 const { createLiveHistory } = require("./core/live-history");
 const { createChannelStats } = require("./core/channel-stats");
 const { createHttp } = require("./core/http");
@@ -154,7 +155,10 @@ const chat = createChat({
 const channelStats = createChannelStats({ twitch });
 
 // Historique des lives : durée, spectateurs, followers (core/live-history.js).
-const liveHistory = createLiveHistory({ dataDir: DATA_DIR, twitch, log });
+const liveHistory = createLiveHistory({ dataDir: DATA_DIR, twitch, log, isExcluded: (...names) => excluded.has(...names) });
+
+// Bots et pseudos exclus, communs à Hark! et à ses outils (core/excluded.js).
+const excluded = createExcluded({ dataDir: DATA_DIR, log, onChange: () => pluginManager.excludedChanged() });
 
 // Sauvegarde automatique des réglages, une par jour (core/auto-backup.js).
 const autoBackup = createAutoBackup({ dataDir: DATA_DIR, version: APP_VERSION, log });
@@ -167,7 +171,7 @@ const supporters = createSupporters({ file: path.join(DATA_DIR, "supporters.json
 const obs = createObsClient({ file: path.join(DATA_DIR, "obs.json"), log, onScene: (scene) => {
   try { pluginManager.sceneChanged(scene); } catch {} // (pas encore créé au tout début)
   try { harkScenes.follow(scene); } catch {} // la scène automatique change de mise en page, après son délai
-}, onConnected: refreshObsAfterUpdate });
+}, onConnected: refreshObsAfterUpdate, liveStartedAt });
 
 // Jeu capturé par OBS, transmis par hark.lua (core/game.js) : seulement quand c'est OBS qui a lancé Hark!.
 const game = createGameWatch({ serverDir: DIR, enabled: LAUNCHER === "obs", log, onChange: (g) => broadcast("game", g) });
@@ -194,13 +198,15 @@ const updates = createUpdateChecker({
   onChange: () => broadcast("update", updateState()),
 });
 updates.start();
-// En live d'après Twitch ? Lance une erreur si Twitch ne répond pas.
-async function isLive() {
+// Live en cours d'après Twitch, ou null. Lance une erreur si Twitch ne répond pas.
+async function currentLive() {
   const user = twitch.user();
-  if (!user) return false;
+  if (!user) return null;
   const r = await twitch.helix("GET", "/streams?user_id=" + encodeURIComponent(user.id));
-  return Array.isArray(r && r.data) && r.data.length > 0;
+  return (Array.isArray(r && r.data) && r.data[0]) || null;
 }
+async function isLive() { return !!(await currentLive()); }
+async function liveStartedAt() { return Date.parse((await currentLive())?.started_at) || null; }
 
 // Mise à jour en un clic (voir core/updater.js).
 const updater = createUpdater({
@@ -216,6 +222,7 @@ const updater = createUpdater({
 const updateState = () => ({ ...updates.state(), updater: updater.state() });
 
 const pluginManager = createPluginManager({
+  excluded: () => excluded.list(),
   rootDir: ROOT_DIR,
   dataDir: DATA_DIR,
   outputDir: OUTPUT_DIR,
@@ -275,7 +282,7 @@ function liveEvents(req, res) {
 const shared = {
   http: web, home: HOME, port: PORT, version: APP_VERSION, rootDir: ROOT_DIR, serverDir: DIR, dataDir: DATA_DIR, assetsDir: ASSETS_DIR,
   logFile: LOG_FILE, previousLogFile: PREVIOUS_LOG_FILE, launcher: LAUNCHER, matchHarkUrl: addresses.matchHarkUrl,
-  log, broadcast, crashGuard, stats, channelStats, twitch, chat, obs, game, updates, updater, updateState, pluginManager, themeManager, harkScenes, autoBackup, liveHistory, isLive,
+  log, broadcast, crashGuard, stats, channelStats, twitch, chat, obs, game, updates, updater, updateState, pluginManager, themeManager, harkScenes, autoBackup, liveHistory, excluded, isLive,
 };
 const themeRoutes = require("./routes/themes")(shared);
 const routes = [

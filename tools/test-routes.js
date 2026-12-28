@@ -325,6 +325,14 @@ globalThis.WebSocket = class {
   check("OBS : mot de passe jamais renvoyé", r.json?.hasPassword === true && !r.text.includes("secret-obs"), r.text);
   check("OBS : nouvel essai", (await post("/api/obs/reconnect")).status === 200);
 
+  r = await get("/api/excluded");
+  check("pseudos exclus : bots courants au départ", r.json?.names.includes("Nightbot") && r.json.common.length > 0, r.text);
+  check("pseudos exclus : enregistrés et relus", (await post("/api/excluded", { names: "@Mon_Bot, nightbot\nNightbot" })).json?.names.join() === "Mon_Bot,nightbot" && (await get("/api/excluded")).json.names.length === 2);
+  check("pseudos exclus : demande invalide refusée, liste gardée", (await post("/api/excluded", { names: 3 })).status === 400 && (await get("/api/excluded")).json.names.length === 2);
+  check("pseudos exclus : une page d'outil ne peut ni lire ni changer la liste", (await get("/api/excluded", { origin: `http://chat.localhost:${port}` })).status === 403 && (await post("/api/excluded", { names: "" }, { origin: `http://chat.localhost:${port}` })).status === 403);
+  r = await get("/plugins/chat/api/excluded", { host: `chat.localhost:${port}` });
+  check("pseudos exclus : l'outil Chat a la nouvelle liste sans redémarrer", r.json?.join() === "Mon_Bot,nightbot", r.text);
+
   // En dernier : une restauration arrête les outils.
   const autoFile = (await get("/api/auto-backup")).json.list[0].name;
   await post("/api/themes/mode", { mode: "light" });

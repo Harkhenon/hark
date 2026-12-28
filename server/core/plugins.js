@@ -27,7 +27,7 @@ const { createRpc } = require("./plugin-rpc");
 const { createProcesses } = require("./plugin-process");
 
 function createPluginManager(deps) {
-  const { rootDir, dataDir, outputDir, port, log, helix, sendChat, obs, onPluginsChanged } = deps;
+  const { rootDir, dataDir, outputDir, port, log, helix, sendChat, obs, onPluginsChanged, excluded = () => [] } = deps;
   const PLUGINS_DIR = path.join(rootDir, "plugins");
   // Copies des plugins officiels livrées avec Hark! : réinstallables depuis l'accueil après une désinstallation.
   const BUNDLED_DIR = path.join(rootDir, "server", "plugins-officiels");
@@ -70,7 +70,7 @@ function createPluginManager(deps) {
   const processes = createProcesses({
     dataDirOf, log, pages, onPluginsChanged: changed, dependenciesOf,
     rpc: pluginRpc(createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings })),
-    getBroadcaster: () => broadcaster,
+    getBroadcaster: () => broadcaster, getExcluded: excluded,
     isWanted: (p) => plugins.get(p.id) === p && !!state.plugins[p.id]?.enabled,
   });
   const packages = createPackages({
@@ -265,6 +265,11 @@ function createPluginManager(deps) {
     for (const p of plugins.values()) if (p.child) p.child.send({ type: "connected", broadcaster });
   }
 
+  // Bots et pseudos exclus modifiés (core/excluded.js).
+  function excludedChanged() {
+    for (const p of plugins.values()) if (p.child) try { p.child.send({ type: "excluded", names: excluded() }); } catch {}
+  }
+
   // Scène d'OBS changée : les plugins qui suivent la scène préviennent leurs pages.
   let lastScene = null;
   function sceneChanged(scene) {
@@ -415,6 +420,7 @@ function createPluginManager(deps) {
     homeAction,
     uninstall,
     stopAll,
+    excludedChanged,
     prepareInstall: packages.prepare,
     prepareBundled: packages.prepareBundled,
     confirmInstall: packages.confirm,

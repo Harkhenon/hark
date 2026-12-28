@@ -84,6 +84,10 @@ jobs:
         run: node tools/test-crash.js
       - name: Tests de la détection du jeu
         run: node tools/test-game.js
+      - name: Tests de la durée du live
+        run: node tools/test-live-clock.js
+      - name: Tests des bots et pseudos exclus
+        run: node tools/test-excluded.js
       - name: Tests de la scène Hark!
         run: node tools/test-hark-scenes.js
       - name: Tests de la partie Twitch

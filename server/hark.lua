@@ -406,7 +406,7 @@ end
 -- se décoche toute seule au lancement suivant.
 
 local GAME_FILE, GAME_TRIAL = "jeu-capture", "jeu-essai"
-local GAME_EVERY, GAME_MAX_ERRORS = 2000, 3
+local GAME_EVERY, GAME_MAX_ERRORS = 500, 3 -- lecture seule : environ 0,06 ms avec 200 sources
 local game = { loaded = false, on = false, tried = false, errors = 0, written = nil, exe = nil }
 
 -- Une ligne par information : pas de retour à la ligne dans le texte, longueur limitée.

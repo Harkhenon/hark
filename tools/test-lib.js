@@ -44,4 +44,7 @@ const refusal = (fn) => { try { fn(); return null; } catch (err) { return err.me
 const readJson = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch { return fallback; } };
 const writeJson = (file, value) => fs.writeFileSync(file, JSON.stringify(value, null, 2));
 
-module.exports = { check, finish, interrupted, wait, until, refusal, readJson, writeJson };
+// Faux « hark.excluded » : bots et pseudos exclus dans Hark!. La liste se modifie sur place.
+const fakeExcluded = (names) => ({ list: () => [...names], has: (...who) => who.some((n) => names.some((x) => x.toLowerCase() === String(n ?? "").toLowerCase())) });
+
+module.exports = { fakeExcluded, check, finish, interrupted, wait, until, refusal, readJson, writeJson };

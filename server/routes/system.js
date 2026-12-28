@@ -8,8 +8,9 @@ const path = require("path");
 const { createBackup, restoreBackup, checkBackup } = require("../core/backup");
 const { buildReport } = require("../core/report");
 const { readJson, writeJson } = require("../core/files");
+const { COMMON } = require("../core/excluded");
 
-module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logFile, previousLogFile, launcher, crashGuard, stats, channelStats, twitch, chat, obs, updates, updater, updateState, pluginManager, autoBackup, liveHistory, log }) => {
+module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logFile, previousLogFile, launcher, crashGuard, stats, channelStats, twitch, chat, obs, updates, updater, updateState, pluginManager, autoBackup, liveHistory, excluded, log }) => {
   const { send, sendJson, readJsonBody, readBuffer, fromHome } = http;
 
   // Sauvegarde des réglages. La réponse n'a pas d'en-tête CORS : une autre page ne peut pas la lire.
@@ -173,8 +174,20 @@ module.exports = ({ http, home, port, version, serverDir, rootDir, dataDir, logF
     return sendJson(res, layout);
   }
 
+  // Bots et pseudos exclus : la liste, ou son remplacement.
+  async function excludedNames(req, res) {
+    if (req.method !== "POST") { if (!coreOnly(req, res)) return; return sendJson(res, { names: excluded.list(), common: COMMON }); }
+    if (!fromHome(req, res)) return;
+    let body;
+    try { body = await readJsonBody(req, 20000); } catch { return send(res, 400, "text/plain", "JSON attendu"); }
+    if (typeof body?.names !== "string" && !Array.isArray(body?.names)) return send(res, 400, "text/plain", "Liste de pseudos attendue");
+    try { return sendJson(res, { names: excluded.set(body.names), common: COMMON }); }
+    catch (err) { log("Liste des pseudos exclus non enregistrée :", err.message); return send(res, 500, "text/plain", "Écriture impossible"); }
+  }
+
   return {
     exact: {
+      "/api/excluded": excludedNames,
       "/api/status": status,
       "/api/home-layout": homeLayout,
       "/api/stats": dashboard,

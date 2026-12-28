@@ -169,6 +169,9 @@
   .bot-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start; }
   .bot-grid .obs-form { max-width: none; }
   .bot-h { margin: 0; font-size: 15px; }
+  #excluded-pane .sub { margin: 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+  #excluded-note:empty { display: none; }
+  .excluded-uses { margin: 0; padding-left: 18px; line-height: 1.6; }
   .bot-grid .check code { white-space: nowrap; }
   .bot-grid .sub { margin: -6px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
   .chat-preview { border: 1px dashed var(--line); border-radius: 10px; padding: 10px 12px; background: var(--card2); }
@@ -183,13 +186,13 @@
 
   /* --- À propos --- */
   /* Pages de réglages : même grille que l'accueil, deux cartes par ligne (une seule sur une moitié d'écran étroite). */
-  .home-pane:is([data-pane="obs"], [data-pane="bot"], [data-pane="about"], [data-pane="settings"]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+  .home-pane:is([data-pane="obs"], [data-pane="excluded"], [data-pane="bot"], [data-pane="about"], [data-pane="settings"]) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
   .home-pane > :is(.obs-state, .bot-grid, .wide) { grid-column: 1 / -1; margin: 0; }
   .home-pane[data-pane="dashboard"] > .obs-state { margin-bottom: 14px; }
   .settings-block { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin: 0; align-self: stretch; }
   .home-pane :is(.panel-card, .about-card, .settings-block) > :is(h2, h3):first-child { font-size: 16px; font-weight: 650; color: var(--text); margin: 0 0 2px; }
   .home-pane .settings-block > h2:first-child { margin-bottom: 14px; }
-  @media (max-width: 860px) { .home-pane:is([data-pane="obs"], [data-pane="bot"], [data-pane="about"], [data-pane="settings"]) { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 860px) { .home-pane:is([data-pane="obs"], [data-pane="excluded"], [data-pane="bot"], [data-pane="about"], [data-pane="settings"]) { grid-template-columns: minmax(0, 1fr); } }
   .about { display: contents; }
   .about-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; align-self: stretch; }
   .about-card h2, .about-card h3 { margin: 0 0 8px; }

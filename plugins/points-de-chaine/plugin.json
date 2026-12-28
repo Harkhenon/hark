@@ -1,7 +1,7 @@
 {
   "id": "points-de-chaine",
   "name": "Points de chaîne",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "author": "Harkhenon",
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
@@ -53,7 +53,11 @@
     }
   ],
   "sharedSettings": [
-    "enabled"
+    "enabled",
+    "volume",
+    "pauseScene",
+    "cardFor",
+    "cardText"
   ],
   "settings": {
     "enabled": true,
