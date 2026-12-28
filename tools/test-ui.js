@@ -769,6 +769,35 @@ class Cdp {
   check("page reprise par « Précédent » : réinscrite et relue une seule fois", back.opens === 1 && back.sent[0] === "bye" && back.sent.includes("appearance") && !back.sent.includes("open"), JSON.stringify(back));
   check("sept onglets ouverts : Hark! répond toujours", answered === true, "aucune réponse en 5 s");
 
+  // Disposition « avec un jeu » : réglée dans l'éditeur sur une mise en page d'essai, sans toucher à celle d'origine.
+  await open(BASE + "/#scene", 1500);
+  const when = await evaluate(`const $ = (id) => document.getElementById(id), w = (ms) => new Promise((r) => setTimeout(r, ms));
+    $("hs-new").click(); await w(800);
+    if ($("hs-add").disabled) return { skipped: true };
+    const id = $("hs-layouts").value, saved = async () => { await w(700); return (await (await fetch("/api/hark-scenes")).json()).layouts.find((l) => l.id === id).items; };
+    const field = (name) => [...$("hs-sel").querySelectorAll(".hs-num input")].find((n) => n.getAttribute("aria-label") === name);
+    const set = (name, v) => { field(name).value = v; field(name).dispatchEvent(new Event("change")); };
+    const again = () => [...$("hs-sel").querySelectorAll("button")].find((b) => b.textContent === "Remettre comme sans jeu");
+    const frame = () => $("hs-preview").contentDocument.querySelector("#stage iframe");
+    const undo = () => document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+    const out = {};
+    $("hs-add").click(); await w(300); set("X", 100); const first = await saved();
+    out.start = [first[0].x, first[0].game];
+    $("hs-when-on").click(); await w(200); out.none = !again() && !$("hs-when-help").hidden;
+    set("X", 300); let its = await saved(); out.moved = [its[0].x, its[0].game?.x, !!again(), frame().style.left];
+    $("hs-when-off").click(); await w(300); out.off = [+field("X").value, frame().style.left];
+    set("Y", 50); its = await saved(); out.kept = [its[0].y, its[0].game?.x];
+    undo(); undo(); await w(300); out.undo = [$("hs-when-on").classList.contains("active"), +field("X").value]; its = await saved(); out.undone = its[0].game;
+    set("X", 400); await w(200); again().click(); its = await saved(); out.reset = its[0].game;
+    $("hs-add").click(); its = await saved(); out.only = [its[1].hidden, its[1].game?.hidden];
+    $("hs-sel").querySelector('[title="Retirer de la scène"]').click(); its = await saved(); out.gone = its.length;
+    document.querySelector(".hs-item-name").click(); $("hs-sel").querySelector('[title="Masquer avec un jeu"]').click(); its = await saved(); out.masked = [its.length, its[0].hidden, its[0].game?.hidden];
+    window.dispatchEvent(new Event("hark-tab")); await w(700); out.reload = $("hs-when-on").classList.contains("active");
+    $("hs-dup").click(); await w(900); out.copy = (await (await fetch("/api/hark-scenes")).json()).layouts.find((l) => l.id === $("hs-layouts").value).items[0]?.game?.hidden;
+    return out;`);
+  if (!when.skipped) check("scène Hark! : « Avec un jeu » a sa propre disposition, et « Sans jeu » ne bouge pas", JSON.stringify(when) === JSON.stringify({ start: [100, null], none: true, moved: [100, 300, true, "300px"], off: [100, "100px"], kept: [50, 300], undo: [true, 100], undone: null, reset: null, only: [true, false], gone: 1, masked: [1, false, true], reload: true, copy: true }), JSON.stringify(when));
+  noErrors("disposition avec un jeu");
+
   // Scène automatique : fausses mises en page et faux événements (rien n'est enregistré, OBS n'est pas touché).
   const fake = await S("Page.addScriptToEvaluateOnNewDocument", { source: `if (location.pathname.startsWith("/scene/")) {
     const it = (id, n, x) => ({ id, url: "/assets/scene/scene.css?" + n, label: n, x, y: 0, w: 100, h: 100 });
@@ -791,8 +820,14 @@ class Cdp {
     const held = all().length;
     await go(window.__a);
     const back = { same: find("chat") === chat, loads, n: all().length };
+    // Jeu détecté : l'overlay prend l'autre disposition sans être rechargé, puis revient.
+    const withGame = { ...window.__a, items: [{ ...window.__a.items[0], game: { ...window.__a.items[0], x: 700, hidden: false } }, { ...window.__a.items[1], game: { ...window.__a.items[1], hidden: true } }] };
+    const seen = () => [find("chat").style.left, find("chat") === chat, loads, find("alertes").hidden].join();
+    await go({ ...withGame, playing: true }); const game = [seen()];
+    await go({ ...withGame, playing: false }); game.push(seen());
     await go({ items: [] });
-    return { start, moved, held, back, empty: all().length };`);
+    return { start, moved, held, back, game, empty: all().length };`);
+  check("scène Hark! : jeu détecté, disposition changée sans recharger l'overlay, puis remise", auto.game.join("|") === "700px,true,0,true|0px,true,0,false", JSON.stringify(auto.game));
   check("scène automatique : l'overlay commun est déplacé sans être rechargé, les autres changent", auto.start === 2 && auto.moved.same && auto.moved.loads === 0 && auto.moved.left === "500px" && auto.moved.list === "chat,generique" && auto.back.same && auto.back.loads === 0 && auto.back.n === 2, JSON.stringify(auto));
   check("scène automatique : scène d'OBS inconnue, rien ne bouge ; aucune mise en page, rien ne s'affiche", auto.held === 2 && auto.empty === 0, JSON.stringify(auto));
   await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: fake.identifier });

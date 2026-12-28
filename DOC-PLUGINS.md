@@ -344,6 +344,7 @@ module.exports = {
 | `hark.dependencies.call(id, route, corps?)` | chaîne, chaîne, JSON | `Promise<JSON ou texte>` | appelle une route POST **partagée** du plugin `id` (dans `dependencies`). Erreur si le plugin est absent, en pause, si la route n'est pas partagée ou si elle répond une erreur. |
 | `hark.dependencies.read(id, route, query?)` | chaîne, chaîne, objet | `Promise<JSON ou texte>` | lit une route **partagée** (`{ shared: true }`) du plugin `id`, qui doit être dans `dependencies`. Lecture seule (GET). Erreur si le plugin est absent, en pause, ou si la route n'est pas partagée. |
 | `hark.obs.status()` | | `Promise<{ connected, control, scene, streaming, recording }>` | état d'OBS. `control` = le streamer autorise le pilotage. Permission `obs` (n'importe laquelle). |
+| `hark.obs.pageOnAir(page)` | chaîne (`"credits.html"`) | `Promise<true/false/null>` | une page du plugin est-elle à l'antenne dans OBS, seule ou dans une Scène Hark! ? `null` : OBS pas connecté, ou page dans aucune source. Permission `obs` (n'importe laquelle). |
 | `hark.obs.scenes()` | | `Promise<{ current, scenes }>` | noms des scènes. Permission `obs: ["scene"]` ou `["watch"]`. |
 | `hark.obs.setScene(nom)` | chaîne | `Promise<{ scene }>` | passe sur la scène. Permission `scene` + pilotage autorisé. |
 | `hark.obs.sources(scène?)` | chaîne | `Promise<{ scene, sources: [{ name, visible }] }>` | sources d'une scène (scène en cours par défaut). Permission `source`. |

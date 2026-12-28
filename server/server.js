@@ -25,7 +25,7 @@ const { createChat } = require("./core/chat");
 const { createUpdateChecker } = require("./core/updates");
 const { createUpdater } = require("./core/updater");
 const { createCrashGuard } = require("./core/crash");
-const { createHarkScenes, AUTO } = require("./core/hark-scenes");
+const { createHarkScenes, itemFor, AUTO } = require("./core/hark-scenes");
 const { createStats } = require("./core/stats");
 const { createAutoBackup } = require("./core/auto-backup");
 const { createExcluded } = require("./core/excluded");
@@ -174,7 +174,10 @@ const obs = createObsClient({ file: path.join(DATA_DIR, "obs.json"), log, onScen
 }, onConnected: refreshObsAfterUpdate, liveStartedAt });
 
 // Jeu capturé par OBS, transmis par hark.lua (core/game.js) : seulement quand c'est OBS qui a lancé Hark!.
-const game = createGameWatch({ serverDir: DIR, enabled: LAUNCHER === "obs", log, onChange: (g) => broadcast("game", g) });
+const game = createGameWatch({ serverDir: DIR, enabled: LAUNCHER === "obs", log, onChange: (g) => {
+  broadcast("game", g);
+  broadcast("hark-scene", { id: null }); // overlays placés autrement quand un jeu est détecté
+} });
 
 // Après une mise à jour de Hark! : OBS garde ouvertes les pages de ses sources, avec les anciens fichiers.
 // À la première connexion à OBS dans une nouvelle version, on actualise une fois les sources de Hark!.
@@ -223,6 +226,7 @@ const updateState = () => ({ ...updates.state(), updater: updater.state() });
 
 const pluginManager = createPluginManager({
   excluded: () => excluded.list(),
+  pageOnAir: overlayOnAir,
   rootDir: ROOT_DIR,
   dataDir: DATA_DIR,
   outputDir: OUTPUT_DIR,
@@ -244,6 +248,20 @@ let pluginsChangedTimer = null;
 
 // --- Scène Hark! : plusieurs overlays dans une seule source plein écran (core/hark-scenes.js) ---------------------
 const harkScenes = createHarkScenes({ dataDir: DATA_DIR, onAutoScene: () => broadcast("hark-scene", { id: AUTO }) });
+
+// Page d'un outil à l'antenne dans OBS : dans sa propre source, ou dans une Scène Hark! (et pas masquée). null : inconnu.
+function overlayOnAir(id, page) {
+  const catalog = pluginManager.catalog(), playing = !!game.status().game;
+  const inLayout = (l) => !!l && l.items.some((it) => it.plugin === id && it.page.split("?")[0] === page && !itemFor(it, playing).hidden);
+  return obs.pageOnAir((url) => {
+    const own = addresses.matchHarkUrl(url, catalog);
+    if (own) return own.plugin === id && own.page.split("?")[0] === page;
+    if (!url.startsWith(HOME + "/scene/")) return false;
+    let scene;
+    try { scene = decodeURIComponent(url.slice((HOME + "/scene/").length).split(/[?#]/)[0]); } catch { return false; }
+    return inLayout(scene === AUTO ? harkScenes.forScene(harkScenes.autoScene()) : harkScenes.get(scene));
+  });
+}
 
 const themeManager = createThemeManager({
   rootDir: ROOT_DIR,

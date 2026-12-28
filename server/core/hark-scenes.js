@@ -4,12 +4,14 @@
 // Scène Hark! : plusieurs overlays des outils dans une seule source navigateur plein écran (1920×1080 par défaut,
 // ou 1440p, 720p, vertical : champ format).
 // Chaque mise en page (« Jeu », « Discussion »…) a sa propre adresse : /scene/<id>. Stockées dans scenes-hark.json :
-//   [{ id, name, format, bg, scenes, fallback, items: [{ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked }] }]
+//   [{ id, name, format, bg, scenes, fallback, items: [{ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked, game }] }]
 // x, y, w, h en pixels de la scène 1920×1080 ; l'ordre des items est l'ordre d'empilement (le dernier dessus).
 // fit : « Adapter le contenu » : la page est affichée à sa taille prévue (bw×bh) puis agrandie ou réduite pour
 // remplir le cadre, sans déformer (comme une source mise à l'échelle dans OBS).
 // persp : perspective (coins déplacés un par un, voir assets/scene/quad.js), null : à plat.
 // locked : cadenas de l'éditeur (la place ne change plus par erreur), sans effet dans OBS.
+// game : ce qui change quand un jeu est détecté (core/game.js) : { version, x, y, w, h, hidden, fit, bw, bh, persp } ;
+// null : pareil avec ou sans jeu. La page de la scène passe de l'un à l'autre toute seule.
 // bg : fond de l'aperçu dans l'éditeur seulement (jamais dans le stream) : { mode: none|obs|image, scene, source (vide : toute la scène), opacity }.
 // L'image de fond est dans scenes-hark/<id>.jpg.
 // Scène automatique (/scene/@auto) : une seule source dans OBS, qui affiche la mise en page liée à la scène en cours
@@ -52,7 +54,10 @@ function slug(name, taken) {
   return id;
 }
 
-function cleanItem(it, ids, { width: WIDTH, height: HEIGHT } = FORMATS["1080p"]) {
+// Un overlay tel qu'il s'affiche, avec ou sans jeu détecté.
+const itemFor = (it, playing) => (playing && it.game ? { ...it, ...it.game } : it);
+
+function cleanItem(it, ids, format = FORMATS["1080p"]) {
   if (!it || typeof it !== "object") return null;
   const plugin = String(it.plugin || "");
   const page = String(it.page || "");
@@ -60,12 +65,18 @@ function cleanItem(it, ids, { width: WIDTH, height: HEIGHT } = FORMATS["1080p"])
   let id = String(it.id || "");
   if (!/^[a-z0-9]{2,12}$/.test(id) || ids.has(id)) { do id = "i" + Math.random().toString(36).slice(2, 8); while (ids.has(id)); }
   ids.add(id);
+  const place = cleanPlace(it, format);
+  const game = it.game && typeof it.game === "object" ? cleanPlace({ ...place, ...it.game }, format) : null;
+  return { id, plugin, page, ...place, locked: !!it.locked, game: game && JSON.stringify(game) !== JSON.stringify(place) ? game : null };
+}
+
+// Place, taille, version et visibilité.
+function cleanPlace(it, { width: WIDTH, height: HEIGHT }) {
   const w = int(it.w, 20, WIDTH * 2, 640);
   const h = int(it.h, 20, HEIGHT * 2, 360);
   const persp = cleanPersp(it.persp);
   const seen = bounds({ x: 0, y: 0, w, h, persp }); // ce qu'on voit, perspective comprise : 20 px au moins restent dans la scène
   return {
-    id, plugin, page,
     version: ID_RE.test(String(it.version || "")) ? String(it.version) : null,
     x: int(it.x, Math.ceil(20 - seen.x - seen.w), Math.floor(WIDTH - 20 - seen.x), 0),
     y: int(it.y, Math.ceil(20 - seen.y - seen.h), Math.floor(HEIGHT - 20 - seen.y), 0),
@@ -75,7 +86,6 @@ function cleanItem(it, ids, { width: WIDTH, height: HEIGHT } = FORMATS["1080p"])
     bw: int(it.bw, 100, 3840, w),
     bh: int(it.bh, 100, 2160, h),
     persp,
-    locked: !!it.locked,
   };
 }
 
@@ -153,7 +163,9 @@ function createHarkScenes({ dataDir, onAutoScene = () => {} }) {
     const taken = new Set(all.filter((_, j) => j !== i).map((l) => l.id));
     // Liens avec les scènes d'OBS : gardés s'ils ne sont pas envoyés.
     const { scenes = all[i]?.scenes, fallback = all[i]?.fallback } = layout;
-    const clean = cleanLayout({ ...layout, scenes, fallback, id: i < 0 ? "" : layout.id }, taken);
+    // Pareil pour la disposition « avec un jeu » de chaque overlay.
+    const items = (Array.isArray(layout.items) ? layout.items : []).map((it) => (it && it.game === undefined ? { ...it, game: all[i]?.items.find((o) => o.id === it.id)?.game } : it));
+    const clean = cleanLayout({ ...layout, items, scenes, fallback, id: i < 0 ? "" : layout.id }, taken);
     if (!clean) throw new Error("Mise en page invalide.");
     if (i < 0) all.push(clean); else all[i] = clean;
     // Le dernier choix l'emporte : la scène quitte la mise en page qui l'avait.
@@ -186,4 +198,4 @@ function createHarkScenes({ dataDir, onAutoScene = () => {} }) {
   return { list, get, forScene, follow, autoScene: () => autoScene, autoDelay, setAutoDelay, save, remove, file, imagePath, hasImage, setImage };
 }
 
-module.exports = { createHarkScenes, cleanLayouts, MAX_ITEMS, FORMATS, formatOf, AUTO };
+module.exports = { createHarkScenes, cleanLayouts, itemFor, MAX_ITEMS, FORMATS, formatOf, AUTO };

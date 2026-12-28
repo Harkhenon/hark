@@ -7,7 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 
-function createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings }) {
+function createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings, pageOnAir }) {
   async function handle(p, action, args) {
     const perms = p.manifest.permissions;
     switch (action) {
@@ -36,6 +36,9 @@ function createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings
       case "obs.status":
         if (!perms.obs) throw new Error("Cet outil n'a pas accès à OBS");
         return obs.status();
+      case "obs.onair":
+        if (!perms.obs) throw new Error("Cet outil n'a pas accès à OBS");
+        return pageOnAir(p.id, String(args.page || ""));
       case "obs": {
         const kind = String(args.kind || "");
         // « watch » permet de lister les scènes (pas d'en changer).

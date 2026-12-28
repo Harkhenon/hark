@@ -12,6 +12,7 @@ const { fakeExcluded, check, finish, wait, interrupted } = require("./test-lib")
 
 const stops = [];
 function fakeHark({ settings = {}, files: init = {}, deps = {}, avatarsFail = false, excluded = [] } = {}) {
+  const api = {};
   const files = structuredClone(init), routes = {}, handlers = {}, said = [], sent = [], helix = [], scenes = [], logs = [], set = [];
   const S = { ...manifest.settings, ...settings };
   const hark = {
@@ -30,7 +31,7 @@ function fakeHark({ settings = {}, files: init = {}, deps = {}, avatarsFail = fa
     },
     chat: { send: async (t) => { said.push(t); } },
     dependencies: { has: (id) => id in deps, read: async (id) => deps[id] },
-    obs: { setScene: async (n) => { scenes.push(n); return { scene: n }; }, scenes: async () => ({ current: "Jeu", scenes: ["Jeu", "Fin"] }) },
+    obs: { pageOnAir: async () => api.onAir ?? null, setScene: async (n) => { scenes.push(n); return { scene: n }; }, scenes: async () => ({ current: "Jeu", scenes: ["Jeu", "Fin"] }) },
     template,
     excluded: fakeExcluded(excluded),
     broadcast: (ev, d) => sent.push([ev, d]),
@@ -43,7 +44,7 @@ function fakeHark({ settings = {}, files: init = {}, deps = {}, avatarsFail = fa
   const emit = (ev, e) => handlers["twitch:" + ev](e);
   const chat = (name, text = "salut") => emit("channel.chat.message", { chatter_user_id: name, chatter_user_name: name, chatter_user_login: name.toLowerCase(), message: { text } });
   const get = async (r) => (await routes["GET " + r]({})).json;
-  return { S, files, handlers, said, sent, helix, scenes, logs, set, emit, chat, get, routes };
+  return Object.assign(api, { S, files, handlers, said, sent, helix, scenes, logs, set, emit, chat, get, routes });
 }
 
 (async () => {
@@ -97,19 +98,26 @@ function fakeHark({ settings = {}, files: init = {}, deps = {}, avatarsFail = fa
   h.handlers["obs:scene"]("Fin");
   check("scène choisie : générique relancé", h.sent.some(([ev]) => ev === "restart"));
   const end = (json) => h.routes["POST /ended"]({ json });
-  await end({ scene: "Pause", onAir: false, loadedAgo: null });
+  await end({ scene: "Pause", onAir: false });
   check("générique plus à l'antenne : la scène ne change pas, et le journal dit pourquoi", !h.scenes.length && h.logs.at(-1).includes("n'était plus à l'antenne"), h.logs);
-  await end({ scene: "Pause", onAir: null, loadedAgo: 10 });
-  check("générique lancé tout seul au démarrage de Hark! : la scène ne change pas", !h.scenes.length && h.logs.at(-1).includes("démarrage de Hark!"), h.logs);
+  h.onAir = false;
+  await end({ scene: "Pause", onAir: null });
+  check("la page ne sait pas, OBS dit hors antenne : la scène ne change pas", !h.scenes.length && h.logs.at(-1).includes("n'est pas à l'antenne"), h.logs);
   for (const bad of [undefined, {}, { scene: "" }, { scene: 3, onAir: true }]) await end(bad);
   check("pas de scène choisie : rien ne change", !h.scenes.length);
-  await end({ scene: "Pause", onAir: true, loadedAgo: 10 });
-  await end({ scene: "Autre", onAir: true, loadedAgo: null });
+  await end({ scene: "Pause", onAir: true });
+  await end({ scene: "Autre", onAir: true });
   check("fin du générique : changement de scène, une seule fois", h.scenes.join() === "Pause");
   await wait(10);
   check("liste des scènes pour le panel", (await h.get("/scenes")).join() === "Jeu,Fin");
+  for (const [say, onAir] of [["à l'antenne (OBS ouvert directement sur cette scène)", true], ["inconnu", null]]) {
+    h = fakeHark();
+    h.onAir = onAir;
+    await h.routes["POST /ended"]({ json: { scene: "Fin", onAir: null } });
+    check(`la page ne sait pas, OBS dit ${say} : la scène change`, h.scenes.join() === "Fin", h.logs);
+  }
   h = fakeHark();
-  await h.routes["POST /ended"]({ json: { scene: "Fin - Noir", onAir: null, loadedAgo: null } });
+  await h.routes["POST /ended"]({ json: { scene: "Fin - Noir", onAir: null } });
   check("scène choisie dans une version seulement : prise en compte", h.scenes.join() === "Fin - Noir");
 
   // --- Bots et pseudos exclus ----------------------------------------------------------------------

@@ -7,7 +7,7 @@
 // Seule cette case est modifiée dans OBS, à la demande. Une taille ou une adresse a pu être choisie exprès : signalée,
 // jamais changée (« ignore » : clé retenue par la page quand l'utilisateur répond « C'est voulu »).
 
-const { formatOf, AUTO } = require("../core/hark-scenes");
+const { formatOf, itemFor, AUTO } = require("../core/hark-scenes");
 
 const SMALL = 0.85; // cadre signalé en dessous de 85 % de la taille conseillée : un léger écart ne coupe rien
 const STARTING = 30; // secondes
@@ -120,7 +120,9 @@ module.exports = ({ http, home, port, matchHarkUrl, obs, twitch, chat, pluginMan
     }
     // Overlays d'une scène Hark! affichés à leur taille réelle (« Adapter le contenu » les réduirait sans rien couper).
     for (const layout of new Set(active.flatMap((s) => s.auto || s.layout || []))) {
-      for (const it of layout.items) {
+      // Avec et sans jeu : une seule remarque par overlay, sur le premier cadre trop petit.
+      for (const both of layout.items) {
+        const it = [both, itemFor(both, true)].find((v) => { const w = catalog.find((x) => x.id === v.plugin)?.sources.find((x) => x.page === v.page); return w && !v.hidden && !v.fit && tooSmall(v.w, v.h, w); }) || both;
         const p = catalog.find((x) => x.id === it.plugin), want = p?.sources.find((x) => x.page === it.page);
         if (!want || it.hidden || it.fit || !tooSmall(it.w, it.h, want)) continue;
         const label = p.sources.length > 1 ? `${p.name} · ${want.label}` : p.name;

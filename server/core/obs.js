@@ -388,6 +388,20 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
     return { current: list.currentProgramSceneName || scene, scenes, sources: [...byName.values()] };
   }
 
+  // Une source navigateur dont l'adresse passe le test est-elle à l'antenne ? null : OBS pas connecté, ou aucune source ainsi.
+  async function pageOnAir(test) {
+    if (state !== "connected") return null;
+    const inputs = (await request("GetInputList", { inputKind: "browser_source" })).inputs || [];
+    const found = await Promise.all(inputs.map(async ({ inputName }) => {
+      try {
+        const s = (await request("GetInputSettings", { inputName })).inputSettings || {};
+        if (s.is_local_file || !test(String(s.url || ""))) return null;
+        return (await request("GetSourceActive", { sourceName: inputName })).videoActive === true;
+      } catch { return null; }
+    }));
+    return found.includes(true) ? true : found.includes(false) ? false : null;
+  }
+
   // Pose une source navigateur dans une scène. Une source qui affiche déjà la même page est réutilisée (un seul
   // navigateur dans OBS, réglages partagés) ; sinon elle est créée avec la bonne taille et un nom libre.
   // sameAs(adresse) : reconnaît aussi les autres adresses de la même page (anciens liens courts…).
@@ -466,7 +480,7 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
     return { image, source: item.sourceName, place, sources };
   }
 
-  return { connect, snapshot, update, reconnect, stop, status, control, browserSources, addBrowserSource, refreshOnShow, refreshBrowserSources, sceneImage };
+  return { connect, snapshot, update, reconnect, stop, status, control, browserSources, pageOnAir, addBrowserSource, refreshOnShow, refreshBrowserSources, sceneImage };
 }
 
 // Place d'une source dans une scène d'OBS de W×H, en fractions de la scène : { x, y, w, h, rotation, ox, oy (centre de la

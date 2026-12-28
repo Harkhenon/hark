@@ -161,10 +161,13 @@
     <div class="hs-bar">
       <select id="hs-layouts" aria-label="Mise en page"></select>
       <button type="button" class="btn outline" id="hs-new">Nouvelle</button>
+      <div class="segmented" id="hs-when" role="group" aria-label="Disposition à régler">
+        <button type="button" id="hs-when-off" aria-pressed="true">Sans jeu</button><button type="button" id="hs-when-on" aria-pressed="false">Avec un jeu</button></div>
       <span class="hark-status" id="hs-status" role="status"></span>
     </div>
     <div class="empty" id="hs-empty" hidden></div>
     <div class="hs-work" id="hs-main" hidden>
+      <p class="sub hs-when-help" id="hs-when-help" hidden></p>
       <div class="hs-stage" id="hs-stage"><div class="hs-clip">
         <div class="hs-bg" id="hs-bg" hidden><div id="hs-bg-box"><img id="hs-bg-img" alt=""></div></div>
         <iframe id="hs-preview" title="Aperçu de la scène Hark!" tabindex="-1"></iframe>

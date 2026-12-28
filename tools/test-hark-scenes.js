@@ -8,7 +8,7 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { createHarkScenes, cleanLayouts, MAX_ITEMS } = require("../server/core/hark-scenes");
+const { createHarkScenes, cleanLayouts, MAX_ITEMS, itemFor } = require("../server/core/hark-scenes");
 const { check, finish } = require("./test-lib");
 
 const throws = (fn) => { try { fn(); return null; } catch (err) { return err.message; } };
@@ -116,6 +116,18 @@ hs.remove(hs.list().at(-1).id); // une place
 r = hs.save({ name: "Décor", items: [{ plugin: "chat", page: "chat.html", x: 10, y: 20, w: 800, h: 400, persp: bent }, { plugin: "chat", page: "chat.html", persp: [5, 5] }] });
 check("perspective : enregistrée et relue", createHarkScenes({ dataDir: dir }).get("decor").items[0].persp.join() === bent.join() && r.layout.items[1].persp === null);
 hs.remove("decor");
+// Disposition « avec un jeu » (jeu capturé par OBS).
+const base = { id: "aa", plugin: "chat", page: "chat.html", version: "entree", x: 10, y: 20, w: 400, h: 300, persp: bent };
+r = hs.save({ name: "Jeu", items: [{ ...base, game: { x: 99999, version: null, persp: null } }, { ...base, id: "bb", game: { x: 10 } }, { ...base, id: "cc", game: "x" }] });
+const [aa, bb, cc] = r.layout.items;
+check("avec un jeu : place bornée, version et perspective remises à zéro, le reste comme sans jeu", aa.game.x === 1900 && aa.game.version === null && aa.game.persp === null && aa.game.w === 400 && aa.x === 10 && aa.version === "entree", JSON.stringify(aa));
+check("avec un jeu : pareil que sans jeu ou abîmé, rien n'est gardé", bb.game === null && cc.game === null);
+check("avec un jeu : l'overlay affiché", itemFor(aa, true).x === 1900 && itemFor(aa, false).x === 10 && itemFor(bb, true) === bb);
+r = hs.save({ ...r.layout, items: r.layout.items.map(({ game, ...it }) => ({ ...it, y: 30 })) });
+check("avec un jeu : gardé si une ancienne page ne l'envoie pas", r.layout.items[0].game?.x === 1900 && r.layout.items[0].y === 30, JSON.stringify(r.layout.items[0]));
+r = hs.save({ ...r.layout, items: r.layout.items.map((it) => ({ ...it, game: null })) });
+check("avec un jeu : retiré sur demande", r.layout.items.every((it) => it.game === null));
+hs.remove(r.layout.id);
 hs.save({ name: "Cadenas", items: [{ plugin: "chat", page: "chat.html", locked: true }, { plugin: "chat", page: "chat.html" }] });
 check("cadenas : enregistré et relu", createHarkScenes({ dataDir: dir }).get("cadenas").items.map((i) => i.locked).join() === "true,false");
 hs.remove("cadenas");
