@@ -26,9 +26,12 @@
   addEventListener("resize", fit);
   fit();
 
+  let editGame = false; // éditeur : disposition affichée, avec ou sans jeu
   let shown = false; // quelque chose a déjà été affiché
   function render(scene) {
     shown = true;
+    // Jeu détecté : chaque overlay prend sa disposition « avec un jeu », s'il en a une.
+    if (EDIT ? editGame : scene.playing) scene = { ...scene, items: scene.items.map((it) => (it.game ? { ...it, ...it.game } : it)) };
     if (scene.width && scene.height && (scene.width !== size.width || scene.height !== size.height)) {
       size = { width: scene.width, height: scene.height };
       fit();
@@ -97,7 +100,7 @@
 
   // L'éditeur envoie aussi la mise en page en cours de modification, pour un aperçu sans attendre l'enregistrement.
   addEventListener("message", (e) => {
-    if (e.origin === location.origin && e.data && e.data.type === "hark:scene-preview" && e.data.scene) { seq++; render(e.data.scene); }
+    if (e.origin === location.origin && e.data && e.data.type === "hark:scene-preview" && e.data.scene) { seq++; editGame = !!e.data.scene.playing; render(e.data.scene); }
   });
 
   // OBS montre (ou cache) la scène Hark! à l'antenne : chaque overlay est prévenu (Hark.onShown), par exemple pour

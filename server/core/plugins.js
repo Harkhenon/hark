@@ -27,7 +27,7 @@ const { createRpc } = require("./plugin-rpc");
 const { createProcesses } = require("./plugin-process");
 
 function createPluginManager(deps) {
-  const { rootDir, dataDir, outputDir, port, log, helix, sendChat, obs, onPluginsChanged, excluded = () => [] } = deps;
+  const { rootDir, dataDir, outputDir, port, log, helix, sendChat, obs, onPluginsChanged, excluded = () => [], pageOnAir = async () => null } = deps;
   const PLUGINS_DIR = path.join(rootDir, "plugins");
   // Copies des plugins officiels livrées avec Hark! : réinstallables depuis l'accueil après une désinstallation.
   const BUNDLED_DIR = path.join(rootDir, "server", "plugins-officiels");
@@ -69,7 +69,7 @@ function createPluginManager(deps) {
   const pages = createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, dependenciesOf });
   const processes = createProcesses({
     dataDirOf, log, pages, onPluginsChanged: changed, dependenciesOf,
-    rpc: pluginRpc(createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings })),
+    rpc: pluginRpc(createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings, pageOnAir })),
     getBroadcaster: () => broadcaster, getExcluded: excluded,
     isWanted: (p) => plugins.get(p.id) === p && !!state.plugins[p.id]?.enabled,
   });

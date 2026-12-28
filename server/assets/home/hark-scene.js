@@ -23,7 +23,35 @@
   let redoStack = [];
   let lastState = "";
   let lastPush = 0;
-  const snapshot = () => (cur ? JSON.stringify({ format: cur.format, width: cur.width, height: cur.height, items: cur.items }) : "");
+  const snapshot = () => (cur ? JSON.stringify({ format: cur.format, width: cur.width, height: cur.height, playing, items: cur.items }) : "");
+  // « Sans jeu » / « Avec un jeu » (jeu capturé par OBS) : cur.items porte toujours la disposition affichée, que tout l'éditeur
+  // modifie. Avec un jeu, celle d'origine est gardée dans it.base ; it.game n'est enregistré que s'il diffère (null : pareil).
+  let playing = false;
+  const placeOf = ({ version, x, y, w, h, hidden, fit, bw, bh, persp }) => ({ version: version || null, x, y, w, h, hidden: !!hidden, fit: !!fit, bw, bh, persp: persp || null });
+  const differs = (it) => !!it.base && JSON.stringify(placeOf(it)) !== JSON.stringify(placeOf(it.base));
+  function asSaved(it) {
+    if (!it.base) return { ...it, game: it.game ? placeOf(it.game) : null };
+    const { base, ...rest } = it;
+    return { ...rest, ...placeOf(base), game: differs(it) ? placeOf(it) : null };
+  }
+  function setPlaying(on) {
+    cur.items = cur.items.map(asSaved);
+    playing = on;
+    if (on) for (const it of cur.items) { it.base = placeOf(it); if (it.game) Object.assign(it, placeOf(it.game)); }
+  }
+  function renderWhen() {
+    for (const [id, on] of [["hs-when-off", !playing], ["hs-when-on", playing]]) { $(id).classList.toggle("active", on); $(id).setAttribute("aria-pressed", String(on)); }
+    $("hs-when-help").hidden = !playing;
+    $("hs-when-text").textContent = "Affiché quand OBS montre un jeu. Ce que tu ne changes pas reste comme sans jeu."
+      + (data.game?.available ? "" : " Détection inactive pour l'instant : elle marche quand c'est OBS qui lance Hark!.");
+  }
+  for (const [id, on] of [["hs-when-off", false], ["hs-when-on", true]]) $(id).addEventListener("click", () => {
+    if (!cur || playing === on) return;
+    setPlaying(on);
+    lastState = snapshot(); // changer de vue ne s'annule pas
+    warp = null;
+    renderWhen(); preview(); render();
+  });
   let saving = Promise.resolve();
   let edits = 0; // compte les changements : une lecture commencée avant l'un d'eux est périmée
   let unsaved = false; // le dernier enregistrement a échoué
@@ -64,6 +92,8 @@
   }
 
   function open(layout) {
+    const same = playing && layout?.id === cur?.id;
+    playing = false;
     if (layout?.id !== cur?.id) pick(null); // une copie garde les mêmes identifiants d'overlays
     cur = layout ? JSON.parse(JSON.stringify(layout)) : null;
     pick(cur && cur.items.some((it) => it.id === selected) ? selected : null);
@@ -77,6 +107,8 @@
     }
     W = cur.width || 1920;
     H = cur.height || 1080;
+    if (same) setPlaying(true);
+    renderWhen();
     undoStack = []; redoStack = []; lastState = snapshot();
     const fsel = $("hs-format");
     fsel.replaceChildren(...Object.entries(data.formats || {}).map(([id, f]) => el("option", { value: id, text: f.label })));
@@ -215,7 +247,7 @@
         up.disabled = i === cur.items.length - 1;
         const down = btn("chevron-down", "Descendre (passer derrière)", () => { cur.items.splice(i, 1); cur.items.splice(i - 1, 0, it); changed(); });
         down.disabled = i === 0;
-        const del = btn("x", "Retirer de la scène", () => { cur.items.splice(i, 1); pick(null); changed(); }, "danger");
+        const del = btn("x", playing && !it.base.hidden ? "Masquer avec un jeu" : "Retirer de la scène", () => takeOut([it]), "danger");
         // Cadenas : ni la souris, ni les flèches, ni Suppr n'y touchent ; dans l'aperçu, le clic va à celui du dessous.
         const lock = btn(it.locked ? "lock" : "lock-open", "Verrouiller la place", () => { it.locked = !it.locked; changed(); }, it.locked ? "on" : "");
         lock.setAttribute("aria-pressed", String(!!it.locked));
@@ -260,6 +292,7 @@
         ]);
         $("hs-sel").replaceChildren(
           el("div", { class: "hs-sel-head" }, [el("h2", { text: labelOf(it) }), up, down, lock, btn("copy", "Dupliquer (Ctrl+D)", () => duplicate([it])), del]),
+          ...sameRow([it]),
           el("fieldset", { class: "hs-place", disabled: it.locked, "aria-label": "Place et taille" }, [
           el("div", { class: "hs-nums" }, [num("x", "X", -W, W), num("y", "Y", -H, H), num("w", "Largeur", 20, W * 2), num("h", "Hauteur", 20, H * 2)]),
           aligns,
@@ -295,7 +328,8 @@
       el("div", { class: "hs-sel-head" }, [el("h2", { text: n + " overlays choisis" }),
         btn("lock-open", "Verrouiller la place", () => { items.forEach((it) => { it.locked = true; }); pick(null); changed(); }),
         btn("copy", "Dupliquer (Ctrl+D)", () => duplicate(items)),
-        btn("x", "Retirer de la scène", removeChosen, "danger")]),
+        btn("x", playing && !items.every((it) => it.base.hidden) ? "Masquer avec un jeu" : "Retirer de la scène", removeChosen, "danger")]),
+      ...sameRow(items),
       row("Aligner entre eux", SIDES.map(([side, icon, title]) => btn(icon, title + ", entre eux", () => shift(Geo.align(items, side, Geo.union(items)))))),
       ...(n > 2 ? [row("Espacer régulièrement", [spread("En largeur", "x"), spread("En hauteur", "y")])] : []),
       row("Placer l'ensemble dans la scène", SIDES.map(([side, icon, title]) => btn(icon, title + ", ensemble", () => {
@@ -308,9 +342,25 @@
   function removeChosen() {
     const gone = chosen();
     if (gone.length === 1 && gone[0].locked) return sayLocked(gone[0]);
-    cur.items = cur.items.filter((it) => !gone.includes(it));
+    takeOut(gone);
+  }
+  // Avec un jeu : masqué dans ce cas seulement, il reste sans jeu. Retiré partout s'il n'existe qu'avec un jeu.
+  function takeOut(gone) {
+    const kept = playing ? gone.filter((it) => !it.base.hidden) : [];
+    for (const it of kept) it.hidden = true;
+    cur.items = cur.items.filter((it) => !gone.includes(it) || kept.includes(it));
     pick(null);
     changed();
+    if (kept.length) toast("gamepad-2", "Scène Hark!", "Masqué quand un jeu est détecté. Pour le retirer partout, passe sur « Sans jeu ».");
+  }
+  // Avec un jeu : ce qui diffère de « Sans jeu », et de quoi y revenir.
+  function sameRow(items) {
+    const other = playing ? items.filter(differs) : [];
+    if (!other.length) return [];
+    if (other.every((it) => it.base.hidden && !it.hidden)) return [el("p", { class: "sub", text: "Visible seulement avec un jeu." })];
+    const b = el("button", { type: "button", class: "btn small", text: "Remettre comme sans jeu" });
+    b.addEventListener("click", () => { for (const it of other) Object.assign(it, placeOf(it.base)); changed(); });
+    return [el("div", { class: "hs-row" }, [b])];
   }
 
   // Copier vers une autre mise en page, à la même place et à la même taille.
@@ -352,7 +402,7 @@
       if (there.length && JSON.stringify(payload(await read())) !== asSeen) throw new Error(`« ${to.name} » vient de changer ailleurs. Recommence.`);
       list.forEach((it, i) => {
         const place = { ...places[i], fit: it.fit, bw: it.bw, bh: it.bh, persp: it.persp };
-        if (!twins[i]) to.items.push({ ...it, ...place, id: to.items.some((o) => o.id === it.id) ? newId() : it.id, locked: false });
+        if (!twins[i]) to.items.push({ ...it, ...place, base: undefined, game: null, id: to.items.some((o) => o.id === it.id) ? newId() : it.id, locked: false });
         else if (!twins[i].locked) Object.assign(twins[i], place);
       });
       if (stuck.length < list.length) data.layouts = (await api("/save", { layout: payload(to) })).layouts;
@@ -615,9 +665,9 @@
       const s = p && p.sources.find((x) => x.page === it.page);
       const v = s && it.version && p.versions.find((x) => x.id === it.version);
       const url = s ? s.url + (s.url.includes("?") ? "&" : "?") + (v ? "v=" + v.id : "hark-scene=1") : null;
-      return { ...it, url, label: labelOf(it) };
+      return { ...it, url, label: labelOf(it), base: undefined, game: null };
     });
-    frame.postMessage({ type: "hark:scene-preview", scene: { ...cur, items } }, location.origin);
+    frame.postMessage({ type: "hark:scene-preview", scene: { ...cur, items, playing } }, location.origin);
   }
   function changed(full = true, light = false) {
     const now = snapshot();
@@ -647,7 +697,7 @@
   }
   // Mise en page telle qu'elle est enregistrée (sans les adresses et noms ajoutés par le serveur).
   const payload = (l) => ({ id: l.id, name: l.name, format: l.format, bg: l.bg, scenes: l.scenes, fallback: l.fallback,
-      items: l.items.map(({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked }) => ({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked })) });
+      items: l.items.map(asSaved).map(({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked, game }) => ({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked, game })) });
   function save() {
     clearTimeout(saveTimer);
     saveTimer = 0;
@@ -678,6 +728,7 @@
     const n = cur.items.length % 8;
     const it = { id: newId(), plugin, page, version: null, x: Math.round((W - w) / 2) + n * 40 - 140, y: Math.round((H - h) / 2) + n * 40 - 140, w, h, hidden: false };
     it.x = Math.max(0, Math.min(W - w, it.x)); it.y = Math.max(0, Math.min(H - h, it.y));
+    if (playing) it.base = { ...placeOf(it), hidden: true }; // ajouté avec un jeu : absent sans jeu
     cur.items.push(it);
     pick(it.id);
     changed();
@@ -698,7 +749,7 @@
     let name = base ? base.name + " (copie)" : "Mise en page " + (data.layouts.length + 1);
     for (let n = 2; taken.has(name.toLowerCase()); n++) name = (base ? base.name + " (copie " + n + ")" : "Mise en page " + (data.layouts.length + n));
     try {
-      const r = await api("/save", { layout: { name, format: base?.format, items: base ? base.items : [] } });
+      const r = await api("/save", { layout: { name, format: base?.format, items: base ? payload(base).items : [] } });
       data.layouts = r.layouts;
       open(r.layout);
       $("hs-fold-page").open = true; // le nom est à donner tout de suite
@@ -906,6 +957,8 @@
   function restore(state) {
     const s = JSON.parse(state);
     Object.assign(cur, { format: s.format, width: s.width, height: s.height, items: s.items });
+    playing = !!s.playing;
+    renderWhen();
     W = cur.width || 1920; H = cur.height || 1080;
     $("hs-format").value = cur.format || "1080p";
     if (!cur.items.some((it) => it.id === selected)) pick(null);
@@ -925,6 +978,8 @@
     const d = Geo.moveAll(items, 40, 40, { lines: { x: [], y: [] }, tol: 0, grid: 0, W, H });
     const ids = items.map((it) => {
       const copy = { ...it, id: newId(), x: it.x + d.dx, y: it.y + d.dy, locked: false };
+      if (it.base) copy.base = { ...it.base, x: it.base.x + d.dx, y: it.base.y + d.dy, hidden: true };
+      else if (it.game) copy.game = { ...it.game, x: it.game.x + d.dx, y: it.game.y + d.dy };
       cur.items.splice(cur.items.indexOf(it) + 1, 0, copy);
       return copy.id;
     });
@@ -957,7 +1012,7 @@
     const f = data.formats[$("hs-format").value];
     if (!f || !cur) return;
     const kx = f.width / W, ky = f.height / H;
-    for (const it of cur.items) Object.assign(it, Geo.fitTo(it, kx, ky, f.width, f.height));
+    for (const it of cur.items) for (const place of [it, it.base || it.game]) if (place) Object.assign(place, Geo.fitTo(place, kx, ky, f.width, f.height));
     cur.format = $("hs-format").value;
     cur.width = W = f.width; cur.height = H = f.height;
     renderObs();

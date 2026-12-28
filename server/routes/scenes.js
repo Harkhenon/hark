@@ -7,7 +7,7 @@ const fs = require("fs");
 const { FORMATS: SCENE_FORMATS, formatOf, AUTO } = require("../core/hark-scenes");
 const { scenePage } = require("../core/pages");
 
-module.exports = ({ http, home, harkScenes, pluginManager, obs, broadcast, log }) => {
+module.exports = ({ http, home, harkScenes, pluginManager, obs, game, broadcast, log }) => {
   const { send, sendJson, sendPage, readJsonBody, fromHome, isJson } = http;
 
   const sceneUrl = (id) => `${home}/scene/${encodeURIComponent(id)}`;
@@ -15,19 +15,24 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, broadcast, log }
   // Mise en page prête à afficher : adresses des overlays (outils actifs seulement), version et suivi de la scène d'OBS.
   function resolveScene(layout, catalog = pluginManager.catalog()) {
     const items = [];
-    for (const it of layout.items) {
+    const resolve = (it) => {
       const p = catalog.find((x) => x.id === it.plugin);
       const s = p && p.sources.find((x) => x.page === it.page);
-      if (!s) { items.push({ ...it, url: null, label: it.plugin, missing: true }); continue; }
+      if (!s) return { ...it, url: null, label: it.plugin, missing: true };
       const v = it.version && p.versions.find((x) => x.id === it.version);
       // hark-scene=1 : la page suit la scène d'OBS comme une source seule (versions « selon la scène »), même dans un cadre.
       const url = s.url + (s.url.includes("?") ? "&" : "?") + (v ? "v=" + v.id : "hark-scene=1");
       // Même nom que dans l'éditeur (assets/home/hark-scene.js, labelOf) : icône, outil · overlay, version.
       const label = `${s.icon || p.icon || ""} ${p.sources.length > 1 ? p.name + " · " + s.label : p.name}${v ? " · " + v.name : ""}`.trim();
-      items.push({ ...it, version: v ? v.id : null, url, label, missing: false });
+      return { ...it, version: v ? v.id : null, url, label, missing: false };
+    };
+    // game : les différences quand un jeu est détecté, avec leur adresse (la version peut changer).
+    for (const it of layout.items) {
+      const g = it.game && resolve({ plugin: it.plugin, page: it.page, ...it.game });
+      items.push({ ...resolve(it), game: g });
     }
     const f = formatOf(layout);
-    return { id: layout.id, name: layout.name, format: layout.format, width: f.width, height: f.height, url: sceneUrl(layout.id), scenes: layout.scenes, fallback: layout.fallback, items, bg: { ...layout.bg, image: harkScenes.hasImage(layout.id) } };
+    return { id: layout.id, name: layout.name, format: layout.format, width: f.width, height: f.height, url: sceneUrl(layout.id), scenes: layout.scenes, fallback: layout.fallback, items, playing: !!game.status().game, bg: { ...layout.bg, image: harkScenes.hasImage(layout.id) } };
   }
 
   // Scène automatique : la mise en page de la scène d'OBS en cours. hold : scène inconnue (OBS ou Hark! redémarre), la
@@ -49,7 +54,7 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, broadcast, log }
         const st = obs.status();
         let scenes = [];
         if (st.connected) try { scenes = (await obs.control("scene", "list")).scenes || []; } catch {}
-        return sendJson(res, { layouts: harkScenes.list().map((l) => resolveScene(l, catalog)), autoUrl: sceneUrl(AUTO), autoDelay: harkScenes.autoDelay(), formats: SCENE_FORMATS, catalog, obs: { connected: !!st.connected, scenes, current: st.scene || null } });
+        return sendJson(res, { layouts: harkScenes.list().map((l) => resolveScene(l, catalog)), autoUrl: sceneUrl(AUTO), autoDelay: harkScenes.autoDelay(), formats: SCENE_FORMATS, catalog, game: { available: game.status().available }, obs: { connected: !!st.connected, scenes, current: st.scene || null } });
       }
       // Image de fond de l'aperçu : /api/hark-scenes/<id>/fond
       const m = /^(.+)\/fond$/.exec(rest);

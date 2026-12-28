@@ -1,5 +1,15 @@
 # Journal des versions
 
+## 0.8.6 — en préparation
+
+- Scène Hark! : **tes overlays se placent autrement quand un jeu est détecté**. Dans l'éditeur, choisis « Avec un jeu », puis
+  change la place, la taille, la visibilité ou la version de ceux que tu veux ; les autres restent comme sans jeu. Hark! passe
+  de l'un à l'autre tout seul, même s'il est relancé en pleine partie.
+- Tu choisis **les sources d'OBS qui montrent tes jeux** : captures de jeu, de fenêtre ou d'écran, sur Windows, Linux et macOS.
+  Le bouton « Choisir les sources… » apparaît quand tu règles « Avec un jeu ». Les captures de jeu comptent d'office.
+  Redémarre OBS une fois après la mise à jour pour voir la liste.
+- Fin de live : la scène de fin est bien lancée quand OBS s'ouvre directement sur la scène du générique.
+
 ## 0.8.5 — corrections après un vrai live (28 décembre 2026)
 
 - Infos de stream : **un jeu écrit en entier apparaît toujours**, en premier, même peu regardé (Resident Evil 6 restait

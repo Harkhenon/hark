@@ -161,10 +161,13 @@
     <div class="hs-bar">
       <select id="hs-layouts" aria-label="Mise en page"></select>
       <button type="button" class="btn outline" id="hs-new">Nouvelle</button>
+      <div class="segmented" id="hs-when" role="group" aria-label="Disposition à régler">
+        <button type="button" id="hs-when-off" aria-pressed="true">Sans jeu</button><button type="button" id="hs-when-on" aria-pressed="false">Avec un jeu</button></div>
       <span class="hark-status" id="hs-status" role="status"></span>
     </div>
     <div class="empty" id="hs-empty" hidden></div>
     <div class="hs-work" id="hs-main" hidden>
+      <div class="hs-when-help" id="hs-when-help" hidden><p class="sub" id="hs-when-text"></p><button type="button" class="btn small" id="hs-when-sources" aria-haspopup="dialog">Choisir les sources…</button></div>
       <div class="hs-stage" id="hs-stage"><div class="hs-clip">
         <div class="hs-bg" id="hs-bg" hidden><div id="hs-bg-box"><img id="hs-bg-img" alt=""></div></div>
         <iframe id="hs-preview" title="Aperçu de la scène Hark!" tabindex="-1"></iframe>
@@ -491,6 +494,14 @@
 </dialog>
 
 <dialog id="tool-dialog" aria-labelledby="tool-dialog-title"></dialog>
+
+<dialog id="game-dialog" aria-labelledby="game-title" aria-describedby="game-help">
+  <h3 id="game-title">Quand es-tu en jeu ?</h3>
+  <p id="game-help">Coche les sources d'OBS qui montrent tes jeux. Hark! passe sur « Avec un jeu » dès que l'une d'elles en montre un.</p>
+  <p class="game-now" id="game-now" role="status"></p>
+  <div id="game-list"></div>
+  <div class="row"><button type="button" class="btn primary" id="game-close">Fermer</button></div>
+</dialog>
 
 <dialog id="install-dialog" aria-labelledby="inst-title">
   <h3><span id="inst-icon"></span><span id="inst-title"></span></h3>

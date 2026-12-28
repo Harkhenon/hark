@@ -47,6 +47,7 @@ globalThis.WebSocket = class {
       CreateInput: () => { obs.inputs[q.inputName] = q.inputSettings; obs.items[q.sceneName].push(q.inputName); return {}; },
       SetInputSettings: () => { obs.sets.push(q); Object.assign(obs.inputs[q.inputName], q.inputSettings); return {}; },
       CreateSceneItem: () => { obs.items[q.sceneName].push(q.sourceName); return {}; },
+      GetSourceActive: () => ({ videoActive: obs.items[obs.current].includes(q.sourceName) }),
       GetSourceScreenshot: () => ({ imageData: "data:image/jpg;base64,AAAA" }),
     };
     const data = answers[d.requestType] ? answers[d.requestType]() : {};
@@ -279,6 +280,9 @@ globalThis.WebSocket = class {
   obs.current = "Jeu"; goScene("Jeu");
   await until(async () => (await get("/api/hark-scenes/@auto")).json.id === "jeu", 3000);
   // Délai (point de transition d'un stinger).
+  r = await post("/api/game/sources", { sources: { "Écran": true, x: 1 } });
+  check("sources du jeu : choix enregistré", r.status === 200 && r.json.captures === null, JSON.stringify(r));
+  check("sources du jeu : réservées à l'accueil", (await post("/api/game/sources", { sources: {} }, { origin: "http://chat.localhost:1" })).status === 403 && (await post("/api/game/autre", {})).status === 404);
   check("délai : réglé, borné, relu", (await post("/api/hark-scenes/delay", { delay: 600 })).json?.delay === 600 && (await get("/api/hark-scenes")).json.autoDelay === 600);
   check("délai : autre chose qu'un nombre refusé, trop grand ramené à 20 s", (await post("/api/hark-scenes/delay", { delay: "" })).status === 400 && (await post("/api/hark-scenes/delay", { delay: "abc" })).status === 400 && (await post("/api/hark-scenes/delay", { delay: 1e9 })).json?.delay === 20000 && (await post("/api/hark-scenes/delay", { delay: 600 })).json?.delay === 600);
   const shows = async () => (await get("/api/hark-scenes/@auto")).json.id;
@@ -320,6 +324,25 @@ globalThis.WebSocket = class {
   const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]).toString("base64");
   check("scène Hark! : fond enregistré et relu", (await post("/api/hark-scenes/background", { id: "jeu", image: "data:image/jpeg;base64," + jpg })).json?.image === true && (await get("/api/hark-scenes/jeu/fond")).headers["content-type"] === "image/jpeg");
   check("scène Hark! : fond qui n'est pas une image refusé", (await post("/api/hark-scenes/background", { id: "jeu", image: "data:text/html;base64,AAAA" })).status === 400);
+  // Jeu détecté : la page de la scène a les deux dispositions, avec l'adresse de chacune.
+  const chatItem = { id: "jj", plugin: "chat", page: "chat.html", x: 0, y: 0, w: 400, h: 300, game: { x: 50, hidden: true } };
+  await post("/api/hark-scenes/save", { layout: { ...(await get("/api/hark-scenes/jeu")).json, items: [chatItem] } });
+  const both = (await get("/api/hark-scenes/jeu")).json;
+  check("scène Hark! : disposition avec un jeu, sans jeu détecté", both.playing === false && both.items[0].x === 0 && both.items[0].game?.x === 50 && both.items[0].game.hidden === true && /chat\.html/.test(both.items[0].game.url), JSON.stringify(both));
+  // Page d'un outil à l'antenne : seule, dans une Scène Hark!, masquée, ou dans aucune source.
+  {
+    const { createObsClient } = require("../server/core/obs");
+    const inputs = obs.inputs, items = obs.items, current = obs.current, socket = obs.socket;
+    const o = createObsClient({ file: path.join(dataDir, "obs-essai.json"), log: () => {} });
+    check("à l'antenne : inconnu sans OBS", (await o.pageOnAir(() => true)) === null);
+    o.connect();
+    await until(async () => o.status().connected);
+    obs.inputs = { A: { url: "http://localhost/a" }, B: { url: "http://localhost/b" } }; obs.items = { Jeu: ["A"], Discussion: ["B"] }; obs.current = "Jeu";
+    const at = (end) => o.pageOnAir((u) => u.endsWith(end));
+    check("à l'antenne : oui, non, dans aucune source", (await at("/a")) === true && (await at("/b")) === false && (await at("/c")) === null);
+    o.stop();
+    Object.assign(obs, { inputs, items, current, socket });
+  }
   check("scène Hark! : supprimée", (await post("/api/hark-scenes/delete", { id: "jeu" })).json?.layouts.map((x) => x.id).join() === "reste");
   r = await post("/api/obs/settings", { password: "secret-obs", inconnu: 1 });
   check("OBS : mot de passe jamais renvoyé", r.json?.hasPassword === true && !r.text.includes("secret-obs"), r.text);
