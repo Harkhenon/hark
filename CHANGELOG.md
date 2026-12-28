@@ -14,6 +14,8 @@
   ignoré ailleurs que dans la Principale. Un générique qui n'est plus à l'antenne ne change jamais ta scène.
 - Raids, Points de chaîne, Macros : les réglages que les versions ne pouvaient pas changer (sons, textes de la carte, scène de
   pause, protection…) sont maintenant marqués « Commun à toutes les versions », au lieu d'être ignorés sans le dire.
+- **Le jeu est détecté bien plus vite** : environ 1 seconde après son accroche par OBS, au lieu de 5, et sa fin en 10 secondes au
+  lieu de 20. Redémarre OBS une fois après la mise à jour.
 
 ## 0.8.4 — Hark! reconnaît ton jeu (27 décembre 2026)
 
