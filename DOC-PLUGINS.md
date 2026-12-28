@@ -555,7 +555,7 @@ qui diffèrent de la Principale et hérite du reste. Une source OBS l'affiche av
 
 - **Rien à faire dans un overlay** qui lit ses réglages par `Hark.settings()` et `Hark.on("settings", …)` :
   avec `?v=`, il reçoit les réglages de la version (Principale + différences), en direct.
-- Le code du plugin (`hark.settings`) ne voit que la Principale : déclare dans `sharedSettings` les réglages qu'il
+- Le code du plugin (`hark.settings`) ne voit que la Principale (une page peut lui envoyer le réglage de sa version) : déclare dans `sharedSettings` les réglages qu'il
   utilise, pour qu'ils restent communs (grisés dans une version).
 - **Selon la scène** : si l'utilisateur active « Changer de version selon la scène d'OBS » (page Overlays ou menu
   « ⋯ » des réglages), une page **sans** `?v=` ouverte seule (source OBS) reçoit la version liée à la scène en cours,

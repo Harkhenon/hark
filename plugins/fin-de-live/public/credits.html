@@ -109,7 +109,9 @@
   const stage = document.getElementById("stage");
   const nf = new Intl.NumberFormat("fr-FR");
   const audio = new Audio();
-  let S = {}, data = MODE === "1" ? SAMPLE : null, avatars = {}, avatarsAt = 0, run = 0, timers = [], ended = false;
+  const openedAt = Date.now();
+  // onAir : OBS montre-t-il la source ? (null : pas dit) ; relaunched : le générique est reparti depuis l'ouverture de la page.
+  let S = {}, data = MODE === "1" ? SAMPLE : null, avatars = {}, avatarsAt = 0, run = 0, onAir = null, relaunched = false, timers = [], ended = false;
 
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
   const later = (fn, ms) => timers.push(setTimeout(fn, ms));
@@ -297,7 +299,8 @@
     ended = true;
     if (endAction() === "masquer") document.body.classList.add("hidden");
     fadeMusic(Math.max(0.5, Number(S.musicFade) || 0));
-    if (!PREVIEW) Hark.api("ended", {}).catch(() => {});
+    // Scène suivante : celle de la version affichée ici (le code du plugin ne connaît que la Principale).
+    if (!PREVIEW && endAction() !== "boucle" && S.endScene) Hark.api("ended", { scene: S.endScene, onAir: document.hidden ? false : onAir, loadedAgo: relaunched ? null : Date.now() - openedAt }).catch(() => {});
   }
   let fader = null;
   function startMusic(total) {
@@ -348,11 +351,11 @@
   Hark.overlay(apply);
   Hark.on("recap", (d) => { if (MODE !== "1") { const first = !data; data = d; if (first) build(); } });
   let restartedAt = 0;
-  const restart = (d) => { if (MODE === "1" || Date.now() - restartedAt < 3000) return; restartedAt = Date.now(); data = d; avatarsAt = 0; build(); };
+  const restart = (d) => { if (MODE === "1" || Date.now() - restartedAt < 3000) return; restartedAt = Date.now(); relaunched = true; data = d; avatarsAt = 0; build(); };
   Hark.on("restart", restart);
   // Sa scène passe à l'antenne dans OBS : le générique repart du début, avec le récap à jour (sans attendre l'option
   // « scène qui relance le générique », et même si la source est restée chargée depuis le début du live).
-  Hark.onShown(() => { if (!PREVIEW) Hark.api("recap").then(restart).catch(() => {}); });
+  Hark.onShown(() => { onAir = true; if (!PREVIEW) Hark.api("recap").then(restart).catch(() => {}); }, () => { onAir = false; });
   if (MODE !== "1") Hark.api("recap").then((d) => { data = d; build(); }).catch(() => {});
 })();
 </script>

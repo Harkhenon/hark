@@ -130,6 +130,26 @@ const act = (body) => call("POST", "versions", body);
   const v2 = pm2.get("test-versions").versions;
   check("relu au démarrage : doublons, « principale » et identifiants invalides écartés", v2.length === 1 && v2[0].id === "intro" && v2[0].overrides.size === 30 && !("command" in v2[0].overrides), JSON.stringify(v2));
 
+  // Outils livrés : un réglage lu seulement par le code (jamais par l'overlay) doit être commun, sinon le changer dans une
+  // version ne ferait rien, sans le dire. « endScene » : envoyé par la page. « sections », « loop » : reprise d'anciens réglages.
+  const known = { "fin-de-live": ["sections", "loop"] };
+  const official = path.join(__dirname, "..", "plugins");
+  const ignored = [];
+  for (const id of fs.readdirSync(official)) {
+    const file = path.join(official, id, "plugin.json");
+    if (!fs.existsSync(file)) continue;
+    const m = readJson(file);
+    if (!m.main || !m.settings || !m.sources?.length) continue;
+    const code = fs.readFileSync(path.join(official, id, m.main), "utf8"), pub = path.join(official, id, "public");
+    const page = fs.readdirSync(pub).filter((n) => /\.(js|html)$/.test(n) && !n.startsWith("panel")).map((n) => fs.readFileSync(path.join(pub, n), "utf8")).join("\n")
+      + (m.sources.some((x) => fs.readFileSync(path.join(pub, x.page.split("?")[0]), "utf8").includes("/core/alerts.js")) ? fs.readFileSync(path.join(__dirname, "..", "server", "assets", "core", "alerts.js"), "utf8") : "");
+    for (const k of Object.keys(m.settings)) {
+      const read = new RegExp(`\\b(S\\(\\)|s)\\.${k}\\b`), shown = new RegExp(`\\b[sS]\\.${k}\\b|"${k}"`);
+      if (read.test(code) && !shown.test(page) && !(m.sharedSettings || []).includes(k) && !known[id]?.includes(k)) ignored.push(id + "." + k);
+    }
+  }
+  check("outils livrés : aucun réglage ignoré dans une version", !ignored.length, ignored.join(", "));
+
   pm.stopAll();
   pm2.stopAll();
   fs.rmSync(tmp, { recursive: true, force: true });

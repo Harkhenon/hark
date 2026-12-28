@@ -137,7 +137,7 @@ const sceneOptions = (scenes, ...saved) => [["", "— aucune —"], ...[...new S
       { legend: "OBS", fields: [
         { key: "autoScene", label: "Relancer le générique quand OBS passe sur la scène", type: "select", options: opts },
         { key: "endScene", label: "Puis, à la fin du générique, passer sur la scène", type: "select", options: opts, showIf: (s) => s.endAction !== "boucle",
-          help: "Il faut aussi cocher « Autoriser les outils à piloter OBS » (accueil → Connexions → OBS)." },
+          help: "Chaque version peut avoir la sienne. Il faut aussi cocher « Autoriser les outils à piloter OBS » (accueil → Connexions → OBS)." },
         ...(scenes.length ? [] : [{ type: "info", key: "noObs", help: "OBS n'est pas connecté : la liste des scènes est vide pour l'instant." }]),
       ]},
       { legend: "Style", fields: [

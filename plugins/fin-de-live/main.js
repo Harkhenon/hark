@@ -228,12 +228,20 @@ module.exports = {
     }
 
     // Fin du générique dans OBS : changement de scène facultatif (une fois toutes les 10 secondes au plus).
+    // La page envoie la scène de sa version, et si OBS la montre (onAir : null s'il ne l'a pas dit) : un générique qui se
+    // termine hors de l'antenne ne change jamais la scène. loadedAgo : âge de la page si le générique n'a
+    // jamais été relancé ; ouverte en même temps que Hark!, elle s'est lancée toute seule.
+    const bootedAt = Date.now();
     let lastEnd = 0;
-    hark.http.post("/ended", async () => {
-      const s = S();
-      if (!s.endScene || s.endAction === "boucle" || Date.now() - lastEnd < 10000) return { json: { ok: true } };
+    hark.http.post("/ended", async (req) => {
+      const scene = typeof req.json?.scene === "string" ? req.json.scene.slice(0, 200) : "";
+      if (!scene || Date.now() - lastEnd < 10000) return { json: { ok: true } };
+      const kept = (why) => { hark.log(`Générique terminé : la scène « ${scene} » n'est pas lancée, ${why}.`); return { json: { ok: true } }; };
+      if (req.json.onAir === false) return kept("le générique n'était plus à l'antenne");
+      const ago = req.json.loadedAgo;
+      if (req.json.onAir !== true && typeof ago === "number" && Date.now() - ago < bootedAt + 20000) return kept("il s'était lancé tout seul au démarrage de Hark!");
       lastEnd = Date.now();
-      try { await hark.obs.setScene(s.endScene); hark.log(`Générique terminé : scène « ${s.endScene} ».`); }
+      try { await hark.obs.setScene(scene); hark.log(`Générique terminé : scène « ${scene} ».`); }
       catch (err) { hark.log("Changement de scène impossible :", err.message); }
       return { json: { ok: true } };
     });

@@ -96,15 +96,21 @@ function fakeHark({ settings = {}, files: init = {}, deps = {}, avatarsFail = fa
   check("autre scène : rien", !h.sent.some(([ev]) => ev === "restart"));
   h.handlers["obs:scene"]("Fin");
   check("scène choisie : générique relancé", h.sent.some(([ev]) => ev === "restart"));
-  await h.routes["POST /ended"]({});
-  await h.routes["POST /ended"]({});
+  const end = (json) => h.routes["POST /ended"]({ json });
+  await end({ scene: "Pause", onAir: false, loadedAgo: null });
+  check("générique plus à l'antenne : la scène ne change pas, et le journal dit pourquoi", !h.scenes.length && h.logs.at(-1).includes("n'était plus à l'antenne"), h.logs);
+  await end({ scene: "Pause", onAir: null, loadedAgo: 10 });
+  check("générique lancé tout seul au démarrage de Hark! : la scène ne change pas", !h.scenes.length && h.logs.at(-1).includes("démarrage de Hark!"), h.logs);
+  for (const bad of [undefined, {}, { scene: "" }, { scene: 3, onAir: true }]) await end(bad);
+  check("pas de scène choisie : rien ne change", !h.scenes.length);
+  await end({ scene: "Pause", onAir: true, loadedAgo: 10 });
+  await end({ scene: "Autre", onAir: true, loadedAgo: null });
   check("fin du générique : changement de scène, une seule fois", h.scenes.join() === "Pause");
-  h.S.endAction = "boucle";
   await wait(10);
   check("liste des scènes pour le panel", (await h.get("/scenes")).join() === "Jeu,Fin");
-  h = fakeHark({ settings: { endScene: "Pause", endAction: "boucle" } });
-  await h.routes["POST /ended"]({});
-  check("en boucle : pas de changement de scène", !h.scenes.length);
+  h = fakeHark();
+  await h.routes["POST /ended"]({ json: { scene: "Fin - Noir", onAir: null, loadedAgo: null } });
+  check("scène choisie dans une version seulement : prise en compte", h.scenes.join() === "Fin - Noir");
 
   // --- Bots et pseudos exclus ----------------------------------------------------------------------
   const excluded = [];

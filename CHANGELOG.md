@@ -10,6 +10,10 @@
 - **Bots et pseudos exclus** : une seule liste pour tout Hark!, dans Paramètres › Connexions. Ces comptes disparaissent du
   générique de fin (même pour le live déjà enregistré) et du résumé du live, ne jouent pas et ne votent pas. Le Chat peut aussi
   les masquer, avec une case à cocher. Elle remplace les « Bots ignorés » de Jeux, repris automatiquement.
+- Fin de live : **le passage sur la scène choisie marche aussi dans une version** (« Outro »…), chacune avec la sienne. Il était
+  ignoré ailleurs que dans la Principale. Un générique qui n'est plus à l'antenne ne change jamais ta scène.
+- Raids, Points de chaîne, Macros : les réglages que les versions ne pouvaient pas changer (sons, textes de la carte, scène de
+  pause, protection…) sont maintenant marqués « Commun à toutes les versions », au lieu d'être ignorés sans le dire.
 
 ## 0.8.4 — Hark! reconnaît ton jeu (27 décembre 2026)
 
