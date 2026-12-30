@@ -1,0 +1,17 @@
+/* Affiches — onglets des outils (pages qui utilisent /core/forms.css) : le papier blanc, les couleurs restent sur l'accueil. */
+fieldset, details.hark-group, .hark-box, .hark-lines, .preview { border: 0; border-radius: 3px; }
+.hark-box, .hark-lines { background: var(--card); }
+.hark-box .hark-lines { background: none; }
+.hark-head { border-bottom: 0; background: var(--side); }
+.hark-sections { border-right: 0; }
+.hark-sections button { border-radius: 999px; padding-inline: 14px; color: var(--text); }
+.hark-sections button[aria-current=true] { background: var(--aff-encre); color: var(--aff-sur-encre); font-weight: 700; }
+.hark-full > .previews { border-left: 0; }
+.hark-full form > details.hark-group > summary, .hark-full form > fieldset > legend, .hark-title { font: 400 28px/1.2 var(--aff-titre); letter-spacing: .035em; }
+.preview h2 { font-family: var(--font); font-weight: 600; letter-spacing: 0; }
+.hark-box-title { font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--text); }
+.hark-mode, .hark-search { border-radius: 999px; }
+.hark-search { padding-inline: 14px; }
+.hark-mode { border: 0; background: var(--card2); }
+.hark-mode button + button { border-left: 0; }
+.hark-mode button[aria-checked=true] { background: var(--aff-encre); color: var(--aff-sur-encre); border-radius: 999px; }

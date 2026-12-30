@@ -1,0 +1,46 @@
+/* Affiches — accueil : un papier de couleur par sujet. La couleur suit la carte, même déplacée. */
+details.home-box, .panel-card, .about-card, .settings-block, .recap, .tool, .plugin, .src-card, .theme, .url, .obs-state { border: 0; }
+.home-grid { gap: 12px; }
+details.home-box { padding: 20px 22px; }
+[data-box="plugins-info"], [data-box="rehearsal"] { --card: var(--aff-ciel); }
+[data-box="bilan"] { --card: var(--aff-jaune); }
+[data-box*="infos-stream"] { --card: var(--aff-corail); }
+[data-box="lives"] { --card: var(--aff-orange); }
+[data-box="live"], [data-box*="alertes"] { --card: var(--aff-menthe); }
+[data-box="tech"] { --card: var(--aff-lilas); }
+.recap { --card: var(--aff-lilas); }
+details.home-box > summary h2, .slot-pick { font-size: 26px; font-weight: 400; line-height: 1.15; }
+details[data-box="tech"] .panel-card { background: var(--card2); }
+.home-grid > details.sized[open] > summary { top: -20px; margin: -20px -22px 12px; padding: 20px 22px 10px; }
+.figure b, .recap .figure b { font: 400 40px/1.05 var(--aff-titre); letter-spacing: .03em; }
+.on-air-time, .rate-now { font: 400 44px/1.1 var(--aff-titre); }
+/* Trop petits pour le gros caractère. */
+.chart-head h3, .kpi-value, .donut-value { font-family: var(--font); font-weight: 700; letter-spacing: 0; }
+
+/* Mes outils : un papier par famille d'outils. */
+.tools > .tools-need { font-size: 26px; font-weight: 400; margin-top: 20px; }
+.tools-need:nth-of-type(6n+1) ~ .tool { --card: var(--aff-jaune); }
+.tools-need:nth-of-type(6n+2) ~ .tool { --card: var(--aff-ciel); }
+.tools-need:nth-of-type(6n+3) ~ .tool { --card: var(--aff-corail); }
+.tools-need:nth-of-type(6n+4) ~ .tool { --card: var(--aff-menthe); }
+.tools-need:nth-of-type(6n+5) ~ .tool { --card: var(--aff-lilas); }
+.tools-need:nth-of-type(6n+6) ~ .tool { --card: var(--aff-orange); }
+.tool-name { font-weight: 700; }
+.conn-card:nth-child(4n+1) { --card: var(--aff-lilas); } .conn-card:nth-child(4n+2) { --card: var(--aff-menthe); }
+.conn-card:nth-child(4n+3) { --card: var(--aff-ciel); } .conn-card:nth-child(4n+4) { --card: var(--aff-orange); }
+.conn-card { background: var(--card); }
+.settings-block > h2:first-child, .about-card > :is(h2, h3):first-child { font-size: 24px !important; font-weight: 400 !important; }
+
+.segmented, .home-moments { border: 0; border-radius: 999px; background: var(--card2); }
+.segmented button, .home-moments button { border-radius: 999px; }
+.segmented button.active, .home-moments button[aria-checked=true] { background: var(--aff-encre); color: var(--aff-sur-encre); }
+.param-tabs { border-bottom: 0; }
+.param-tab.active { border-color: var(--aff-rose); font-weight: 700; }
+.theme.active { box-shadow: 0 0 0 3px var(--aff-encre); }
+.state, .conn-state { border: 0; background: var(--card2); }
+.tool-obs.ok { background: var(--card2); }
+.hs-side { background: var(--side); }
+.hs-side h2 { font-size: 20px; font-weight: 400; }
+.hs-edit, .hs-overlays, .hs-stage { border: 0; }
+.hs-stage, .hs-clip { border-radius: 3px; }
+.hs-stage { --accent: #ff7ea3; }

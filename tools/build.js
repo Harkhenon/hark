@@ -169,7 +169,7 @@ const OPTIONAL_PLUGINS = ["objectifs", "points-de-chaine", "raids", "compteurs",
 
 // Thèmes fournis avec Hark! (dossiers de themes/). Même principe : liste fermée, le thème de test
 // de tools/test-themes n'est jamais embarqué.
-const OFFICIAL_THEMES = ["neon", "regie"];
+const OFFICIAL_THEMES = ["neon", "regie", "affiches"];
 
 // Lanceurs sans OBS (utiles aussi pour OBS en Flatpak sous Linux). Le cœur tourne avec tous les droits ;
 // il lance chaque plugin avec des droits restreints (voir server/core/plugin-process.js).

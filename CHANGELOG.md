@@ -6,6 +6,8 @@
   dizaine. Un simple Alt+Tab ne les fait toujours pas bouger.
 - **Nouveau thème « Régie »**, en clair et en sombre : une console de studio bleu-gris, avec des touches qui s'allument et des
   curseurs en forme de faders. Pendant ton live, elle s'allume en rouge. À activer dans Paramètres › Apparence.
+- **Nouveau thème « Affiches »**, en clair et en sombre : des papiers de couleur, un par sujet, et de gros titres imprimés. Pendant
+  ton live, la colonne du menu passe au rouge corail.
 
 ## 0.8.6 — overlays selon le jeu (28 décembre 2026)
 

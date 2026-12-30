@@ -1,0 +1,103 @@
+/* Affiches — sérigraphie : une encre bleue sur des papiers de couleur, sans bordure ni ombre.
+   Commun à l'accueil, au panel et aux onglets des outils. Les nuances sont de l'encre plus ou moins diluée (transparente) :
+   elles prennent donc la couleur du papier sur lequel elles sont posées. */
+:root {
+  --aff-encre: #211d63;        /* l'encre : textes, touches pleines */
+  --aff-colonne: #3530c4;      /* menu */
+  --aff-sur-colonne: #ffffff;
+  --aff-rose: #ff5c8a;         /* deuxième passage d'encre, décalé, derrière les grands titres */
+  --aff-antenne: #cc274c;      /* à l'antenne */
+  --aff-colonne-antenne: #c4284c;
+  --aff-blanc: #ffffff; --aff-jaune: #ffe17d; --aff-corail: #ffc3cf; --aff-ciel: #bbdcff; --aff-menthe: #bfe9c4; --aff-orange: #ffd0a3; --aff-lilas: #dccbff;
+
+  color-scheme: light;
+  --bg: #e9ebfb; --sidebar-bg: var(--aff-colonne); --card: var(--aff-blanc); --side: #dde0f8;
+  --card2: color-mix(in srgb, var(--aff-encre) 10%, transparent);
+  --line: color-mix(in srgb, var(--aff-encre) 20%, transparent); --line-strong: color-mix(in srgb, var(--aff-encre) 62%, transparent);
+  --field: color-mix(in srgb, #ffffff 72%, transparent);
+  --text: var(--aff-encre); --muted: #454180; --faint: #524e8a; --faint2: #4c4885;
+  --accent: var(--aff-colonne); --accent2: #2b27a8; --on-accent: #ffffff;
+  --aff-sur-encre: #ffffff;
+  --active: color-mix(in srgb, var(--aff-encre) 18%, transparent); --on-active: var(--aff-encre);
+  --ok: #0a7a43; --ko: #b3173f; --live: var(--aff-antenne);
+  --state-ok: #08532d; --state-warn: #733900; --state-ko: #930e32; --msg-ko: #930e32;
+  --warn-bg: var(--aff-jaune); --warn-line: transparent; --warn-text: var(--aff-encre); --warn-strong: var(--aff-encre);
+  --tag-bg: var(--aff-orange); --tag-text: var(--aff-encre);
+  --glow1: transparent; --glow2: transparent; --accent-shadow: transparent; --accent-shadow-hover: transparent;
+  --highlight-line: #3530c466; --highlight-bg: #3530c414; --backdrop: #211d63a6;
+  --c1: #3530c4; --c2: #e0406f; --c3: #0a7a43; --c4: #b45300; --c5: #1577b8; --c6: #8a3fc9; --c7: #7d6b00;
+  --track: color-mix(in srgb, var(--aff-encre) 14%, transparent);
+  --panel: var(--card); --panel-2: var(--card2); --accent-2: var(--accent2); --err: var(--ko);
+
+  /* Le gros caractère des affiches : Impact, présent sur Windows et macOS. Pour les titres et les grands chiffres seulement. */
+  --aff-titre: Impact, Haettenschweiler, "Anton", "Oswald", "Arial Narrow Bold", "Segoe UI", sans-serif;
+  --radius: 3px; --oat-radius-medium: 8px;
+}
+:root[data-mode="dark"] {
+  --aff-encre: #f1efff; --aff-colonne: #2f2b94; --aff-rose: #d63a72; --aff-antenne: #cf2a50; --aff-colonne-antenne: #94203f;
+  --aff-blanc: #2a2850; --aff-jaune: #5e4207; --aff-corail: #622945; --aff-ciel: #1e4470; --aff-menthe: #1a4b3b; --aff-orange: #6f3216; --aff-lilas: #4a2f7c;
+
+  color-scheme: dark;
+  --bg: #17162f; --side: #201f40;
+  --card2: color-mix(in srgb, var(--aff-encre) 11%, transparent);
+  --field: color-mix(in srgb, #0c0b20 48%, transparent);
+  --muted: #dcdaf5; --faint: #bfbce3; --faint2: #c6c3e8;
+  --accent: #ff9dbb; --accent2: #ffd0de; --on-accent: #34081a;
+  --aff-sur-encre: #211d63;
+  --ok: #6fe0a2; --ko: #ff9db0; --live: #ff8ba4;
+  --state-ok: #a4f0c6; --state-warn: #ffdb93; --state-ko: #ffd0d8; --msg-ko: #ffd0d8;
+  --highlight-line: #ff9dbb80; --highlight-bg: #ff9dbb1f; --backdrop: #08071ab8;
+  --c1: #ff9dbb; --c2: #8fc7ff; --c3: #7ee3ac; --c4: #ffd36b; --c5: #c5aaff; --c6: #ffb27a; --c7: #f1efff;
+}
+/* Titres : du gros caractère, et un second passage d'encre légèrement décalé sur celui de la page. */
+h1, h2, h3, .logo, .brand { font-family: var(--aff-titre); font-weight: 400; letter-spacing: .035em; }
+.topbar { background: var(--bg); border-bottom: 0; }
+.topbar h1 { font-size: 36px; font-weight: 400; line-height: 1; text-shadow: 3px 2px 0 color-mix(in srgb, var(--aff-rose) 62%, var(--bg)); }
+
+/* --- Le menu : une colonne d'encre pleine --- */
+.sidebar { border-right: 0; color: var(--aff-sur-colonne); }
+.logo, .brand { background: none; color: inherit; -webkit-text-fill-color: currentColor; font-weight: 400; }
+:root:not(.side-mini) .side-brand :is(.logo, .brand) { font-size: 36px; }
+.logo span, .brand span { color: #ffe17d; -webkit-text-fill-color: #ffe17d; }
+.sidebar :is(.nav-item, .tab), .side-foot .nav-item:not(:hover, .active) { color: var(--aff-sur-colonne); border-radius: 999px; padding-inline: 14px; }
+.sidebar :is(.side-label, small) { color: #f0efff; -webkit-text-fill-color: currentColor; }
+.sidebar :is(.nav-item, .tab):hover { background: #ffffff26; }
+.sidebar :is(.nav-item, .tab).active { background: #ffffff; color: #211d63; font-weight: 700; }
+.sidebar :is(.nav-item, .tab):focus-visible { outline-color: #ffe17d; outline-offset: 1px; }
+.sidebar .count { background: #ffffff2e; border-color: transparent; color: #ffffff; }
+.sidebar .active .count { background: #211d631f; color: #211d63; }
+.side-toggle { border: 0; border-radius: 50%; background: #ffffff26; color: #ffffff; }
+.side-toggle:hover { background: #ffffff40; color: #ffffff; }
+.side-mini .sidebar :is(.nav-item, .tab) { padding: 0; }
+.side-mini .side-label { background: #ffffff40; }
+
+/* --- Touches : des pastilles d'encre diluée ; l'action principale est à l'encre pleine --- */
+.btn, .copy, .reset, .chip, .tipeee-btn { border: 0; border-radius: 999px; background: var(--card2); color: var(--text); padding-inline: 16px; }
+.btn.small, .info-buttons .btn { padding-inline: 12px; }
+.btn:hover, .copy:hover, .reset:hover, .tipeee-btn:hover { background: color-mix(in srgb, var(--aff-encre) 20%, transparent); color: var(--text); }
+.btn.primary { background: var(--aff-encre); color: var(--aff-sur-encre); }
+.btn.primary:hover { background: color-mix(in srgb, var(--aff-encre) 84%, var(--aff-rose)); color: var(--aff-sur-encre); }
+.btn.ghost:not(:hover) { background: none; }
+.btn.outline { background: none; box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+
+/* Interrupteurs et curseurs : un trait d'encre, une pastille. */
+.switch, input[type=checkbox][role=switch] { border: 0; background-color: color-mix(in srgb, var(--aff-encre) 42%, transparent); }
+.switch[aria-checked=true], input[type=checkbox][role=switch]:checked { background-color: var(--aff-encre); }
+.switch::after, input[type=checkbox][role=switch]::before { background: #ffffff; box-shadow: none; }
+:root[data-mode="dark"] .switch[aria-checked=true]::after, :root[data-mode="dark"] input[type=checkbox][role=switch]:checked::before { background: #2f2b94; }
+input[type=range]:not(.hc-hue) { height: 22px; background: linear-gradient(var(--aff-encre), var(--aff-encre)) center / 100% 3px no-repeat; }
+input[type=range]:not(.hc-hue)::-webkit-slider-thumb { width: 20px; height: 20px; background: var(--aff-rose); border: 3px solid var(--aff-encre); }
+input[type=range]:not(.hc-hue)::-moz-range-thumb { box-sizing: border-box; width: 20px; height: 20px; background: var(--aff-rose); border: 3px solid var(--aff-encre); }
+input[type=range]:not(.hc-hue):focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+
+/* --- À l'antenne : la colonne change d'encre --- */
+.top-state.on-air { padding: 6px 14px; border-radius: 999px; background: var(--aff-antenne); color: #ffffff; }
+.top-state.on-air::before { background: #ffffff; }
+a.top-state.on-air:hover { color: #ffffff; }
+.sidebar { transition: background-color .5s; }
+:root:has(.top-state.on-air) .sidebar { background: var(--aff-colonne-antenne); }
+:root:has(.top-state.on-air) .topbar h1 { text-shadow: 3px 2px 0 var(--aff-antenne); }
+
+dialog, dialog.hark-add { border: 0; border-radius: 6px; background: var(--card); }
+dialog h3 { font-size: 24px; }
+.toast { border: 0; border-radius: 6px; background: var(--aff-jaune); box-shadow: none; }
