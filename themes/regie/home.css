@@ -1,0 +1,28 @@
+/* Régie — accueil : des modules vissés côte à côte. Le nom du module est gravé sur son bandeau. */
+.home-grid, .conn-list, .themes { gap: 10px; }
+details.home-box, .panel-card, .about-card, .settings-block, .recap, .tool, .plugin, .src-card, .theme, .url, .obs-state {
+  border-color: var(--regie-tole-bas); box-shadow: inset 0 1px color-mix(in srgb, var(--card), var(--text) 14%);
+}
+.theme { border-radius: var(--radius); }
+.theme.active { border-color: var(--accent); }
+details.home-box > summary h2 { font-size: 18px; font-weight: 600; }
+.home-grid > details[open] > summary { margin: -18px -18px 16px; padding: 12px 18px 11px; border-radius: 3px 3px 0 0; background: var(--card2); }
+.home-grid > details.sized[open] > summary { padding: 12px 18px 11px; margin-bottom: 16px; }
+
+/* Afficheurs : les chiffres qu'on lit de loin. */
+.figure b, .recap .figure b { font-size: 28px; font-weight: 600; line-height: 1.1; }
+.on-air-time, .rate-now { font-size: 34px; font-weight: 600; }
+.on-air .on-air-time { color: var(--live); }
+.on-air { border-color: var(--regie-antenne); }
+
+.segmented, .home-moments { border-radius: 4px; border-color: transparent; background: var(--regie-rainure); padding: 3px; }
+.segmented button, .home-moments button { border-radius: 2px; font-weight: 600; }
+.segmented button.active, .home-moments button[aria-checked=true] { background: var(--regie-lampe); color: var(--regie-sur-lampe); }
+:root[data-mode="light"] :is(.segmented, .home-moments) { background: var(--card2); }
+.param-tabs { background: var(--card); }
+.hs-side { background: var(--side); }
+.hs-edit, .hs-overlays { border-color: var(--regie-tole-bas); }
+.hs-stage, .hs-clip { border-radius: 3px; }
+.hs-stage { --accent: var(--regie-lampe); } /* l'aperçu reste sombre, même en mode clair */
+.state, .conn-state, .tool-obs { border-radius: 3px; }
+.kpi-ico, .src-icon { border-radius: 4px; }

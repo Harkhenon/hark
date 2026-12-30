@@ -8,6 +8,7 @@ Un dossier par thème ; le nom du dossier est l'identifiant du thème.
 | Thème | Aspect |
 |---|---|
 | 🌃 Néon (`neon/`) | lueurs rose et cyan sur fond nuit, pastel en mode clair ; la teinte glisse au fil de la journée |
+| 🎚️ Régie (`regie/`) | console de studio bleu-gris, touches ambrées, curseurs en faders ; s'allume en rouge pendant le live |
 
 ## Gérer les thèmes
 

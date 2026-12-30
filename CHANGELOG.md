@@ -4,6 +4,8 @@
 
 - Scène Hark! : **quand tu fermes ton jeu, les overlays reprennent leur place « Sans jeu » en 1 à 2 secondes**, au lieu d'une
   dizaine. Un simple Alt+Tab ne les fait toujours pas bouger.
+- **Nouveau thème « Régie »**, en clair et en sombre : une console de studio bleu-gris, avec des touches qui s'allument et des
+  curseurs en forme de faders. Pendant ton live, elle s'allume en rouge. À activer dans Paramètres › Apparence.
 
 ## 0.8.6 — overlays selon le jeu (28 décembre 2026)
 

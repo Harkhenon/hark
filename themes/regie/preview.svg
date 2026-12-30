@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" font-family="Bahnschrift, 'DIN Alternate', 'Segoe UI', sans-serif">
+  <rect width="320" height="180" fill="#232b32"/>
+  <rect width="78" height="180" fill="#465665"/><rect width="320" height="26" fill="#465665"/>
+  <rect y="0" width="320" height="1" fill="#5a6b7b"/>
+  <rect x="78" y="26" width="242" height="2" fill="#e5241b"/><rect x="76" y="26" width="2" height="154" fill="#e5241b"/>
+  <text x="12" y="19" font-size="17" font-weight="700" fill="#f1f4f6">Hark</text>
+  <rect x="50" y="5" width="9" height="17" rx="1.5" fill="#e5241b"/><text x="52" y="19" font-size="16" font-weight="700" fill="#fff">!</text>
+  <rect x="246" y="6" width="62" height="14" rx="2" fill="#e5241b"/><circle cx="254" cy="13" r="2.5" fill="#fff"/><text x="261" y="16.5" font-size="9" font-weight="600" fill="#fff">1 h 24 min</text>
+  <rect x="8" y="38" width="60" height="16" rx="2" fill="#f4ab3c"/><rect x="14" y="44" width="30" height="4" fill="#251802"/>
+  <g fill="#c0cad3"><rect x="14" y="66" width="36" height="4"/><rect x="14" y="84" width="28" height="4"/><rect x="14" y="102" width="40" height="4"/></g>
+  <g fill="#303b45"><rect x="90" y="40" width="130" height="128" rx="2"/><rect x="226" y="40" width="82" height="128" rx="2"/></g>
+  <g fill="#3e4b57"><rect x="90" y="40" width="130" height="18"/><rect x="226" y="40" width="82" height="18"/></g>
+  <g fill="#f1f4f6"><rect x="98" y="47" width="42" height="4"/><rect x="234" y="47" width="30" height="4"/></g>
+  <g fill="#161c21"><rect x="111" y="70" width="3" height="86"/><rect x="139" y="70" width="3" height="86"/><rect x="167" y="70" width="3" height="86"/><rect x="195" y="70" width="3" height="86"/></g>
+  <g fill="#dfe5e9"><rect x="103" y="92" width="19" height="12" rx="2"/><rect x="131" y="112" width="19" height="12" rx="2"/><rect x="159" y="80" width="19" height="12" rx="2"/><rect x="187" y="128" width="19" height="12" rx="2"/></g>
+  <g fill="#1a2127"><rect x="103" y="97" width="19" height="2"/><rect x="131" y="117" width="19" height="2"/><rect x="159" y="85" width="19" height="2"/><rect x="187" y="133" width="19" height="2"/></g>
+  <text x="234" y="92" font-size="26" font-weight="600" fill="#f1f4f6">128</text><rect x="234" y="99" width="44" height="3" fill="#a7b3bd"/>
+  <rect x="234" y="114" width="28" height="13" rx="2" fill="#f4ab3c"/><rect x="249" y="116" width="11" height="9" rx="1" fill="#251802"/>
+  <rect x="234" y="136" width="28" height="13" rx="2" fill="#161c21"/><rect x="236" y="138" width="11" height="9" rx="1" fill="#dfe5e9"/>
+</svg>

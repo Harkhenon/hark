@@ -1,0 +1,17 @@
+{
+  "id": "regie",
+  "name": "Régie",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "description": "Une console de studio bleu-gris : lettrage gravé, touches qui s'allument, curseurs en faders. Pendant le live, elle s'allume en rouge.",
+  "icon": "🎚️",
+  "preview": "preview.svg",
+  "modes": ["dark", "light"],
+  "styles": {
+    "all": ["theme.css"],
+    "home": ["home.css"],
+    "plugins": ["plugins.css"]
+  }
+}
