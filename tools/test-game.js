@@ -8,7 +8,8 @@
 const fs = require("fs");
 const os = require("os");
 const path = require("path");
-const { createGameWatch, parseGame, FILE } = require("../server/core/game");
+const { spawn } = require("child_process");
+const { createGameWatch, parseGame, findPrograms, isClosed, FILE } = require("../server/core/game");
 const { check, finish } = require("./test-lib");
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hark-jeu-"));
@@ -19,7 +20,7 @@ const drop = () => fs.rmSync(file, { force: true, recursive: true });
 
 let clock = 1000000;
 let events = [], logs = [];
-const make = (extra = {}) => createGameWatch({ serverDir: dir, enabled: true, log: (...a) => logs.push(a.join(" ")), onChange: (g) => events.push(g && g.exe), now: () => clock, ...extra });
+const make = (extra = {}) => createGameWatch({ serverDir: dir, enabled: true, log: (...a) => logs.push(a.join(" ")), onChange: (g) => events.push(g && g.exe), now: () => clock, find: async () => [], ...extra });
 let w = make();
 const run = (s) => { for (let i = 0; i < s * 2; i++) { clock += 500; w.tick(); } };
 
@@ -122,5 +123,44 @@ w = make({ enabled: false });
 w.start();
 check("lancé sans OBS : détection indisponible", w.status().available === false && w.status().game === null);
 
-fs.rmSync(dir, { recursive: true, force: true });
-finish();
+// Jeu fermé (son programme n'existe plus) : terminé tout de suite. Encore ouvert : il a le temps de revenir.
+(async () => {
+  const wait = () => new Promise((r) => setImmediate(r));
+  let dead = new Set(), asked = 0;
+  const open = async (pids) => {
+    drop(); dead = new Set(); asked = 0; events = [];
+    w = make({ choices: null, find: async () => { asked++; return pids; }, closed: (pid) => dead.has(pid) });
+    put(text("jeu.exe")); run(1); await wait();
+  };
+  await open([10, 11]);
+  drop(); run(9); put(text("jeu.exe")); run(1);
+  check("Alt+Tab, programme encore ouvert : pas de fin", events.join() === "jeu.exe", events);
+  dead.add(10); drop(); run(5);
+  check("un de ses programmes tourne encore : le délai reste", events.length === 1, events);
+  put(text("jeu.exe")); run(1); dead.add(11); run(5);
+  check("programme fermé mais encore capturé : pas de fin", events.length === 1, events);
+  drop(); run(1);
+  check("jeu fermé : terminé en 1 s", events.length === 2 && events[1] === null, events);
+  check("programme cherché une seule fois par jeu", asked === 1, asked);
+  await open([]); drop(); run(9);
+  check("programme inconnu : le délai reste", events.length === 1, events); run(2);
+  check("programme inconnu : terminé après le délai", events.length === 2, events);
+  await open([10]); dead.add(10); put(text("autre.exe")); run(1); await wait(); dead.clear(); drop(); run(5);
+  check("autre jeu : c'est son programme qui compte", events.join() === "jeu.exe,autre.exe", events);
+  drop(); events = []; w = make({ find: async () => { throw new Error("boum"); } }); put(text("jeu.exe")); run(1); await wait(); drop(); run(11);
+  check("recherche impossible : le délai s'applique", events.length === 2, events);
+
+  // Avec un vrai programme.
+  if (process.platform === "win32" || process.platform === "linux") {
+    const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" });
+    const pids = await findPrograms(path.basename(process.execPath).toUpperCase());
+    check("vrai programme : trouvé par son nom", pids.includes(child.pid) && !isClosed(child.pid), pids);
+    await new Promise((r) => { child.on("exit", r); child.kill("SIGKILL"); });
+    await new Promise((r) => setTimeout(r, 200));
+    check("vrai programme : vu comme fermé", isClosed(child.pid));
+    check("programme absent : rien", (await findPrograms("hark-introuvable.exe")).length === 0);
+  }
+
+  fs.rmSync(dir, { recursive: true, force: true });
+  finish();
+})();

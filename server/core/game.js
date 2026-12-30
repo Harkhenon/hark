@@ -5,11 +5,12 @@
 // de capture (obs-websocket ne transmet pas cette information). Lancé autrement que par OBS, Hark! ne l'a pas.
 // Les captures de jeu comptent d'office ; celles de fenêtre et d'écran, si le streamer les coche (game-sources.json).
 // Un jeu est annoncé dès qu'un second relevé le confirme (environ 1 s après OBS). Une capture lâche et reprend souvent
-// (Alt+Tab, écran de chargement) : il n'est terminé que s'il ne revient pas. Déjà là quand Hark! démarre (relancé en
+// (Alt+Tab, écran de chargement) : il n'est terminé que s'il ne revient pas, ou tout de suite si son programme est fermé. Déjà là quand Hark! démarre (relancé en
 // pleine partie : hark.lua efface celui d'un ancien OBS avant de lancer Hark!) : annoncé tout de suite. Aucune erreur d'ici ne doit remonter au serveur.
 
 const fs = require("fs");
 const path = require("path");
+const { execFile } = require("child_process");
 const { readJson, writeJson } = require("./files");
 
 const FILE = "jeu-capture";
@@ -18,7 +19,7 @@ const MAX_BYTES = 65536;
 const KINDS = ["game", "window", "screen"]; // dans l'ordre de préférence
 const READ_EVERY = 500;
 const START_AFTER = 400; // un relevé de confirmation (un peu moins que READ_EVERY : la minuterie n'est pas exacte)
-const END_AFTER = 10000; // et absent ce temps-là pour être terminé
+const END_AFTER = 10000; // et absent ce temps-là pour être terminé, si son programme tourne encore (ou si on ne sait pas)
 
 const clean = (s) => s.replace(/[\u0000-\u001f\u007f\ufffd]/g, " ").trim().slice(0, 200);
 
@@ -42,14 +43,40 @@ function parseGame(text) {
   return { captures };
 }
 
+// Numéros des programmes ouverts qui portent ce nom ; [] si on ne peut pas savoir (macOS, nom de fenêtre au lieu d'un programme).
+// Environ une demi-seconde sous Windows : demandé une seule fois par jeu, sans attendre la réponse.
+async function findPrograms(exe) {
+  const name = exe.toLowerCase();
+  if (process.platform === "win32") {
+    const out = await new Promise((resolve) => execFile(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tasklist.exe"), ["/FO", "CSV", "/NH"],
+      { windowsHide: true, timeout: 10000, maxBuffer: 8 * 1024 * 1024 }, (err, text) => resolve(err ? "" : String(text))));
+    return out.split("\n").map((l) => /^"([^"]+)","(\d+)"/.exec(l)).filter((m) => m && m[1].toLowerCase() === name).map((m) => Number(m[2]));
+  }
+  if (process.platform !== "linux") return [];
+  const found = [];
+  for (const pid of await fs.promises.readdir("/proc")) {
+    if (!/^\d+$/.test(pid)) continue;
+    // Le premier mot de la commande : chemin Linux, ou Windows pour un jeu lancé par Proton.
+    const cmd = await fs.promises.readFile(`/proc/${pid}/cmdline`, "utf8").catch(() => "");
+    if (cmd.split("\0")[0].split(/[\\/]/).pop().toLowerCase() === name) found.push(Number(pid));
+  }
+  return found;
+}
+
+// Seul « ce programme n'existe pas » compte : un refus d'accès (jeu lancé en administrateur) veut dire qu'il tourne.
+function isClosed(pid) {
+  try { process.kill(pid, 0); return false; } catch (err) { return err.code === "ESRCH"; }
+}
+
 // Choix enregistrés : au plus 200, les plus récents.
 const cleanChoices = (o) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {})
   .filter(([name, on]) => name && typeof on === "boolean").map(([name, on]) => [clean(name), on]).slice(-200));
 
-function createGameWatch({ serverDir, choices = null, enabled, log = () => {}, onChange = () => {}, now = Date.now }) {
+function createGameWatch({ serverDir, choices = null, enabled, log = () => {}, onChange = () => {}, now = Date.now, find = findPrograms, closed = isClosed }) {
   const file = path.join(serverDir, FILE);
   let current = null; // { exe, title, since } ; since : quand hark.lua l'a noté, donc le même si Hark! est relancé
   let seen = { key: "", since: 0 }; // dernier relevé, et depuis quand il ne change plus
+  let programs = []; // numéros du programme du jeu en cours ; vide : inconnus
   let timer = null;
   let captures = null; // null : inconnues (OBS n'a pas lancé Hark!, ou script d'avant la 0.8.6)
   let chosen = cleanChoices((choices && readJson(choices, null))?.sources); // nom de la source -> compte ou non ; absente : selon son genre
@@ -91,6 +118,8 @@ function createGameWatch({ serverDir, choices = null, enabled, log = () => {}, o
   function change(next) {
     if (current) log(`Jeu terminé : ${current.exe}.`);
     current = next;
+    programs = [];
+    if (next) find(next.exe).then((pids) => { if (current === next) programs = pids; }, () => {});
     if (next) log(`Jeu détecté : ${next.exe}.`);
     onChange(current);
   }
@@ -107,7 +136,9 @@ function createGameWatch({ serverDir, choices = null, enabled, log = () => {}, o
         return;
       }
       // Jeu lâché alors qu'une capture sans programme connu (écran…) tourne aussi : il a le temps de revenir.
-      if (now() - seen.since >= (g && !(current && g.loose) ? START_AFTER : END_AFTER)) change(g ? announced(g) : null);
+      const wait = g && !(current && g.loose) ? START_AFTER : END_AFTER;
+      const over = !!programs.length && programs.every(closed); // jeu fermé, pas seulement lâché : il ne reviendra pas
+      if (now() - seen.since >= (over ? Math.min(wait, START_AFTER) : wait)) change(g ? announced(g) : null);
     } catch (err) {
       try { log("Détection du jeu :", err.message); } catch {}
     }
@@ -141,4 +172,4 @@ function createGameWatch({ serverDir, choices = null, enabled, log = () => {}, o
   };
 }
 
-module.exports = { createGameWatch, parseGame, FILE, CHOICES, START_AFTER, END_AFTER };
+module.exports = { createGameWatch, parseGame, findPrograms, isClosed, FILE, CHOICES, START_AFTER, END_AFTER };

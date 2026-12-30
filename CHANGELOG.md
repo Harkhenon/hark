@@ -1,5 +1,10 @@
 # Journal des versions
 
+## 0.8.7 — en préparation
+
+- Scène Hark! : **quand tu fermes ton jeu, les overlays reprennent leur place « Sans jeu » en 1 à 2 secondes**, au lieu d'une
+  dizaine. Un simple Alt+Tab ne les fait toujours pas bouger.
+
 ## 0.8.6 — overlays selon le jeu (28 décembre 2026)
 
 - Scène Hark! : **tes overlays se placent autrement quand un jeu est détecté**. Dans l'éditeur, choisis « Avec un jeu », puis
