@@ -1,0 +1,24 @@
+/* Métro — onglets des outils (pages qui utilisent /core/forms.css) : les sections du réglage forment une ligne à leur tour. */
+fieldset, details.hark-group, .hark-box, .hark-lines, .preview { border-radius: var(--radius); }
+.hark-box, .hark-lines { background: var(--card); }
+.hark-box .hark-lines { background: none; }
+.hark-head { background: var(--card); }
+.hark-sections { gap: 0; background: var(--card); }
+.hark-sections button { position: relative; isolation: isolate; padding-left: 40px; border-radius: 4px; color: var(--text); }
+.hark-sections button::before { content: ""; position: absolute; z-index: -1; left: 17px; top: 0; bottom: 0; width: 6px; background: var(--l2); }
+.hark-sections button:first-child::before { top: 50%; }
+.hark-sections button:last-child::before { bottom: 50%; }
+.hark-sections button::after { content: ""; box-sizing: border-box; position: absolute; left: 12px; top: calc(50% - 8px); width: 16px; height: 16px; border: 4px solid var(--l2); border-radius: 50%; background: var(--metro-disque); }
+.hark-sections button:hover { background: none; text-decoration: underline; text-underline-offset: 3px; }
+.hark-sections button[aria-current=true] { background: none; color: var(--text); font-weight: 700; text-decoration: none; }
+.hark-sections button[aria-current=true]::after { left: 9px; top: calc(50% - 11px); width: 22px; height: 22px; border-width: 5px; background: var(--metro-ampoule); }
+:root.half-screen .hark-sections button { padding: 6px 12px 22px; }
+:root.half-screen .hark-sections button::before { left: 0; right: 0; top: auto; bottom: 10px; width: auto; height: 5px; }
+:root.half-screen .hark-sections button::after, :root.half-screen .hark-sections button[aria-current=true]::after { left: calc(50% - 7px); top: auto; bottom: 5.5px; width: 14px; height: 14px; border-width: 3px; }
+.hark-full form > details.hark-group > summary, .hark-full form > fieldset > legend, .hark-title {
+  width: fit-content; padding: 7px 18px 8px; border-radius: 4px; background: var(--metro-email); color: #ffffff; font: 500 19px/1.2 var(--metro-titre);
+  box-shadow: inset 0 0 0 2px var(--metro-email), inset 0 0 0 3.5px #ffffff;
+}
+.hark-box-title { font: 500 16px/1.3 var(--metro-titre); letter-spacing: 0; text-transform: none; color: var(--text); }
+.hark-mode, .hark-search { border-radius: 5px; }
+.hark-mode button[aria-checked=true] { background: var(--metro-email); color: #ffffff; }

@@ -1,0 +1,51 @@
+/* Métro — accueil : des panneaux fixés sur les carreaux. */
+details.home-box, .panel-card, .about-card, .settings-block, .recap, .tool, .plugin, .src-card, .theme, .url, .obs-state, .conn-card { border-color: transparent; border-radius: var(--radius); }
+:root[data-mode="light"] :is(details.home-box, .about-card, .settings-block, .recap, .tool, .plugin, .src-card, .theme, .conn-card) { border-color: var(--line); }
+.home-grid { gap: 12px; }
+#layout-edit, .btn.ghost:not(:hover) { background: var(--card); }
+
+/* Le titre d'une carte est écrit sur l'émail ; ce qui est posé dessus passe en clair. */
+.home-grid details.home-box:not(.sized[open]) { overflow: clip; }
+.home-grid details.home-box > summary, .home-grid > details.sized[open] > summary {
+  --text: #ffffff; --muted: #dce7ff; --faint: #ffffff; --state-ko: #ffd9dc; --state-warn: #ffe79a; --state-ok: #c9f6e2; --accent: #ffffff;
+  margin: -18px -18px 16px; padding: 10px 18px 11px; border-radius: 0; background: var(--metro-email); color: #ffffff;
+}
+.home-grid details.home-box:not([open]) > summary { margin-bottom: -18px; }
+.home-grid details.home-box > summary:focus-visible { outline-offset: -4px; }
+details.home-box > summary h2 { font-size: 19px; font-weight: 500; }
+.slot-pick { font-size: 19px; font-weight: 500; }
+.figure b, .recap .figure b { font: 500 32px/1.1 var(--metro-titre); }
+.on-air-time, .rate-now { font: 500 38px/1.1 var(--metro-titre); }
+
+/* Mes outils : une ligne par famille. Son nom est le terminus, la voie file jusqu'au bord. */
+.tools { overflow-x: clip; }
+.tools > .tools-need { position: relative; justify-self: start; grid-column: 1 / -1; margin-top: 18px; padding: 6px 14px 7px; border-radius: 3px; background: var(--ligne); color: var(--ligne-t); font-size: 18px; font-weight: 500; line-height: 1.2; }
+.tools > .tools-need::after { content: ""; position: absolute; left: 100%; top: calc(50% - 3px); width: 100vw; height: 6px; background: var(--ligne); }
+.tools-need:nth-of-type(6n+1) { --ligne: var(--l1); --ligne-t: var(--l1-t); } .tools-need:nth-of-type(6n+2) { --ligne: var(--l2); --ligne-t: var(--l2-t); }
+.tools-need:nth-of-type(6n+3) { --ligne: var(--l3); --ligne-t: var(--l3-t); } .tools-need:nth-of-type(6n+4) { --ligne: var(--l4); --ligne-t: var(--l4-t); }
+.tools-need:nth-of-type(6n+5) { --ligne: var(--l5); --ligne-t: var(--l5-t); } .tools-need:nth-of-type(6n+6) { --ligne: var(--l6); --ligne-t: var(--l6-t); }
+.tool-name { font-weight: 650; }
+
+/* Sous-pages : une petite ligne horizontale, une station par onglet. */
+.param-tabs { gap: 0; margin: -8px 0 20px; padding: 0 8px; border: 0; border-radius: var(--radius); background: var(--card); width: fit-content; max-width: 100%; }
+.content:has(> [data-pane="scene"]:not([hidden])) .param-tabs { width: auto; max-width: none; margin: -20px -24px 0; border-radius: 0; } /* l'éditeur occupe toute la hauteur */
+.param-tab { position: relative; padding: 9px 18px 23px; border: 0; background: linear-gradient(var(--l3), var(--l3)) 0 calc(100% - 11px) / 100% 5px no-repeat; }
+.param-tab:first-child { background-position: 100% calc(100% - 11px); background-size: 50% 5px; }
+.param-tab:last-child { background-size: 50% 5px; }
+.param-tab::after { content: ""; box-sizing: border-box; position: absolute; left: calc(50% - 8px); bottom: 5.5px; width: 16px; height: 16px; border: 4px solid var(--l3); border-radius: 50%; background: var(--metro-disque); }
+.param-tab.active { font-weight: 650; }
+.param-tab.active::after { background: var(--l3); box-shadow: 0 0 0 3px color-mix(in srgb, var(--l3) 35%, transparent); }
+
+.segmented, .home-moments { border: 0; border-radius: 5px; background: var(--card); padding: 4px; }
+.settings-block .segmented { background: var(--card2); }
+.segmented button, .home-moments button { border-radius: 3px; }
+.segmented button.active, .home-moments button[aria-checked=true] { background: var(--metro-email); color: #ffffff; }
+.theme.active { border-color: var(--metro-email); box-shadow: 0 0 0 2px var(--metro-email); }
+.state, .conn-state, .tool-obs { border-radius: 3px; }
+.hs-side { background: var(--side); }
+.hs-plan { background: var(--bg); }
+
+/* Les textes ne se lisent jamais à même les carreaux. */
+.home-pane > .pane-help { width: fit-content; max-width: 100%; box-sizing: border-box; padding: 8px 14px; border-radius: 4px; background: var(--card); }
+.hs-stage, .hs-clip { border-radius: 3px; }
+.hs-stage { --accent: #ffcf1a; }

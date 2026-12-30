@@ -8,6 +8,8 @@
   curseurs en forme de faders. Pendant ton live, elle s'allume en rouge. À activer dans Paramètres › Apparence.
 - **Nouveau thème « Affiches »**, en clair et en sombre : des papiers de couleur, un par sujet, et de gros titres imprimés. Pendant
   ton live, la colonne du menu passe au rouge corail.
+- **Nouveau thème « Métro »**, en clair et en sombre : le menu est une ligne de métro et chaque page une station, avec plaques
+  émaillées et carreaux blancs. Quand ton live démarre, les stations s'allument une à une.
 
 ## 0.8.6 — overlays selon le jeu (28 décembre 2026)
 

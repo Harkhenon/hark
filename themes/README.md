@@ -10,6 +10,7 @@ Un dossier par thème ; le nom du dossier est l'identifiant du thème.
 | 🌃 Néon (`neon/`) | lueurs rose et cyan sur fond nuit, pastel en mode clair ; la teinte glisse au fil de la journée |
 | 🎚️ Régie (`regie/`) | console de studio bleu-gris, touches ambrées, curseurs en faders ; s'allume en rouge pendant le live |
 | 🖼️ Affiches (`affiches/`) | affiches sérigraphiées, un papier de couleur par sujet ; la colonne du menu passe au rouge corail pendant le live |
+| 🚇 Métro (`metro/`) | le menu devient une ligne de métro, chaque page une station ; les stations s'allument une à une quand le live démarre |
 
 ## Gérer les thèmes
 
