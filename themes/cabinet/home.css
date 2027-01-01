@@ -1,0 +1,41 @@
+/* Cabinet — accueil : un seul tableau de blocs joints, séparés d'un trait ; pas de cartes flottantes. */
+.home-grid { gap: 1px; }
+.home-grid details.home-box { border: 0; border-radius: 0; box-shadow: 0 0 0 1px var(--line); padding: 18px 20px; }
+.panel-card, .about-card, .settings-block, .recap, .plugin, .src-card, .theme, .url, .obs-state, .conn-card { border-radius: 4px; box-shadow: none; }
+.home-grid details.home-box > summary, .home-grid > details.sized[open] > summary { margin: -18px -20px 14px; padding: 13px 20px 12px; border-radius: 0; background: var(--card); border-bottom: 1px solid var(--line); }
+.home-grid details.home-box:not([open]) > summary { margin-bottom: -18px; border-bottom: 0; }
+.home-grid details.home-box > summary:focus-visible { outline-offset: -3px; }
+details.home-box > summary h2 { font-size: 15px; font-weight: 600; }
+
+/* Les chiffres portent la page : grands, fins, alignés. */
+.figure b, .recap .figure b { font: 350 34px/1.15 var(--cab-titre); letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.on-air-time, .rate-now { font: 350 42px/1.1 var(--cab-titre); letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+
+/* Les emojis sont mis en gris : la couleur est gardée pour ce qui compte. */
+.tool-icon, .info-icon, .src-icon, .hs-item-name, .hs-overlays h2 { filter: grayscale(1); }
+.tool-obs, .state, .conn-state { border-radius: 3px; }
+
+/* Mes outils : un registre. La famille à gauche, ses outils en lignes à droite, avec leur description entière. */
+.tool { border: 0; border-radius: 0; box-shadow: 0 0 0 1px var(--line); }
+.tool:hover { background: color-mix(in srgb, var(--card), var(--card2) 55%); }
+.tools { gap: 1px 0; }
+.tool-desc { max-width: 110ch; white-space: normal; }
+.tools > .tools-need { margin: 22px 0 8px; font-size: 14px; font-weight: 600; }
+@media (min-width: 1281px) {
+  .tools { grid-template-columns: 210px minmax(0, 1fr); }
+  .tools > .tools-need { grid-column: 1; margin: 0; padding: 16px 16px 0 0; align-self: start; }
+  .tools > .tool { grid-column: 2; }
+  .tools > .tool + .tools-need, .tools > .tool + .tools-need + .tool { margin-top: 20px; }
+}
+
+.segmented, .home-moments { border-radius: 4px; background: var(--card2); border-color: transparent; padding: 2px; }
+.segmented button, .home-moments button { border-radius: 3px; font-weight: 500; }
+.segmented button.active, .home-moments button[aria-checked=true] { background: var(--card); color: var(--text); font-weight: 600; box-shadow: 0 0 0 1px var(--line-strong); }
+.param-tabs { background: var(--card); }
+.param-tab.active { font-weight: 600; }
+.theme.active { border-color: var(--accent); }
+.hs-side { background: var(--side); }
+.hs-stage, .hs-clip { border-radius: 3px; }
+.kpi-value, .donut-value { font-family: var(--cab-titre); letter-spacing: -.015em; }
+.kpi-ico { border-color: transparent; border-radius: 4px; background: var(--active); color: var(--on-active); }
+.hs-stage { --accent: #a9d3c6; }

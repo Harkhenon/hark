@@ -10,6 +10,8 @@
   ton live, la colonne du menu passe au rouge corail.
 - **Nouveau thème « Métro »**, en clair et en sombre : le menu est une ligne de métro et chaque page une station, avec plaques
   émaillées et carreaux blancs. Quand ton live démarre, les stations s'allument une à une.
+- **Nouveau thème « Cabinet »**, en clair et en sombre : sobre et professionnel. Une seule couleur, des blocs alignés comme dans un
+  rapport, des icônes en gris. Pendant ton live, un simple filet rouge en haut de la fenêtre.
 
 ## 0.8.6 — overlays selon le jeu (28 décembre 2026)
 

@@ -1,0 +1,17 @@
+{
+  "id": "cabinet",
+  "name": "Cabinet",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "description": "Sobre et rigoureux : une seule couleur, des blocs alignés comme un rapport, des chiffres nets, des icônes en gris. Pendant le live, un simple filet rouge en haut.",
+  "icon": "💼",
+  "preview": "preview.svg",
+  "modes": ["light", "dark"],
+  "styles": {
+    "all": ["theme.css"],
+    "home": ["home.css"],
+    "plugins": ["plugins.css"]
+  }
+}

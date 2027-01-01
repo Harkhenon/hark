@@ -11,6 +11,7 @@ Un dossier par thème ; le nom du dossier est l'identifiant du thème.
 | 🎚️ Régie (`regie/`) | console de studio bleu-gris, touches ambrées, curseurs en faders ; s'allume en rouge pendant le live |
 | 🖼️ Affiches (`affiches/`) | affiches sérigraphiées, un papier de couleur par sujet ; la colonne du menu passe au rouge corail pendant le live |
 | 🚇 Métro (`metro/`) | le menu devient une ligne de métro, chaque page une station ; les stations s'allument une à une quand le live démarre |
+| 💼 Cabinet (`cabinet/`) | sobre et rigoureux : une seule couleur, des blocs alignés comme un rapport ; un filet rouge en haut pendant le live |
 
 ## Gérer les thèmes
 

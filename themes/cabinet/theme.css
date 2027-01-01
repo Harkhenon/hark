@@ -1,0 +1,80 @@
+/* Cabinet — un outil de travail : une seule couleur, réservée à ce qui agit ou indique où l'on est ; tout le reste est neutre.
+   Commun à l'accueil, au panel et aux onglets des outils. */
+:root {
+  --cab-sapin: #0f5146; --cab-sur-sapin: #ffffff;
+  --cab-direct: #b4232c;
+
+  color-scheme: light;
+  --bg: #f3f5f5; --sidebar-bg: #f9fafa; --side: #f9fafa; --card: #ffffff; --card2: #eef1f1; --field: #ffffff;
+  --line: #dce1e1; --line-strong: #828e8e;
+  --text: #151b1c; --muted: #4c5859; --faint: #586465; --faint2: #586465;
+  --accent: var(--cab-sapin); --accent2: #0f5146; --on-accent: #ffffff; --active: #e2ecea; --on-active: #0c3f37;
+  --ok: #1c7a56; --ko: #b4232c; --live: #b4232c;
+  --state-ok: #14613f; --state-warn: #7a4a00; --state-ko: #9c1b24; --msg-ko: #9c1b24;
+  --warn-bg: #fbf4e2; --warn-line: #dcc48a; --warn-text: #3d2f0c; --warn-strong: #2a2008;
+  --tag-bg: #e2ecea; --tag-text: #0c3f37;
+  --glow1: transparent; --glow2: transparent; --accent-shadow: transparent; --accent-shadow-hover: transparent;
+  --highlight-line: #0f514666; --highlight-bg: #0f51460f; --backdrop: #10181999; --track: #e3e8e8;
+  --c1: #0f5146; --c2: #5b7f95; --c3: #a8842c; --c4: #7b5a78; --c5: #4d9583; --c6: #a5583f; --c7: #7c8788;
+  --panel: var(--card); --panel-2: var(--card2); --accent-2: var(--accent2); --err: var(--ko);
+
+  --cab-titre: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --radius: 4px; --oat-radius-medium: 4px; --oat-radius-small: 3px;
+}
+:root[data-mode="dark"] {
+  --cab-sapin: #a9d3c6; --cab-sur-sapin: #0c211c; --cab-direct: #e5484f;
+
+  color-scheme: dark;
+  --bg: #111515; --sidebar-bg: #151a1a; --side: #151a1a; --card: #1a2020; --card2: #252c2c; --field: #131818;
+  --line: #2d3636; --line-strong: #718080;
+  --text: #edf1f0; --muted: #b3bfbd; --faint: #a1aeac; --faint2: #a1aeac;
+  --accent: #a9d3c6; --accent2: #a9d3c6; --on-accent: #0c211c; --active: #263a35; --on-active: #d5ebe4;
+  --ok: #6cc79c; --ko: #f0858a; --live: #f0858a;
+  --state-ok: #8ed8b4; --state-warn: #e8c887; --state-ko: #f6a6aa; --msg-ko: #f6a6aa;
+  --warn-bg: #2b2616; --warn-line: #6d5b2c; --warn-text: #efe3c4; --warn-strong: #ffffff;
+  --tag-bg: #263a35; --tag-text: #d5ebe4;
+  --highlight-line: #a9d3c666; --highlight-bg: #a9d3c612; --backdrop: #060909b8; --track: #2f3838;
+  --c1: #a9d3c6; --c2: #8fb2c8; --c3: #d8b767; --c4: #b796b4; --c5: #63ab98; --c6: #d58f76; --c7: #97a4a3;
+}
+body { font-variant-numeric: tabular-nums; }
+h1, h2, h3, .logo, .brand { font-family: var(--cab-titre); font-weight: 600; letter-spacing: -.01em; }
+
+.topbar { background: var(--card); }
+.topbar h1 { font-size: 21px; font-weight: 600; letter-spacing: -.015em; }
+.logo, .brand { background: none; color: var(--text); -webkit-text-fill-color: currentColor; font-weight: 700; letter-spacing: -.03em; }
+:root:not(.side-mini) .side-brand :is(.logo, .brand) { font-size: 23px; }
+.logo span, .brand span { color: var(--accent); -webkit-text-fill-color: currentColor; }
+:root:not(.side-mini) :is(.logo, .brand) span { transform: none; animation: none; }
+
+/* --- Menu --- */
+.side-label { font-weight: 500; }
+.sidebar :is(.nav-item, .tab) { min-height: 34px; border-radius: 4px; color: var(--text); font-weight: 450; }
+.sidebar :is(.nav-item, .tab).active { color: var(--on-active); font-weight: 600; }
+.sidebar .count, .sidebar .active .count { border: 0; background: none; color: var(--muted); font-family: inherit; font-weight: 500; }
+.tab.plugin .nav-ico, #side-plugin-tabs .nav-ico { filter: grayscale(1); }
+.side-toggle { border-color: transparent; border-radius: 4px; background: none; }
+.alert-dot { box-shadow: none; background: #c98a1b; }
+
+/* --- Commandes --- */
+.btn, .copy, .reset, .chip, .tipeee-btn { border-radius: 4px; border-color: var(--line); background: var(--card); color: var(--text); font-weight: 500; }
+.btn:hover, .copy:hover, .reset:hover, .tipeee-btn:hover { border-color: var(--line-strong); background: var(--card2); color: var(--text); }
+.btn.primary { border-color: var(--cab-sapin); background: var(--cab-sapin); color: var(--cab-sur-sapin); font-weight: 600; }
+.btn.primary:hover { border-color: transparent; background: color-mix(in srgb, var(--cab-sapin) 86%, var(--text)); color: var(--cab-sur-sapin); }
+.btn.ghost:not(:hover) { border-color: transparent; background: none; }
+.tipeee-btn img { filter: grayscale(1); transition: filter .15s; }
+.tipeee-btn:hover img { filter: none; }
+.switch, input[type=checkbox][role=switch] { border: 0; background-color: var(--line-strong); }
+.switch[aria-checked=true], input[type=checkbox][role=switch]:checked { background-color: var(--cab-sapin); }
+.switch::after, input[type=checkbox][role=switch]::before { background: #ffffff; box-shadow: none; }
+:root[data-mode="dark"] .switch[aria-checked=true]::after, :root[data-mode="dark"] input[type=checkbox][role=switch]:checked::before { background: #0c211c; }
+input[type=range]:not(.hc-hue) { height: 20px; background: linear-gradient(var(--line-strong), var(--line-strong)) center / 100% 2px no-repeat; }
+input[type=range]:not(.hc-hue)::-webkit-slider-thumb { width: 16px; height: 16px; background: var(--cab-sapin); border: 0; }
+input[type=range]:not(.hc-hue)::-moz-range-thumb { box-sizing: border-box; width: 16px; height: 16px; background: var(--cab-sapin); border: 0; }
+input[type=range]:not(.hc-hue):focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+
+/* --- Pendant le live : un filet rouge en haut de la fenêtre, et la durée mise en avant. Rien d'autre ne bouge. --- */
+.top-state.on-air { color: var(--state-ko); font-weight: 600; }
+:root:has(.top-state.on-air) body::before { content: ""; position: fixed; z-index: 50; inset: 0 0 auto; height: 3px; background: var(--cab-direct); pointer-events: none; }
+
+dialog, dialog.hark-add { border-radius: 6px; }
+.toast { border-radius: 4px; }
