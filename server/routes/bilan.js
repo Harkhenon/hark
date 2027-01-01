@@ -7,7 +7,7 @@
 // Seule cette case est modifiée dans OBS, à la demande. Une taille ou une adresse a pu être choisie exprès : signalée,
 // jamais changée (« ignore » : clé retenue par la page quand l'utilisateur répond « C'est voulu »).
 
-const { formatOf, itemFor, AUTO } = require("../core/hark-scenes");
+const { formatOf, itemFor, AUTO, AUTO_VERTICAL } = require("../core/hark-scenes");
 
 const SMALL = 0.85; // cadre signalé en dessous de 85 % de la taille conseillée : un léger écart ne coupe rien
 const STARTING = 30; // secondes
@@ -78,6 +78,7 @@ module.exports = ({ http, home, port, matchHarkUrl, obs, twitch, chat, pluginMan
       if (s.local || !s.scenes.length) continue;
       // Scène automatique : elle reste chargée d'une scène à l'autre, le rafraîchissement ne la concerne pas.
       if (s.url.split(/[?#]/)[0] === `${home}/scene/${encodeURIComponent(AUTO)}`) { found.push({ ...s, refresh: true, auto, want: formatOf(auto.find((l) => l.fallback) || auto[0]) }); continue; }
+      if (s.url.split(/[?#]/)[0] === `${home}/scene/${encodeURIComponent(AUTO_VERTICAL)}`) { found.push({ ...s, refresh: true, layout: layouts.filter((l) => auto.some((m) => m.id === l.of)), want: formatOf({ format: "vertical" }) }); continue; }
       const layout = layouts.find((l) => s.url.split(/[?#]/)[0] === `${home}/scene/${encodeURIComponent(l.id)}`);
       if (layout) { found.push({ ...s, layout, want: formatOf(layout) }); continue; }
       const m = matchHarkUrl(s.url, catalog);

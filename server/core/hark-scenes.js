@@ -4,7 +4,7 @@
 // Scène Hark! : plusieurs overlays des outils dans une seule source navigateur plein écran (1920×1080 par défaut,
 // ou 1440p, 720p, vertical : champ format).
 // Chaque mise en page (« Jeu », « Discussion »…) a sa propre adresse : /scene/<id>. Stockées dans scenes-hark.json :
-//   [{ id, name, format, bg, scenes, fallback, items: [{ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked, game }] }]
+//   [{ id, name, format, of, bg, scenes, fallback, items: [{ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked, game }] }]
 // x, y, w, h en pixels de la scène 1920×1080 ; l'ordre des items est l'ordre d'empilement (le dernier dessus).
 // fit : « Adapter le contenu » : la page est affichée à sa taille prévue (bw×bh) puis agrandie ou réduite pour
 // remplir le cadre, sans déformer (comme une source mise à l'échelle dans OBS).
@@ -18,6 +18,9 @@
 // (« scenes » : noms des scènes d'OBS), sinon celle marquée « fallback » (toutes les autres scènes), sinon rien.
 // Une scène n'est liée qu'à une mise en page, et une seule sert partout ailleurs. scenes-hark-auto.json : { delay },
 // attente en ms entre le début de la transition d'OBS et le changement (transition stinger : son point de transition).
+// Version verticale (live vertical en même temps que l'horizontal) : une mise en page à part, « of » porte l'identifiant de
+// l'horizontale. Une au plus par mise en page, toujours en 1080×1920, nommée d'après elle et sans lien à elle avec les
+// scènes : elle suit ceux de l'horizontale (/scene/@auto-vertical). Supprimée avec elle.
 
 const fs = require("fs");
 const path = require("path");
@@ -33,6 +36,7 @@ const FORMATS = {
 };
 const formatOf = (l) => FORMATS[l && l.format] || FORMATS["1080p"];
 const AUTO = "@auto"; // jamais l'identifiant d'une mise en page (voir ID_RE)
+const AUTO_VERTICAL = "@auto-vertical"; // la version verticale de ce que montre @auto
 const MAX_DELAY = 20000;
 const MAX_LAYOUTS = 20;
 const MAX_ITEMS = 30;
@@ -101,7 +105,7 @@ function cleanLayout(l, taken) {
   const items = (Array.isArray(l.items) ? l.items : []).map((it) => cleanItem(it, ids, FORMATS[format])).filter(Boolean).slice(0, MAX_ITEMS);
   const bg = l.bg && typeof l.bg === "object" ? l.bg : {};
   return {
-    id, name, format, items,
+    id, name, format, of: ID_RE.test(l.of || "") ? String(l.of) : null, items,
     scenes: [...new Set((Array.isArray(l.scenes) ? l.scenes : []).filter((s) => typeof s === "string" && s && s.length <= 200))].slice(0, 50),
     fallback: l.fallback === true,
     bg: { mode: ["obs", "image"].includes(bg.mode) ? bg.mode : "none", scene: String(bg.scene || "").slice(0, 200), source: String(bg.source || "").slice(0, 200), opacity: int(bg.opacity, 10, 100, 60) },
@@ -110,7 +114,17 @@ function cleanLayout(l, taken) {
 
 function cleanLayouts(list) {
   const taken = new Set();
-  const all = (Array.isArray(list) ? list : []).map((l) => cleanLayout(l, taken)).filter(Boolean).slice(0, MAX_LAYOUTS);
+  const read = (Array.isArray(list) ? list : []).map((l) => cleanLayout(l, taken)).filter(Boolean);
+  // Versions verticales : rattachées à une vraie mise en page, une seule chacune ; sinon, mises en page ordinaires.
+  const paired = new Set();
+  for (const l of read) {
+    const main = l.of && read.find((m) => m.id === l.of && m !== l && !m.of);
+    if (!main || paired.has(main.id) || l.format !== "vertical") { l.of = null; continue; }
+    paired.add(main.id);
+    Object.assign(l, { name: main.name.slice(0, 29).trim() + " (vertical)", scenes: [], fallback: false });
+  }
+  const mains = new Set(read.filter((l) => !l.of).slice(0, MAX_LAYOUTS).map((l) => l.id));
+  const all = read.filter((l) => mains.has(l.of || l.id));
   const linked = new Set();
   let fallback = false;
   for (const l of all) {
@@ -131,6 +145,8 @@ function createHarkScenes({ dataDir, onAutoScene = () => {} }) {
     const all = list();
     return (scene && all.find((l) => l.scenes.includes(scene))) || all.find((l) => l.fallback) || null;
   }
+
+  const verticalOf = (l) => (l && list().find((v) => v.of === l.id)) || null;
 
   // Délai de la scène automatique, et scène d'OBS qu'elle montre (en retard de ce délai sur OBS).
   const autoFile = path.join(dataDir, "scenes-hark-auto.json");
@@ -156,29 +172,40 @@ function createHarkScenes({ dataDir, onAutoScene = () => {} }) {
   function save(layout) {
     const all = list();
     const i = all.findIndex((l) => l.id === layout?.id);
-    if (i < 0 && all.length >= MAX_LAYOUTS) throw new Error(MAX_LAYOUTS + " mises en page au maximum.");
+    // Version verticale : rattachée une fois pour toutes, à sa création.
+    const of = i < 0 ? layout?.of || null : all[i].of;
+    if (of) {
+      const main = all.find((l) => l.id === of && !l.of);
+      if (!main) throw new Error("Mise en page introuvable");
+      if (i < 0 && main.format === "vertical") throw new Error("Cette mise en page est déjà verticale.");
+      if (i < 0 && all.some((l) => l.of === of)) throw new Error("Cette mise en page a déjà une version verticale.");
+      layout = { ...layout, name: main.name, format: "vertical" };
+    } else if (i < 0 && all.filter((l) => !l.of).length >= MAX_LAYOUTS) throw new Error(MAX_LAYOUTS + " mises en page au maximum.");
+    else if (i >= 0 && layout.format === "vertical" && all.some((l) => l.of === all[i].id)) throw new Error("Cette mise en page a déjà une version verticale : supprime-la d'abord.");
     const name = String(layout?.name || "").replace(/\s+/g, " ").trim();
     if (!name) throw new Error("Donne un nom à la mise en page.");
-    if (all.some((l, j) => j !== i && l.name.toLowerCase() === name.toLowerCase())) throw new Error(`Une mise en page s'appelle déjà « ${name} ».`);
+    if (!of && all.some((l, j) => j !== i && !l.of && l.name.toLowerCase() === name.toLowerCase())) throw new Error(`Une mise en page s'appelle déjà « ${name} ».`);
     const taken = new Set(all.filter((_, j) => j !== i).map((l) => l.id));
     // Liens avec les scènes d'OBS : gardés s'ils ne sont pas envoyés.
     const { scenes = all[i]?.scenes, fallback = all[i]?.fallback } = layout;
     // Pareil pour la disposition « avec un jeu » de chaque overlay.
     const items = (Array.isArray(layout.items) ? layout.items : []).map((it) => (it && it.game === undefined ? { ...it, game: all[i]?.items.find((o) => o.id === it.id)?.game } : it));
-    const clean = cleanLayout({ ...layout, items, scenes, fallback, id: i < 0 ? "" : layout.id }, taken);
+    const clean = cleanLayout({ ...layout, items, scenes: of ? [] : scenes, fallback: !of && fallback, of, id: i < 0 ? (of ? slug(of + "-vertical", taken) : "") : layout.id }, taken);
     if (!clean) throw new Error("Mise en page invalide.");
     if (i < 0) all.push(clean); else all[i] = clean;
     // Le dernier choix l'emporte : la scène quitte la mise en page qui l'avait.
     for (const l of all) if (l !== clean) { l.scenes = l.scenes.filter((s) => !clean.scenes.includes(s)); if (clean.fallback) l.fallback = false; }
     fs.mkdirSync(dataDir, { recursive: true });
-    writeJson(file, all);
-    return { layout: clean, layouts: all };
+    const layouts = cleanLayouts(all); // noms des versions verticales à jour
+    writeJson(file, layouts);
+    return { layout: layouts.find((l) => l.id === clean.id), layouts };
   }
 
   function remove(id) {
-    const all = list().filter((l) => l.id !== id);
+    const gone = list().filter((l) => l.id === id || l.of === id).map((l) => l.id);
+    const all = list().filter((l) => !gone.includes(l.id));
     writeJson(file, all);
-    if (ID_RE.test(id)) fs.rmSync(imagePath(id), { force: true });
+    for (const old of gone) fs.rmSync(imagePath(old), { force: true });
     return { layouts: all };
   }
 
@@ -195,7 +222,7 @@ function createHarkScenes({ dataDir, onAutoScene = () => {} }) {
     fs.writeFileSync(imagePath(id), buf);
   }
 
-  return { list, get, forScene, follow, autoScene: () => autoScene, autoDelay, setAutoDelay, save, remove, file, imagePath, hasImage, setImage };
+  return { list, get, forScene, verticalOf, follow, autoScene: () => autoScene, autoDelay, setAutoDelay, save, remove, file, imagePath, hasImage, setImage };
 }
 
-module.exports = { createHarkScenes, cleanLayouts, itemFor, MAX_ITEMS, FORMATS, formatOf, AUTO };
+module.exports = { createHarkScenes, cleanLayouts, itemFor, MAX_ITEMS, FORMATS, formatOf, AUTO, AUTO_VERTICAL };

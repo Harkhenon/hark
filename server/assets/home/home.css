@@ -572,7 +572,7 @@
 .hs-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .hs-bar select { width: 190px; }
 .hs-bar .segmented button { padding: 6px 12px; }
-.hs.vide #hs-when { display: none; }
+.hs.vide .segmented, .hs-bar .segmented[hidden] { display: none; }
 .hs-when-help { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
 .hs-when-help[hidden] { display: none; }
 .hs-when-help p { margin: 0; }
@@ -588,6 +588,7 @@
 .hs-side h2 { font-size: 16px; }
 .hs-side section, .hs-from { display: grid; gap: 14px; align-content: start; grid-template-columns: minmax(0, 1fr); }
 .hs-side > * + * { padding-top: 18px; border-top: 1px solid var(--line); }
+#hs-vert { padding-top: 0; border-top: 0; } /* première de la colonne quand elle est là */
 .hs.vide { grid-template-columns: minmax(0, 1fr); }
 .hs.vide .hs-side { display: none; }
 @media (min-width: 701px) { /* menu du haut : sa façade porte aussi la barre du haut */

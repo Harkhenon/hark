@@ -22,6 +22,7 @@
 //   Hark.fromPanel(type, fn)   -> messages de la page de réglages qui affiche cet overlay en aperçu
 //   Hark.onShown(fn, caché?)   -> fn() quand OBS se met à montrer l'overlay à l'antenne (sa scène passe au programme),
 //                                 qu'il soit une source à lui seul ou dans une scène Hark! ; caché() quand il cesse
+//   Hark.muted                 -> true : deuxième copie de l'overlay (scène verticale) ou éditeur, rien ne doit s'entendre
 //   Hark.sound(url, volume, depuis) -> joue un son (volume 0-100) ; « depuis » (ms) : le reprend en route, ou ne joue rien
 //                                 s'il est déjà fini (« ended » part quand même)
 (() => {
@@ -31,8 +32,10 @@
     sc.src = "/core/details.js";
     document.head.append(sc);
   }
-  // Page muette (?muet=1, aperçu de l'éditeur de la scène Hark!) : aucun son ni vidéo sonore, quel que soit l'outil.
-  if (new URLSearchParams(location.search).get("muet") === "1" && typeof HTMLMediaElement === "function") {
+  // Page muette (?muet=1 : aperçu de l'éditeur de la scène Hark!, version verticale affichée en plus de l'horizontale) :
+  // aucun son ni vidéo sonore, quel que soit l'outil (Hark.muted).
+  const muted = new URLSearchParams(location.search).get("muet") === "1";
+  if (muted && typeof HTMLMediaElement === "function") {
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () { this.muted = true; return play.apply(this, arguments); };
   }
@@ -360,6 +363,7 @@
 
   window.Hark = Object.freeze({
     id,
+    muted,
     base,
     example,
     fill,

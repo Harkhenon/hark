@@ -859,6 +859,35 @@ class Cdp {
   check("scène automatique : l'overlay commun est déplacé sans être rechargé, les autres changent", auto.start === 2 && auto.moved.same && auto.moved.loads === 0 && auto.moved.left === "500px" && auto.moved.list === "chat,generique" && auto.back.same && auto.back.loads === 0 && auto.back.n === 2, JSON.stringify(auto));
   check("scène automatique : scène d'OBS inconnue, rien ne bouge ; aucune mise en page, rien ne s'affiche", auto.held === 2 && auto.empty === 0, JSON.stringify(auto));
   await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: fake.identifier });
+  // Version verticale : créée depuis l'horizontale, places à elle, overlay manquant proposé, supprimée seule.
+  await open(BASE + "/#scene", 1500);
+  const pair = await evaluate(`const $ = (id) => document.getElementById(id), w = (ms) => new Promise((r) => setTimeout(r, ms)), seen = (id) => $(id).checkVisibility();
+    const all = async () => (await (await fetch("/api/hark-scenes")).json()).layouts, out = {};
+    window.confirm = () => true;
+    $("hs-new").click(); await w(700); $("hs-add").click(); await w(700);
+    const id = $("hs-layouts").value, main = async () => (await all()).find((l) => l.id === id), vert = async () => (await all()).find((l) => l.of === id);
+    const before = JSON.stringify((await main()).items);
+    out.ask = $("hs-side-v").textContent;
+    $("hs-side-v").click(); await w(1200);
+    const v = await vert();
+    out.made = [v.width, v.height, v.items.length, v.items[0].id === JSON.parse(before)[0].id, $("hs-side-v").getAttribute("aria-pressed"), $("hs-layouts").value === id, $("hs-layouts").options.length === (await all()).filter((l) => !l.of).length].join();
+    out.panel = [seen("hs-vert"), seen("hs-auto"), seen("hs-only"), $("hs-vert-url").value.endsWith("/scene/%40auto-vertical")].join();
+    document.querySelector(".hs-item-name").click(); await w(100);
+    const x = document.querySelector("#hs-sel .hs-num input"); x.value = 33; x.dispatchEvent(new Event("change")); await w(700);
+    out.apart = [(await vert()).items[0].x, JSON.stringify((await main()).items) === before].join();
+    document.querySelector('#hs-sel [title="Retirer de la scène"]').click(); await w(700);
+    out.lack = [(await vert()).items.length, $("hs-add-src").querySelectorAll("optgroup").length, $("hs-add-src").value.startsWith("@")].join();
+    $("hs-add").click(); await w(700);
+    out.again = [(await vert()).items.length, $("hs-add-src").querySelectorAll("optgroup").length].join();
+    $("hs-del").click(); await w(800);
+    out.gone = [!!(await vert()), !!(await main()), $("hs-side-h").getAttribute("aria-pressed"), $("hs-side-v").textContent].join();
+    return out;`);
+  check("version verticale : créée avec les mêmes overlays, une seule entrée dans la liste", pair.ask === "+ Verticale" && pair.made === "1080,1920,1,true,true,true,true", JSON.stringify(pair));
+  check("version verticale : adresse de la source verticale à la place des liens avec OBS", pair.panel === "true,false,false,true", pair.panel);
+  check("version verticale : ses places ne changent pas l'horizontale", pair.apart === "33,true", pair.apart);
+  check("version verticale : l'overlay qui manque est proposé en premier, puis ajouté", pair.lack === "0,2,true" && pair.again === "1,0", pair.lack + " | " + pair.again);
+  check("version verticale : supprimée seule", pair.gone === "false,true,true,+ Verticale", pair.gone);
+  noErrors("version verticale");
   // Ménage : la mise en page d'essai.
   const after = (await (await coreFetch("/api/hark-scenes")).json()).layouts.map((l) => l.id);
   for (const id of after.filter((x) => !before.includes(x))) await coreFetch("/api/hark-scenes/delete", { id });

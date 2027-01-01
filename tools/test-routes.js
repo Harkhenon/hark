@@ -244,6 +244,14 @@ globalThis.WebSocket = class {
   await post("/api/hark-scenes/save", { layout: { ...l, scenes: [nowScene] } });
   r = await get("/api/hark-scenes/%40auto");
   check("scène automatique : mise en page liée à la scène d'OBS en cours", r.json?.id === "jeu" && r.json.items.length === 2, r.text);
+  // Version verticale : suit la même scène, muette
+  await post("/api/hark-scenes/save", { layout: { id: "jeu", name: "Jeu", format: "1080p", items: l.items } });
+  check("scène verticale automatique : vide et au bon format sans version verticale", ((v) => v.id === null && v.items.length === 0 && v.width === 1080 && v.height === 1920 && v.hold === false)((await get("/api/hark-scenes/@auto-vertical")).json));
+  r = await post("/api/hark-scenes/save", { layout: { name: "Jeu", of: "jeu", items: l.items } });
+  const up = (await get("/api/hark-scenes/%40auto-vertical")).json;
+  check("scène verticale automatique : la version verticale de la scène en cours, muette", up.id === "jeu-vertical" && up.of === "jeu" && up.width === 1080 && /[?&]muet=1/.test(up.items[0].url) && !/muet/.test((await get("/api/hark-scenes/@auto")).json.items[0].url), r.text);
+  check("scène verticale automatique : page servie, adresse donnée à l'éditeur", (await get("/scene/%40auto-vertical")).text.includes('data-scene="@auto-vertical"') && (await get("/api/hark-scenes")).json.autoVerticalUrl.endsWith("/scene/%40auto-vertical"));
+  await post("/api/hark-scenes/delete", { id: "jeu-vertical" });
   check("scène automatique : page servie, autres noms douteux refusés", (await get("/scene/%40auto")).text.includes('data-scene="@auto"') && (await get("/scene/%40autre")).status === 404);
   r = await post("/api/hark-scenes/obs", { id: "@auto", scene: "Jeu" });
   check("scène automatique : posée sans rafraîchissement, doublon signalé", r.json?.created && obs.inputs[r.json.source].restart_when_active === false && obs.inputs[r.json.source].url.endsWith("/scene/%40auto") && r.json.fixed.length === 1, r.text);

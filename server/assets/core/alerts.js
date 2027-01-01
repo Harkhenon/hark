@@ -45,7 +45,7 @@
         if (voice) u.voice = voice;
         u.lang = voice?.lang || "fr-FR";
         u.rate = Math.min(2, Math.max(0.5, Number(sp.rate) || 1));
-        u.volume = Math.min(1, Math.max(0, Number(sp.volume) / 100 || 0));
+        u.volume = Hark.muted ? 0 : Math.min(1, Math.max(0, Number(sp.volume) / 100 || 0));
         u.onend = u.onerror = done;
         synth.speak(u);
       } catch { done(); }

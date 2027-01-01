@@ -80,9 +80,12 @@
     let seen;
     try { do { await flush(); seen = edits; data = await api(""); } while (saveTimer || edits !== seen); } catch (err) { showEditor(false); $("hs-empty").textContent = "Impossible de lire les scènes Hark! : " + err.message; return; }
     if (unsaved && cur && data.layouts.some((l) => l.id === cur.id)) return renderTabs(); // garde ce qui n'a pas pu être enregistré
-    const want = keep || cur?.id || location.hash.split("/")[1] || data.layouts[0]?.id;
-    open(data.layouts.find((l) => l.id === want) || data.layouts[0] || null);
+    const want = keep || cur?.id || location.hash.split("/")[1] || mains()[0]?.id;
+    open(data.layouts.find((l) => l.id === want) || mains()[0] || null);
   }
+  // Version verticale d'une mise en page : une mise en page à part, rattachée par « of » (core/hark-scenes.js).
+  const mains = () => data.layouts.filter((l) => !l.of);
+  const verticalOf = (l) => data.layouts.find((v) => v.of === l.id);
 
   // Sans mise en page : seulement le message et « Nouvelle ».
   function showEditor(on) {
@@ -92,12 +95,15 @@
   }
 
   function open(layout) {
-    const same = playing && layout?.id === cur?.id;
+    // D'une version à l'autre (horizontale, verticale) : même vue avec ou sans jeu, même overlay choisi.
+    const near = !!layout && !!cur && (layout.of || layout.id) === (cur.of || cur.id);
+    const same = playing && near;
     playing = false;
-    if (layout?.id !== cur?.id) pick(null); // une copie garde les mêmes identifiants d'overlays
+    if (!near) pick(null); // une copie garde les mêmes identifiants d'overlays
     cur = layout ? JSON.parse(JSON.stringify(layout)) : null;
     pick(cur && cur.items.some((it) => it.id === selected) ? selected : null);
     renderTabs();
+    renderSide();
     showEditor(!!cur);
     if (!cur) {
       $("hs-empty").textContent = data.catalog.length
@@ -129,11 +135,52 @@
   }
 
   function renderTabs() {
-    $("hs-layouts").replaceChildren(...data.layouts.map((l) => el("option", { value: l.id, text: l.name })));
-    $("hs-layouts").value = cur?.id || "";
+    $("hs-layouts").replaceChildren(...mains().map((l) => el("option", { value: l.id, text: l.name })));
+    $("hs-layouts").value = cur?.of || cur?.id || "";
     $("hs-layouts").hidden = !data.layouts.length;
   }
   $("hs-layouts").addEventListener("change", () => { const id = $("hs-layouts").value; flush().then(() => open(data.layouts.find((x) => x.id === id))); });
+
+  // Horizontale / Verticale : le second bouton crée la version verticale tant qu'elle n'existe pas.
+  function renderSide() {
+    const v = !!cur?.of, made = v || (!!cur && !!verticalOf(cur));
+    $("hs-side").hidden = !cur || (!v && cur.format === "vertical"); // déjà verticale : pas d'autre version
+    for (const [id, on] of [["hs-side-h", !v], ["hs-side-v", v]]) { $(id).classList.toggle("active", on); $(id).setAttribute("aria-pressed", String(on)); }
+    $("hs-side-v").textContent = made ? "Verticale" : "+ Verticale";
+    $("hs-side-v").title = made ? "" : "Créer la version verticale, pour un live en 1080×1920 en même temps que l'horizontal";
+    for (const id of ["hs-auto", "hs-only", "hs-name-row", "hs-dup"]) $(id).hidden = v;
+    $("hs-vert").hidden = !v;
+    $("hs-vert-url").value = data.autoVerticalUrl || "";
+    $("hs-del").textContent = v ? "Supprimer la version verticale" : "Supprimer";
+  }
+  // Au départ : les overlays de l'horizontale, avec et sans jeu, à la même proportion dans le nouveau format.
+  async function makeVertical(main, copyOf = null) {
+    const f = data.formats.vertical, kx = f.width / main.width, ky = f.height / main.height;
+    const fit = (p) => ({ ...p, ...Geo.fitTo(p, kx, ky, f.width, f.height) });
+    const items = copyOf ? payload(copyOf).items : payload(main).items.map((it) => ({ ...fit(it), locked: false, game: it.game && fit(it.game) }));
+    const r = await api("/save", { layout: { name: main.name, of: main.id, format: "vertical", items } });
+    data.layouts = r.layouts;
+    return r.layout;
+  }
+  let switching = false;
+  async function showSide(vertical) {
+    if (!cur || switching || vertical === !!cur.of) return;
+    switching = true;
+    try {
+      await flush();
+      if (unsaved) return; // rien ne se perd : le message d'erreur est déjà affiché
+      const main = data.layouts.find((l) => l.id === (cur.of || cur.id)), made = !vertical || !!verticalOf(main);
+      open(made ? (vertical ? verticalOf(main) : main) : await makeVertical(main));
+      if (!made) toast("layout-template", "Scène Hark!", `Version verticale de « ${main.name} » créée avec les mêmes overlays. Place-les à ton goût : l'horizontale ne bouge pas.`);
+    } catch (err) { toast("triangle-exclamation-point", "Scène Hark!", err.message); }
+    finally { switching = false; }
+  }
+  $("hs-side-h").addEventListener("click", () => showSide(false));
+  $("hs-side-v").addEventListener("click", () => showSide(true));
+  $("hs-vert-copy").addEventListener("click", async () => {
+    try { await navigator.clipboard.writeText(data.autoVerticalUrl); status("✓ Adresse copiée", "ok"); }
+    catch { $("hs-vert-url").select(); status("Copie avec Ctrl+C"); }
+  });
 
   function renderObs() {
     const o = data.obs;
@@ -152,8 +199,23 @@
     for (const p of data.catalog) for (const s of p.sources) {
       opts.push(el("option", { value: p.id + "|" + s.page, text: `${s.icon || p.icon || ""} ${p.sources.length > 1 ? p.name + " · " + s.label : p.name}`.trim() }));
     }
+    // D'abord les overlays de l'autre version (horizontale ou verticale) qui manquent ici.
+    const pair = pairOf(), lacking = missingHere();
+    if (lacking.length) opts.splice(0, opts.length, el("optgroup", { label: pair.of ? "Dans la version verticale" : "Dans la version horizontale" }, lacking.map((it) => el("option", { value: "@" + it.id, text: labelOf(it) }))),
+      el("optgroup", { label: "Tous les overlays" }, [...opts]));
+    // Refaite seulement si elle change, et sans perdre le choix en cours.
+    const sig = JSON.stringify([cur.id, opts.map((o) => o.outerHTML)]), was = $("hs-add-src").value, gone = lacking.map((it) => it.id).join();
+    const same = $("hs-add-src").dataset.of === cur.id && (!gone || $("hs-add-src").dataset.gone === gone); // un nouveau manquant : proposé
+    if ($("hs-add-src").dataset.sig === sig) return;
+    Object.assign($("hs-add-src").dataset, { sig, of: cur.id, gone });
     $("hs-add-src").replaceChildren(...(opts.length ? opts : [el("option", { value: "", text: "Aucun outil actif qui s'affiche dans OBS" })]));
     $("hs-add-src").disabled = $("hs-add").disabled = !opts.length;
+    if (same && [...$("hs-add-src").options].some((o) => o.value === was)) $("hs-add-src").value = was;
+  }
+  const pairOf = () => (cur.of ? data.layouts.find((l) => l.id === cur.of) : verticalOf(cur));
+  function missingHere() {
+    const like = (a, b) => a.plugin === b.plugin && a.page === b.page && (a.version || "") === (b.version || "");
+    return (pairOf()?.items || []).filter((it) => !it.missing && !cur.items.some((o) => o.id === it.id || like(o, it)));
   }
 
   // --- Scène : aperçu et cadres -----------------------------------------------------------------
@@ -307,6 +369,7 @@
       }
       return li;
     });
+    renderAddList();
     list.replaceChildren(...(rows.length ? rows : [el("li", { class: "sub", text: "Aucun overlay : choisis-en un, puis « Ajouter »." })]));
     if (group) renderGroup(chosen());
   }
@@ -696,7 +759,7 @@
     saveTimer = setTimeout(save, light ? 600 : 300);
   }
   // Mise en page telle qu'elle est enregistrée (sans les adresses et noms ajoutés par le serveur).
-  const payload = (l) => ({ id: l.id, name: l.name, format: l.format, bg: l.bg, scenes: l.scenes, fallback: l.fallback,
+  const payload = (l) => ({ id: l.id, name: l.name, format: l.format, bg: l.bg, of: l.of, scenes: l.scenes, fallback: l.fallback,
       items: l.items.map(asSaved).map(({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked, game }) => ({ id, plugin, page, version, x, y, w, h, hidden, fit, bw, bh, persp, locked, game })) });
   function save() {
     clearTimeout(saveTimer);
@@ -718,6 +781,16 @@
 
   // --- Actions -------------------------------------------------------------------------------
   $("hs-add").addEventListener("click", () => {
+    const from = pairOf(), twin = from && from.items.find((it) => "@" + it.id === $("hs-add-src").value);
+    if (twin) { // overlay de l'autre version : mêmes réglages, à la même proportion
+      if (cur.items.length >= 30) return toast("triangle-exclamation-point", "Scène Hark!", "30 overlays au maximum par mise en page.");
+      const fit = (p) => ({ ...placeOf(p), ...Geo.fitTo(p, W / from.width, H / from.height, W, H) });
+      const it = { id: twin.id, plugin: twin.plugin, page: twin.page, label: twin.label, locked: false, ...fit(twin), game: twin.game && fit(twin.game) };
+      if (playing) { it.base = placeOf(it); if (it.game) Object.assign(it, placeOf(it.game)); }
+      cur.items.push(it);
+      pick(it.id);
+      return changed();
+    }
     const [plugin, page] = $("hs-add-src").value.split("|");
     const p = data.catalog.find((x) => x.id === plugin);
     const s = p && p.sources.find((x) => x.page === page);
@@ -740,17 +813,19 @@
     if (!name) { $("hs-name").value = cur.name; return; }
     cur.name = name;
     await save();
-    renderTabs();
+    renderTabs(); renderList(); // le nom de la version verticale suit
   });
 
   async function create(base) {
     await flush();
+    const side = base && verticalOf(base);
     const taken = new Set(data.layouts.map((l) => l.name.toLowerCase()));
-    let name = base ? base.name + " (copie)" : "Mise en page " + (data.layouts.length + 1);
-    for (let n = 2; taken.has(name.toLowerCase()); n++) name = (base ? base.name + " (copie " + n + ")" : "Mise en page " + (data.layouts.length + n));
+    let name = base ? base.name + " (copie)" : "Mise en page " + (mains().length + 1);
+    for (let n = 2; taken.has(name.toLowerCase()); n++) name = (base ? base.name + " (copie " + n + ")" : "Mise en page " + (mains().length + n));
     try {
       const r = await api("/save", { layout: { name, format: base?.format, items: base ? payload(base).items : [] } });
       data.layouts = r.layouts;
+      if (side) await makeVertical(r.layout, side);
       open(r.layout);
       $("hs-fold-page").open = true; // le nom est à donner tout de suite
       $("hs-name").focus();
@@ -761,12 +836,14 @@
   $("hs-dup").addEventListener("click", () => create(cur));
 
   $("hs-del").addEventListener("click", async () => {
-    if (!confirm(`Supprimer la mise en page « ${cur.name} » ? Une source d'OBS qui l'affiche deviendra vide.`)) return;
+    const main = cur.of;
+    if (!confirm(main ? `Supprimer « ${cur.name} » ? La version horizontale reste.`
+      : `Supprimer la mise en page « ${cur.name} »${verticalOf(cur) ? " et sa version verticale" : ""} ? Une source d'OBS qui l'affiche deviendra vide.`)) return;
     clearTimeout(saveTimer); saveTimer = 0;
     try {
       const r = await api("/delete", { id: cur.id });
       data.layouts = r.layouts;
-      open(data.layouts[0] || null);
+      open(data.layouts.find((l) => l.id === main) || mains()[0] || null);
     } catch (err) { status(err.message, "err"); }
   });
 
@@ -963,6 +1040,7 @@
     $("hs-format").value = cur.format || "1080p";
     if (!cur.items.some((it) => it.id === selected)) pick(null);
     lastState = state;
+    renderSide();
     renderObs();
     preview();
     keepHere(render);
@@ -1011,11 +1089,16 @@
   $("hs-format").addEventListener("change", () => {
     const f = data.formats[$("hs-format").value];
     if (!f || !cur) return;
+    if ($("hs-format").value === "vertical" && verticalOf(cur)) {
+      $("hs-format").value = cur.format;
+      return toast("layout-template", "Scène Hark!", "Cette mise en page a déjà une version verticale : elle reste horizontale.");
+    }
     const kx = f.width / W, ky = f.height / H;
     for (const it of cur.items) for (const place of [it, it.base || it.game]) if (place) Object.assign(place, Geo.fitTo(place, kx, ky, f.width, f.height));
     cur.format = $("hs-format").value;
     cur.width = W = f.width; cur.height = H = f.height;
     renderObs();
+    renderSide();
     changed();
     toast("layout-template", "Scène Hark!", `Format ${f.label}. Pense à donner cette taille à la source navigateur dans OBS (« Ajouter à OBS » la règle pour une nouvelle source).`);
   });

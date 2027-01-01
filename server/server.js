@@ -25,7 +25,7 @@ const { createChat } = require("./core/chat");
 const { createUpdateChecker } = require("./core/updates");
 const { createUpdater } = require("./core/updater");
 const { createCrashGuard } = require("./core/crash");
-const { createHarkScenes, itemFor, AUTO } = require("./core/hark-scenes");
+const { createHarkScenes, itemFor, AUTO, AUTO_VERTICAL } = require("./core/hark-scenes");
 const { createStats } = require("./core/stats");
 const { createAutoBackup } = require("./core/auto-backup");
 const { createExcluded } = require("./core/excluded");
@@ -259,6 +259,7 @@ function overlayOnAir(id, page) {
     if (!url.startsWith(HOME + "/scene/")) return false;
     let scene;
     try { scene = decodeURIComponent(url.slice((HOME + "/scene/").length).split(/[?#]/)[0]); } catch { return false; }
+    if (scene === AUTO_VERTICAL) return inLayout(harkScenes.verticalOf(harkScenes.forScene(harkScenes.autoScene())));
     return inLayout(scene === AUTO ? harkScenes.forScene(harkScenes.autoScene()) : harkScenes.get(scene));
   });
 }

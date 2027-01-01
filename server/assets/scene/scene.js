@@ -5,11 +5,11 @@
 // Les changements faits dans l'éditeur arrivent en direct (événement « hark-scene ») : un overlay déplacé ou
 // redimensionné n'est pas rechargé ; seul celui dont l'adresse change l'est.
 // /scene/@auto : la mise en page suit la scène d'OBS. Un overlay présent dans les deux est déplacé, pas rechargé (le chat
-// garde ses messages).
+// garde ses messages). /scene/@auto-vertical : sa version verticale, muette (voir core/hark-scenes.js).
 (() => {
   const id = document.body.dataset.scene;
   const stage = document.getElementById("stage");
-  const AUTO = id === "@auto";
+  const AUTO = id === "@auto" || id === "@auto-vertical";
   const EDIT = new URLSearchParams(location.search).get("edit") === "1";
   const EXAMPLES = new URLSearchParams(location.search).get("exemples") === "1"; // éditeur : faux contenu dans les overlays vides
   if (EDIT) document.body.classList.add("edit");
@@ -42,7 +42,7 @@
       seen.add(it.id);
       let el = frames.get(it.id);
       // Dans l'éditeur, les overlays sont muets (une alerte ou la musique ne doit pas jouer pendant qu'on les place).
-      const url = it.url && EDIT ? it.url + (it.url.includes("?") ? "&" : "?") + "muet=1" + (EXAMPLES ? "&exemple=1" : "") : it.url;
+      const url = it.url && EDIT ? it.url + (/[?&]muet=1/.test(it.url) ? "" : (it.url.includes("?") ? "&" : "?") + "muet=1") + (EXAMPLES ? "&exemple=1" : "") : it.url;
       const kind = url ? "iframe" : "div";
       if (el && (el.tagName.toLowerCase() !== kind || (url && el.dataset.src !== url))) { el.remove(); el = null; }
       if (!el) {

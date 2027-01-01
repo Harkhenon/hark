@@ -138,6 +138,13 @@
       <p class="sub" id="hs-obs-help" hidden></p>
       <div class="hs-row"><input type="text" id="hs-url" readonly aria-label="Adresse de la scène"><button type="button" class="btn small" id="hs-copy">Copier</button></div>
     </section>
+    <section class="hs-sel" id="hs-vert" hidden>
+      <h2>Ton live vertical</h2>
+      <p class="sub">Une seule source suffit : elle suit tes scènes d'OBS et le jeu, comme l'horizontale. Une mise en page sans version verticale n'y affiche rien.</p>
+      <p class="sub">Dans Aitum Vertical, ou un autre cadre vertical, ajoute une source navigateur de 1080 × 1920 avec cette adresse :</p>
+      <div class="hs-row"><input type="text" id="hs-vert-url" readonly aria-label="Adresse de la scène verticale"><button type="button" class="btn small primary" id="hs-vert-copy">Copier</button></div>
+      <p class="sub">Elle est muette : le son des overlays vient déjà de ta scène horizontale.</p>
+    </section>
     <details class="hs-fold" id="hs-fold-edit"><summary><h2>Éditeur</h2></summary><div class="hs-from">
       <label class="hs-switch"><span>Aimanter<small>Scène, autres overlays et grille de 20 px.</small></span><input type="checkbox" role="switch" id="hs-snap"></label>
       <label class="hs-switch"><span>Aperçu des overlays<small>Leur vrai contenu dans l'éditeur.</small></span><input type="checkbox" role="switch" id="hs-live" checked></label>
@@ -156,7 +163,7 @@
       <p class="sub">Le fond ne sert qu'à placer les overlays : il n'apparaît jamais dans le stream.</p>
     </div></details>
     <details class="hs-fold" id="hs-fold-page"><summary><h2>Cette mise en page</h2></summary><div class="hs-from">
-      <div class="hs-two"><label class="hs-field"><span>Nom</span><input type="text" id="hs-name" maxlength="40" autocomplete="off"></label>
+      <div class="hs-two" id="hs-name-row"><label class="hs-field"><span>Nom</span><input type="text" id="hs-name" maxlength="40" autocomplete="off"></label>
       <label class="hs-field"><span>Format</span><select id="hs-format"></select></label></div>
       <div class="hs-row"><button type="button" class="btn small" id="hs-dup">Dupliquer</button><button type="button" class="btn small danger" id="hs-del">Supprimer</button></div>
     </div></details>
@@ -165,6 +172,8 @@
     <div class="hs-bar">
       <select id="hs-layouts" aria-label="Mise en page"></select>
       <button type="button" class="btn outline" id="hs-new">Nouvelle</button>
+      <div class="segmented" id="hs-side" role="group" aria-label="Version de la mise en page">
+        <button type="button" id="hs-side-h" aria-pressed="true">Horizontale</button><button type="button" id="hs-side-v" aria-pressed="false">Verticale</button></div>
       <div class="segmented" id="hs-when" role="group" aria-label="Disposition à régler">
         <button type="button" id="hs-when-off" aria-pressed="true">Sans jeu</button><button type="button" id="hs-when-on" aria-pressed="false">Avec un jeu</button></div>
       <span class="hark-status" id="hs-status" role="status"></span>

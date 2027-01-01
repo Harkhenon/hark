@@ -604,6 +604,17 @@ if (Hark.example) show({ name: "Alice", text: "Merci !" });
 else Hark.on("card", show);
 ```
 
+### Page muette (`Hark.muted`)
+
+Dans la version verticale d'une Scène Hark!, ton overlay s'affiche une deuxième fois, en plus de l'horizontale. La page est
+alors ouverte avec `?muet=1`, et `Hark.muted` vaut `true`. Les sons et les vidéos (`Hark.sound`, `<audio>`, `<video>`) sont
+coupés tout seuls. À toi de couper le reste : `AudioContext`, voix de synthèse, et ce qui ne doit arriver qu'une fois (prévenir
+ton plugin que l'animation est finie, changer de scène…).
+
+```js
+if (!Hark.muted) Hark.api("fini", {});
+```
+
 ### Styles fournis par `/core/forms.css`
 
 Variables CSS : `--bg --panel --panel-2 --side --field --line --line-strong --text --muted --accent --accent-2 --on-accent --active --on-active --ok --err`.

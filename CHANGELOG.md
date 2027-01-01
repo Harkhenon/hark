@@ -1,5 +1,12 @@
 # Journal des versions
 
+## 0.8.8 — en préparation
+
+- Scène Hark! : **une version verticale de chaque mise en page**, pour un live en 1080×1920 en même temps que l'horizontal. Le
+  bouton « + Verticale » la crée avec les mêmes overlays ; tu les places ensuite sans toucher à l'horizontale. Une seule source
+  suffit dans Aitum Vertical (ou un autre cadre vertical) : elle suit tes scènes d'OBS et le jeu, et reste muette pour ne pas
+  jouer les sons en double.
+
 ## 0.8.7 — menu en haut et nouveaux thèmes (1er janvier 2027)
 
 - Scène Hark! : **quand tu fermes ton jeu, les overlays reprennent leur place « Sans jeu » en 1 à 2 secondes**, au lieu d'une
