@@ -1,0 +1,11 @@
+/* Marquise — onglets des outils (pages qui utilisent /core/forms.css). */
+fieldset, details.hark-group, .hark-box, .hark-lines, .preview { border-radius: 10px; }
+.hark-box, .hark-lines { background: var(--card); }
+.hark-box .hark-lines { background: none; }
+.hark-head { background: var(--card); }
+.hark-sections button { border-radius: 7px; color: var(--text); }
+.hark-sections button[aria-current=true] { color: var(--on-active); font-weight: 650; }
+.hark-full form > details.hark-group > summary, .hark-full form > fieldset > legend, .hark-title { font: 700 25px/1.2 var(--mq-titre); font-variant-numeric: lining-nums; }
+.hark-box-title { font: 700 17px/1.3 var(--mq-titre); letter-spacing: 0; text-transform: none; color: var(--text); }
+.hark-mode, .hark-search { border-radius: 8px; }
+.hark-mode button[aria-checked=true] { background: var(--accent); color: var(--on-accent); }

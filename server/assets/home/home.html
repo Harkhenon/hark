@@ -16,7 +16,11 @@
     <div class="side-label">Pilotage</div>
     {{nav:pilotage}}
     <div class="side-label">Raccourcis</div>
-    <div id="side-plugin-tabs"></div>
+    <!-- Bouton masqué d'origine : un thème peut l'afficher et faire de la liste un menu déroulant (DOC-THEMES.md). -->
+    <div class="side-group">
+      <button type="button" class="nav-item side-more" aria-expanded="false" aria-controls="side-plugin-tabs"><span class="nav-ico" data-icon="pin"></span><span class="nav-text">Raccourcis</span></button>
+      <div id="side-plugin-tabs"></div>
+    </div>
   </nav>
   <nav class="side-foot" aria-label="Paramètres et à propos">
     {{nav:foot}}

@@ -1,0 +1,2 @@
+/* Marquise — panel : la page de l'outil remplit la fenêtre sous l'enseigne, et défile seule. */
+@media (min-width: 701px) { .content { box-sizing: border-box; padding-top: var(--mq-tete); } }

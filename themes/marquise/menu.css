@@ -1,0 +1,114 @@
+/* Marquise — le menu horizontal (accueil et panel).
+   En haut de la page, l'enseigne (.sidebar) est posée sur la façade de velours, de la même couleur que son cadre : elle en fait
+   partie. La façade défile avec la page, l'enseigne reste collée à 12 px du bord : elle s'en détache toute seule, sans script. */
+@media (min-width: 701px) {
+  :root { --mq-ligne: 54px; --mq-enseigne: 62px; --mq-tete: calc(var(--mq-ligne) + var(--mq-enseigne) + 8px); }
+  html { scroll-padding-top: calc(var(--mq-enseigne) + 28px); }
+  .app { position: relative; grid-template-columns: minmax(0, 1fr); }
+  .app::before { content: ""; position: absolute; inset: 0 0 auto; height: var(--mq-tete); background: var(--mq-velours); }
+  .sidebar, .content { grid-area: 1 / 1; }
+
+  /* La façade : titre de la page et état du live. */
+  .topbar {
+    --text: #ffffff; --muted: #ecd6de; --faint: #ecd6de; --line: #7d3e54; --line-strong: #c58ea1; --card: transparent; --card2: #6b2640; --accent: #ffc653; --accent2: #ffc653;
+    --ok: #7fe0ab; --ko: #ff9fb0; --live: #ffffff;
+    position: absolute; inset: 0 0 auto; z-index: 5; min-height: var(--mq-ligne); margin: 0; padding: 6px 24px 0; flex-wrap: nowrap; border: 0; background: none; color: #ffffff;
+  }
+  .topbar h1 { font-size: 27px; font-weight: 700; line-height: 1; }
+
+  /* L'enseigne : un cadre à ampoules autour d'un panneau lettré. */
+  .sidebar, .side-mini .sidebar {
+    position: sticky; top: 12px; align-self: start; z-index: 10; isolation: isolate; box-sizing: border-box; height: var(--mq-enseigne); margin: var(--mq-ligne) 14px 0; padding: 10px 18px;
+    flex-direction: row; align-items: center; gap: 4px; border: 0; border-radius: 12px; color: var(--mq-lettre);
+    --mq-point: radial-gradient(circle, var(--mq-ampoule) 2.2px, transparent 2.9px);
+    background: var(--mq-point) 10px 0 / 22px 10px repeat-x, var(--mq-point) 10px 100% / 22px 10px repeat-x, var(--mq-velours);
+  }
+  .sidebar::before { /* le panneau, avec ses deux rails où glissent les lettres */
+    content: ""; position: absolute; z-index: -1; inset: 10px; border-radius: 5px; transition: background-color .6s;
+    background: linear-gradient(transparent 5px, var(--mq-rail) 5px 6px, transparent 6px calc(100% - 6px), var(--mq-rail) calc(100% - 6px) calc(100% - 5px), transparent calc(100% - 5px)) var(--mq-panneau);
+    --mq-rail: color-mix(in srgb, var(--mq-lettre) 16%, transparent);
+  }
+  .side-brand, .side-mini .side-brand, .side-mini .side-brand:has(.side-toggle) { flex: none; flex-direction: row; align-items: center; gap: 8px; padding: 0 12px 0 6px; }
+  .side-brand :is(.logo, .brand), .side-mini .side-brand h1 { background: none; color: var(--mq-lettre); -webkit-text-fill-color: currentColor; font-size: 26px; }
+  .side-brand :is(.logo, .brand) span, .side-mini .side-brand h1 span { color: var(--mq-rouge); -webkit-text-fill-color: currentColor; font-size: inherit; }
+  .side-brand small { display: none; }
+  .side-toggle { width: 22px; height: 22px; margin: 0; border: 0; border-radius: 50%; background: color-mix(in srgb, var(--mq-lettre) 12%, transparent); color: var(--mq-lettre); }
+  .side-toggle:hover { background: color-mix(in srgb, var(--mq-lettre) 24%, transparent); color: var(--mq-lettre); }
+
+  .side-nav { flex: 1 1 auto; flex-direction: row; align-items: center; gap: 2px; min-width: 0; overflow: visible; }
+  .side-foot { flex: none; flex-direction: row; align-items: center; gap: 2px; margin: 0; padding: 0; }
+  /* Les groupes sont séparés d'un trait : sur une ligne, leur nom prendrait la place d'une page. */
+  .side-label, .side-mini .side-label { flex: none; width: 2px; height: 20px; margin: 0 8px; border-radius: 1px; background: color-mix(in srgb, var(--mq-lettre) 26%, transparent); font-size: 0; }
+  .side-label:first-child { display: none; }
+
+  .sidebar :is(.nav-item, .tab), .side-foot .nav-item:not(:hover, .active) {
+    flex: none; width: auto; min-height: 32px; padding: 0 11px; gap: 7px; border-radius: 5px; background: none; color: var(--mq-lettre); font: 700 17px/1 var(--mq-titre);
+  }
+  .sidebar :is(.nav-item, .tab):hover { background: color-mix(in srgb, var(--mq-lettre) 11%, transparent); color: var(--mq-lettre); }
+  /* La page ouverte : des lettres rouges, soulignées. */
+  .sidebar :is(.nav-item, .tab).active { background: none; color: var(--mq-rouge); }
+  .sidebar :is(.nav-item, .tab).active::after { content: ""; position: absolute; inset: auto 11px 0; height: 3px; border-radius: 2px; background: currentColor; }
+  .sidebar :is(.nav-item, .tab):focus-visible { outline: 2px solid var(--mq-rouge); outline-offset: -2px; }
+  :root:not(.side-mini) .sidebar .nav-text { flex: none; overflow: visible; }
+  :root:not(.side-mini) .sidebar .nav-ico { display: none; } /* des lettres seules ; les icônes reviennent quand le menu est réduit */
+  .sidebar .count, .sidebar .active .count { padding: 0; border: 0; background: none; color: inherit; font: 400 14px/1 var(--mq-titre); font-variant-numeric: lining-nums; }
+  .side-mini .sidebar :is(.nav-item, .tab) { width: 40px; padding: 0; }
+
+  /* Les raccourcis : un seul bouton, et la liste descend de l'enseigne comme un second panneau. */
+  .side-group { display: block; position: relative; }
+  .sidebar .nav-item.side-more { display: flex; }
+  .side-more::before { /* la flèche */
+    content: ""; order: 1; flex: none; width: 7px; height: 7px; margin: -4px 1px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s, margin .15s;
+  }
+  .side-more[aria-expanded="true"]::before { margin-top: 4px; transform: rotate(-135deg); }
+  .side-mini .side-more::before { display: none; }
+  .sidebar .side-more[aria-expanded="true"] { background: color-mix(in srgb, var(--mq-lettre) 11%, transparent); }
+  .side-group:has(.tab.active) .side-more { color: var(--mq-rouge); }
+  .side-group:has(.tab.active) .side-more::after { content: ""; position: absolute; inset: auto 11px 0; height: 3px; border-radius: 2px; background: currentColor; }
+  #side-plugin-tabs { display: none; }
+  .side-more[aria-expanded="true"] + #side-plugin-tabs {
+    display: grid; gap: 2px; position: absolute; top: calc(100% + 15px); left: -18px; width: max-content; min-width: 210px; max-height: calc(100dvh - var(--mq-tete) - 24px); overflow-y: auto; scrollbar-width: thin;
+    padding: 8px; border: 8px solid var(--mq-velours); border-radius: 12px; background: var(--mq-panneau); outline: 1px solid color-mix(in srgb, var(--mq-lettre) 30%, transparent); box-shadow: 0 14px 32px rgb(30 4 14 / .45);
+  }
+  #side-plugin-tabs:has(> :nth-child(10 of :is(.nav-item, .tab):not([hidden]))) { grid-template-columns: 1fr 1fr; column-gap: 8px; }
+  .sidebar #side-plugin-tabs :is(.nav-item, .tab) { width: 100%; min-height: 36px; padding: 0 12px 0 8px; justify-content: flex-start; }
+  .sidebar #side-plugin-tabs .nav-ico { display: grid; }
+  .sidebar #side-plugin-tabs .nav-text { position: static; width: auto; height: auto; clip-path: none; }
+  .sidebar #side-plugin-tabs .active { background: color-mix(in srgb, var(--mq-rouge) 12%, transparent); }
+  .sidebar #side-plugin-tabs .active::after { content: none; }
+  .side-mini .alert-dot { top: 3px; right: 4px; }
+  .alert-dot { box-shadow: none; background: #d97800; }
+
+  /* --- Pendant le live : l'enseigne s'allume. Les ampoules courent deux secondes, puis restent allumées. --- */
+  .top-state.on-air { padding: 6px 13px; border-radius: 999px; background: #ffffff; color: #a50f2f; font-weight: 700; }
+  .top-state.on-air::before { background: #c01338; }
+  a.top-state.on-air:hover { color: #a50f2f; }
+  :root:has(.top-state.on-air) .sidebar {
+    --mq-panneau: #ffe3a0; --mq-lettre: #28121b; --mq-rouge: #a50f2f; --mq-ampoule: #ffd678;
+    box-shadow: 0 0 26px #ffc65345;
+  }
+}
+@media (min-width: 701px) and (prefers-reduced-motion: no-preference) {
+  :root:has(.top-state.on-air) .sidebar { animation: mq-ampoules .5s steps(4) 4; }
+}
+@keyframes mq-ampoules { from { background-position: 10px 0, 10px 100%, 0 0; } to { background-position: 32px 0, -12px 100%, 0 0; } }
+
+/* En se détachant, l'enseigne se resserre et prend une ombre. L'effet suit le défilement ; un navigateur qui ne connaît pas
+   « animation-timeline » garde la même enseigne flottante, sans ce resserrement. */
+@supports (animation-timeline: scroll()) {
+  @media (min-width: 701px) {
+    .app { animation: mq-decroche linear both; animation-timeline: scroll(root); animation-range: 30px 150px; }
+    .sidebar, .side-mini .sidebar { margin-inline: calc(14px + var(--mq-decroche) * var(--mq-retrait)); box-shadow: 0 10px 28px rgb(30 4 14 / calc(var(--mq-decroche) * 45%)), 0 0 26px rgb(255 198 83 / var(--mq-halo, 0)); }
+    :root { --mq-retrait: clamp(0px, (100vw - 1400px) * .22, 130px); }
+    :root:has(.top-state.on-air) .sidebar { --mq-halo: 27%; }
+  }
+}
+@property --mq-decroche { syntax: "<number>"; inherits: true; initial-value: 0; }
+@keyframes mq-decroche { from { --mq-decroche: 0; } to { --mq-decroche: 1; } }
+
+/* Très petite fenêtre : la disposition d'origine, aux couleurs de l'enseigne. */
+@media (max-width: 700px) {
+  .sidebar { --text: #ffffff; --muted: #ecd6de; --faint: #ecd6de; --card2: #6b2640; --active: #ffffff; --on-active: #4d0e27; }
+  .logo, .brand { background: none; color: #ffffff; -webkit-text-fill-color: currentColor; }
+  .logo span, .brand span { color: #ffc653; -webkit-text-fill-color: currentColor; }
+}

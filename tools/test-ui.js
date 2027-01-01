@@ -277,6 +277,12 @@ class Cdp {
       tabs: [...document.querySelectorAll("#param-tabs .param-tab")].map((x) => x.textContent.trim()), tab: document.querySelector(".param-tab.active")?.textContent.trim(), version: document.getElementById("hero-version").getBoundingClientRect().width > 0 };`);
   check("menu : Paramètres et À propos collés en bas, quatre onglets, version en haut", menu.links.join() === "Paramètres,À propos" && menu.bottom < 30 && menu.active === "Paramètres" && menu.tabs.length === 4 && menu.tab === "Connexions" && menu.version, JSON.stringify(menu));
 
+  // Bouton « Raccourcis » (montré par certains thèmes) : s'ouvre, se ferme avec Échap et au clic ailleurs.
+  const more = await evaluate(`const b = document.querySelector(".side-more"), s = () => b.getAttribute("aria-expanded"); const out = [s()];
+    b.click(); out.push(s()); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); out.push(s());
+    b.click(); out.push(s()); document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); out.push(s()); return out.join();`);
+  check("menu : la liste « Raccourcis » s'ouvre et se referme", more === "false,true,false,true,false", more);
+
   // Rendu refait : le clavier reste sur le même bouton (deux « Réglages »), ou passe au voisin si le sien devient inactif.
   const kept = await evaluate(`const box = document.createElement("div"); document.body.append(box); const out = [];
     const draw = (html) => () => { box.innerHTML = html; };

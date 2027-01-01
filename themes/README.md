@@ -12,6 +12,7 @@ Un dossier par thème ; le nom du dossier est l'identifiant du thème.
 | 🖼️ Affiches (`affiches/`) | affiches sérigraphiées, un papier de couleur par sujet ; la colonne du menu passe au rouge corail pendant le live |
 | 🚇 Métro (`metro/`) | le menu devient une ligne de métro, chaque page une station ; les stations s'allument une à une quand le live démarre |
 | 💼 Cabinet (`cabinet/`) | sobre et rigoureux : une seule couleur, des blocs alignés comme un rapport ; un filet rouge en haut pendant le live |
+| 🎬 Marquise (`marquise/`) | enseigne de cinéma : menu horizontal en haut, qui se détache quand on descend ; l'enseigne s'allume pendant le live |
 
 ## Gérer les thèmes
 

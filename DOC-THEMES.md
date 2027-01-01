@@ -158,6 +158,8 @@ Tout le reste se style normalement. Quelques repères (inspecte les pages avec F
 
 - **Coquille (accueil et panel)** : `.app` (grille), `.sidebar` (menu latéral), `.side-brand` (logo), `.side-nav`,
   `.side-label` (titres de groupes), `.nav-item` / `.nav-item.active` (liens du menu ; `.tab` dans le panel), `.nav-ico`,
+  `.side-more` (bouton « Raccourcis », masqué d'origine : un thème qui l'affiche peut faire de `#side-plugin-tabs`, la liste des
+  outils épinglés, un menu déroulant ; ouvert = `.side-more[aria-expanded="true"] + #side-plugin-tabs`),
   `.side-foot` (« Paramètres » et « À propos », en bas du menu), `#hero-version` (version, barre du haut ; + `.ok`, `.new`), `.content`, `.topbar` (titre de la page, `#page-title`, `.top-state` (Twitch, OBS, live ; + `.ok`, `.off`, `.on-air`), `.tipeee-btn`, `.clock`), `.btn`,
   `.btn.primary`, `.chip`, `.toast`.
 - **Accueil** : `.home-pane` (une par section), `.home-grid` (grille de 12 colonnes des conteneurs, disposés par l'utilisateur ; chaque conteneur est un `details.home-box[data-box]` avec sa largeur en `--w` et sa hauteur en `--h`, son titre est la liste `.slot-pick`), `.home-layout-bar` (bouton « Disposer l'accueil »), `.hero` (masqué par défaut depuis la 0.7.8, celui d'un thème aussi : l'utilisateur l'affiche depuis Paramètres › Apparence), `.logo`, `.hello`, `.tagline`, `.actions` ; tableau de bord :

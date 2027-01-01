@@ -27,9 +27,15 @@
     <!-- Même liste que sur l'accueil (core/pages.js, pilotageNav et footNav). -->
     {{nav:pilotage}}
     <div class="side-label">Raccourcis</div>
+    <!-- Bouton masqué d'origine : un thème peut l'afficher et faire de la liste un menu déroulant (DOC-THEMES.md). -->
+    <div class="side-group">
+      <button type="button" class="nav-item side-more" aria-expanded="false" aria-controls="side-plugin-tabs"><span class="nav-ico" data-icon="pin"></span><span class="nav-text">Raccourcis</span></button>
+      <div id="side-plugin-tabs">
     <!-- Un onglet par outil actif, ajouté ici en direct : seuls les épinglés (et celui ouvert) sont visibles. -->
     <span class="tab-sep" id="plugin-tabs-sep" hidden></span>
     <a class="nav-item side-hint" id="pin-hint" href="/#plugins" hidden><span class="nav-ico" data-icon="pin"></span><span class="nav-text">Épingler un outil</span></a>
+      </div>
+    </div>
   </nav>
   <nav class="side-foot" aria-label="Paramètres et à propos">
     {{nav:foot}}

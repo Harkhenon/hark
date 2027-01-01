@@ -88,8 +88,8 @@ h1, h2, h3, .logo, .brand { font-family: var(--metro-titre); font-weight: 500; l
   }
   .side-mini .sidebar :is(.nav-item, .tab)::before { left: calc(50% - 3px); }
   .side-foot .nav-item:first-child::before { top: 50%; }
-  .side-foot .nav-item:last-child::before, .nav-item:has(+ .side-label)::before, #side-plugin-tabs > :last-child::before,
-  .side-nav.tabs > :is(.nav-item, .tab):not([hidden]):not(:has(~ :is(.nav-item, .tab):not([hidden])))::before { bottom: 50%; }
+  .side-foot .nav-item:last-child::before, .nav-item:has(+ .side-label)::before,
+  #side-plugin-tabs > :is(.nav-item, .tab):not([hidden]):not(:has(~ :is(.nav-item, .tab):not([hidden])))::before { bottom: 50%; }
   /* Le nom de la ligne, en tête de voie. */
   .side-label {
     align-self: flex-start; margin: 18px 0 3px 8px; padding: 3px 10px 4px; border-radius: 3px; background: var(--ligne); color: var(--ligne-t); font: 500 14px/1.2 var(--metro-titre);
@@ -112,7 +112,7 @@ a.top-state.on-air:hover { color: #ffffff; }
 .side-nav > :nth-child(3) { --arret: 1; } .side-nav > :nth-child(4) { --arret: 2; }
 #side-plugin-tabs > :nth-child(1) { --arret: 3; } #side-plugin-tabs > :nth-child(2) { --arret: 4; } #side-plugin-tabs > :nth-child(3) { --arret: 5; }
 #side-plugin-tabs > :nth-child(4) { --arret: 6; } #side-plugin-tabs > :nth-child(5) { --arret: 7; } #side-plugin-tabs > :nth-child(6) { --arret: 8; }
-#side-plugin-tabs > :nth-child(n+7) { --arret: 9; } .side-nav > .tab { --arret: 4; }
+#side-plugin-tabs > :nth-child(n+7) { --arret: 9; }
 .side-foot > :nth-child(1) { --arret: 10; } .side-foot > :nth-child(2) { --arret: 11; }
 
 /* --- Commandes : un interrupteur ou un curseur est un bout de ligne avec sa station --- */

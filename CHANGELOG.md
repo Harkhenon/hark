@@ -12,6 +12,8 @@
   émaillées et carreaux blancs. Quand ton live démarre, les stations s'allument une à une.
 - **Nouveau thème « Cabinet »**, en clair et en sombre : sobre et professionnel. Une seule couleur, des blocs alignés comme dans un
   rapport, des icônes en gris. Pendant ton live, un simple filet rouge en haut de la fenêtre.
+- **Nouveau thème « Marquise »**, en clair et en sombre : le menu passe en haut, à l'horizontale, comme l'enseigne d'un cinéma. Quand
+  tu descends dans la page, il se détache et te suit. Tes raccourcis tiennent dans une liste déroulante. Pendant ton live, l'enseigne s'allume.
 
 ## 0.8.6 — overlays selon le jeu (28 décembre 2026)
 
