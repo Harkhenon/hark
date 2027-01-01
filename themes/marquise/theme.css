@@ -1,0 +1,59 @@
+/* Marquise — l'enseigne lumineuse au-dessus de l'entrée d'un cinéma : velours sombre, panneau lettré, ampoules.
+   Couleurs et commandes, communes à l'accueil, au panel et aux onglets des outils. Le menu horizontal est dans menu.css. */
+:root {
+  --mq-velours: #4d0e27;        /* façade et cadre de l'enseigne */
+  --mq-panneau: #ffffff; --mq-lettre: #28121b; --mq-rouge: #c01338;
+  --mq-ampoule: #8c4a5f;        /* ampoule éteinte */
+  --mq-or: #ffc653;             /* ampoule allumée */
+
+  color-scheme: light;
+  --bg: #f4eff2; --sidebar-bg: var(--mq-velours); --side: #fbf8fa; --card: #ffffff; --card2: #f3ebef; --field: #ffffff;
+  --line: #e3d6dc; --line-strong: #92808a;
+  --text: #28121b; --muted: #64505a; --faint: #6b5761; --faint2: #6b5761;
+  --accent: #9c1439; --accent2: #9c1439; --on-accent: #ffffff; --active: #f8dfe6; --on-active: #6f0c27;
+  --ok: #1d7a4c; --ko: #c01338; --live: #c01338;
+  --state-ok: #17603c; --state-warn: #7d4600; --state-ko: #a50f2f; --msg-ko: #a50f2f;
+  --warn-bg: #fff2d4; --warn-line: #e5b657; --warn-text: #3d2708; --warn-strong: #2b1a04;
+  --tag-bg: #ffe2a3; --tag-text: #3d2708;
+  --glow1: transparent; --glow2: transparent; --accent-shadow: transparent; --accent-shadow-hover: transparent;
+  --highlight-line: #9c143966; --highlight-bg: #9c14390f; --backdrop: #1f0610a6; --track: #ebdfe5;
+  --c1: #9c1439; --c2: #d98a14; --c3: #4a6fa0; --c4: #2f8763; --c5: #7f4c93; --c6: #cc5a3a; --c7: #85737c;
+  --panel: var(--card); --panel-2: var(--card2); --accent-2: var(--accent2); --err: var(--ko);
+
+  /* Candara : des lettres évasées, comme celles des façades des années 30. Optima en est l'équivalent sur Mac. */
+  --mq-titre: Candara, Optima, "Gill Sans", "Gill Sans MT", "Segoe UI", sans-serif;
+  --radius: 10px; --oat-radius-medium: 7px;
+}
+:root[data-mode="dark"] {
+  --mq-velours: #3d0b1f; --mq-panneau: #25151c; --mq-lettre: #f7e6c8; --mq-rouge: #ffc653; --mq-ampoule: #7a3f52;
+
+  color-scheme: dark;
+  --bg: #160e12; --side: #1d1318; --card: #22171d; --card2: #33232b; --field: #180f13;
+  --line: #422f38; --line-strong: #8d757f;
+  --text: #f7eef1; --muted: #cdbbc3; --faint: #bda9b2; --faint2: #bda9b2;
+  --accent: #ffc653; --accent2: #ffd684; --on-accent: #2c1703; --active: #52202f; --on-active: #ffe9ef;
+  --ok: #69cc97; --ko: #ff8a9d; --live: #ff8a9d;
+  --state-ok: #93dfb5; --state-warn: #ffd684; --state-ko: #ffabb9; --msg-ko: #ffabb9;
+  --warn-bg: #3a2a10; --warn-line: #8a6522; --warn-text: #fbe8c4; --warn-strong: #ffffff;
+  --highlight-line: #ffc65380; --highlight-bg: #ffc65314; --backdrop: #0a0306b8; --track: #3e2c35;
+  --c1: #ffc653; --c2: #f0839c; --c3: #8fb4e6; --c4: #6ccb9d; --c5: #c99be0; --c6: #f59a78; --c7: #b9a5ae;
+}
+h1, h2, h3, .logo, .brand { font-family: var(--mq-titre); font-weight: 700; font-variant-numeric: lining-nums; letter-spacing: 0; }
+
+.btn, .copy, .reset, .chip, .tipeee-btn { border-radius: 7px; border-color: transparent; background: var(--card2); color: var(--text); }
+.btn:hover, .copy:hover, .reset:hover, .tipeee-btn:hover { border-color: var(--line-strong); background: var(--card2); color: var(--text); }
+.btn.primary { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
+.btn.primary:hover { border-color: transparent; background: color-mix(in srgb, var(--accent) 86%, var(--text)); color: var(--on-accent); }
+.btn.ghost:not(:hover) { background: none; }
+.btn.outline { border-color: var(--line-strong); background: none; }
+/* Un interrupteur allumé est une ampoule allumée. */
+.switch, input[type=checkbox][role=switch] { border: 0; background-color: var(--line-strong); }
+.switch[aria-checked=true], input[type=checkbox][role=switch]:checked { background-color: #8c1a3a; }
+.switch::after, input[type=checkbox][role=switch]::before { background: #ffffff; box-shadow: none; }
+.switch[aria-checked=true]::after, input[type=checkbox][role=switch]:checked::before { background: var(--mq-or); box-shadow: 0 0 0 3px #ffc65340; }
+input[type=range]:not(.hc-hue) { height: 20px; background: linear-gradient(var(--line-strong), var(--line-strong)) center / 100% 4px no-repeat; }
+input[type=range]:not(.hc-hue)::-webkit-slider-thumb { width: 18px; height: 18px; background: var(--mq-or); border: 3px solid #8c1a3a; }
+input[type=range]:not(.hc-hue)::-moz-range-thumb { box-sizing: border-box; width: 18px; height: 18px; background: var(--mq-or); border: 3px solid #8c1a3a; }
+input[type=range]:not(.hc-hue):focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+dialog, dialog.hark-add { border: 0; border-radius: 12px; background: var(--card); }
+dialog h3 { font-size: 21px; }

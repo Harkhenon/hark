@@ -1,0 +1,116 @@
+/* Régie — console de studio : couleurs, lettrage, touches et faders, communs à l'accueil, au panel et aux onglets des outils.
+   Une seule règle pour les couleurs : ambre = allumé ou choisi, rouge = à l'antenne. */
+:root {
+  --regie-tole: #465665;       /* tôle émaillée : menu et barre du haut */
+  --regie-tole-haut: #5a6b7b;  /* arête éclairée */
+  --regie-tole-bas: #2c3741;   /* arête dans l'ombre */
+  --regie-lampe: #f4ab3c;      /* touche allumée */
+  --regie-sur-lampe: #251802;
+  --regie-antenne: #e5241b;    /* à l'antenne, et rien d'autre */
+  --regie-capuchon: #dfe5e9;   /* capuchons des faders et des interrupteurs */
+  --regie-trait: #1a2127;
+  --regie-rainure: #161c21;
+  --regie-creux: #2c3741; --regie-sur-creux: #ffffff; /* petits afficheurs posés sur la tôle */
+
+  --bg: #232b32; --sidebar-bg: var(--regie-tole); --card: #303b45; --card2: #3e4b57;
+  --line: #4b5966; --line-strong: #8493a1; --field: #1c2329; --side: #29323a;
+  --text: #f1f4f6; --muted: #c8d1d9; --faint: #a7b3bd; --faint2: #b1bcc6;
+  --accent: var(--regie-lampe); --accent2: #ffc977; --on-accent: var(--regie-sur-lampe);
+  --active: color-mix(in srgb, var(--regie-lampe) 20%, var(--card)); --on-active: #ffe0ae;
+  --ok: #55cf8d; --ko: #ff7468; --live: #ff4a3f;
+  --state-ok: #7fe3ab; --state-warn: #ffc65c; --state-ko: #ffaaa2; --msg-ko: #ffb9b2;
+  --glow1: transparent; --glow2: transparent; --logo-from: #ffffff;
+  --accent-shadow: transparent; --accent-shadow-hover: transparent;
+  --highlight-line: #f4ab3c80; --highlight-bg: #f4ab3c1f;
+  /* Séries des graphiques : les capuchons de couleur d'une console. */
+  --c1: #f4ab3c; --c2: #7fc4e8; --c3: #ff7468; --c4: #55cf8d; --c5: #dfe5e9; --c6: #a9a4f0; --c7: #d9d05a;
+  --track: #161c21;
+  --panel: var(--card); --panel-2: var(--card2); --accent-2: var(--accent2); --err: var(--ko);
+
+  /* DIN, le lettrage gravé des consoles : déjà présent sur Windows (Bahnschrift) et macOS, rien à télécharger. */
+  --font: Bahnschrift, "DIN Alternate", "D-DIN", "Segoe UI", Roboto, system-ui, sans-serif;
+  --mono: Bahnschrift, "DIN Alternate", "D-DIN", "Cascadia Mono", Consolas, ui-monospace, monospace;
+  --radius: 4px; --oat-radius-medium: 4px; --oat-radius-small: 2px;
+}
+:root[data-mode="light"] {
+  --regie-tole: #b9c4cc; --regie-tole-haut: #d3dbe0; --regie-tole-bas: #8f9ca6;
+  --regie-antenne: #c9170f; --regie-creux: #dfe5e9; --regie-sur-creux: #1a2228;
+  --regie-capuchon: #ffffff; --regie-trait: #1d252b; --regie-rainure: #8795a0;
+
+  --bg: #dce2e5; --card: #f2f5f6; --card2: #e2e8eb; --line: #bcc6cd; --line-strong: #71808b; --field: #ffffff; --side: #d2dade;
+  --text: #1a2228; --muted: #435059; --faint: #525f69; --faint2: #4b5862;
+  /* Traits et petits signes : un ambre foncé, lisible sur fond clair ; les touches gardent l'ambre vif. */
+  --accent: #a94e05; --on-accent: #ffffff; --accent2: #8a3d00; --active: color-mix(in srgb, var(--regie-lampe) 30%, var(--card)); --on-active: #6e3000;
+  --ok: #0b7a41; --ko: #b9221a; --live: #c9170f;
+  --state-ok: #0b6b3a; --state-warn: #7d4a00; --state-ko: #a81d15; --msg-ko: #a81d15;
+  --logo-from: #1a2228; --highlight-line: #a94e0566; --highlight-bg: #a94e0514;
+  --c1: #a94e05; --c2: #1c6f9c; --c3: #c0392f; --c4: #0b7a41; --c5: #5f6d78; --c6: #5a52b5; --c7: #857a00;
+  --track: #c9d2d7;
+}
+body { font-family: var(--font); }
+h1, h2, h3, .nav-item, .tab, .btn, summary { letter-spacing: .01em; }
+
+/* --- La tôle : menu et barre du haut d'une seule pièce --- */
+.sidebar { box-shadow: inset 0 1px var(--regie-tole-haut); }
+@media (min-width: 701px) {
+  :root { --menu-radius: 5px; --menu-list: var(--regie-tole); }
+  .app::before { border-bottom: 1px solid var(--regie-tole-bas); box-shadow: inset 0 1px var(--regie-tole-haut); }
+  /* Le menu est un bandeau de touches : une rainure le sépare du titre, et il garde son arête éclairée une fois détaché. */
+  .sidebar { border-color: transparent; box-shadow: inset 0 1px var(--regie-tole-haut), inset 0 -1px var(--regie-tole-bas), 0 10px 24px rgb(0 0 0 / calc(var(--menu-float) * 45%)); }
+  .sidebar .side-label { background: var(--regie-tole-bas); box-shadow: 1px 0 var(--regie-tole-haut); }
+  .side-more[aria-expanded="true"] { background: var(--regie-creux); color: var(--regie-sur-creux); }
+  .side-group:has(.tab.active) .side-more { background: var(--regie-lampe); color: var(--regie-sur-lampe); font-weight: 600; }
+  .side-more[aria-expanded="true"] + #side-plugin-tabs { border-color: var(--regie-tole-bas); box-shadow: inset 0 1px var(--regie-tole-haut), 0 14px 30px rgb(0 0 0 / .45); }
+}
+@media (max-width: 700px) { .topbar { background: var(--regie-tole); } }
+.topbar h1 { font-size: 22px; font-weight: 600; }
+.topbar :is(.clock, .top-state), .side-label, .brand small, .side-brand small { color: var(--muted); -webkit-text-fill-color: currentColor; }
+.side-foot .nav-item:not(:hover, .active) { color: var(--muted); }
+.logo, .brand { background: none; color: var(--text); -webkit-text-fill-color: currentColor; font-weight: 700; letter-spacing: 0; }
+.logo span, .brand span { color: var(--accent); -webkit-text-fill-color: var(--accent); }
+
+/* Le menu : des touches. Celle de la page ouverte est allumée. */
+.nav-item, .tab { border-radius: 3px; color: var(--text); font-weight: 400; }
+.nav-item:hover, .tab:hover { background: color-mix(in srgb, var(--regie-tole-haut) 70%, transparent); }
+.nav-item.active, .tab.active { background: var(--regie-lampe); color: var(--regie-sur-lampe); font-weight: 600; box-shadow: inset 0 -2px color-mix(in srgb, var(--regie-lampe), #000 28%); }
+.nav-item:focus-visible, .tab:focus-visible { outline-color: var(--text); }
+.nav-item.active .alert-dot { background: var(--regie-sur-lampe); box-shadow: none; }
+.count, .nav-item.active .count { border-radius: 3px; border-color: transparent; background: var(--regie-creux); color: var(--regie-sur-creux); }
+
+/* --- Touches : une arête en bas, qui disparaît quand on appuie --- */
+.btn, .copy, .reset, .corner-toggle { border-radius: 4px; border-color: transparent; background: var(--card2); color: var(--text); box-shadow: inset 0 -2px color-mix(in srgb, var(--card2), #000 30%); }
+.btn:hover, .copy:hover, .reset:hover { background: color-mix(in srgb, var(--card2), var(--text) 9%); }
+.btn:active, .copy:active, .reset:active { box-shadow: none; translate: 0 1px; }
+.btn.primary { background: var(--regie-lampe); color: var(--regie-sur-lampe); box-shadow: inset 0 -2px color-mix(in srgb, var(--regie-lampe), #000 28%); }
+.btn.primary:hover { background: color-mix(in srgb, var(--regie-lampe), #fff 14%); }
+.btn:is(.ghost, .outline):not(:hover) { background: none; box-shadow: none; }
+.btn.outline { border-color: var(--line-strong); box-shadow: none; }
+.topbar :is(.chip, .tipeee-btn) { border-radius: 4px; border-color: transparent; background: var(--regie-creux); color: var(--regie-sur-creux); }
+
+/* --- Interrupteurs : un capuchon carré dans sa fente --- */
+.switch, input[type=checkbox][role=switch] { border-radius: 4px; border: 0; background-color: var(--regie-rainure); }
+.switch::after, input[type=checkbox][role=switch]::before { border-radius: 2px; background: var(--regie-capuchon); box-shadow: none; transition-timing-function: ease-out; }
+.switch[aria-checked=true], input[type=checkbox][role=switch]:checked { background-color: var(--regie-lampe); }
+.switch[aria-checked=true]::after, input[type=checkbox][role=switch]:checked::before { background: var(--regie-sur-lampe); }
+
+/* --- Curseurs : des faders. Rainure fine, capuchon avec son trait. --- */
+input[type=range]:not(.hc-hue) { height: 28px; border-radius: 0; background: linear-gradient(var(--regie-rainure), var(--regie-rainure)) center / 100% 4px no-repeat; }
+input[type=range]:not(.hc-hue)::-webkit-slider-thumb { width: 16px; height: 26px; border-radius: 3px; background: linear-gradient(90deg, transparent 7px, var(--regie-trait) 7px 9px, transparent 9px), var(--regie-capuchon); box-shadow: 0 2px 3px #0007; }
+input[type=range]:not(.hc-hue)::-moz-range-thumb { width: 16px; height: 26px; border-radius: 3px; background: linear-gradient(90deg, transparent 7px, var(--regie-trait) 7px 9px, transparent 9px), var(--regie-capuchon); box-shadow: 0 2px 3px #0007; }
+input[type=range]:not(.hc-hue):focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+
+/* --- À l'antenne : la console s'allume --- */
+.top-state.on-air { padding: 6px 12px; border-radius: 4px; background: var(--regie-antenne); color: #fff; font-weight: 600; }
+.top-state.on-air::before { background: #fff; }
+a.top-state.on-air:hover { color: #fff; }
+@media (min-width: 701px) {
+  :root:has(.top-state.on-air) .app::before { border-bottom: 3px solid var(--regie-antenne); }
+  :root:has(.top-state.on-air) .sidebar {
+    box-shadow: inset 0 1px var(--regie-tole-haut), inset 0 -3px color-mix(in srgb, var(--regie-antenne) calc(var(--menu-float) * 100%), transparent), 0 10px 24px rgb(0 0 0 / calc(var(--menu-float) * 45%));
+  }
+}
+@media (max-width: 700px) { :root:has(.top-state.on-air) .topbar { border-bottom: 3px solid var(--regie-antenne); } }
+:root:has(.top-state.on-air) :is(.logo, .brand) span { color: #fff; -webkit-text-fill-color: #fff; background: var(--regie-antenne); border-radius: 3px; padding: 0 .16em; }
+
+dialog, dialog.hark-add { border-radius: 6px; }
+.toast { border-radius: 4px; }

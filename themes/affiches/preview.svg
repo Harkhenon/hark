@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" font-family="Impact, 'Arial Narrow Bold', sans-serif">
+  <rect width="320" height="180" fill="#e9ebfb"/>
+  <text x="13.5" y="26.5" font-size="22" fill="#f893b4" letter-spacing=".8">Accueil</text><text x="12" y="25" font-size="22" fill="#211d63" letter-spacing=".8">Accueil</text>
+  <rect x="12" y="33" width="296" height="28" rx="2" fill="#3530c4"/>
+  <text x="21" y="54" font-size="18" fill="#fff" letter-spacing=".5">Hark</text><text x="57" y="54" font-size="18" fill="#ffe17d" transform="rotate(12 59 54)">!</text>
+  <rect x="74" y="39" width="44" height="16" rx="8" fill="#fff"/>
+  <g font-family="'Segoe UI', Arial, sans-serif" font-size="9" font-weight="600" fill="#fff"><text x="80" y="50.5" fill="#211d63">Accueil</text><text x="127" y="50.5">Mes outils</text><text x="182" y="50.5">Raccourcis</text><text x="250" y="50.5">Paramètres</text></g>
+  <path d="M231 45.5l2.5 2.5 2.5-2.5" fill="none" stroke="#fff" stroke-width="1.4"/>
+  <rect x="12" y="68" width="95" height="62" rx="1" fill="#ffc3cf"/><rect x="112" y="68" width="95" height="62" rx="1" fill="#bbdcff"/><rect x="212" y="68" width="96" height="62" rx="1" fill="#bfe9c4"/>
+  <rect x="12" y="135" width="95" height="45" rx="1" fill="#ffe17d"/><rect x="112" y="135" width="196" height="45" rx="1" fill="#ffd0a3"/>
+  <g fill="#211d63" font-size="13" letter-spacing=".4"><text x="20" y="85">Stream</text><text x="120" y="85">Outils</text><text x="220" y="85">Alertes</text><text x="20" y="152">Prêt</text><text x="120" y="152">Tes lives</text></g>
+  <g fill="#211d63"><rect x="20" y="111" width="44" height="12" rx="6"/><rect x="120" y="96" width="58" height="3"/><rect x="120" y="106" width="40" height="3"/><rect x="120" y="116" width="66" height="3"/><rect x="220" y="94" width="28" height="13" rx="6.5"/><rect x="220" y="118" width="76" height="2"/></g>
+  <circle cx="241.5" cy="100.5" r="4.5" fill="#fff"/><circle cx="262" cy="119" r="5" fill="#ff5c8a" stroke="#211d63" stroke-width="2"/>
+  <text x="196" y="169" font-size="26" fill="#211d63" letter-spacing=".8">1 h 38</text>
+</svg>

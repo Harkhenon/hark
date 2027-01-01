@@ -1,0 +1,18 @@
+{
+  "id": "metro",
+  "name": "Métro",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "description": "Le menu reste à gauche et devient une ligne de métro, chaque page une station : plaques émaillées et carreaux biseautés. Quand le live démarre, les stations s'allument une à une.",
+  "icon": "🚇",
+  "preview": "preview.svg",
+  "modes": ["light", "dark"],
+  "menu": "side",
+  "styles": {
+    "all": ["theme.css"],
+    "home": ["home.css"],
+    "plugins": ["plugins.css"]
+  }
+}

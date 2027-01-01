@@ -1,5 +1,23 @@
 # Journal des versions
 
+## 0.8.7 — en préparation
+
+- Scène Hark! : **quand tu fermes ton jeu, les overlays reprennent leur place « Sans jeu » en 1 à 2 secondes**, au lieu d'une
+  dizaine. Un simple Alt+Tab ne les fait toujours pas bouger.
+- **Le menu passe en haut**, à l'horizontale, et la page gagne toute la largeur. Quand tu descends, il se détache et te suit.
+  Tes raccourcis tiennent dans une liste déroulante. Seul le thème Métro garde son menu à gauche.
+- Apparence : l'aspect d'origine a maintenant sa vignette et sa licence, comme les autres thèmes.
+- **Nouveau thème « Régie »**, en clair et en sombre : une console de studio bleu-gris, avec des touches qui s'allument et des
+  curseurs en forme de faders. Pendant ton live, elle s'allume en rouge. À activer dans Paramètres › Apparence.
+- **Nouveau thème « Affiches »**, en clair et en sombre : des papiers de couleur, un par sujet, et de gros titres imprimés. Pendant
+  ton live, la bande du menu passe au rouge corail.
+- **Nouveau thème « Métro »**, en clair et en sombre : le menu est une ligne de métro et chaque page une station, avec plaques
+  émaillées et carreaux blancs. Quand ton live démarre, les stations s'allument une à une.
+- **Nouveau thème « Cabinet »**, en clair et en sombre : sobre et professionnel. Une seule couleur, des blocs alignés comme dans un
+  rapport, des icônes en gris. Pendant ton live, un simple filet rouge en haut de la fenêtre.
+- **Nouveau thème « Marquise »**, en clair et en sombre : le menu devient l'enseigne d'un cinéma, en
+  velours bordeaux. Pendant ton live, ses ampoules s'allument.
+
 ## 0.8.6 — overlays selon le jeu (28 décembre 2026)
 
 - Scène Hark! : **tes overlays se placent autrement quand un jeu est détecté**. Dans l'éditeur, choisis « Avec un jeu », puis

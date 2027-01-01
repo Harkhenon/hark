@@ -146,6 +146,25 @@
     });
   }
 
+  // --- Bouton « Raccourcis » (montré par certains thèmes) : ouvre la liste des outils épinglés. Se referme au choix,
+  // avec Échap, ou dès qu'on clique ou que le clavier passe ailleurs (réglages d'un outil compris : c'est un cadre) ---
+  const more = document.querySelector(".side-more");
+  if (more) {
+    const group = more.parentElement;
+    const open = (on) => more.setAttribute("aria-expanded", String(on));
+    const isOpen = () => more.getAttribute("aria-expanded") === "true";
+    more.addEventListener("click", () => open(!isOpen()));
+    group.addEventListener("click", (e) => { if (e.target.closest("#side-plugin-tabs :is(a, button)")) open(false); });
+    document.addEventListener("pointerdown", (e) => { if (!group.contains(e.target)) open(false); });
+    document.addEventListener("focusin", (e) => { if (!group.contains(e.target)) open(false); });
+    window.addEventListener("blur", () => { if (document.activeElement?.tagName === "IFRAME") open(false); });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !isOpen()) return;
+      open(false);
+      more.focus();
+    });
+  }
+
   // --- Outils épinglés dans le menu (accueil et panel, même origine : même choix) ---
   // Tant que l'utilisateur n'a rien choisi, les premiers outils actifs de cette liste sont épinglés.
   const PIN_KEY = "hark-pins";

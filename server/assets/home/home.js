@@ -1,7 +1,7 @@
 // Hark! — Copyright (c) 2026 Harkhenon
 // Licence CC BY-NC-SA 4.0 + autorisation pour les lives monétisés : voir LICENSE et NOTICE.
 
-// Accueil : menu latéral (onglets), page « Mes outils » (cartes, filtres, installation, désinstallation) et cartes
+// Accueil : menu (onglets), page « Mes outils » (cartes, filtres, installation, désinstallation) et cartes
 // d'infos des outils. Chargé avant les autres scripts de l'accueil, qui réagissent à l'événement « hark-tab ».
 
 document.querySelectorAll(".copy").forEach(b => b.addEventListener("click", async () => {
@@ -10,7 +10,7 @@ document.querySelectorAll(".copy").forEach(b => b.addEventListener("click", asyn
   setTimeout(() => { b.textContent = "Copier"; b.classList.remove("done"); }, 1600);
 }));
 
-// --- Sections du menu latéral : retenues dans l'adresse (#plugins), donc après un rechargement aussi ---
+// --- Sections du menu : retenues dans l'adresse (#plugins), donc après un rechargement aussi ---
 const TABS = {
   dashboard: ["Accueil", "Ton live en un coup d'œil, et ce qu'il reste à préparer"],
   // Overlays : une page, deux onglets.

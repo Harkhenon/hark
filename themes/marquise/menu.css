@@ -1,0 +1,79 @@
+/* Marquise — le menu du haut en enseigne (accueil et panel). Sa place et son décrochage viennent de Hark!
+   (assets/shell/shell.css) : ici, seulement l'habillage. Attachée, l'enseigne a la couleur de la façade de velours. */
+@media (min-width: 701px) {
+  :root { --menu-row: 54px; --menu-bar: 62px; --menu-face: var(--mq-velours); --menu-list: var(--mq-panneau); }
+  .app::before { border: 0; }
+
+  /* La façade : titre de la page et état du live. */
+  .topbar {
+    --text: #ffffff; --muted: #ecd6de; --faint: #ecd6de; --line: #7d3e54; --line-strong: #c58ea1; --card: transparent; --card2: #6b2640; --accent: #ffc653; --accent2: #ffc653;
+    --ok: #7fe0ab; --ko: #ff9fb0; --live: #ffffff;
+    color: #ffffff;
+  }
+  .topbar h1 { font-size: 27px; font-weight: 700; line-height: 1; }
+
+  /* L'enseigne : un cadre à ampoules autour d'un panneau lettré. */
+  .sidebar, .side-mini .sidebar {
+    padding: 10px 18px; border: 0; color: var(--mq-lettre);
+    box-shadow: 0 10px 28px rgb(30 4 14 / calc(var(--menu-float) * 45%)), 0 0 26px rgb(255 198 83 / var(--mq-halo, 0));
+    --mq-point: radial-gradient(circle, var(--mq-ampoule) 2.2px, transparent 2.9px);
+    background: var(--mq-point) 10px 0 / 22px 10px repeat-x, var(--mq-point) 10px 100% / 22px 10px repeat-x, var(--mq-velours);
+  }
+  .sidebar::before { /* le panneau, avec ses deux rails où glissent les lettres */
+    content: ""; position: absolute; z-index: -1; inset: 10px; border-radius: 5px; transition: background-color .6s;
+    background: linear-gradient(transparent 5px, var(--mq-rail) 5px 6px, transparent 6px calc(100% - 6px), var(--mq-rail) calc(100% - 6px) calc(100% - 5px), transparent calc(100% - 5px)) var(--mq-panneau);
+    --mq-rail: color-mix(in srgb, var(--mq-lettre) 16%, transparent);
+  }
+  .side-brand, .side-mini .side-brand, .side-mini .side-brand:has(.side-toggle) { gap: 8px; padding: 0 12px 0 6px; }
+  .side-brand :is(.logo, .brand), .side-mini .side-brand h1 { background: none; color: var(--mq-lettre); -webkit-text-fill-color: currentColor; font-size: 26px; }
+  .side-brand :is(.logo, .brand) span, .side-mini .side-brand h1 span { color: var(--mq-rouge); -webkit-text-fill-color: currentColor; font-size: inherit; }
+  .side-toggle { border: 0; border-radius: 50%; background: color-mix(in srgb, var(--mq-lettre) 12%, transparent); color: var(--mq-lettre); }
+  .side-toggle:hover { background: color-mix(in srgb, var(--mq-lettre) 24%, transparent); color: var(--mq-lettre); }
+
+  .side-label, .side-mini .side-label { width: 2px; border-radius: 1px; background: color-mix(in srgb, var(--mq-lettre) 26%, transparent); }
+
+  .sidebar :is(.nav-item, .tab), .side-foot .nav-item:not(:hover, .active) {
+    min-height: 32px; padding: 0 11px; gap: 7px; border-radius: 5px; background: none; color: var(--mq-lettre); font: 700 17px/1 var(--mq-titre);
+  }
+  .sidebar :is(.nav-item, .tab):hover { background: color-mix(in srgb, var(--mq-lettre) 11%, transparent); color: var(--mq-lettre); }
+  /* La page ouverte : des lettres rouges, soulignées. */
+  .sidebar :is(.nav-item, .tab).active { background: none; color: var(--mq-rouge); }
+  .sidebar :is(.nav-item, .tab).active::after { content: ""; position: absolute; inset: auto 11px 0; height: 3px; border-radius: 2px; background: currentColor; }
+  .sidebar :is(.nav-item, .tab):focus-visible { outline: 2px solid var(--mq-rouge); outline-offset: -2px; }
+  :root:not(.side-mini) .sidebar .nav-text { flex: none; overflow: visible; }
+  :root:not(.side-mini) .sidebar .nav-ico { display: none; } /* des lettres seules ; les icônes reviennent quand le menu est réduit */
+  .sidebar .count, .sidebar .active .count { padding: 0; border: 0; background: none; color: inherit; font: 400 14px/1 var(--mq-titre); font-variant-numeric: lining-nums; }
+  .side-mini .sidebar :is(.nav-item, .tab) { width: 40px; padding: 0; }
+
+  /* Les raccourcis descendent de l'enseigne comme un second panneau. */
+  .sidebar .side-more[aria-expanded="true"] { background: color-mix(in srgb, var(--mq-lettre) 11%, transparent); color: var(--mq-lettre); }
+  .sidebar .side-group:has(.tab.active) .side-more { background: none; color: var(--mq-rouge); }
+  .side-group:has(.tab.active) .side-more::after { content: ""; position: absolute; inset: auto 11px 0; height: 3px; border-radius: 2px; background: currentColor; }
+  #side-plugin-tabs { left: -18px; border: 8px solid var(--mq-velours); outline: 1px solid color-mix(in srgb, var(--mq-lettre) 30%, transparent); }
+  .sidebar #side-plugin-tabs :is(.nav-item, .tab) { min-height: 36px; padding: 0 12px 0 8px; }
+  .sidebar #side-plugin-tabs .nav-ico { display: grid; }
+  .sidebar #side-plugin-tabs .active { background: color-mix(in srgb, var(--mq-rouge) 12%, transparent); }
+  .sidebar #side-plugin-tabs .active::after { content: none; }
+  .side-mini .alert-dot { top: 3px; right: 4px; }
+  .alert-dot { box-shadow: none; background: #d97800; }
+
+  /* --- Pendant le live : l'enseigne s'allume. Les ampoules courent deux secondes, puis restent allumées. --- */
+  .top-state.on-air { padding: 6px 13px; border-radius: 999px; background: #ffffff; color: #a50f2f; font-weight: 700; }
+  .top-state.on-air::before { background: #c01338; }
+  a.top-state.on-air:hover { color: #a50f2f; }
+  :root:has(.top-state.on-air) .sidebar {
+    --mq-panneau: #ffe3a0; --mq-lettre: #28121b; --mq-rouge: #a50f2f; --mq-ampoule: #ffd678;
+    --mq-halo: 27%;
+  }
+}
+@media (min-width: 701px) and (prefers-reduced-motion: no-preference) {
+  :root:has(.top-state.on-air) .sidebar { animation: mq-ampoules .5s steps(4) 4; }
+}
+@keyframes mq-ampoules { from { background-position: 10px 0, 10px 100%, 0 0; } to { background-position: 32px 0, -12px 100%, 0 0; } }
+
+/* Très petite fenêtre : la disposition d'origine, aux couleurs de l'enseigne. */
+@media (max-width: 700px) {
+  .sidebar { --text: #ffffff; --muted: #ecd6de; --faint: #ecd6de; --card2: #6b2640; --active: #ffffff; --on-active: #4d0e27; }
+  .logo, .brand { background: none; color: #ffffff; -webkit-text-fill-color: currentColor; }
+  .logo span, .brand span { color: #ffc653; -webkit-text-fill-color: currentColor; }
+}

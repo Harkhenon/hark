@@ -73,6 +73,7 @@ const APP_FILES = [
   "server/routes/themes.js",
   "server/routes/twitch.js",
   "server/assets/shell/tipeee.svg",
+  "server/assets/home/default-theme.svg",
   "server/core/plugin-host.js",
   "server/core/zip.js",
   "server/core/migrate.js",
@@ -169,7 +170,7 @@ const OPTIONAL_PLUGINS = ["objectifs", "points-de-chaine", "raids", "compteurs",
 
 // Thèmes fournis avec Hark! (dossiers de themes/). Même principe : liste fermée, le thème de test
 // de tools/test-themes n'est jamais embarqué.
-const OFFICIAL_THEMES = ["neon"];
+const OFFICIAL_THEMES = ["neon", "regie", "affiches", "metro", "cabinet", "marquise"];
 
 // Lanceurs sans OBS (utiles aussi pour OBS en Flatpak sous Linux). Le cœur tourne avec tous les droits ;
 // il lance chaque plugin avec des droits restreints (voir server/core/plugin-process.js).

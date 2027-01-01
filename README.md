@@ -78,7 +78,7 @@ Hark/
 │   ├── hark.lua             script à ajouter dans OBS
 │   ├── core/                gestion des plugins et des thèmes, isolation, migration des anciennes données
 │   ├── assets/
-│   │   ├── shell/           menu latéral et coquille commune à l'accueil et au panel
+│   │   ├── shell/           menu et coquille commune à l'accueil et au panel
 │   │   ├── panel/           panel de réglages
 │   │   ├── home/            accueil : tableau de bord, section Apparence
 │   │   ├── theme/           script de style des thèmes (iframe isolée)
@@ -94,7 +94,7 @@ Hark/
 │   └── …                    objectifs, points-de-chaine, raids, compteurs, fin-de-live, sondages, file-attente, tipeee,
 │                            infos-stream, jeux, securite, annonce-discord, macros
 │                            (dans les archives : seulement dans server/plugins-officiels, à installer depuis l'accueil)
-├── themes/                  les thèmes installés, un dossier chacun (neon/…)
+├── themes/                  les thèmes installés, un dossier chacun (neon/, regie/, affiches/, metro/, cabinet/, marquise/)
 ├── output/                  fichiers texte des plugins pour les sources « Texte » d'OBS (follower.txt…)
 ├── runtime/                 Deno fourni, et son cache (archives uniquement)
 └── tools/                   fabrication des archives, plugins et thèmes d'essai (développement)

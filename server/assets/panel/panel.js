@@ -49,7 +49,7 @@ function renderPluginTabs(list) {
   for (const t of tabs) {
     const b = el("button", { class: "tab plugin", "data-tab": t.key, "data-url": t.url, "data-title": t.label, "data-name": t.name, "data-emoji": t.icon, "data-plugin": t.id, "data-sub": "Réglages de l'outil " + t.name },
       [el("span", { class: "nav-ico", text: t.icon }), el("span", { class: "nav-text", text: t.label })]);
-    nav.insertBefore(b, sep);
+    sep.before(b);
   }
   // L'onglet ouvert appartenait à un plugin désactivé : retour au premier onglet.
   const still = active && nav.querySelector('.tab[data-tab="' + CSS.escape(active) + '"]');

@@ -1,0 +1,136 @@
+/* Métro — le menu est une ligne, chaque page une station. Plaques d'émail bleu, carreaux biseautés, lignes de couleur.
+   Commun à l'accueil, au panel et aux onglets des outils. */
+:root {
+  --metro-email: #143f92;       /* plaques */
+  --metro-sur-email: #ffffff;
+  --metro-disque: #ffffff;      /* intérieur d'une station */
+  --metro-ampoule: #ffc62b;     /* station allumée, pendant le live */
+  --metro-carreaux: url("images/carreaux.svg");
+  /* Les lignes : fond, puis texte posé dessus. */
+  --l1: #f5c400; --l1-t: #1b2433; --l2: #007d66; --l2-t: #ffffff; --l3: #c4245f; --l3-t: #ffffff;
+  --l4: #f08a3c; --l4-t: #1b2433; --l5: #6d3f98; --l5-t: #ffffff; --l6: #7fc4e6; --l6-t: #1b2433;
+  --ligne: var(--l1); --ligne-t: var(--l1-t);
+
+  color-scheme: light;
+  --bg: #f4f7f6; --sidebar-bg: #ffffff; --side: #ffffff; --card: #ffffff; --card2: #e9eef1; --field: #ffffff;
+  --line: #d3dbe0; --line-strong: #7d8b98;
+  --text: #17233b; --muted: #45536a; --faint: #4f5d73; --faint2: #4a586e;
+  --accent: #143f92; --accent2: #1b52bb; --on-accent: #ffffff; --active: #dfe8f8; --on-active: #17233b;
+  --ok: #007d4f; --ko: #c0212f; --live: #c0212f;
+  --state-ok: #00613d; --state-warn: #7a4300; --state-ko: #a81624; --msg-ko: #a81624;
+  --warn-bg: #fff0b8; --warn-line: #f5c400; --warn-text: #17233b; --warn-strong: #17233b;
+  --tag-bg: #f5c400; --tag-text: #1b2433;
+  --glow1: transparent; --glow2: transparent; --accent-shadow: transparent; --accent-shadow-hover: transparent;
+  --highlight-line: #143f9266; --highlight-bg: #143f9212; --backdrop: #0d1524a6; --track: #dbe2e7;
+  --c1: #143f92; --c2: #c4245f; --c3: #007d66; --c4: #d0661a; --c5: #6d3f98; --c6: #2f87b3; --c7: #a07c00;
+  --panel: var(--card); --panel-2: var(--card2); --accent-2: var(--accent2); --err: var(--ko);
+
+  --metro-titre: "Franklin Gothic", "Franklin Gothic Medium", "Libre Franklin", "ITC Franklin Gothic", "Arial Nova", Arial, sans-serif;
+  --radius: 6px; --oat-radius-medium: 5px;
+}
+:root[data-mode="dark"] {
+  --metro-email: #1c4ba6; --metro-disque: #dfe6ec; --metro-carreaux: url("images/carreaux-nuit.svg");
+  --l1: #ffcf1a; --l2: #0b9277; --l2-t: #06110e; --l3: #e0588a; --l3-t: #1c0711; --l4: #f5964c; --l5: #a583d1; --l5-t: #150b20; --l6: #8accea;
+
+  color-scheme: dark;
+  --bg: #13181c; --sidebar-bg: #0c1013; --side: #171d22; --card: #1e262c; --card2: #2b353d; --field: #12171b;
+  --line: #36424b; --line-strong: #7b8a96;
+  --text: #eef3f6; --muted: #bfcad3; --faint: #aab7c1; --faint2: #b1bdc7;
+  --accent: #ffcf1a; --accent2: #ffdc5c; --on-accent: #1b2433; --active: #2c4470; --on-active: #ffffff;
+  --ok: #4cce98; --ko: #ff8088; --live: #ff8088;
+  --state-ok: #7fe3b8; --state-warn: #ffd77a; --state-ko: #ffa9ae; --msg-ko: #ffa9ae;
+  --warn-bg: #40350d; --warn-line: #ffcf1a; --warn-text: #fdf3cf; --warn-strong: #ffffff;
+  --highlight-line: #ffcf1a80; --highlight-bg: #ffcf1a17; --backdrop: #05070ab8; --track: #35414a;
+  --c1: #ffcf1a; --c2: #e0588a; --c3: #2fb898; --c4: #f5964c; --c5: #a583d1; --c6: #8accea; --c7: #7ea4ee;
+}
+h1, h2, h3, .logo, .brand { font-family: var(--metro-titre); font-weight: 500; letter-spacing: .005em; }
+
+/* --- Le quai : le titre de la page est la plaque de la station --- */
+.content { background: var(--metro-carreaux) 0 0 / 60px; }
+.topbar { background: var(--metro-carreaux) 0 0 / 60px; border-bottom: 0; }
+.content > footer { width: fit-content; max-width: 100%; box-sizing: border-box; margin-inline: auto; padding: 8px 14px; border-radius: 4px; background: var(--card); }
+.topbar h1 {
+  padding: 8px 22px 9px; border-radius: 4px; background: var(--metro-email); color: var(--metro-sur-email); font-size: 23px; font-weight: 500; line-height: 1.1;
+  box-shadow: inset 0 0 0 2px var(--metro-email), inset 0 0 0 3.5px #ffffff;
+}
+.topbar-right { padding: 5px 14px; border-radius: 4px; background: var(--card); }
+
+/* --- Le plan de ligne --- */
+.logo, .brand { background: none; color: var(--text); -webkit-text-fill-color: currentColor; font-weight: 500; }
+.logo span, .brand span { color: var(--metro-email); -webkit-text-fill-color: currentColor; }
+:root[data-mode="dark"] :is(.logo, .brand) span { color: var(--l1); }
+.sidebar { border-right: 0; }
+.side-nav { overflow-x: hidden; }
+:root[data-mode="light"] .sidebar { border-right: 1px solid var(--line); }
+.side-label ~ .side-label, .side-label ~ .side-label ~ * { --ligne: var(--l2); --ligne-t: var(--l2-t); }
+.side-foot { --ligne: var(--l3); --ligne-t: var(--l3-t); }
+.sidebar :is(.nav-item, .tab) { isolation: isolate; color: var(--text); border-radius: 5px; }
+.sidebar :is(.nav-item, .tab):is(:hover, .active) { background: none; color: var(--text); }
+.nav-ico {
+  box-sizing: border-box; width: 28px; height: 28px; border: 3px solid var(--ligne); border-radius: 50%; background: var(--metro-disque); color: #17233b; font-size: 13px;
+  transition: transform .15s;
+}
+.nav-ico svg { width: 15px; height: 15px; stroke-width: 2; }
+.sidebar :is(.nav-item, .tab):hover .nav-ico { transform: scale(1.12); }
+.sidebar :is(.nav-item, .tab):hover .nav-text { text-decoration: underline; text-underline-offset: 3px; }
+/* La station où l'on se trouve : sa plaque. */
+.sidebar .nav-text { padding: 5px 9px; border-radius: 3px; }
+.sidebar .active .nav-text { flex: 0 1 auto; background: var(--metro-email); color: var(--metro-sur-email); font-weight: 650; text-decoration: none !important; }
+.sidebar .active .nav-ico { background: var(--ligne); color: var(--ligne-t); }
+.sidebar .active :is(.count, .alert-dot) { margin-left: auto; }
+.sidebar .count, .sidebar .active .count { background: var(--card2); border-color: transparent; color: var(--text); }
+.side-toggle { border-radius: 50%; }
+
+@media (min-width: 701px) {
+  .sidebar :is(.nav-item, .tab) { gap: 6px; padding: 0 8px; }
+  .sidebar :is(.nav-item, .tab)::before { /* la voie, derrière les stations */
+    content: ""; position: absolute; z-index: -1; left: 19px; top: -3px; bottom: -1px; width: 6px; background: var(--ligne);
+  }
+  .side-mini .sidebar :is(.nav-item, .tab)::before { left: calc(50% - 3px); }
+  .side-foot .nav-item:first-child::before { top: 50%; }
+  .side-foot .nav-item:last-child::before, .nav-item:has(+ .side-label)::before,
+  #side-plugin-tabs > :is(.nav-item, .tab):not([hidden]):not(:has(~ :is(.nav-item, .tab):not([hidden])))::before { bottom: 50%; }
+  /* Le nom de la ligne, en tête de voie. */
+  .side-label {
+    align-self: flex-start; margin: 18px 0 3px 8px; padding: 3px 10px 4px; border-radius: 3px; background: var(--ligne); color: var(--ligne-t); font: 500 14px/1.2 var(--metro-titre);
+  }
+  .side-label:first-child { margin-top: 4px; }
+  .side-mini .side-label { align-self: center; width: 22px; height: 6px; margin: 16px 0 3px; padding: 0; font-size: 0; line-height: 0; background: var(--ligne); }
+  .side-mini .side-label:first-child { display: block; margin-top: 6px; }
+  .side-mini .nav-ico { width: 32px; height: 32px; }
+}
+
+/* --- Pendant le live : les stations s'allument l'une après l'autre, puis restent allumées --- */
+.top-state.on-air { padding: 5px 12px; border-radius: 3px; background: #c0212f; color: #ffffff; }
+.top-state.on-air::before { background: #ffffff; }
+a.top-state.on-air:hover { color: #ffffff; }
+:root:has(.top-state.on-air) .sidebar .nav-ico { background: var(--metro-ampoule); color: #17233b; box-shadow: 0 0 0 3px color-mix(in srgb, var(--metro-ampoule) 40%, transparent); }
+@media (prefers-reduced-motion: no-preference) {
+  :root:has(.top-state.on-air) .sidebar .nav-ico { animation: metro-allumage .45s ease-out backwards; animation-delay: calc(var(--arret, 0) * .16s); }
+}
+@keyframes metro-allumage { from { background: var(--metro-disque); box-shadow: 0 0 0 0 transparent; } 45% { box-shadow: 0 0 0 9px color-mix(in srgb, var(--metro-ampoule) 55%, transparent); } }
+.side-nav > :nth-child(3) { --arret: 1; } .side-nav > :nth-child(4) { --arret: 2; }
+#side-plugin-tabs > :nth-child(1) { --arret: 3; } #side-plugin-tabs > :nth-child(2) { --arret: 4; } #side-plugin-tabs > :nth-child(3) { --arret: 5; }
+#side-plugin-tabs > :nth-child(4) { --arret: 6; } #side-plugin-tabs > :nth-child(5) { --arret: 7; } #side-plugin-tabs > :nth-child(6) { --arret: 8; }
+#side-plugin-tabs > :nth-child(n+7) { --arret: 9; }
+.side-foot > :nth-child(1) { --arret: 10; } .side-foot > :nth-child(2) { --arret: 11; }
+
+/* --- Commandes : un interrupteur ou un curseur est un bout de ligne avec sa station --- */
+.btn, .copy, .reset, .chip, .tipeee-btn { border-radius: 4px; border-color: transparent; background: var(--card2); color: var(--text); }
+.btn:hover, .copy:hover, .reset:hover, .tipeee-btn:hover { border-color: var(--line-strong); background: var(--card2); color: var(--text); }
+.btn.primary { background: var(--metro-email); border-color: var(--metro-email); color: var(--metro-sur-email); }
+.btn.primary:hover { background: color-mix(in srgb, var(--metro-email) 85%, #ffffff); color: var(--metro-sur-email); }
+.btn.ghost:not(:hover) { background: none; }
+.btn.outline { background: var(--card); border-color: var(--line-strong); }
+.switch, input[type=checkbox][role=switch] { border: 0; background: linear-gradient(var(--line-strong), var(--line-strong)) center / calc(100% - 12px) 6px no-repeat; }
+.switch[aria-checked=true], input[type=checkbox][role=switch]:checked { background: linear-gradient(var(--l2), var(--l2)) center / calc(100% - 12px) 6px no-repeat; }
+.switch::after, input[type=checkbox][role=switch]::before { box-sizing: border-box; background: var(--card); border: 4px solid var(--line-strong); box-shadow: none; }
+.switch[aria-checked=true]::after, input[type=checkbox][role=switch]:checked::before { background: #ffffff; border-color: var(--l2); }
+input[type=range]:not(.hc-hue) { height: 22px; background: linear-gradient(var(--l2), var(--l2)) center / 100% 6px no-repeat; }
+input[type=range]:not(.hc-hue)::-webkit-slider-thumb { width: 20px; height: 20px; background: #ffffff; border: 4px solid var(--l2); }
+input[type=range]:not(.hc-hue)::-moz-range-thumb { box-sizing: border-box; width: 20px; height: 20px; background: #ffffff; border: 4px solid var(--l2); }
+input[type=range]:not(.hc-hue):focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+
+dialog, dialog.hark-add { border: 0; border-radius: 6px; background: var(--card); }
+dialog h3 { font-size: 20px; }
+.toast { border: 0; border-left: 0; border-radius: 4px; background: var(--metro-email); color: #ffffff; }

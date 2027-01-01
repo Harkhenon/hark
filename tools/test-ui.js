@@ -273,9 +273,15 @@ class Cdp {
   // Menu : Paramètres et À propos en bas ; Paramètres garde sa surbrillance et ses quatre onglets.
   const menu = await evaluate(`location.hash = "#bot"; await new Promise((r) => setTimeout(r, 400));
     const foot = document.querySelector(".side-foot"), b = foot.getBoundingClientRect();
-    return { links: [...foot.querySelectorAll(".nav-text")].map((x) => x.textContent), bottom: Math.round(innerHeight - b.bottom), active: foot.querySelector(".active .nav-text")?.textContent,
+    return { links: [...foot.querySelectorAll(".nav-text")].map((x) => x.textContent), place: document.documentElement.dataset.menu === "side" ? innerHeight - b.bottom < 30 : innerWidth - b.right < 180 && b.bottom < 130, active: foot.querySelector(".active .nav-text")?.textContent,
       tabs: [...document.querySelectorAll("#param-tabs .param-tab")].map((x) => x.textContent.trim()), tab: document.querySelector(".param-tab.active")?.textContent.trim(), version: document.getElementById("hero-version").getBoundingClientRect().width > 0 };`);
-  check("menu : Paramètres et À propos collés en bas, quatre onglets, version en haut", menu.links.join() === "Paramètres,À propos" && menu.bottom < 30 && menu.active === "Paramètres" && menu.tabs.length === 4 && menu.tab === "Connexions" && menu.version, JSON.stringify(menu));
+  check("menu : Paramètres et À propos au bout du menu, quatre onglets, version en haut", menu.links.join() === "Paramètres,À propos" && menu.place && menu.active === "Paramètres" && menu.tabs.length === 4 && menu.tab === "Connexions" && menu.version, JSON.stringify(menu));
+
+  // Bouton « Raccourcis » (montré par certains thèmes) : s'ouvre, se ferme avec Échap et au clic ailleurs.
+  const more = await evaluate(`const b = document.querySelector(".side-more"), s = () => b.getAttribute("aria-expanded"); const out = [s()];
+    b.click(); out.push(s()); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); out.push(s());
+    b.click(); out.push(s()); document.body.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true })); out.push(s()); return out.join();`);
+  check("menu : la liste « Raccourcis » s'ouvre et se referme", more === "false,true,false,true,false", more);
 
   // Rendu refait : le clavier reste sur le même bouton (deux « Réglages »), ou passe au voisin si le sien devient inactif.
   const kept = await evaluate(`const box = document.createElement("div"); document.body.append(box); const out = [];

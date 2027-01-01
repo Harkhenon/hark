@@ -1,0 +1,8 @@
+/* Régie — onglets des outils (pages qui utilisent /core/forms.css). */
+fieldset, details.hark-group, .hark-box, .hark-lines, .preview, .hark-versions, .hark-mode, .hark-search { border-radius: 4px; }
+.hark-head { background: var(--card); }
+.hark-sections button { border-radius: 3px; color: var(--text); font-weight: 400; }
+.hark-sections button[aria-current=true] { background: var(--card2); color: var(--on-active); font-weight: 600; box-shadow: inset 3px 0 var(--regie-lampe); }
+.hark-full form > details.hark-group > summary, .hark-full form > fieldset > legend, .hark-title { font-size: 20px; font-weight: 600; }
+.hark-box-title { font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+.hark-mode button[aria-checked=true] { background: var(--regie-lampe); color: var(--regie-sur-lampe); }

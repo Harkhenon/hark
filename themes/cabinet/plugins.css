@@ -1,0 +1,12 @@
+/* Cabinet — onglets des outils (pages qui utilisent /core/forms.css). */
+fieldset, details.hark-group, .hark-box, .hark-lines, .preview { border-radius: 4px; }
+.hark-box, .hark-lines { background: var(--card); }
+.hark-box .hark-lines { background: none; }
+.hark-head { background: var(--card); }
+.hark-sections { background: var(--side); }
+.hark-sections button { border-radius: 4px; color: var(--text); font-weight: 450; }
+.hark-sections button[aria-current=true] { color: var(--on-active); font-weight: 600; }
+.hark-full form > details.hark-group > summary, .hark-full form > fieldset > legend, .hark-title { font: 600 20px/1.3 var(--cab-titre); letter-spacing: -.015em; }
+.hark-box-title { font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--text); }
+.hark-mode, .hark-search { border-radius: 4px; }
+.hark-mode button[aria-checked=true] { background: var(--active); color: var(--on-active); font-weight: 600; }

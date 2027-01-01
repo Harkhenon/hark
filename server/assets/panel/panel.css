@@ -14,6 +14,7 @@
   /* Le panel tient dans la fenêtre : la page de l'outil prend toute la place et défile seule (une seule barre de défilement). */
   @media (min-width: 701px) {
     .content { display: flex; flex-direction: column; height: 100dvh; padding: 0; overflow: hidden; }
+    :root[data-menu="top"] .content { padding-top: var(--menu-head); }
     .topbar { margin: 0; flex: none; }
     #scope-warning { margin: 12px 24px; flex: none; }
     #plugin-view { flex: 1; min-height: 0; }

@@ -1,0 +1,17 @@
+{
+  "id": "affiches",
+  "name": "Affiches",
+  "version": "1.0.0",
+  "author": "Harkhenon",
+  "license": "CC BY-NC-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
+  "description": "Des affiches de concert sérigraphiées sur papiers de couleur, une par sujet. Pendant le live, la bande du menu passe au rouge corail.",
+  "icon": "🖼️",
+  "preview": "preview.svg",
+  "modes": ["light", "dark"],
+  "styles": {
+    "all": ["theme.css"],
+    "home": ["home.css"],
+    "plugins": ["plugins.css"]
+  }
+}

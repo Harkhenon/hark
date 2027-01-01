@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" font-family="'Segoe UI Variable Display', 'Segoe UI', sans-serif">
+  <rect width="320" height="180" fill="#f3f5f5"/><rect width="320" height="46" fill="#fff"/><path d="M0 46.5h320" stroke="#dce1e1"/>
+  <text x="12" y="17" font-size="12" font-weight="600" fill="#151b1c">Accueil</text><rect x="262" y="6" width="46" height="13" rx="2" fill="#0f5146"/><rect x="272" y="11" width="26" height="3" rx="1.5" fill="#fff"/>
+  <text x="12" y="37" font-size="13" font-weight="700" fill="#151b1c" letter-spacing="-.4">Hark<tspan fill="#0f5146">!</tspan></text>
+  <g font-size="9" fill="#151b1c"><text x="62" y="36.5" fill="#0f5146" font-weight="600">Accueil</text><text x="108" y="36.5">Mes outils</text><text x="166" y="36.5">Raccourcis</text><text x="260" y="36.5">Paramètres</text></g>
+  <rect x="62" y="44" width="34" height="2" fill="#0f5146"/><path d="M214 31.5l2.5 2.5 2.5-2.5" fill="none" stroke="#151b1c" stroke-width="1.2"/>
+  <path fill="#fff" stroke="#dce1e1" d="M12.5 56.5h296v129h-296z"/><path d="M12 74.5h296M160.5 56v66M12 122.5h296M12 140.5h296" stroke="#dce1e1"/>
+  <g fill="#151b1c" font-size="8.5" font-weight="600"><text x="20" y="68.5">Infos des outils</text><text x="168" y="68.5">Avant le live</text><text x="20" y="134.5">Tes lives</text></g>
+  <g fill="#828e8e"><rect x="20" y="84" width="54" height="3" rx="1.5"/><rect x="20" y="96" width="42" height="3" rx="1.5"/><rect x="20" y="108" width="60" height="3" rx="1.5"/><rect x="178" y="84" width="60" height="3" rx="1.5"/><rect x="178" y="96" width="46" height="3" rx="1.5"/><rect x="178" y="108" width="66" height="3" rx="1.5"/></g>
+  <g fill="#0f5146"><circle cx="171" cy="85.5" r="2.5"/><circle cx="171" cy="97.5" r="2.5"/><circle cx="171" cy="109.5" r="2.5"/><rect x="130" y="81" width="16" height="8" rx="4"/><rect x="130" y="93" width="16" height="8" rx="4"/><rect x="130" y="105" width="16" height="8" rx="4"/></g>
+  <g fill="#fff"><circle cx="142" cy="85" r="2.7"/><circle cx="142" cy="97" r="2.7"/><circle cx="142" cy="109" r="2.7"/></g>
+  <g fill="#151b1c" font-size="21" font-weight="300" letter-spacing="-.5"><text x="20" y="164">12</text><text x="88" y="164">38 h</text><text x="198" y="164">1 204</text></g>
+  <g fill="#828e8e"><rect x="20" y="172" width="20" height="3" rx="1.5"/><rect x="88" y="172" width="30" height="3" rx="1.5"/><rect x="198" y="172" width="36" height="3" rx="1.5"/></g>
+</svg>

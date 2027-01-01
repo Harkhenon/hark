@@ -106,6 +106,7 @@ polices `.woff .woff2 .ttf .otf`, et `LICENSE` / `LICENCE` (avec ou sans `.txt` 
 | `icon` | non | un émoji, `🎨` par défaut. |
 | `preview` | non | image d'aperçu (`.png .jpg .gif .webp .svg`), format paysage conseillé (environ 16/9). |
 | `modes` | non | `["dark", "light"]` par défaut. Un thème qui ne gère qu'un mode met `["dark"]` ou `["light"]` : Hark! s'y tient, quel que soit le réglage. |
+| `menu` | non | `"top"` par défaut : menu horizontal en haut, qui se détache quand on descend. `"side"` : menu à gauche, comme dans Métro. |
 | `styles` | non | fichiers CSS par cible : `all` (partout), `home`, `panel`, `plugins`. 20 fichiers max par cible. |
 | `templates` | non | gabarits HTML par emplacement (voir §6). |
 | `script` | non | un fichier `.js` : le script de style (voir §7). |
@@ -145,6 +146,12 @@ Depuis la 0.7.6 : `--field` (fond des champs), `--active` / `--on-active` (fond 
 `--live` (rouge « en live »), `--side` (colonne des aperçus d'un outil). Sans réglage de ta part, ils se calculent à partir de `--bg`, `--card`
 et `--accent`.
 
+**Menu du haut** : `--menu-row` (hauteur de la ligne du titre), `--menu-bar` (hauteur du menu), `--menu-face` (fond de la façade),
+`--sidebar-bg` (fond du menu), `--menu-list` (fond de la liste « Raccourcis »), `--menu-radius` (coins), `--menu-shrink` (de combien
+le menu se resserre en se détachant). `--menu-float` est à lire seulement : il va de 0 (attaché) à 1 (détaché) avec le défilement.
+La façade elle-même est `.app::before`. Mets les règles propres à ce menu dans `@media (min-width: 701px)` : en dessous, Hark! range
+tout sur plusieurs lignes.
+
 **Graphiques du tableau de bord** : `--c1` à `--c7` (couleurs des séries, `--c1` = Hark!) et `--track` (fond des anneaux).
 
 **Panel et onglets des plugins** : `--panel --panel-2 --accent-2 --err` (sur l'accueil et le panel, ce sont des alias de
@@ -156,9 +163,10 @@ Les variables communes (`--bg`, `--line`, `--text`, `--muted`, `--accent`…) se
 
 Tout le reste se style normalement. Quelques repères (inspecte les pages avec F12 pour le détail) :
 
-- **Coquille (accueil et panel)** : `.app` (grille), `.sidebar` (menu latéral), `.side-brand` (logo), `.side-nav`,
+- **Coquille (accueil et panel)** : `.app` (grille), `.sidebar` (menu), `.side-brand` (logo), `.side-nav`,
   `.side-label` (titres de groupes), `.nav-item` / `.nav-item.active` (liens du menu ; `.tab` dans le panel), `.nav-ico`,
-  `.side-foot` (« Paramètres » et « À propos », en bas du menu), `#hero-version` (version, barre du haut ; + `.ok`, `.new`), `.content`, `.topbar` (titre de la page, `#page-title`, `.top-state` (Twitch, OBS, live ; + `.ok`, `.off`, `.on-air`), `.tipeee-btn`, `.clock`), `.btn`,
+  `.side-more` (bouton « Raccourcis » ; ouvert : `[aria-expanded="true"]`), `#side-plugin-tabs` (liste des outils épinglés),
+  `.side-foot` (« Paramètres » et « À propos », au bout du menu), `#hero-version` (version, barre du haut ; + `.ok`, `.new`), `.content`, `.topbar` (titre de la page, `#page-title`, `.top-state` (Twitch, OBS, live ; + `.ok`, `.off`, `.on-air`), `.tipeee-btn`, `.clock`), `.btn`,
   `.btn.primary`, `.chip`, `.toast`.
 - **Accueil** : `.home-pane` (une par section), `.home-grid` (grille de 12 colonnes des conteneurs, disposés par l'utilisateur ; chaque conteneur est un `details.home-box[data-box]` avec sa largeur en `--w` et sa hauteur en `--h`, son titre est la liste `.slot-pick`), `.home-layout-bar` (bouton « Disposer l'accueil »), `.hero` (masqué par défaut depuis la 0.7.8, celui d'un thème aussi : l'utilisateur l'affiche depuis Paramètres › Apparence), `.logo`, `.hello`, `.tagline`, `.actions` ; tableau de bord :
   `#dashboard-cards` (avant la 0.4.1 : `#dashboard`), `.kpis` / `.kpi` (chiffres clés), `.charts`, `.panel-card` (cartes), `.chart-card`,
@@ -209,7 +217,7 @@ son propre contenu (déjà sûr). Chaque bloc ne peut être placé qu'une fois.
 | `home.hero` | bandeau en haut du tableau de bord (masqué tant que l'utilisateur ne l'affiche pas, depuis la 0.7.8) | `{{logo}}` `{{greeting}}` `{{tagline}}` `{{chips}}` `{{actions}}` (vide depuis la 0.6.0 : la version et le bouton Twitch sont dans la barre du haut, `.top-actions`) | `{{actions}}` |
 | `home.before-tabs` | tableau de bord, juste sous le bandeau | — | — |
 | `home.footer` | pied de page de l'accueil | `{{credits}}` `{{theme}}` `{{port}}` | `{{credits}}` |
-| `panel.brand` | logo en haut du menu latéral du panel | `{{brand}}` | — |
+| `panel.brand` | logo du menu du panel | `{{brand}}` | — |
 | `panel.footer` | pied de page du panel (plus affiché depuis la 0.7.6 : les crédits sont sur l'accueil) | `{{credits}}` `{{theme}}` | `{{credits}}` |
 
 « Toujours présent » : si le gabarit oublie ce bloc, Hark! l'ajoute à la fin. La version installée, le bouton

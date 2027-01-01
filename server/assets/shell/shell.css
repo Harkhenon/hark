@@ -3,6 +3,7 @@
 
 /* Coquille commune à l'accueil et au panel : couleurs, barre latérale, barre du haut, boutons, notifications.
    Tout est dans la couche « hark » : le CSS d'un thème (hors couche) passe toujours devant. */
+@property --menu-float { syntax: "<number>"; inherits: true; initial-value: 0; }
 @layer fw, hark; /* fw : contrôles de formulaire (/core/oat.css) */
 @layer hark {
   :root {
@@ -102,6 +103,9 @@
   .count { font-family: var(--mono); font-size: 11px; font-weight: 700; padding: 1px 7px; border-radius: 999px; background: var(--card2); border: 1px solid var(--line); color: var(--muted); }
   .nav-item.active .count { border-color: var(--highlight-line); color: var(--accent2); }
   .side-hint { font-style: italic; }
+  /* Raccourcis des outils : à la suite dans le menu à gauche, dans une liste déroulante (.side-more) avec le menu du haut. */
+  .side-group, #side-plugin-tabs { display: contents; }
+  .nav-item.side-more { display: none; }
   .alert-dot { width: 8px; height: 8px; border-radius: 50%; background: #ff9800; box-shadow: 0 0 8px #ff9800; flex: none; }
 
   /* Bouton « réduire le menu » et menu réduit aux icônes : classe side-mini sur <html>, posée par /core/appearance.js sur
@@ -234,6 +238,71 @@
     *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   }
 
+  /* --- Menu du haut (menu normal de Hark! ; un thème garde l'ancien menu à gauche avec « "menu": "side" » dans theme.json) ---
+     Une façade porte le titre de la page et l'état du live, puis le menu. La façade défile avec la page ; le menu reste collé à
+     12 px du bord : il s'en détache tout seul, sans script. --menu-float va de 0 (attaché) à 1 (détaché) avec le défilement. */
+  @media (min-width: 701px) {
+    :root[data-menu="top"] {
+      --menu-row: 56px; --menu-bar: 50px; --menu-head: calc(var(--menu-row) + var(--menu-bar) + 8px);
+      --menu-face: var(--sidebar-bg); --menu-radius: 12px; --menu-list: var(--card);
+      --menu-shrink: clamp(0px, (100vw - 1400px) * .22, 130px); /* de combien le menu se resserre en se détachant */
+      scroll-padding-top: calc(var(--menu-bar) + 28px);
+    }
+    :root[data-menu="top"] .app { position: relative; grid-template-columns: minmax(0, 1fr); }
+    :root[data-menu="top"] .app::before {
+      content: ""; position: absolute; inset: 0 0 auto; box-sizing: border-box; height: var(--menu-head); border-bottom: 1px solid var(--line); background: var(--menu-face);
+    }
+    :root[data-menu="top"] :is(.sidebar, .content) { grid-area: 1 / 1; }
+    :root[data-menu="top"] .topbar {
+      position: absolute; inset: 0 0 auto; min-height: var(--menu-row); margin: 0; padding: 6px 24px 0; flex-wrap: nowrap; border: 0; background: none;
+    }
+    :root[data-menu="top"] .sidebar {
+      position: sticky; top: 12px; align-self: start; isolation: isolate; flex-direction: row; align-items: center; gap: 4px;
+      height: var(--menu-bar); margin: var(--menu-row) calc(14px + var(--menu-float) * var(--menu-shrink)) 0; padding: 0 10px;
+      border: 1px solid color-mix(in srgb, var(--line-strong) calc(var(--menu-float) * 100%), transparent); border-radius: var(--menu-radius);
+      box-shadow: 0 10px 28px rgb(0 0 0 / calc(var(--menu-float) * 28%));
+    }
+    :root[data-menu="top"] .side-brand { flex: none; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; padding: 0 12px 0 4px; }
+    :root[data-menu="top"] .side-brand :is(.logo, .brand), :root[data-menu="top"] .side-brand :is(.logo, .brand) span { font-size: 25px; }
+    :root[data-menu="top"] .side-brand small { display: none; }
+    :root[data-menu="top"] .side-toggle { width: 22px; height: 22px; margin: 0; }
+    :root[data-menu="top"] .side-nav { flex: 1 1 auto; flex-direction: row; align-items: center; overflow: visible; }
+    :root[data-menu="top"] .side-foot { flex-direction: row; align-items: center; margin: 0; padding: 0; }
+    /* Les groupes sont séparés d'un trait : sur une ligne, leur nom prendrait la place d'une page. */
+    :root[data-menu="top"] .side-label { flex: none; width: 1px; height: 20px; margin: 0 8px; background: var(--line-strong); font-size: 0; }
+    :root[data-menu="top"] .side-label:first-child { display: none; }
+    :root[data-menu="top"] .sidebar :is(.nav-item, .tab) { flex: none; width: auto; min-height: 34px; padding: 0 12px; gap: 9px; }
+    :root[data-menu="top"] .nav-text { flex: none; }
+    :root[data-menu="top"].side-mini .sidebar :is(.nav-item, .tab) { width: 40px; padding: 0; }
+    :root[data-menu="top"].side-mini .alert-dot { top: 4px; right: 4px; }
+
+    /* Les raccourcis des outils : un seul bouton, qui ouvre leur liste. */
+    :root[data-menu="top"] .side-group { display: block; position: relative; }
+    :root[data-menu="top"] .side-more { display: flex; }
+    :root[data-menu="top"] .side-more::before { /* la flèche */
+      content: ""; order: 1; flex: none; width: 7px; height: 7px; margin: -4px 1px 0; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); transition: transform .15s, margin .15s;
+    }
+    :root[data-menu="top"] .side-more[aria-expanded="true"]::before { margin-top: 4px; transform: rotate(-135deg); }
+    :root[data-menu="top"].side-mini .side-more::before { display: none; }
+    :root[data-menu="top"] .side-more[aria-expanded="true"] { background: var(--card2); color: var(--text); }
+    :root[data-menu="top"] .side-group:has(.tab.active) .side-more { background: var(--active); color: var(--on-active); }
+    :root[data-menu="top"] #side-plugin-tabs { display: none; }
+    :root[data-menu="top"] .side-more[aria-expanded="true"] + #side-plugin-tabs {
+      display: grid; gap: 2px; position: absolute; top: calc(50% + var(--menu-bar) / 2 + 6px); left: 0; width: max-content; min-width: 210px;
+      max-height: calc(100dvh - var(--menu-head) - 24px); overflow-y: auto; scrollbar-width: thin; padding: 8px;
+      border: 1px solid var(--line-strong); border-radius: var(--menu-radius); background: var(--menu-list); box-shadow: 0 14px 32px rgb(0 0 0 / .35);
+    }
+    :root[data-menu="top"] #side-plugin-tabs:has(> :nth-child(10 of :is(.nav-item, .tab):not([hidden]))) { grid-template-columns: 1fr 1fr; column-gap: 8px; }
+    :root[data-menu="top"] .sidebar #side-plugin-tabs :is(.nav-item, .tab) { width: 100%; min-height: 36px; padding: 0 12px 0 8px; justify-content: flex-start; }
+    :root[data-menu="top"] #side-plugin-tabs .nav-text { position: static; width: auto; height: auto; clip-path: none; }
+  }
+  @supports (animation-timeline: scroll()) { /* sans cela, le menu flotte aussi, mais sans se resserrer */
+    @media (min-width: 701px) {
+      :root[data-menu="top"] .app { animation: menu-float linear both; animation-timeline: scroll(root); animation-range: 30px 150px; }
+    }
+  }
+  @keyframes menu-float { from { --menu-float: 0; } to { --menu-float: 1; } }
+
   /* Petits écrans : la barre latérale passe en haut. */
   @media (max-width: 700px) {
     .app { grid-template-columns: 1fr; }
@@ -241,7 +310,6 @@
     .side-brand { border: 0; padding: 0 10px 0 0; margin: 0; }
     .side-nav { flex-direction: row; flex-wrap: wrap; flex: 1 1 100%; overflow: visible; }
     .side-nav .nav-item, .side-nav .tab { width: auto; }
-    #side-plugin-tabs { display: contents; } /* raccourcis des outils : sur la même ligne que le reste du menu */
     .side-label { display: none; }
     .side-foot { flex-direction: row; margin: 0; padding: 0; }
     .side-foot .nav-item { width: auto; }

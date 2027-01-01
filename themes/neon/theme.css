@@ -39,13 +39,29 @@
 /* Nuit profonde (22 h – 6 h, classe posée par theme.js) : lueurs plus discrètes. */
 :root.theme-nuit { --glow1: hsl(var(--theme-hue) 100% 60% / .12); }
 
-/* Barre latérale (accueil et panel) : logo et onglet actif en néon. */
+/* Menu (accueil et panel) : logo et onglet actif en néon. */
 .side-brand .logo, .side-brand .brand {
   background: linear-gradient(90deg, var(--neon-a), var(--neon-b)); -webkit-background-clip: text; background-clip: text; color: transparent;
   filter: drop-shadow(0 0 10px color-mix(in srgb, var(--neon-a) 45%, transparent));
 }
 .side-brand .logo span, .side-brand .brand span { color: var(--neon-b); -webkit-text-fill-color: var(--neon-b); }
-.nav-item.active, .tab.active { background: linear-gradient(90deg, color-mix(in srgb, var(--neon-a) 24%, transparent), transparent 90%); }
-.nav-item.active::before, .tab.active::before { background: var(--neon-a); box-shadow: 0 0 14px var(--neon-a); }
+.nav-item.active, .tab.active { background: linear-gradient(0deg, color-mix(in srgb, var(--neon-a) 30%, transparent), transparent 90%); }
+@media (min-width: 701px) {
+  :root { --menu-radius: 16px; }
+  /* Le trait de lumière sous la page ouverte. */
+  .side-nav > .active::after, .side-foot > .active::after, .side-group:has(.tab.active) .side-more::after {
+    content: ""; position: absolute; inset: auto 10px -3px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--neon-a), var(--neon-b)); box-shadow: 0 0 12px var(--neon-a);
+  }
+  .side-group:has(.tab.active) .side-more { background: linear-gradient(0deg, color-mix(in srgb, var(--neon-a) 30%, transparent), transparent 90%); }
+  /* Détaché, le menu s'entoure d'un tube rose et cyan ; la façade se termine par le même. */
+  .app::before { border: 0; box-shadow: inset 0 -2px color-mix(in srgb, var(--neon-a) 60%, transparent), 0 0 22px color-mix(in srgb, var(--neon-a) 30%, transparent); }
+  .sidebar {
+    border: 2px solid transparent;
+    background: linear-gradient(var(--sidebar-bg), var(--sidebar-bg)) padding-box,
+      linear-gradient(90deg, color-mix(in srgb, var(--neon-a) calc(var(--menu-float) * 100%), transparent), color-mix(in srgb, var(--neon-b) calc(var(--menu-float) * 100%), transparent)) border-box;
+    box-shadow: 0 0 24px color-mix(in srgb, var(--neon-a) calc(var(--menu-float) * 45%), transparent);
+  }
+  .side-more[aria-expanded="true"] + #side-plugin-tabs { border-color: var(--neon-a); box-shadow: 0 0 24px color-mix(in srgb, var(--neon-a) 40%, transparent), 0 14px 32px rgb(0 0 0 / .4); }
+}
 .nav-item.active .nav-ico, .tab.active .nav-ico { color: var(--neon-a); }
 :root { --c1: var(--neon-a); --c2: var(--neon-b); }

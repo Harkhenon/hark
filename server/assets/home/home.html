@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="fr" data-appearance="{{appearance}}"><head><meta charset="UTF-8">
+<!DOCTYPE html><html lang="fr" data-menu="{{menu}}" data-appearance="{{appearance}}"><head><meta charset="UTF-8">
 <script src="/core/live.js"></script>
 <script src="/core/appearance.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>Hark!</title>
@@ -16,7 +16,11 @@
     <div class="side-label">Pilotage</div>
     {{nav:pilotage}}
     <div class="side-label">Raccourcis</div>
-    <div id="side-plugin-tabs"></div>
+    <!-- Menu du haut : bouton qui ouvre la liste. Menu à gauche (thèmes qui le demandent) : bouton masqué, outils à la suite. -->
+    <div class="side-group">
+      <button type="button" class="nav-item side-more" aria-expanded="false" aria-controls="side-plugin-tabs"><span class="nav-ico" data-icon="pin"></span><span class="nav-text">Raccourcis</span></button>
+      <div id="side-plugin-tabs"></div>
+    </div>
   </nav>
   <nav class="side-foot" aria-label="Paramètres et à propos">
     {{nav:foot}}
