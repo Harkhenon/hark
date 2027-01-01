@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.8.7 — en préparation
+## 0.8.7 — menu en haut et nouveaux thèmes (1er janvier 2027)
 
 - Scène Hark! : **quand tu fermes ton jeu, les overlays reprennent leur place « Sans jeu » en 1 à 2 secondes**, au lieu d'une
   dizaine. Un simple Alt+Tab ne les fait toujours pas bouger.
