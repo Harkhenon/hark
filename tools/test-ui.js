@@ -868,10 +868,23 @@ class Cdp {
     const id = $("hs-layouts").value, main = async () => (await all()).find((l) => l.id === id), vert = async () => (await all()).find((l) => l.of === id);
     const before = JSON.stringify((await main()).items);
     out.ask = $("hs-side-v").textContent;
+    // Faux cadre vertical : rien n'est lu ni posé dans OBS.
+    const real = window.fetch, asked = []; let canvas = { name: "Aitum Vertical", scenes: [{ name: "Haut", has: false }, { name: "Pause V", has: true }] };
+    window.fetch = (u, o) => {
+      const json = (d) => Promise.resolve(new Response(JSON.stringify(d), { headers: { "Content-Type": "application/json" } }));
+      if (String(u).endsWith("/hark-scenes/vertical")) return json({ connected: true, canvas });
+      if (String(u).endsWith("/hark-scenes/vertical-add")) { asked.push(...JSON.parse(o.body).scenes); canvas = { ...canvas, scenes: canvas.scenes.map((s) => ({ ...s, has: true })) }; return json({ canvas: canvas.name, source: "S", added: ["Haut"] }); }
+      return real(u, o);
+    };
     $("hs-side-v").click(); await w(1200);
     const v = await vert();
     out.made = [v.width, v.height, v.items.length, v.items[0].id === JSON.parse(before)[0].id, $("hs-side-v").getAttribute("aria-pressed"), $("hs-layouts").value === id, $("hs-layouts").options.length === (await all()).filter((l) => !l.of).length].join();
     out.panel = [seen("hs-vert"), seen("hs-auto"), seen("hs-only"), $("hs-vert-url").value.endsWith("/scene/%40auto-vertical")].join();
+    const ticks = () => [...document.querySelectorAll("#hs-canvas-scenes input")].map((i) => (i.checked ? "x" : "-") + (i.disabled ? "!" : "")).join(), add = $("hs-canvas-add");
+    out.canvas = [ticks(), add.disabled];
+    document.querySelector("#hs-canvas-scenes input").click(); out.canvas.push(ticks(), add.disabled);
+    add.click(); await w(300); out.canvas.push(asked.join(), ticks(), seen("hs-canvas-row"), seen("hs-canvas-help"));
+    canvas = null; window.dispatchEvent(new Event("focus")); await w(300); out.canvas.push(seen("hs-canvas"), seen("hs-canvas-help"), seen("hs-vert-url"));
     const safe = () => $("hs-safe").checkVisibility(), on = $("hs-safe-on").checked;
     if (!on) $("hs-safe-on").click();
     const zones = [...document.querySelectorAll("#hs-safe i")].map((n) => n.getBoundingClientRect()), b = document.querySelector(".hs-box").getBoundingClientRect();
@@ -892,6 +905,8 @@ class Cdp {
     return out;`);
   check("version verticale : créée avec les mêmes overlays, une seule entrée dans la liste", pair.ask === "+ Verticale" && pair.made === "1080,1920,1,true,true,true,true", JSON.stringify(pair));
   check("version verticale : adresse de la source verticale à la place des liens avec OBS", pair.panel === "true,false,false,true", pair.panel);
+  check("version verticale : scènes d'Aitum Vertical à cocher, celles déjà servies bloquées, puis posée", pair.canvas.slice(0, 8).join("|") === "-,x!|true|x,x!|false|Haut|x!,x!|false|false", pair.canvas.join("|"));
+  check("version verticale : sans cadre vertical, l'adresse à copier s'ouvre", pair.canvas.slice(8).join() === "false,true,true", pair.canvas.join("|"));
   check("version verticale : ses places ne changent pas l'horizontale", pair.apart === "33,true", pair.apart);
   check("version verticale : l'overlay qui manque est proposé en premier, puis ajouté", pair.lack === "0,2,true" && pair.again === "1,0", pair.lack + " | " + pair.again);
   check("version verticale : zones du téléphone montrées ou coupées, l'overlay rangé en dehors", pair.safe === "true,true,true" && pair.safeOff === false, JSON.stringify(pair));

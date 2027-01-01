@@ -153,6 +153,7 @@
     renderSafe();
     $("hs-vert").hidden = !v;
     $("hs-vert-url").value = data.autoVerticalUrl || "";
+    if (v) loadCanvas();
     $("hs-del").textContent = v ? "Supprimer la version verticale" : "Supprimer";
   }
   // Places du modèle vertical (Geo.vertical) pour ces overlays enregistrés ; main : l'horizontale, pour leur taille d'origine.
@@ -193,6 +194,46 @@
     } catch (err) { toast("triangle-exclamation-point", "Scène Hark!", err.message); }
     finally { switching = false; }
   }
+  // Cadre vertical d'OBS (Aitum Vertical) : ses scènes, à cocher pour y poser la source. Relu en revenant d'OBS.
+  let canvasAsk = 0, adding = false;
+  async function loadCanvas() {
+    const n = ++canvasAsk;
+    let r = null, why = "";
+    try { r = await api("/vertical", {}); } catch (err) { why = err.message; }
+    if (n !== canvasAsk || !cur?.of) return;
+    const c = r?.canvas, scenes = c?.scenes || [], picked = new Set([...$("hs-canvas-scenes").querySelectorAll("input:checked:enabled")].map((i) => i.value));
+    $("hs-canvas").hidden = !scenes.length;
+    $("hs-canvas-name").textContent = c ? `Scènes de « ${c.name} »` : "";
+    HarkDom.keepFocus($("hs-canvas-scenes"), () => $("hs-canvas-scenes").replaceChildren(...scenes.map((s) => {
+      const i = el("input", { type: "checkbox", value: s.name, "data-id": s.name });
+      i.checked = s.has || picked.has(s.name) || scenes.length === 1;
+      i.disabled = s.has;
+      i.addEventListener("change", canvasButton);
+      return el("label", {}, [i, el("span", { text: s.name }), ...(s.has ? [el("small", { text: "déjà posée" })] : [])]);
+    })));
+    $("hs-canvas-row").hidden = !scenes.some((s) => !s.has);
+    canvasButton();
+    const help = why || (!r.connected ? "OBS n'est pas connecté : ouvre-le, et Hark! pourra y poser la source."
+      : !c ? "Pas de cadre vertical trouvé dans OBS. Avec le plugin Aitum Vertical et un OBS à jour, Hark! y pose la source pour toi."
+      : !scenes.length ? `« ${c.name} » n'a pas encore de scène : crées-en une dans OBS.` : "");
+    $("hs-canvas-help").hidden = !help;
+    $("hs-canvas-help").textContent = help;
+    if (help) $("hs-vert-hand").open = true;
+  }
+  const toPose = () => [...$("hs-canvas-scenes").querySelectorAll("input:checked:enabled")].map((i) => i.value);
+  function canvasButton() { $("hs-canvas-add").disabled = adding || !toPose().length; }
+  $("hs-canvas-add").addEventListener("click", async () => {
+    if (adding) return;
+    adding = true; canvasButton();
+    try {
+      const r = await api("/vertical-add", { scenes: toPose() });
+      toast("clapperboard", "Scène Hark!", r.added.length ? `« ${r.source} » ajoutée dans « ${r.canvas} » : ${r.added.join(", ")}.` : "Déjà dans ces scènes.");
+    } catch (err) { toast("triangle-exclamation-point", "Scène Hark!", "Pas ajoutée : " + err.message); }
+    adding = false;
+    loadCanvas();
+  });
+  addEventListener("focus", () => { if (cur?.of && !pane.hidden) loadCanvas(); });
+
   // Zones recouvertes par l'application du téléphone, sur toute mise en page verticale.
   const safeOn = () => cur?.format === "vertical" && $("hs-safe-on").checked;
   function renderSafe() {

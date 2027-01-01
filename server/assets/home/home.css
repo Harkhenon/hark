@@ -677,6 +677,7 @@
 .hs-keys { margin-top: 6px; padding: 0; border: 0; background: none; font-size: 13px; }
 .hs-keys summary { color: var(--muted); font-weight: 550; }
 .hs-keys p { margin: 6px 0 0; }
+#hs-vert-hand .hs-row { margin-top: 10px; }
 .hs-field { display: grid; gap: 6px; min-width: 0; }
 .hs-field > span { font-size: 13.5px; font-weight: 600; }
 .hs-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }

@@ -23,6 +23,8 @@ const obs = {
   inputs: {},                         // nom -> réglages de la source navigateur
   sets: [],                           // réglages de sources modifiés après coup
   items: { Jeu: [], Discussion: [] }, // scène -> noms des sources
+  canvases: null,                     // cadres (null : OBS trop ancien) ; leurs scènes : tall, uuid -> { name, items }
+  tall: {},
 };
 globalThis.WebSocket = class {
   constructor(url) {
@@ -38,15 +40,20 @@ globalThis.WebSocket = class {
     if (op === 1) return this.emit({ op: 2, d: {} });
     if (op !== 6) return;
     const q = d.requestData || {};
+    const refuse = (comment) => this.emit({ op: 7, d: { requestId: d.requestId, requestStatus: { result: false, code: 600, comment } } });
+    // Comme le vrai OBS : hors du cadre principal, une source ne se trouve que par son uuid.
+    if (d.requestType === "GetCanvasList" && !obs.canvases) return refuse("Your request type is not valid.");
+    if (q.sceneUuid && !obs.tall[q.sceneUuid] || (q.sceneUuid && d.requestType === "CreateSceneItem" && !obs.inputs[String(q.sourceUuid).slice(2)])) return refuse("No source was found by the UUID");
     const answers = {
+      GetCanvasList: () => ({ canvases: obs.canvases }),
       GetCurrentProgramScene: () => { obs.asked++; return { currentProgramSceneName: obs.current }; },
-      GetSceneList: () => ({ currentProgramSceneName: "Jeu", scenes: [...obs.scenes].reverse().map((sceneName) => ({ sceneName })) }),
-      GetInputList: () => ({ inputs: Object.keys(obs.inputs).map((inputName) => ({ inputName })) }),
+      GetSceneList: () => (q.canvasUuid ? { scenes: Object.entries(obs.tall).map(([sceneUuid, s]) => ({ sceneUuid, sceneName: s.name })) } : { currentProgramSceneName: "Jeu", scenes: [...obs.scenes].reverse().map((sceneName) => ({ sceneName })) }),
+      GetInputList: () => ({ inputs: Object.keys(obs.inputs).map((inputName) => ({ inputName, inputUuid: "i:" + inputName })) }),
       GetInputSettings: () => ({ inputSettings: obs.inputs[q.inputName] }),
-      GetSceneItemList: () => ({ sceneItems: obs.items[q.sceneName].map((sourceName) => ({ sourceName })) }),
-      CreateInput: () => { obs.inputs[q.inputName] = q.inputSettings; obs.items[q.sceneName].push(q.inputName); return {}; },
+      GetSceneItemList: () => (q.sceneUuid ? { sceneItems: obs.tall[q.sceneUuid].items.map((sourceUuid) => ({ sourceUuid })) } : { sceneItems: obs.items[q.sceneName].map((sourceName) => ({ sourceName })) }),
+      CreateInput: () => { obs.inputs[q.inputName] = q.inputSettings; if (q.sceneUuid) { obs.tall[q.sceneUuid].items.push("i:" + q.inputName); return { inputUuid: "i:" + q.inputName }; } obs.items[q.sceneName].push(q.inputName); return {}; },
       SetInputSettings: () => { obs.sets.push(q); Object.assign(obs.inputs[q.inputName], q.inputSettings); return {}; },
-      CreateSceneItem: () => { obs.items[q.sceneName].push(q.sourceName); return {}; },
+      CreateSceneItem: () => { if (q.sceneUuid) { obs.tall[q.sceneUuid].items.push(q.sourceUuid); return {}; } obs.items[q.sceneName].push(q.sourceName); return {}; },
       GetSourceActive: () => ({ videoActive: obs.items[obs.current].includes(q.sourceName) }),
       GetSourceScreenshot: () => ({ imageData: "data:image/jpg;base64,AAAA" }),
     };
@@ -252,6 +259,27 @@ globalThis.WebSocket = class {
   check("scène verticale automatique : la version verticale de la scène en cours, muette", up.id === "jeu-vertical" && up.of === "jeu" && up.width === 1080 && /[?&]muet=1/.test(up.items[0].url) && !/muet/.test((await get("/api/hark-scenes/@auto")).json.items[0].url), r.text);
   check("scène verticale automatique : page servie, adresse donnée à l'éditeur", (await get("/scene/%40auto-vertical")).text.includes('data-scene="@auto-vertical"') && (await get("/api/hark-scenes")).json.autoVerticalUrl.endsWith("/scene/%40auto-vertical"));
   await post("/api/hark-scenes/delete", { id: "jeu-vertical" });
+  // Pose dans le cadre vertical d'OBS (Aitum Vertical)
+  const canvas = async () => (await post("/api/hark-scenes/vertical")).json;
+  check("cadre vertical : OBS trop ancien, pas de cadre et pas d'erreur", ((c) => c.connected === true && c.canvas === null)(await canvas()));
+  const video = (baseWidth, baseHeight) => ({ baseWidth, baseHeight });
+  obs.canvases = [{ canvasName: "Main", canvasUuid: "m", canvasFlags: { MAIN: true }, canvasVideoSettings: video(1080, 1920) }, { canvasName: "Large", canvasUuid: "l", canvasFlags: {}, canvasVideoSettings: video(1920, 1080) }];
+  check("cadre vertical : ni le cadre principal, ni un cadre large", (await canvas()).canvas === null && (await post("/api/hark-scenes/vertical-add", { scenes: ["Haut"] })).status === 400);
+  obs.canvases.push({ canvasName: "Autre", canvasUuid: "a", canvasFlags: {}, canvasVideoSettings: video(1080, 1920) }, { canvasName: "Aitum Vertical", canvasUuid: "v", canvasFlags: {}, canvasVideoSettings: video(720, 1280) });
+  obs.tall = { s1: { name: "Haut", items: [] }, s2: { name: "Pause V", items: [] }, s3: { name: "Fin V", items: [] } };
+  obs.inputs["Hark! · Scène verticale"] = { url: "http://exemple.test/" }; // nom déjà pris par une autre source
+  const mainItems = JSON.stringify(obs.items);
+  check("cadre vertical : Aitum Vertical de préférence, avec ses scènes", ((c) => c.name === "Aitum Vertical" && c.scenes.map((s) => s.name + s.has).join() === "Hautfalse,Pause Vfalse,Fin Vfalse")((await canvas()).canvas));
+  r = await post("/api/hark-scenes/vertical-add", { scenes: ["Haut", "Pause V", "Inconnue"] });
+  const tallSrc = obs.inputs[r.json?.source];
+  check("cadre vertical : une seule source pour les scènes choisies, à la taille du cadre, sans rafraîchissement", r.json?.added.join() === "Haut,Pause V" && r.json.source === "Hark! · Scène verticale (2)" && tallSrc.width === 720 && tallSrc.height === 1280 && tallSrc.restart_when_active === false && tallSrc.url.endsWith("/scene/%40auto-vertical")
+    && obs.tall.s1.items.join() === obs.tall.s2.items.join() && obs.tall.s1.items.length === 1 && !obs.tall.s3.items.length, r.text);
+  check("cadre vertical : les scènes horizontales ne bougent pas", JSON.stringify(obs.items) === mainItems);
+  r = await post("/api/hark-scenes/vertical-add", { scenes: ["Haut", "Fin V"] });
+  check("cadre vertical : pas de doublon, la même source reprise ailleurs", r.json?.added.join() === "Fin V" && obs.tall.s1.items.length === 1 && obs.tall.s3.items.join() === obs.tall.s1.items.join() && (await canvas()).canvas.scenes.every((s) => s.has), r.text);
+  check("cadre vertical : aucune scène choisie, refusé ; réservé à l'accueil", (await post("/api/hark-scenes/vertical-add", {})).status === 400 && (await post("/api/hark-scenes/vertical-add", { scenes: ["Haut"] }, { origin: "http://ailleurs.test" })).status === 403);
+  for (const k of Object.keys(obs.inputs)) if (k.startsWith("Hark! · Scène verticale")) delete obs.inputs[k];
+  obs.canvases = null;
   check("scène automatique : page servie, autres noms douteux refusés", (await get("/scene/%40auto")).text.includes('data-scene="@auto"') && (await get("/scene/%40autre")).status === 404);
   r = await post("/api/hark-scenes/obs", { id: "@auto", scene: "Jeu" });
   check("scène automatique : posée sans rafraîchissement, doublon signalé", r.json?.created && obs.inputs[r.json.source].restart_when_active === false && obs.inputs[r.json.source].url.endsWith("/scene/%40auto") && r.json.fixed.length === 1, r.text);

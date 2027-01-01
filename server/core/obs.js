@@ -434,6 +434,57 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
     return { scene: sceneName, source: inputName, created: true };
   }
 
+  // --- Cadre vertical (plugin Aitum Vertical, ou un autre « canvas » d'OBS plus haut que large) ---------------
+  // obs-websocket 5.7 et plus. Scènes et sources y sont désignées par leur uuid : par leur nom, OBS ne cherche une source que
+  // parmi les scènes de ce cadre. null : pas de cadre vertical (ou OBS trop ancien pour le dire).
+  async function verticalCanvas(url) {
+    if (state !== "connected") throw new Error("OBS n'est pas connecté");
+    let list;
+    try { list = (await request("GetCanvasList")).canvases || []; } catch { return null; }
+    const size = (c) => ({ width: Number(c.canvasVideoSettings?.baseWidth) || 0, height: Number(c.canvasVideoSettings?.baseHeight) || 0 });
+    const tall = list.filter((c) => c.canvasUuid && !c.canvasFlags?.MAIN && size(c).height > size(c).width);
+    const c = tall.find((x) => x.canvasName === "Aitum Vertical") || tall[0];
+    if (!c) return null;
+    const found = (await request("GetSceneList", { canvasUuid: c.canvasUuid })).scenes || [];
+    const inputs = (await request("GetInputList", { inputKind: "browser_source" })).inputs || [];
+    let source = null;
+    for (const i of inputs) {
+      try {
+        const s = (await request("GetInputSettings", { inputName: i.inputName })).inputSettings || {};
+        if (!s.is_local_file && s.url === url) { source = { name: i.inputName, uuid: i.inputUuid }; break; }
+      } catch {}
+    }
+    const scenes = await Promise.all(found.map(async (x) => {
+      let items = [];
+      try { items = (await request("GetSceneItemList", { sceneUuid: x.sceneUuid })).sceneItems || []; } catch {}
+      return { name: x.sceneName, uuid: x.sceneUuid, has: !!source && items.some((i) => i.sourceUuid === source.uuid) };
+    }));
+    return { name: c.canvasName, ...size(c), scenes, source };
+  }
+
+  // Pose la source dans ces scènes du cadre vertical, à sa taille : une seule source, partagée entre elles.
+  async function addToVertical({ scenes: wanted, name: label, url }) {
+    const canvas = await verticalCanvas(url);
+    if (!canvas) throw new Error("Aucun cadre vertical trouvé dans OBS.");
+    const targets = canvas.scenes.filter((s) => wanted.includes(s.name));
+    if (!targets.length) throw new Error("Choisis au moins une scène de « " + canvas.name + " ».");
+    let { source } = canvas;
+    const added = [];
+    for (const t of targets.filter((s) => !s.has)) {
+      if (source) await request("CreateSceneItem", { sceneUuid: t.uuid, sourceUuid: source.uuid, sceneItemEnabled: true });
+      else {
+        const taken = new Set((((await request("GetInputList")).inputs) || []).map((i) => i.inputName));
+        let inputName = label;
+        for (let n = 2; taken.has(inputName); n++) inputName = `${label} (${n})`;
+        const r = await request("CreateInput", { sceneUuid: t.uuid, inputName, inputKind: "browser_source",
+          inputSettings: { url, width: canvas.width, height: canvas.height, restart_when_active: false }, sceneItemEnabled: true });
+        source = { name: inputName, uuid: r.inputUuid };
+      }
+      added.push(t.name);
+    }
+    return { canvas: canvas.name, source: source.name, added };
+  }
+
   // Coche « Rafraîchir le navigateur quand la scène devient active » ; ses autres réglages ne changent pas (overlay).
   const refreshOnShow = (inputName) => request("SetInputSettings", { inputName: name(inputName, "Nom de source"), inputSettings: { restart_when_active: true }, overlay: true });
 
@@ -480,7 +531,7 @@ function createObsClient({ file, log, onScene = () => {}, onConnected = () => {}
     return { image, source: item.sourceName, place, sources };
   }
 
-  return { connect, snapshot, update, reconnect, stop, status, control, browserSources, pageOnAir, addBrowserSource, refreshOnShow, refreshBrowserSources, sceneImage };
+  return { connect, snapshot, update, reconnect, stop, status, control, browserSources, pageOnAir, addBrowserSource, verticalCanvas, addToVertical, refreshOnShow, refreshBrowserSources, sceneImage };
 }
 
 // Place d'une source dans une scène d'OBS de W×H, en fractions de la scène : { x, y, w, h, rotation, ox, oy (centre de la

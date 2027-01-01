@@ -141,8 +141,12 @@
     <section class="hs-sel" id="hs-vert" hidden>
       <h2>Ton live vertical</h2>
       <p class="sub">Une seule source suffit : elle suit tes scènes d'OBS et le jeu, comme l'horizontale. Une mise en page sans version verticale n'y affiche rien.</p>
-      <p class="sub">Dans Aitum Vertical, ou un autre cadre vertical, ajoute une source navigateur de 1080 × 1920 avec cette adresse :</p>
-      <div class="hs-row"><input type="text" id="hs-vert-url" readonly aria-label="Adresse de la scène verticale"><button type="button" class="btn small primary" id="hs-vert-copy">Copier</button></div>
+      <fieldset class="hs-links" id="hs-canvas" hidden><legend id="hs-canvas-name"></legend><div id="hs-canvas-scenes"></div></fieldset>
+      <div class="hs-row" id="hs-canvas-row" hidden><button type="button" class="btn small primary" id="hs-canvas-add">Ajouter dans ces scènes</button></div>
+      <p class="sub" id="hs-canvas-help" hidden></p>
+      <details class="hs-keys" id="hs-vert-hand"><summary>Ajouter à la main</summary>
+        <p class="sub">Dans ton cadre vertical, ajoute une source navigateur de 1080 × 1920 avec cette adresse :</p>
+        <div class="hs-row"><input type="text" id="hs-vert-url" readonly aria-label="Adresse de la scène verticale"><button type="button" class="btn small" id="hs-vert-copy">Copier</button></div></details>
       <p class="sub">Elle est muette : le son des overlays vient déjà de ta scène horizontale.</p>
     </section>
     <details class="hs-fold" id="hs-fold-edit"><summary><h2>Éditeur</h2></summary><div class="hs-from">

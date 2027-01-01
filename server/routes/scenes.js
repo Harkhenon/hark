@@ -48,7 +48,7 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, game, broadcast,
   }
 
   // GET /api/hark-scenes : mises en page et overlays possibles (accueil). GET /api/hark-scenes/<id> : une mise en page
-  // prête à afficher (page /scene/<id>, « @auto » et « @auto-vertical » : selon la scène d'OBS). POST /api/hark-scenes/save | delete | obs : accueil seulement.
+  // prête à afficher (page /scene/<id>, « @auto » et « @auto-vertical » : selon la scène d'OBS). POST /api/hark-scenes/save | delete | obs | vertical | vertical-add : accueil seulement.
   async function harkSceneAction(req, res, rest) {
     if (req.headers.origin && req.headers.origin !== home) return send(res, 403, "text/plain", "Réservé aux pages de Hark!");
     if (req.method === "GET") {
@@ -99,6 +99,17 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, game, broadcast,
         const r = harkScenes.remove(String(body.id || ""));
         broadcast("hark-scene", { id: String(body.id || "") });
         return sendJson(res, { layouts: r.layouts.map((l) => resolveScene(l)) });
+      }
+      // Cadre vertical d'OBS (Aitum Vertical) : ses scènes, et la source verticale automatique à y poser.
+      if (rest === "vertical") {
+        if (!obs.status().connected) return sendJson(res, { connected: false, canvas: null });
+        const c = await obs.verticalCanvas(sceneUrl(AUTO_VERTICAL));
+        return sendJson(res, { connected: true, canvas: c && { name: c.name, scenes: c.scenes.map(({ name, has }) => ({ name, has })) } });
+      }
+      if (rest === "vertical-add") {
+        const r = await obs.addToVertical({ scenes: Array.isArray(body.scenes) ? body.scenes.map(String) : [], name: "Hark! · Scène verticale", url: sceneUrl(AUTO_VERTICAL) });
+        if (r.added.length) log(`OBS : scène Hark! verticale ajoutée dans « ${r.canvas} » (${r.added.join(", ")}).`);
+        return sendJson(res, r);
       }
       // Scène automatique, dans une scène d'OBS. fixed : scènes Hark! déjà posées là, qui feraient doublon.
       if (rest === "obs" && body.id === AUTO) {
