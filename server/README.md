@@ -74,13 +74,13 @@ Pour désactiver cette ouverture, sélectionne le script dans **Outils → Scrip
 
 ## Accueil et panel
 
-- **Accueil** (http://localhost:3000) : un menu latéral et quatre sections. **Tableau de bord** : consommation de Hark! et
+- **Accueil** (http://localhost:3000) : un menu en haut et quatre sections. **Tableau de bord** : consommation de Hark! et
   activité du live en graphiques ronds (mis à jour toutes les 5 s), cartes des plugins (dernier follower…).
   **🎬 Sources OBS** (ce que les plugins affichent dans OBS et dans quelles scènes, bouton « Ajouter »), **🧩 Plugins** (installer, activer, désactiver, désinstaller, mémoire utilisée)
   **Connexions** (Twitch, OBS, bot du chat ; voir ci-dessous) et **Apparence** (mode clair / sombre, thèmes). Le menu mène aussi aux onglets de
   réglages des plugins.
   `http://localhost:3000/#plugins` ouvre directement la section Plugins (`#dashboard`, `#sources`, `#settings` aussi).
-- **Panel** (http://localhost:3000/panel) : même menu latéral, un onglet par plugin actif (adresse directe :
+- **Panel** (http://localhost:3000/panel) : même menu, un onglet par plugin actif (adresse directe :
   `/panel#plugin:chat:reglages`), et l'onglet **🛡️ Serveur** (compte Twitch, version, dossiers),
   que les plugins ne peuvent pas modifier. Chaque modification d'un réglage s'applique tout de suite dans OBS.
 

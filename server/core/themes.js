@@ -15,6 +15,7 @@ const { sanitizeHtml } = require("./sanitize-html");
 
 const MODES = ["dark", "light"];
 const SETTING_MODES = ["auto", "dark", "light"];
+const MENUS = ["top", "side"]; // menu en haut (d'origine) ou à gauche
 const STYLE_TARGETS = ["all", "home", "panel", "plugins"];
 
 // Emplacements HTML qu'un thème peut remplir, et ce qu'ils doivent toujours contenir.
@@ -65,6 +66,7 @@ function validateManifest(raw, dir) {
     ...readIdentity(raw, "theme.json", "🎨"),
     preview: null,
     modes: [],
+    menu: raw.menu == null ? "top" : raw.menu,
     styles: { all: [], home: [], panel: [], plugins: [] },
     templates: {},
     script: null,
@@ -73,6 +75,7 @@ function validateManifest(raw, dir) {
     if (MODES.includes(mode) && !m.modes.includes(mode)) m.modes.push(mode);
   }
   if (!m.modes.length) throw new Error("« modes » doit contenir \"dark\" et/ou \"light\"");
+  if (!MENUS.includes(m.menu)) throw new Error("« menu » doit être \"top\" (en haut) ou \"side\" (à gauche)");
   if (raw.preview != null) m.preview = themeFile(dir, raw.preview, [...IMAGE_EXT], "Aperçu");
   const styles = raw.styles && typeof raw.styles === "object" ? raw.styles : {};
   for (const [target, list] of Object.entries(styles)) {
@@ -183,6 +186,7 @@ function createThemeManager(deps) {
       mode: state.mode,
       theme: t ? { id: t.manifest.id, version: t.manifest.version, modes: t.manifest.modes, hasScript: !!t.manifest.script } : null,
       modes: t ? t.manifest.modes : MODES,
+      menu: t ? t.manifest.menu : "top",
       stamp,
     };
   }

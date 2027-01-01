@@ -49,7 +49,7 @@ dump.start = tm.list();
 // --- theme.json refusé ---
 const bad = {
   "illisible": "pas du json", "sans id": JSON.stringify({ name: "x" }), "id invalide": theme("../x"), "sans nom": JSON.stringify({ id: "abc" }),
-  "modes vides": theme("abc", { modes: ["rose"] }), "cible inconnue": theme("abc", { styles: { overlay: "a.css" } }),
+  "modes vides": theme("abc", { modes: ["rose"] }), "menu inconnu": theme("abc", { menu: "bas" }), "cible inconnue": theme("abc", { styles: { overlay: "a.css" } }),
   "style hors dossier": theme("abc", { styles: { all: "../a.css" } }), "style absent": theme("abc", { styles: { all: "b.css" } }),
   "style d'un autre type": theme("abc", { styles: { all: "a.js" } }), "emplacement inconnu": theme("abc", { templates: { ailleurs: "a.html" } }),
   "script absent": theme("abc", { script: "x.js" }), "aperçu d'un autre type": theme("abc", { preview: "a.css" }),

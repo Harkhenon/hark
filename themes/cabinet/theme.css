@@ -40,11 +40,22 @@ body { font-variant-numeric: tabular-nums; }
 h1, h2, h3, .logo, .brand { font-family: var(--cab-titre); font-weight: 600; letter-spacing: -.01em; }
 
 .topbar { background: var(--card); }
+@media (min-width: 701px) { /* des mots seuls, un trait sous la page ouverte */
+  :root { --menu-row: 52px; --menu-bar: 46px; --menu-head: calc(var(--menu-row) + var(--menu-bar)); --menu-radius: 4px; --menu-face: var(--card); --sidebar-bg: var(--card); }
+  .topbar { background: none; }
+  .sidebar { box-shadow: 0 6px 18px rgb(0 0 0 / calc(var(--menu-float) * 14%)); }
+  .sidebar .side-label { background: var(--line); }
+  :root:not(.side-mini) .sidebar :is(.side-nav, .side-foot) > .nav-item > .nav-ico, :root:not(.side-mini) .side-more .nav-ico { display: none; }
+  .sidebar :is(.side-nav, .side-foot) > .active, .sidebar .side-group:has(.tab.active) .side-more { background: none; color: var(--accent2); font-weight: 600; }
+  .side-nav > .active::after, .side-foot > .active::after, .side-group:has(.tab.active) .side-more::after {
+    content: ""; position: absolute; inset: auto 12px -6px; height: 2px; background: var(--accent2);
+  }
+}
 .topbar h1 { font-size: 21px; font-weight: 600; letter-spacing: -.015em; }
 .logo, .brand { background: none; color: var(--text); -webkit-text-fill-color: currentColor; font-weight: 700; letter-spacing: -.03em; }
-:root:not(.side-mini) .side-brand :is(.logo, .brand) { font-size: 23px; }
+.side-brand :is(.logo, .brand), .side-brand :is(.logo, .brand) span { font-size: 22px; }
 .logo span, .brand span { color: var(--accent); -webkit-text-fill-color: currentColor; }
-:root:not(.side-mini) :is(.logo, .brand) span { transform: none; animation: none; }
+:is(.logo, .brand) span { transform: none; animation: none; }
 
 /* --- Menu --- */
 .side-label { font-weight: 500; }

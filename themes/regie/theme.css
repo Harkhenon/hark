@@ -51,8 +51,18 @@ body { font-family: var(--font); }
 h1, h2, h3, .nav-item, .tab, .btn, summary { letter-spacing: .01em; }
 
 /* --- La tôle : menu et barre du haut d'une seule pièce --- */
-.sidebar { border-right: 0; box-shadow: inset -1px 0 var(--regie-tole-bas), inset 0 1px var(--regie-tole-haut); }
-.topbar { background: var(--regie-tole); border-bottom: 1px solid var(--regie-tole-bas); box-shadow: inset 0 1px var(--regie-tole-haut); }
+.sidebar { box-shadow: inset 0 1px var(--regie-tole-haut); }
+@media (min-width: 701px) {
+  :root { --menu-radius: 5px; --menu-list: var(--regie-tole); }
+  .app::before { border-bottom: 1px solid var(--regie-tole-bas); box-shadow: inset 0 1px var(--regie-tole-haut); }
+  /* Le menu est un bandeau de touches : une rainure le sépare du titre, et il garde son arête éclairée une fois détaché. */
+  .sidebar { border-color: transparent; box-shadow: inset 0 1px var(--regie-tole-haut), inset 0 -1px var(--regie-tole-bas), 0 10px 24px rgb(0 0 0 / calc(var(--menu-float) * 45%)); }
+  .sidebar .side-label { background: var(--regie-tole-bas); box-shadow: 1px 0 var(--regie-tole-haut); }
+  .side-more[aria-expanded="true"] { background: var(--regie-creux); color: var(--regie-sur-creux); }
+  .side-group:has(.tab.active) .side-more { background: var(--regie-lampe); color: var(--regie-sur-lampe); font-weight: 600; }
+  .side-more[aria-expanded="true"] + #side-plugin-tabs { border-color: var(--regie-tole-bas); box-shadow: inset 0 1px var(--regie-tole-haut), 0 14px 30px rgb(0 0 0 / .45); }
+}
+@media (max-width: 700px) { .topbar { background: var(--regie-tole); } }
 .topbar h1 { font-size: 22px; font-weight: 600; }
 .topbar :is(.clock, .top-state), .side-label, .brand small, .side-brand small { color: var(--muted); -webkit-text-fill-color: currentColor; }
 .side-foot .nav-item:not(:hover, .active) { color: var(--muted); }
@@ -93,8 +103,13 @@ input[type=range]:not(.hc-hue):focus-visible { outline: 2px solid var(--accent2)
 .top-state.on-air { padding: 6px 12px; border-radius: 4px; background: var(--regie-antenne); color: #fff; font-weight: 600; }
 .top-state.on-air::before { background: #fff; }
 a.top-state.on-air:hover { color: #fff; }
-:root:has(.top-state.on-air) .topbar { border-bottom: 3px solid var(--regie-antenne); }
-:root:has(.top-state.on-air) .sidebar { box-shadow: inset -3px 0 var(--regie-antenne), inset 0 1px var(--regie-tole-haut); }
+@media (min-width: 701px) {
+  :root:has(.top-state.on-air) .app::before { border-bottom: 3px solid var(--regie-antenne); }
+  :root:has(.top-state.on-air) .sidebar {
+    box-shadow: inset 0 1px var(--regie-tole-haut), inset 0 -3px color-mix(in srgb, var(--regie-antenne) calc(var(--menu-float) * 100%), transparent), 0 10px 24px rgb(0 0 0 / calc(var(--menu-float) * 45%));
+  }
+}
+@media (max-width: 700px) { :root:has(.top-state.on-air) .topbar { border-bottom: 3px solid var(--regie-antenne); } }
 :root:has(.top-state.on-air) :is(.logo, .brand) span { color: #fff; -webkit-text-fill-color: #fff; background: var(--regie-antenne); border-radius: 3px; padding: 0 .16em; }
 
 dialog, dialog.hark-add { border-radius: 6px; }

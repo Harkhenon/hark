@@ -5,14 +5,14 @@
   "author": "Harkhenon",
   "license": "CC BY-NC-SA 4.0",
   "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr",
-  "description": "L'enseigne d'un cinéma : le menu passe en haut, à l'horizontale, et se détache pour te suivre quand tu descends dans la page. Pendant le live, l'enseigne s'allume.",
+  "description": "L'enseigne d'un cinéma : velours bordeaux, panneau lettré et ampoules. Pendant le live, l'enseigne s'allume.",
   "icon": "🎬",
   "preview": "preview.svg",
   "modes": ["light", "dark"],
   "styles": {
     "all": ["theme.css"],
     "home": ["menu.css", "home.css"],
-    "panel": ["menu.css", "panel.css"],
+    "panel": ["menu.css"],
     "plugins": ["plugins.css"]
   }
 }

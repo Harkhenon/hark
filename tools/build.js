@@ -73,6 +73,7 @@ const APP_FILES = [
   "server/routes/themes.js",
   "server/routes/twitch.js",
   "server/assets/shell/tipeee.svg",
+  "server/assets/home/default-theme.svg",
   "server/core/plugin-host.js",
   "server/core/zip.js",
   "server/core/migrate.js",

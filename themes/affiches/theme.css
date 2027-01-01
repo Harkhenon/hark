@@ -3,7 +3,7 @@
    elles prennent donc la couleur du papier sur lequel elles sont posées. */
 :root {
   --aff-encre: #211d63;        /* l'encre : textes, touches pleines */
-  --aff-colonne: #3530c4;      /* menu */
+  --aff-colonne: #3530c4;      /* bande du menu */
   --aff-sur-colonne: #ffffff;
   --aff-rose: #ff5c8a;         /* deuxième passage d'encre, décalé, derrière les grands titres */
   --aff-antenne: #cc274c;      /* à l'antenne */
@@ -56,8 +56,18 @@ h1, h2, h3, .logo, .brand { font-family: var(--aff-titre); font-weight: 400; let
 
 /* --- Le menu : une colonne d'encre pleine --- */
 .sidebar { border-right: 0; color: var(--aff-sur-colonne); }
+@media (min-width: 701px) { /* une bande de papier bleu, collée sous le grand titre */
+  :root { --menu-row: 62px; --menu-bar: 54px; --menu-radius: 3px; --menu-face: var(--bg); --menu-list: var(--aff-colonne); }
+  .app::before { border: 0; }
+  .sidebar { margin-inline: calc(24px + var(--menu-float) * var(--menu-shrink)); padding: 0 14px; }
+  .side-more[aria-expanded="true"] { background: #ffffff26; }
+  .sidebar .side-group:has(.tab.active) .side-more { background: #ffffff; color: #211d63; font-weight: 700; }
+  .side-more[aria-expanded="true"] + #side-plugin-tabs { border: 0; }
+  .sidebar #side-plugin-tabs :is(.nav-item, .tab) { padding-inline: 12px 16px; }
+  .sidebar .side-label { background: #ffffff66; }
+}
 .logo, .brand { background: none; color: inherit; -webkit-text-fill-color: currentColor; font-weight: 400; }
-:root:not(.side-mini) .side-brand :is(.logo, .brand) { font-size: 36px; }
+.side-brand :is(.logo, .brand), .side-brand :is(.logo, .brand) span { font-size: 31px; }
 .logo span, .brand span { color: #ffe17d; -webkit-text-fill-color: #ffe17d; }
 .sidebar :is(.nav-item, .tab), .side-foot .nav-item:not(:hover, .active) { color: var(--aff-sur-colonne); border-radius: 999px; padding-inline: 14px; }
 .sidebar :is(.side-label, small) { color: #f0efff; -webkit-text-fill-color: currentColor; }
@@ -69,7 +79,6 @@ h1, h2, h3, .logo, .brand { font-family: var(--aff-titre); font-weight: 400; let
 .side-toggle { border: 0; border-radius: 50%; background: #ffffff26; color: #ffffff; }
 .side-toggle:hover { background: #ffffff40; color: #ffffff; }
 .side-mini .sidebar :is(.nav-item, .tab) { padding: 0; }
-.side-mini .side-label { background: #ffffff40; }
 
 /* --- Touches : des pastilles d'encre diluée ; l'action principale est à l'encre pleine --- */
 .btn, .copy, .reset, .chip, .tipeee-btn { border: 0; border-radius: 999px; background: var(--card2); color: var(--text); padding-inline: 16px; }
@@ -95,7 +104,7 @@ input[type=range]:not(.hc-hue):focus-visible { outline: 2px solid var(--accent2)
 .top-state.on-air::before { background: #ffffff; }
 a.top-state.on-air:hover { color: #ffffff; }
 .sidebar { transition: background-color .5s; }
-:root:has(.top-state.on-air) .sidebar { background: var(--aff-colonne-antenne); }
+:root:has(.top-state.on-air) .sidebar { --menu-list: var(--aff-colonne-antenne); background: var(--aff-colonne-antenne); }
 :root:has(.top-state.on-air) .topbar h1 { text-shadow: 3px 2px 0 var(--aff-antenne); }
 
 dialog, dialog.hark-add { border: 0; border-radius: 6px; background: var(--card); }

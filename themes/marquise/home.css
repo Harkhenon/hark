@@ -1,9 +1,4 @@
 /* Marquise — accueil. */
-@media (min-width: 701px) {
-  .content { padding-top: calc(var(--mq-tete) + 20px); }
-  .content:has(> [data-pane="scene"]:not([hidden])) { padding-top: var(--mq-tete); }
-  .hs { --hs-h: calc(100dvh - var(--mq-tete) - 45px); }
-}
 details.home-box, .panel-card, .about-card, .settings-block, .recap, .tool, .plugin, .src-card, .theme, .conn-card { border-radius: var(--radius); }
 .home-grid { gap: 14px; }
 details.home-box > summary h2 { font-size: 20px; line-height: 1.2; }

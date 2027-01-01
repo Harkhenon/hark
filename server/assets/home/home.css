@@ -590,6 +590,11 @@
 .hs-side > * + * { padding-top: 18px; border-top: 1px solid var(--line); }
 .hs.vide { grid-template-columns: minmax(0, 1fr); }
 .hs.vide .hs-side { display: none; }
+@media (min-width: 701px) { /* menu du haut : sa façade porte aussi la barre du haut */
+  :root[data-menu="top"] .content { padding-top: calc(var(--menu-head) + 20px); }
+  :root[data-menu="top"] .content:has(> [data-pane="scene"]:not([hidden])) { padding-top: var(--menu-head); }
+  :root[data-menu="top"] .hs { --hs-h: calc(100dvh - var(--menu-head) - 45px); }
+}
 /* Moitié d'écran : l'aperçu au-dessus, les deux panneaux dessous. */
 .half-screen .hs { grid-template-columns: repeat(2, minmax(0, 1fr)); height: auto; min-height: var(--hs-h); grid-template-rows: auto 1fr; }
 .half-screen .hs-plan { order: -1; grid-column: 1 / -1; overflow: visible; }

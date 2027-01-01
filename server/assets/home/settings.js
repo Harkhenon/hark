@@ -73,8 +73,9 @@
 
   function render() {
     const defaultCard = '<div class="theme' + (data.active ? "" : " active") + '" data-id="">' +
-      '<div class="theme-preview" data-icon="palette"></div><div class="theme-body"><b>Hark! (par défaut)</b>' +
-      '<span class="theme-meta">fourni avec Hark! · par Harkhenon</span><p>L\'aspect d\'origine, en clair et en sombre.</p>' +
+      '<div class="theme-preview"><img src="/assets/home/default-theme.svg" alt=""></div><div class="theme-body"><b>Hark! (par défaut)</b>' +
+      '<span class="theme-meta">par Harkhenon' + license({ license: "CC BY-NC-SA 4.0", licenseUrl: "https://creativecommons.org/licenses/by-nc-sa/4.0/deed.fr" }) + "</span>" +
+      '<p>L\'aspect d\'origine, en clair et en sombre.</p>' +
       '<div class="theme-actions">' + (data.active ? '<button class="btn small primary" data-act="activate">Activer</button>' : '<span class="badge-active" data-icon="check">Thème actif</span>') +
       "</div></div></div>";
     $("themes").innerHTML = defaultCard + data.themes.map(card).join("");

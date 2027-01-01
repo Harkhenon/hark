@@ -78,7 +78,7 @@ Hark/
 │   ├── hark.lua             script à ajouter dans OBS
 │   ├── core/                gestion des plugins et des thèmes, isolation, migration des anciennes données
 │   ├── assets/
-│   │   ├── shell/           menu latéral et coquille commune à l'accueil et au panel
+│   │   ├── shell/           menu et coquille commune à l'accueil et au panel
 │   │   ├── panel/           panel de réglages
 │   │   ├── home/            accueil : tableau de bord, section Apparence
 │   │   ├── theme/           script de style des thèmes (iframe isolée)

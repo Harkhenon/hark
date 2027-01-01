@@ -12,7 +12,7 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-// Icônes du menu latéral (accueil et panel), dessinées au trait.
+// Icônes du menu (accueil et panel), dessinées au trait.
 const ICONS = Object.fromEntries(Object.entries({
   dashboard: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
   sources: '<rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="M15.5 10.5 21 7v10l-5.5-3.5"/>',
@@ -73,7 +73,7 @@ function createPages({ assetsDir, port, version, session, pluginManager, themeMa
       (t.license ? " (" + (t.licenseUrl ? `<a href="${escapeHtml(t.licenseUrl)}" target="_blank" rel="noopener">${escapeHtml(t.license)}</a>` : escapeHtml(t.license)) + ")" : "");
   }
 
-  // Liens « Pilotage » du menu de gauche, les mêmes sur l'accueil et sur le panel (sur le panel, ils mènent à l'accueil).
+  // Liens « Pilotage » du menu, les mêmes sur l'accueil et sur le panel (sur le panel, ils mènent à l'accueil).
   function pilotageNav(home) {
     const list = pluginManager.list();
     const sources = list.filter((p) => p.status === "active" && p.sources.length).length; // widgets (plugins avec sources)
@@ -159,6 +159,7 @@ function createPages({ assetsDir, port, version, session, pluginManager, themeMa
 
     return fill(HOME_FILE, {
       appearance: escapeHtml(JSON.stringify(look)),
+      menu: look.menu,
       stamp: String(look.stamp),
       "slot:background": backgroundSlot(),
       logo: heroParts.logo,
@@ -186,6 +187,7 @@ function createPages({ assetsDir, port, version, session, pluginManager, themeMa
     const look = themeManager.appearance();
     return fill(PANEL_FILE, {
       appearance: escapeHtml(JSON.stringify(look)),
+      menu: look.menu,
       stamp: String(look.stamp),
       "slot:background": backgroundSlot(),
       "slot:panel.brand": themeManager.slot("panel.brand", { brand: '<h1 class="brand">Hark<span>!</span> <small>panel</small></h1>' }, "{{brand}}"),
