@@ -616,6 +616,9 @@
 /* color-scheme comme la page de la scène : sinon le navigateur peint un fond opaque sous le cadre (accueil en mode sombre). */
 .hs-stage iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; pointer-events: none; background: transparent; color-scheme: normal; }
 .hs-clip { position: absolute; inset: 0; overflow: clip; border-radius: 9px; }
+/* Zones recouvertes par l'application du téléphone (version verticale). */
+.hs-safe { position: absolute; inset: 0; pointer-events: none; }
+.hs-safe i { position: absolute; background: repeating-linear-gradient(-45deg, rgba(255, 190, 90, .2) 0 2px, rgba(20, 20, 24, .3) 2px 9px); }
 .hs-boxes, .hs-guides { position: absolute; inset: 0; }
 .hs-guides { pointer-events: none; z-index: 2; }
 .hs-boxes { isolation: isolate; }

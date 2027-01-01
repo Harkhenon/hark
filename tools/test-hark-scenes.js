@@ -166,6 +166,19 @@ check("plusieurs : l'ensemble s'aimante, et chacun garde 40 px dans la scène", 
 check("plusieurs : cadre tracé, seulement ceux qui sont entièrement dedans", G.within(three, { x: 0, y: 0, w: 260, h: 360 }).length === 2);
 check("autre format : même proportion, taille à l'échelle", at(G.fitTo(it, 2 / 3, 2 / 3, 1280, 720)) === "200,133,267,133" && at(G.fitTo({ ...it, x: -385 }, 1, 1, 1920, 1080)) === "-385,200,400,200");
 check("plusieurs : après un alignement, 40 px restent visibles", at({ ...it, ...G.hold({ ...it, x: -500 }, 1920, 1080) }) === "-360,200,400,200" && wide(G.hold({ ...slid, x: 1900 }, 1920, 1080)).x === 1880);
+// Modèle de départ d'une version verticale : hors des zones que le téléphone recouvre.
+const V = (list) => G.vertical(list.map(([plugin, w, h, more]) => ({ plugin, w, h, ...more }))), S = G.SAFE;
+const inSafe = (p) => p.x >= S.x && p.y >= S.y && p.x + p.w <= S.x + S.w && p.y + p.h <= S.y + S.h;
+const apart = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+const badges = Array.from({ length: 5 }, () => ["badges-twitch", 540, 190]);
+const full = V([["chat", 520, 680], ["alertes", 800, 600], ["fin-de-live", 1920, 1080, { full: true }], ...badges, ["objectifs", 800, 120], ["raids", 1200, 520], ["inconnu", 300, 100]]);
+const [vChat, vAlert, vEnd, ...vRest] = full, vInfo = [...vRest.slice(0, 6), vRest[7]], vRaid = vRest[6];
+check("modèle vertical : tout dans la zone libre, le générique en plein écran", [vChat, vAlert, ...vRest].every(inSafe) && at(vEnd) === "0,0,1080,1920", JSON.stringify(full));
+check("modèle vertical : les infos en haut, les alertes au milieu, le chat en bas", vInfo.every((p) => p.y + p.h <= vAlert.y && p.y + p.h <= vRaid.y) && vAlert.y + vAlert.h <= vChat.y && vRaid.y + vRaid.h <= vChat.y);
+check("modèle vertical : ce qui reste à l'écran ne se chevauche pas", vInfo.every((a, i) => vInfo.every((b, j) => i === j || apart(a, b))));
+check("modèle vertical : proportions gardées, le chat prend la largeur", [vAlert, ...vRest].every((p) => p.fit && Math.abs(p.w / p.h - p.bw / p.bh) < 0.1) && !vChat.fit && vChat.w === S.w);
+check("modèle vertical : beaucoup d'overlays, ils tiennent encore", V(Array.from({ length: 12 }, () => ["badges-twitch", 540, 190]).concat([["alertes", 800, 600], ["chat", 800, 1000]])).every(inSafe));
+check("modèle vertical : un overlay masqué ne prend la place de personne", at(V([["badges-twitch", 540, 190, { hidden: true }], ["badges-twitch", 540, 190]])[1]) === at(V([["badges-twitch", 540, 190]])[0]) && V([]).length === 0);
 const pile = [{ ...it, id: "1" }, { ...it, id: "2" }, other, { ...it, id: "3" }];
 check("éditeur : un nouveau clic descend dans la pile, puis repart du dessus", ["3", "2", "1"].map((id) => G.below(pile, id, 400, 300).id).join() === "2,1,3" && G.below(pile, "b", 1100, 550) === null);
 

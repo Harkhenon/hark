@@ -149,15 +149,33 @@
     $("hs-side-v").textContent = made ? "Verticale" : "+ Verticale";
     $("hs-side-v").title = made ? "" : "Créer la version verticale, pour un live en 1080×1920 en même temps que l'horizontal";
     for (const id of ["hs-auto", "hs-only", "hs-name-row", "hs-dup"]) $(id).hidden = v;
+    $("hs-model").hidden = !v;
+    renderSafe();
     $("hs-vert").hidden = !v;
     $("hs-vert-url").value = data.autoVerticalUrl || "";
     $("hs-del").textContent = v ? "Supprimer la version verticale" : "Supprimer";
   }
-  // Au départ : les overlays de l'horizontale, avec et sans jeu, à la même proportion dans le nouveau format.
+  // Places du modèle vertical (Geo.vertical) pour ces overlays enregistrés ; main : l'horizontale, pour leur taille d'origine.
+  // Avec un jeu, seules la version et la visibilité diffèrent ; la perspective, faite pour un autre décor, est retirée.
+  // Lecteur de Chillhop : du son seulement, donc rien à montrer dans une version muette.
+  const soundOnly = (it) => it.plugin === "chillhop" && it.page.startsWith("player.html");
+  function modelItems(items, main) {
+    const places = Geo.vertical(items.map((it) => {
+      const like = main?.items.find((o) => o.id === it.id && o.page === it.page) || null;
+      const s = data.catalog.find((p) => p.id === it.plugin)?.sources.find((x) => x.page === it.page);
+      const from = like ? (like.fit ? { w: like.bw, h: like.bh } : like) : { w: s?.width || it.w, h: s?.height || it.h };
+      const full = (w, h, o) => w >= o.width * 0.9 && h >= o.height * 0.9;
+      return { plugin: it.plugin, w: from.w, h: from.h, hidden: soundOnly(it) || (it.hidden && (!it.game || it.game.hidden)),
+        full: like ? full(like.w, like.h, main) : full(from.w, from.h, { width: 1920, height: 1080 }) };
+    }));
+    return items.map((it, i) => {
+      const at = { ...places[i], persp: null };
+      return { ...it, ...at, game: it.game && { ...it.game, ...at } };
+    });
+  }
+  // Au départ : les overlays de l'horizontale, rangés selon le modèle.
   async function makeVertical(main, copyOf = null) {
-    const f = data.formats.vertical, kx = f.width / main.width, ky = f.height / main.height;
-    const fit = (p) => ({ ...p, ...Geo.fitTo(p, kx, ky, f.width, f.height) });
-    const items = copyOf ? payload(copyOf).items : payload(main).items.map((it) => ({ ...fit(it), locked: false, game: it.game && fit(it.game) }));
+    const items = copyOf ? payload(copyOf).items : modelItems(payload(main).items, main).map((it) => ({ ...it, locked: false, ...(soundOnly(it) ? { hidden: true, game: null } : {}) }));
     const r = await api("/save", { layout: { name: main.name, of: main.id, format: "vertical", items } });
     data.layouts = r.layouts;
     return r.layout;
@@ -171,10 +189,34 @@
       if (unsaved) return; // rien ne se perd : le message d'erreur est déjà affiché
       const main = data.layouts.find((l) => l.id === (cur.of || cur.id)), made = !vertical || !!verticalOf(main);
       open(made ? (vertical ? verticalOf(main) : main) : await makeVertical(main));
-      if (!made) toast("layout-template", "Scène Hark!", `Version verticale de « ${main.name} » créée avec les mêmes overlays. Place-les à ton goût : l'horizontale ne bouge pas.`);
+      if (!made) toast("layout-template", "Scène Hark!", `Version verticale de « ${main.name} » créée avec les mêmes overlays, déjà rangés. Déplace-les à ton goût : l'horizontale ne bouge pas.`);
     } catch (err) { toast("triangle-exclamation-point", "Scène Hark!", err.message); }
     finally { switching = false; }
   }
+  // Zones recouvertes par l'application du téléphone, sur toute mise en page verticale.
+  const safeOn = () => cur?.format === "vertical" && $("hs-safe-on").checked;
+  function renderSafe() {
+    const on = safeOn(), pc = (v, max) => (v / max) * 100 + "%", { top, right, bottom } = Geo.PHONE;
+    $("hs-safe-row").hidden = cur?.format !== "vertical";
+    $("hs-safe").hidden = $("hs-safe-help").hidden = !on;
+    const [a, b, c] = $("hs-safe").children;
+    Object.assign(a.style, { left: 0, right: 0, top: 0, height: pc(top, 1920) });
+    Object.assign(b.style, { left: 0, right: 0, bottom: 0, height: pc(bottom, 1920) });
+    Object.assign(c.style, { right: 0, top: pc(top, 1920), bottom: pc(bottom, 1920), width: pc(right, 1080) });
+  }
+  $("hs-safe-on").addEventListener("change", renderSafe);
+  $("hs-model").addEventListener("click", () => {
+    if (!cur?.of) return;
+    const open = cur.items.filter((it) => !it.locked), saved = payload(cur).items;
+    const placed = new Map(modelItems(saved, pairOf()).map((it) => [it.id, it]));
+    for (const it of open) {
+      const p = placed.get(it.id), at = { x: p.x, y: p.y, w: p.w, h: p.h, fit: p.fit, bw: p.bw, bh: p.bh, persp: null };
+      for (const place of [it, it.base || it.game]) if (place) Object.assign(place, at);
+    }
+    warp = null;
+    changed();
+    toast("layout-template", "Scène Hark!", "Overlays remis à leur place de départ" + (open.length < cur.items.length ? ", sauf ceux qui sont verrouillés." : ".") + " Ctrl+Z pour annuler.");
+  });
   $("hs-side-h").addEventListener("click", () => showSide(false));
   $("hs-side-v").addEventListener("click", () => showSide(true));
   $("hs-vert-copy").addEventListener("click", async () => {
@@ -481,7 +523,7 @@
   // Repères : lignes montrées quand l'overlay s'aligne avec la scène ou un autre overlay. Aimant mis : il y est attiré à
   // 12 px près, sinon la grille de 20 px. Aimant coupé (par défaut) : seulement au pixel de l'écran près, sans l'attirer.
   const Geo = HarkSceneGeometry;
-  const linesFor = (moved) => Geo.linesOf(cur.items.filter((o) => !moved.includes(o) && !o.hidden).map(HarkQuad.bounds), W, H);
+  const linesFor = (moved) => Geo.linesOf(cur.items.filter((o) => !moved.includes(o) && !o.hidden).map(HarkQuad.bounds).concat(safeOn() ? [Geo.SAFE] : []), W, H);
 
   // Perspective : « warp » est l'overlay dont on règle les coins (interrupteur de ses réglages). Un autre choisi : fini.
   const CORNERS = ["nw", "ne", "se", "sw"]; // même ordre que quad.js
@@ -785,7 +827,8 @@
     if (twin) { // overlay de l'autre version : mêmes réglages, à la même proportion
       if (cur.items.length >= 30) return toast("triangle-exclamation-point", "Scène Hark!", "30 overlays au maximum par mise en page.");
       const fit = (p) => ({ ...placeOf(p), ...Geo.fitTo(p, W / from.width, H / from.height, W, H) });
-      const it = { id: twin.id, plugin: twin.plugin, page: twin.page, label: twin.label, locked: false, ...fit(twin), game: twin.game && fit(twin.game) };
+      const model = cur.of && modelItems([...payload(cur).items, ...payload({ ...from, items: [twin] }).items], from).at(-1); // verticale : sa place dans le modèle
+      const it = { id: twin.id, plugin: twin.plugin, page: twin.page, label: twin.label, locked: false, ...(model ? placeOf(model) : fit(twin)), game: twin.game && (model ? placeOf(model.game) : fit(twin.game)) };
       if (playing) { it.base = placeOf(it); if (it.game) Object.assign(it, placeOf(it.game)); }
       cur.items.push(it);
       pick(it.id);
@@ -1012,7 +1055,7 @@
   });
 
   // Leviers retenus d'une visite à l'autre (aimant coupé par défaut).
-  for (const id of ["hs-snap", "hs-live", "hs-examples"]) {
+  for (const id of ["hs-snap", "hs-live", "hs-examples", "hs-safe-on"]) {
     const saved = localStorage.getItem("hark-" + id);
     if (saved !== null) $(id).checked = saved === "1";
     $(id).addEventListener("change", () => localStorage.setItem("hark-" + id, $(id).checked ? "1" : "0"));

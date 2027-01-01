@@ -872,9 +872,17 @@ class Cdp {
     const v = await vert();
     out.made = [v.width, v.height, v.items.length, v.items[0].id === JSON.parse(before)[0].id, $("hs-side-v").getAttribute("aria-pressed"), $("hs-layouts").value === id, $("hs-layouts").options.length === (await all()).filter((l) => !l.of).length].join();
     out.panel = [seen("hs-vert"), seen("hs-auto"), seen("hs-only"), $("hs-vert-url").value.endsWith("/scene/%40auto-vertical")].join();
+    const safe = () => $("hs-safe").checkVisibility(), on = $("hs-safe-on").checked;
+    if (!on) $("hs-safe-on").click();
+    const zones = [...document.querySelectorAll("#hs-safe i")].map((n) => n.getBoundingClientRect()), b = document.querySelector(".hs-box").getBoundingClientRect();
+    out.safe = [safe(), zones.every((z) => z.width > 5 && z.height > 5 && (b.right <= z.left + 2 || b.left >= z.right - 2 || b.bottom <= z.top + 2 || b.top >= z.bottom - 2)), (v.items[0].url || "").includes("muet=1")].join();
+    $("hs-safe-on").click(); out.safeOff = safe(); if (on) $("hs-safe-on").click();
+    const first = v.items[0].x;
     document.querySelector(".hs-item-name").click(); await w(100);
     const x = document.querySelector("#hs-sel .hs-num input"); x.value = 33; x.dispatchEvent(new Event("change")); await w(700);
     out.apart = [(await vert()).items[0].x, JSON.stringify((await main()).items) === before].join();
+    $("hs-model").click(); await w(700);
+    out.model = (await vert()).items[0].x === first && first !== 33;
     document.querySelector('#hs-sel [title="Retirer de la scène"]').click(); await w(700);
     out.lack = [(await vert()).items.length, $("hs-add-src").querySelectorAll("optgroup").length, $("hs-add-src").value.startsWith("@")].join();
     $("hs-add").click(); await w(700);
@@ -886,6 +894,8 @@ class Cdp {
   check("version verticale : adresse de la source verticale à la place des liens avec OBS", pair.panel === "true,false,false,true", pair.panel);
   check("version verticale : ses places ne changent pas l'horizontale", pair.apart === "33,true", pair.apart);
   check("version verticale : l'overlay qui manque est proposé en premier, puis ajouté", pair.lack === "0,2,true" && pair.again === "1,0", pair.lack + " | " + pair.again);
+  check("version verticale : zones du téléphone montrées ou coupées, l'overlay rangé en dehors", pair.safe === "true,true,true" && pair.safeOff === false, JSON.stringify(pair));
+  check("version verticale : « Replacer les overlays » remet la place de départ", pair.model === true);
   check("version verticale : supprimée seule", pair.gone === "false,true,true,+ Verticale", pair.gone);
   noErrors("version verticale");
   // Ménage : la mise en page d'essai.
