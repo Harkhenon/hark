@@ -33,7 +33,7 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, game, broadcast,
       items.push({ ...resolve(it), game: g });
     }
     const f = formatOf(layout);
-    return { id: layout.id, name: layout.name, format: layout.format, of: layout.of, width: f.width, height: f.height, url: sceneUrl(layout.id), scenes: layout.scenes, fallback: layout.fallback, items, playing: !!game.status().game, bg: { ...layout.bg, image: harkScenes.hasImage(layout.id) } };
+    return { id: layout.id, name: layout.name, format: layout.format, of: layout.of, width: f.width, height: f.height, url: sceneUrl(layout.id), scenes: layout.scenes, fallback: layout.fallback, items, playing: !!game.status().game, glide: harkScenes.glide(), bg: { ...layout.bg, image: harkScenes.hasImage(layout.id) } };
   }
 
   // Scène automatique : la mise en page de la scène d'OBS en cours. hold : scène inconnue (OBS ou Hark! redémarre), la
@@ -48,7 +48,7 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, game, broadcast,
   }
 
   // GET /api/hark-scenes : mises en page et overlays possibles (accueil). GET /api/hark-scenes/<id> : une mise en page
-  // prête à afficher (page /scene/<id>, « @auto » et « @auto-vertical » : selon la scène d'OBS). POST /api/hark-scenes/save | delete | obs | vertical | vertical-add : accueil seulement.
+  // prête à afficher (page /scene/<id>, « @auto » et « @auto-vertical » : selon la scène d'OBS). POST /api/hark-scenes/save | delete | delay | glide | obs | vertical | vertical-add : accueil seulement.
   async function harkSceneAction(req, res, rest) {
     if (req.headers.origin && req.headers.origin !== home) return send(res, 403, "text/plain", "Réservé aux pages de Hark!");
     if (req.method === "GET") {
@@ -57,7 +57,7 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, game, broadcast,
         const st = obs.status();
         let scenes = [];
         if (st.connected) try { scenes = (await obs.control("scene", "list")).scenes || []; } catch {}
-        return sendJson(res, { layouts: harkScenes.list().map((l) => resolveScene(l, catalog)), autoUrl: sceneUrl(AUTO), autoVerticalUrl: sceneUrl(AUTO_VERTICAL), autoDelay: harkScenes.autoDelay(), formats: SCENE_FORMATS, catalog, game: { available: game.status().available }, obs: { connected: !!st.connected, scenes, current: st.scene || null } });
+        return sendJson(res, { layouts: harkScenes.list().map((l) => resolveScene(l, catalog)), autoUrl: sceneUrl(AUTO), autoVerticalUrl: sceneUrl(AUTO_VERTICAL), autoDelay: harkScenes.autoDelay(), glide: harkScenes.glide(), formats: SCENE_FORMATS, catalog, game: { available: game.status().available }, obs: { connected: !!st.connected, scenes, current: st.scene || null } });
       }
       // Image de fond de l'aperçu : /api/hark-scenes/<id>/fond
       const m = /^(.+)\/fond$/.exec(rest);
@@ -90,6 +90,7 @@ module.exports = ({ http, home, harkScenes, pluginManager, obs, game, broadcast,
         return sendJson(res, await obs.sceneImage(String(body.scene || ""), String(body.source || "")));
       }
       if (rest === "delay") return sendJson(res, { delay: harkScenes.setAutoDelay(body.delay) });
+      if (rest === "glide") return sendJson(res, { glide: harkScenes.setGlide(body.glide) });
       if (rest === "save") {
         const r = harkScenes.save(body.layout);
         broadcast("hark-scene", { id: r.layout.id });

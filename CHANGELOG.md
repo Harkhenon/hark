@@ -4,9 +4,11 @@
 
 - Scène Hark! : **une version verticale de chaque mise en page**, pour un live en 1080×1920 en même temps que l'horizontal. Le
   bouton « + Verticale » la crée avec les mêmes overlays, déjà rangés ; tu les déplaces ensuite sans toucher à l'horizontale.
-  L'éditeur hachure ce que TikTok, YouTube ou Twitch recouvre à peu près sur un téléphone. Une seule source
-  suffit : elle suit tes scènes d'OBS et le jeu, et reste muette pour ne pas jouer les sons en double. Avec le plugin Aitum
-  Vertical, coche ses scènes et Hark! l'y pose lui-même ; sinon, l'adresse est à copier.
+  L'éditeur hachure ce que TikTok, YouTube ou Twitch recouvre à peu près sur un téléphone. Une seule source suffit : elle
+  suit tes scènes d'OBS et le jeu, et reste muette pour ne pas jouer les sons en double. Avec le plugin Aitum Vertical, coche
+  ses scènes et Hark! l'y pose lui-même ; sinon, l'adresse est à copier.
+- Scène Hark! : **transition douce**. Quand un jeu est détecté ou fermé, les overlays glissent vers leur autre place au lieu d'y
+  sauter ; ceux qui ne servent qu'avec ou sans jeu apparaissent en fondu. Pour la couper : vue « Avec un jeu ».
 
 ## 0.8.7 — menu en haut et nouveaux thèmes (1er janvier 2027)
 

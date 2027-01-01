@@ -153,10 +153,16 @@ function createHarkScenes({ dataDir, onAutoScene = () => {} }) {
   const autoDelay = () => int(readJson(autoFile, {})?.delay, 0, MAX_DELAY, 0);
   function setAutoDelay(ms) {
     if (ms === "" || ms === null || !Number.isFinite(Number(ms))) throw new Error("Délai en millisecondes attendu.");
-    fs.mkdirSync(dataDir, { recursive: true });
-    writeJson(autoFile, { delay: int(ms, 0, MAX_DELAY, 0) });
+    setAuto({ delay: int(ms, 0, MAX_DELAY, 0) });
     return autoDelay();
   }
+  function setAuto(change) {
+    fs.mkdirSync(dataDir, { recursive: true });
+    writeJson(autoFile, { ...readJson(autoFile, {}), ...change });
+  }
+  // Jeu détecté ou fermé : les overlays glissent vers leur autre place (oui, sauf si c'est coupé).
+  const glide = () => readJson(autoFile, {})?.glide !== false;
+  function setGlide(on) { setAuto({ glide: !!on }); return glide(); }
   let autoScene = null;
   let autoTimer = null;
   function follow(scene) {
@@ -222,7 +228,7 @@ function createHarkScenes({ dataDir, onAutoScene = () => {} }) {
     fs.writeFileSync(imagePath(id), buf);
   }
 
-  return { list, get, forScene, verticalOf, follow, autoScene: () => autoScene, autoDelay, setAutoDelay, save, remove, file, imagePath, hasImage, setImage };
+  return { list, get, forScene, verticalOf, follow, autoScene: () => autoScene, autoDelay, setAutoDelay, glide, setGlide, save, remove, file, imagePath, hasImage, setImage };
 }
 
 module.exports = { createHarkScenes, cleanLayouts, itemFor, MAX_ITEMS, FORMATS, formatOf, AUTO, AUTO_VERTICAL };

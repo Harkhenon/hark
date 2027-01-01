@@ -853,9 +853,23 @@ class Cdp {
     const seen = () => [find("chat").style.left, find("chat") === chat, loads, find("alertes").hidden].join();
     await go({ ...withGame, playing: true }); const game = [seen()];
     await go({ ...withGame, playing: false }); game.push(seen());
+    // Transition douce : en chemin, puis à sa place ; demi-tour sans saut ; un autre événement ne la coupe pas.
+    const at = (n) => { const r = find(n).getBoundingClientRect(); return Math.round(r.left * 1920 / (Math.min(innerWidth / 1920, innerHeight / 1080) * 1920)); };
+    const swift = async (s, ms) => { window.__scene = { ...withGame, glide: true, id: "j", ...s }; window.__es.on["hark-scene"]({ data: '{"id":null}' }); await w(ms); };
+    await swift({ playing: false }, 100);
+    await swift({ playing: true }, 250); const mid = at("chat"), fade = Number(getComputedStyle(find("alertes")).opacity), still = !find("alertes").hidden;
+    await swift({ playing: true }, 30); const on = at("chat");
+    await swift({ playing: false }, 30); const turn = at("chat");
+    await w(900); const home = [at("chat"), find("alertes").hidden, find("alertes").getAnimations().length].join();
+    await swift({ playing: true }, 900); const there = [at("chat"), find("alertes").hidden, find("chat") === chat, loads].join();
+    await swift({ playing: false, id: "autre" }, 60); const cut = at("chat"); // autre mise en page : d'un coup
+    await swift({ playing: true, id: "autre", glide: false }, 60); const off = at("chat");
+    const glide = { mid, fade, still, on, turn, home, there, cut, off };
+    glide.ok = mid > 20 && mid < 690 && fade > 0 && fade < 1 && still && on >= mid && on < 700 && turn > 100 && turn <= 700 && home === "0,false,0" && there === "700,true,true,0" && cut === 0 && off === 700;
     await go({ items: [] });
-    return { start, moved, held, back, game, empty: all().length };`);
+    return { start, moved, held, back, game, glide, empty: all().length };`);
   check("scène Hark! : jeu détecté, disposition changée sans recharger l'overlay, puis remise", auto.game.join("|") === "700px,true,0,true|0px,true,0,false", JSON.stringify(auto.game));
+  check("scène Hark! : transition douce, demi-tour compris, et d'un coup si elle est coupée ou si la scène change", auto.glide.ok, JSON.stringify(auto.glide));
   check("scène automatique : l'overlay commun est déplacé sans être rechargé, les autres changent", auto.start === 2 && auto.moved.same && auto.moved.loads === 0 && auto.moved.left === "500px" && auto.moved.list === "chat,generique" && auto.back.same && auto.back.loads === 0 && auto.back.n === 2, JSON.stringify(auto));
   check("scène automatique : scène d'OBS inconnue, rien ne bouge ; aucune mise en page, rien ne s'affiche", auto.held === 2 && auto.empty === 0, JSON.stringify(auto));
   await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: fake.identifier });

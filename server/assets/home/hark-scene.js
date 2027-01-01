@@ -42,6 +42,7 @@
   function renderWhen() {
     for (const [id, on] of [["hs-when-off", !playing], ["hs-when-on", playing]]) { $(id).classList.toggle("active", on); $(id).setAttribute("aria-pressed", String(on)); }
     $("hs-when-help").hidden = !playing;
+    $("hs-glide").checked = data.glide !== false;
     $("hs-when-text").textContent = "Affiché quand OBS montre un jeu. Ce que tu ne changes pas reste comme sans jeu."
       + (data.game?.available ? "" : " Détection inactive pour l'instant : elle marche quand c'est OBS qui lance Hark!.");
   }
@@ -51,6 +52,13 @@
     lastState = snapshot(); // changer de vue ne s'annule pas
     warp = null;
     renderWhen(); preview(); render();
+  });
+  $("hs-glide").addEventListener("change", async () => {
+    try {
+      data.glide = (await api("/glide", { glide: $("hs-glide").checked })).glide;
+      status(data.glide ? "✓ Les overlays glisseront vers leur place" : "✓ Les overlays changeront de place d'un coup", "ok");
+    } catch (err) { status(err.message, "err"); }
+    $("hs-glide").checked = data.glide !== false;
   });
   let saving = Promise.resolve();
   let edits = 0; // compte les changements : une lecture commencée avant l'un d'eux est périmée

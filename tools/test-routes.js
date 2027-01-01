@@ -321,6 +321,12 @@ globalThis.WebSocket = class {
   check("sources du jeu : réservées à l'accueil", (await post("/api/game/sources", { sources: {} }, { origin: "http://chat.localhost:1" })).status === 403 && (await post("/api/game/autre", {})).status === 404);
   check("délai : réglé, borné, relu", (await post("/api/hark-scenes/delay", { delay: 600 })).json?.delay === 600 && (await get("/api/hark-scenes")).json.autoDelay === 600);
   check("délai : autre chose qu'un nombre refusé, trop grand ramené à 20 s", (await post("/api/hark-scenes/delay", { delay: "" })).status === 400 && (await post("/api/hark-scenes/delay", { delay: "abc" })).status === 400 && (await post("/api/hark-scenes/delay", { delay: 1e9 })).json?.delay === 20000 && (await post("/api/hark-scenes/delay", { delay: 600 })).json?.delay === 600);
+  const glides = async () => [(await get("/api/hark-scenes")).json.glide, (await get("/api/hark-scenes/@auto")).json.glide].join();
+  const gl = [await glides()];
+  await post("/api/hark-scenes/glide", { glide: false }); gl.push(await glides());
+  await post("/api/hark-scenes/delay", { delay: 300 }); gl.push(await glides());
+  await post("/api/hark-scenes/glide", { glide: true }); gl.push(await glides(), (await get("/api/hark-scenes")).json.autoDelay);
+  check("transition douce : active au départ, coupée, gardée avec le délai", gl.join("|") === "true,true|false,false|false,false|true,true|300", gl.join("|"));
   const shows = async () => (await get("/api/hark-scenes/@auto")).json.id;
   await post("/api/hark-scenes/delay", { delay: 2000 });
   const t0 = Date.now(), n0 = pushes();
