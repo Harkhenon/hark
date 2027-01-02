@@ -69,7 +69,34 @@
     else if (!presets.length) notice("Un pré-réglage garde le titre, la catégorie et les tags d'un live, pour les remettre d'un clic : un par jeu, un pour discuter…");
     else notice("");
     if (ready) $("presets").replaceChildren(...presets.map(card));
+    gameBox();
     postHeight();
+  }
+
+  // Jeu lancé : sa catégorie (ou le pré-réglage qui l'a), à confirmer d'un clic.
+  let playing = null;
+  const gameBox = () => InfosStream.gameCard($("game"), state?.canEdit ? playing : null, {
+    profile: (g) => { const p = presets.find((x) => x.id === g.profile.id); if (p) send(p); },
+    category: (g) => act("game/apply", `✓ Catégorie « ${g.category.name} » envoyée sur Twitch.`),
+    later: () => act("game/later", ""),
+  }, !!sending);
+  async function loadGame() {
+    try { playing = (await Hark.api("game")).proposal; } catch { playing = null; }
+    gameBox(); postHeight();
+  }
+  async function act(route, done) {
+    if (sending) return;
+    sending = route;
+    setStatus("");
+    render();
+    try {
+      const r = await Hark.api(route, {});
+      if (r.info) state = r;
+      setStatus(done, "ok");
+    } catch (err) { setStatus(String(err.message || err), "err"); }
+    sending = null;
+    render();
+    loadGame();
   }
 
   async function send(p) {
@@ -83,13 +110,15 @@
     } catch (err) { setStatus(String(err.message || err), "err"); }
     sending = null;
     render();
+    loadGame();
   }
 
-  Hark.on("info", (s) => { state = s; render(); });
-  Hark.on("profiles", (list) => { presets = list || []; render(); });
+  Hark.on("info", (s) => { state = s; render(); loadGame(); });
+  Hark.on("profiles", (list) => { presets = list || []; render(); loadGame(); });
+  Hark.on("game", loadGame);
   Hark.on("profile-applied", (e) => { if (e && !e.ok) setStatus(`« ${e.name} » n'a pas pu être envoyé. ${e.error}`, "err"); });
 
   Promise.all([Hark.api("state"), Hark.api("profiles")])
-    .then(([s, r]) => { state = s; presets = r.profiles || []; render(); })
+    .then(([s, r]) => { state = s; presets = r.profiles || []; render(); loadGame(); })
     .catch((err) => notice("Infos indisponibles : " + (err.message || err)));
 })();

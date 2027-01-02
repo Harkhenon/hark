@@ -75,6 +75,7 @@ const handlers = {};
 const broadcasts = [];
 const files = {};
 let obsNow = "Jeu";
+let gameNow = null;
 let broadcaster = { id: "42", login: "streameur", scopes: [SCOPE] };
 const hark = {
   id: "infos-stream",
@@ -85,6 +86,7 @@ const hark = {
   twitch: { get broadcaster() { return broadcaster; }, helix },
   storage: { read: (n, d) => (n in files ? JSON.parse(files[n]) : d), write: (n, v) => { files[n] = JSON.stringify(v); } },
   obs: {
+    game: async () => gameNow,
     status: async () => ({ connected: true, scene: obsNow }),
     scenes: async () => ({ current: obsNow, scenes: ["Jeu", "Discussion", "Pause"] }),
   },
@@ -92,6 +94,15 @@ const hark = {
 
 (async () => {
   require("../plugins/infos-stream/main.js").start(hark);
+  const { gameNames, gameKey } = require("../plugins/infos-stream/main.js");
+  for (const [exe, title, want] of [["javaw.exe", "Minecraft* 1.21.4 - Solo", "Minecraft"], ["Cyberpunk2077.exe", "Cyberpunk 2077 (C) 2020 by CD Projekt RED", "Cyberpunk 2077"],
+    ["League of Legends.exe", "League of Legends (TM) Client", "League of Legends"], ["eldenring.exe", "ELDEN RING™", "ELDEN RING"], ["cs2.exe", "Counter-Strike 2", "Counter-Strike 2"],
+    ["bg3_dx11.exe", "Baldur's Gate 3 (1920x1080) - (DX11) - (6 + 6 WT)", "Baldur's Gate 3"], ["HogwartsLegacy-Win64-Shipping.exe", "", "Hogwarts Legacy"]]) {
+    check(`jeu lancé : « ${title || exe} » donne « ${want} »`, gameNames({ exe, title }).includes(want), gameNames({ exe, title }));
+  }
+  check("jeu lancé : « Portal 2 » n'est jamais réduit à « Portal »", !gameNames({ exe: "portal2.exe", title: "Portal 2" }).includes("Portal"));
+  check("jeu lancé : un programme commun à plusieurs jeux se reconnaît au titre", gameKey({ exe: "javaw.exe", title: "Minecraft 1.21 - Solo" }) === gameKey({ exe: "javaw.exe", title: "Minecraft* 1.20.1 - Multi" })
+    && gameKey({ exe: "javaw.exe", title: "Autre jeu" }) !== gameKey({ exe: "javaw.exe", title: "Minecraft" }) && gameKey({ exe: "Jeu.exe", title: "a" }) === gameKey({ exe: "jeu.EXE", title: "b" }));
   const get = (r, query = {}) => routes["GET " + r]({ query });
   const post = (r, json) => routes["POST " + r]({ json });
 
@@ -298,6 +309,40 @@ const hark = {
 
   r = await post("/profiles/delete", { id: jeu.id });
   check("profils : suppression", r.json.profiles.length === 1 && r.json.profiles[0].id === disc.id);
+
+  // Jeu lancé : catégorie proposée, jamais envoyée sans clic.
+  const patches = () => calls.filter((c) => c.method === "PATCH");
+  const play = async (exe, title, since = 1, known = true) => { gameNow = exe ? { exe, title, since, known } : null; await handlers["obs:game"](gameNow); return (await get("/game")).json.proposal; };
+  calls.length = 0;
+  for (const p of (await get("/profiles")).json.profiles) await post("/profiles/delete", { id: p.id });
+  let g = await play("eldenring.exe", "ELDEN RING™");
+  check("jeu lancé : sa catégorie est proposée", g?.category?.name === "ELDEN RING™" && g.profile === null, JSON.stringify(g));
+  check("jeu lancé : rien n'est envoyé à Twitch sans clic", patches().length === 0);
+  const elden = g.category.id;
+  await post("/profiles/save", { name: "Elden", title: "On meurt", game: g.category, tags: [], labels: [] });
+  check("jeu lancé : le pré-réglage de cette catégorie est proposé", (await get("/game")).json.proposal.profile?.name === "Elden");
+  r = await post("/game/apply", { id: "1", gameId: "1", title: "x" });
+  check("jeu lancé : un clic n'envoie que la catégorie proposée", patches().length === 1 && JSON.stringify(patches()[0].body) === JSON.stringify({ game_id: elden }) && !r.status, JSON.stringify(patches()));
+  check("jeu lancé : bonne catégorie en place, plus de proposition", (await get("/game")).json.proposal === null);
+  g = await play("re.exe", "Resident Evil 64");
+  check("jeu lancé : autre jeu, autre proposition", g?.category?.name === "Resident Evil 64", JSON.stringify(g));
+  check("jeu lancé : deux catégories du même nom, la plus regardée", (await play("re2.exe", "Resident Evil 2"))?.category?.id === "5000");
+  await post("/game/later", {});
+  check("jeu lancé : « Pas maintenant » la cache, jusqu'au prochain lancement", (await get("/game")).json.proposal === null && (await play("re2.exe", "Resident Evil 2", 1)) === null && !!(await play("re2.exe", "Resident Evil 2", 2)));
+  g = await play("inconnu.exe", "Mon petit jeu");
+  check("jeu lancé : catégorie introuvable, le dire sans rien inventer", g?.category === null && g.game === "Mon petit jeu" && (await post("/game/apply", {})).status === 409, JSON.stringify(g));
+  const sent = patches().length;
+  r = await post("/game/choose", { id: "27471" });
+  check("jeu lancé : catégorie choisie à la main, retenue sans être envoyée", r.json?.proposal?.category?.id === "27471" && patches().length === sent, JSON.stringify(r));
+  await play(null);
+  check("jeu lancé : jeu fermé, plus rien", (await get("/game")).json.proposal === null && (await post("/game/choose", { id: "9" })).status === 409);
+  check("jeu lancé : choix retrouvé la fois suivante", (await play("INCONNU.exe", "Mon petit jeu v2", 9))?.category?.id === "27471");
+  check("jeu lancé : choix invalide refusé", (await post("/game/choose", { id: "../x" })).status === 400);
+  check("jeu lancé : capture d'écran, rien n'est deviné", (await play("Écran", "Écran", 3, false)) === null);
+  broadcaster = { ...broadcaster, scopes: [] };
+  const n0 = calls.length;
+  check("jeu lancé : sans le droit de modifier les infos, rien n'est cherché ni proposé", (await play("eldenring.exe", "ELDEN RING™", 4)) === null && calls.length === n0);
+  await play(null);
 
   finish();
 })().catch(interrupted);

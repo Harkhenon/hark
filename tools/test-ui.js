@@ -853,12 +853,80 @@ class Cdp {
     const seen = () => [find("chat").style.left, find("chat") === chat, loads, find("alertes").hidden].join();
     await go({ ...withGame, playing: true }); const game = [seen()];
     await go({ ...withGame, playing: false }); game.push(seen());
+    // Transition douce : en chemin, puis à sa place ; demi-tour sans saut ; un autre événement ne la coupe pas.
+    const at = (n) => { const r = find(n).getBoundingClientRect(); return Math.round(r.left * 1920 / (Math.min(innerWidth / 1920, innerHeight / 1080) * 1920)); };
+    const swift = async (s, ms) => { window.__scene = { ...withGame, glide: true, id: "j", ...s }; window.__es.on["hark-scene"]({ data: '{"id":null}' }); await w(ms); };
+    await swift({ playing: false }, 100);
+    await swift({ playing: true }, 250); const mid = at("chat"), fade = Number(getComputedStyle(find("alertes")).opacity), still = !find("alertes").hidden;
+    await swift({ playing: true }, 30); const on = at("chat");
+    await swift({ playing: false }, 30); const turn = at("chat");
+    await w(900); const home = [at("chat"), find("alertes").hidden, find("alertes").getAnimations().length].join();
+    await swift({ playing: true }, 900); const there = [at("chat"), find("alertes").hidden, find("chat") === chat, loads].join();
+    await swift({ playing: false, id: "autre" }, 60); const cut = at("chat"); // autre mise en page : d'un coup
+    await swift({ playing: true, id: "autre", glide: false }, 60); const off = at("chat");
+    const glide = { mid, fade, still, on, turn, home, there, cut, off };
+    glide.ok = mid > 20 && mid < 690 && fade > 0 && fade < 1 && still && on >= mid && on < 700 && turn > 100 && turn <= 700 && home === "0,false,0" && there === "700,true,true,0" && cut === 0 && off === 700;
     await go({ items: [] });
-    return { start, moved, held, back, game, empty: all().length };`);
+    return { start, moved, held, back, game, glide, empty: all().length };`);
   check("scène Hark! : jeu détecté, disposition changée sans recharger l'overlay, puis remise", auto.game.join("|") === "700px,true,0,true|0px,true,0,false", JSON.stringify(auto.game));
+  check("scène Hark! : transition douce, demi-tour compris, et d'un coup si elle est coupée ou si la scène change", auto.glide.ok, JSON.stringify(auto.glide));
   check("scène automatique : l'overlay commun est déplacé sans être rechargé, les autres changent", auto.start === 2 && auto.moved.same && auto.moved.loads === 0 && auto.moved.left === "500px" && auto.moved.list === "chat,generique" && auto.back.same && auto.back.loads === 0 && auto.back.n === 2, JSON.stringify(auto));
   check("scène automatique : scène d'OBS inconnue, rien ne bouge ; aucune mise en page, rien ne s'affiche", auto.held === 2 && auto.empty === 0, JSON.stringify(auto));
   await S("Page.removeScriptToEvaluateOnNewDocument", { identifier: fake.identifier });
+  // Version verticale : créée depuis l'horizontale, places à elle, overlay manquant proposé, supprimée seule.
+  await open(BASE + "/#scene", 1500);
+  const pair = await evaluate(`const $ = (id) => document.getElementById(id), w = (ms) => new Promise((r) => setTimeout(r, ms)), seen = (id) => $(id).checkVisibility();
+    const all = async () => (await (await fetch("/api/hark-scenes")).json()).layouts, out = {};
+    window.confirm = () => true;
+    $("hs-new").click(); await w(700); $("hs-add").click(); await w(700);
+    const id = $("hs-layouts").value, main = async () => (await all()).find((l) => l.id === id), vert = async () => (await all()).find((l) => l.of === id);
+    const before = JSON.stringify((await main()).items);
+    out.ask = $("hs-side-v").textContent;
+    // Faux cadre vertical : rien n'est lu ni posé dans OBS.
+    const real = window.fetch, asked = []; let canvas = { name: "Aitum Vertical", scenes: [{ name: "Haut", has: false }, { name: "Pause V", has: true }] };
+    window.fetch = (u, o) => {
+      const json = (d) => Promise.resolve(new Response(JSON.stringify(d), { headers: { "Content-Type": "application/json" } }));
+      if (String(u).endsWith("/hark-scenes/vertical")) return json({ connected: true, canvas });
+      if (String(u).endsWith("/hark-scenes/vertical-add")) { asked.push(...JSON.parse(o.body).scenes); canvas = { ...canvas, scenes: canvas.scenes.map((s) => ({ ...s, has: true })) }; return json({ canvas: canvas.name, source: "S", added: ["Haut"] }); }
+      return real(u, o);
+    };
+    $("hs-side-v").click(); await w(1200);
+    const v = await vert();
+    out.made = [v.width, v.height, v.items.length, v.items[0].id === JSON.parse(before)[0].id, $("hs-side-v").getAttribute("aria-pressed"), $("hs-layouts").value === id, $("hs-layouts").options.length === (await all()).filter((l) => !l.of).length].join();
+    out.panel = [seen("hs-vert"), seen("hs-auto"), seen("hs-only"), $("hs-vert-url").value.endsWith("/scene/%40auto-vertical")].join();
+    const ticks = () => [...document.querySelectorAll("#hs-canvas-scenes input")].map((i) => (i.checked ? "x" : "-") + (i.disabled ? "!" : "")).join(), add = $("hs-canvas-add");
+    out.canvas = [ticks(), add.disabled];
+    document.querySelector("#hs-canvas-scenes input").click(); out.canvas.push(ticks(), add.disabled);
+    add.click(); await w(300); out.canvas.push(asked.join(), ticks(), seen("hs-canvas-row"), seen("hs-canvas-help"));
+    canvas = null; window.dispatchEvent(new Event("focus")); await w(300); out.canvas.push(seen("hs-canvas"), seen("hs-canvas-help"), seen("hs-vert-url"));
+    const safe = () => $("hs-safe").checkVisibility(), on = $("hs-safe-on").checked;
+    if (!on) $("hs-safe-on").click();
+    const zones = [...document.querySelectorAll("#hs-safe i")].map((n) => n.getBoundingClientRect()), b = document.querySelector(".hs-box").getBoundingClientRect();
+    out.safe = [safe(), zones.every((z) => z.width > 5 && z.height > 5 && (b.right <= z.left + 2 || b.left >= z.right - 2 || b.bottom <= z.top + 2 || b.top >= z.bottom - 2)), (v.items[0].url || "").includes("muet=1")].join();
+    $("hs-safe-on").click(); out.safeOff = safe(); if (on) $("hs-safe-on").click();
+    const first = v.items[0].x;
+    document.querySelector(".hs-item-name").click(); await w(100);
+    const x = document.querySelector("#hs-sel .hs-num input"); x.value = 33; x.dispatchEvent(new Event("change")); await w(700);
+    out.apart = [(await vert()).items[0].x, JSON.stringify((await main()).items) === before].join();
+    $("hs-model").click(); await w(700);
+    out.model = (await vert()).items[0].x === first && first !== 33;
+    document.querySelector('#hs-sel [title="Retirer de la scène"]').click(); await w(700);
+    out.lack = [(await vert()).items.length, $("hs-add-src").querySelectorAll("optgroup").length, $("hs-add-src").value.startsWith("@")].join();
+    $("hs-add").click(); await w(700);
+    out.again = [(await vert()).items.length, $("hs-add-src").querySelectorAll("optgroup").length].join();
+    $("hs-del").click(); await w(800);
+    out.gone = [!!(await vert()), !!(await main()), $("hs-side-h").getAttribute("aria-pressed"), $("hs-side-v").textContent].join();
+    return out;`);
+  check("version verticale : créée avec les mêmes overlays, une seule entrée dans la liste", pair.ask === "+ Verticale" && pair.made === "1080,1920,1,true,true,true,true", JSON.stringify(pair));
+  check("version verticale : adresse de la source verticale à la place des liens avec OBS", pair.panel === "true,false,false,true", pair.panel);
+  check("version verticale : scènes d'Aitum Vertical à cocher, celles déjà servies bloquées, puis posée", pair.canvas.slice(0, 8).join("|") === "-,x!|true|x,x!|false|Haut|x!,x!|false|false", pair.canvas.join("|"));
+  check("version verticale : sans cadre vertical, l'adresse à copier s'ouvre", pair.canvas.slice(8).join() === "false,true,true", pair.canvas.join("|"));
+  check("version verticale : ses places ne changent pas l'horizontale", pair.apart === "33,true", pair.apart);
+  check("version verticale : l'overlay qui manque est proposé en premier, puis ajouté", pair.lack === "0,2,true" && pair.again === "1,0", pair.lack + " | " + pair.again);
+  check("version verticale : zones du téléphone montrées ou coupées, l'overlay rangé en dehors", pair.safe === "true,true,true" && pair.safeOff === false, JSON.stringify(pair));
+  check("version verticale : « Replacer les overlays » remet la place de départ", pair.model === true);
+  check("version verticale : supprimée seule", pair.gone === "false,true,true,+ Verticale", pair.gone);
+  noErrors("version verticale");
   // Ménage : la mise en page d'essai.
   const after = (await (await coreFetch("/api/hark-scenes")).json()).layouts.map((l) => l.id);
   for (const id of after.filter((x) => !before.includes(x))) await coreFetch("/api/hark-scenes/delete", { id });

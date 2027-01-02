@@ -34,6 +34,19 @@ renvoyer sur Twitch d'un coup : un pré-réglage « Minecraft », un « Discussi
 
 Les pré-réglages sont dans `profils.json`, dans le dossier de données du plugin (et donc dans les sauvegardes).
 
+## Quand tu lances un jeu
+
+Quand OBS montre un jeu, Hark! cherche sa catégorie sur Twitch. Si ce n'est pas celle de ta chaîne, il te la propose sur l'accueil
+et en haut de la page de l'outil :
+
+- **Régler sur « … »** si un pré-réglage a cette catégorie, **Mettre cette catégorie** sinon (le reste ne change pas).
+- **Autre catégorie…** (page de l'outil) : cherche la bonne. Hark! s'en souvient pour ce jeu.
+- **Pas maintenant** : la proposition revient au prochain lancement du jeu.
+
+**Rien n'est envoyé à Twitch sans ton clic**, et fermer le jeu ne change rien. Il faut qu'OBS lance Hark! (script `hark.lua`) et
+que le jeu soit dans une « Capture de jeu », ou dans une capture de fenêtre que tu as cochée dans la Scène Hark!. Une capture
+d'écran ne dit pas quel jeu tourne. Les catégories choisies à la main sont dans `jeux.json`, dans les données du plugin.
+
 ## Première utilisation
 
 Le plugin a besoin d'une autorisation de plus : **« gérer les infos de la chaîne »** (`channel:manage:broadcast`).
@@ -69,3 +82,5 @@ a davantage). Twitch ne donne pas le nombre de followers d'une catégorie.
   regardés pour écarter leurs tags (`GET /games/top`), noms des classifications (`GET /content_classification_labels`).
 - Événement `channel.update` : changements faits ailleurs.
 - OBS (`watch`) : savoir quelle scène est affichée, pour les pré-réglages liés à une scène. Le plugin ne pilote pas OBS.
+- OBS (`game`) : savoir quel jeu OBS montre (nom du programme et titre de sa fenêtre), pour proposer sa catégorie. Ce
+  titre et ce nom servent de recherche sur Twitch ; rien d'autre n'est envoyé.

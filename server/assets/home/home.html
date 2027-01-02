@@ -138,10 +138,22 @@
       <p class="sub" id="hs-obs-help" hidden></p>
       <div class="hs-row"><input type="text" id="hs-url" readonly aria-label="Adresse de la scène"><button type="button" class="btn small" id="hs-copy">Copier</button></div>
     </section>
+    <section class="hs-sel" id="hs-vert" hidden>
+      <h2>Ton live vertical</h2>
+      <p class="sub">Une seule source suffit : elle suit tes scènes d'OBS et le jeu, comme l'horizontale. Une mise en page sans version verticale n'y affiche rien.</p>
+      <fieldset class="hs-links" id="hs-canvas" hidden><legend id="hs-canvas-name"></legend><div id="hs-canvas-scenes"></div></fieldset>
+      <div class="hs-row" id="hs-canvas-row" hidden><button type="button" class="btn small primary" id="hs-canvas-add">Ajouter dans ces scènes</button></div>
+      <p class="sub" id="hs-canvas-help" hidden></p>
+      <details class="hs-keys" id="hs-vert-hand"><summary>Ajouter à la main</summary>
+        <p class="sub">Dans ton cadre vertical, ajoute une source navigateur de 1080 × 1920 avec cette adresse :</p>
+        <div class="hs-row"><input type="text" id="hs-vert-url" readonly aria-label="Adresse de la scène verticale"><button type="button" class="btn small" id="hs-vert-copy">Copier</button></div></details>
+      <p class="sub">Elle est muette : le son des overlays vient déjà de ta scène horizontale.</p>
+    </section>
     <details class="hs-fold" id="hs-fold-edit"><summary><h2>Éditeur</h2></summary><div class="hs-from">
       <label class="hs-switch"><span>Aimanter<small>Scène, autres overlays et grille de 20 px.</small></span><input type="checkbox" role="switch" id="hs-snap"></label>
       <label class="hs-switch"><span>Aperçu des overlays<small>Leur vrai contenu dans l'éditeur.</small></span><input type="checkbox" role="switch" id="hs-live" checked></label>
       <label class="hs-switch"><span>Exemples<small>Fausse alerte, faux chat… dans les overlays vides. Jamais dans le stream.</small></span><input type="checkbox" role="switch" id="hs-examples" checked></label>
+      <label class="hs-switch" id="hs-safe-row" hidden><span>Zones du téléphone<small>Ce que TikTok, YouTube ou Twitch recouvre. Jamais dans le stream.</small></span><input type="checkbox" role="switch" id="hs-safe-on" checked></label>
       <label class="hs-field"><span>Fond de l'aperçu</span><select id="hs-bg-mode">
         <option value="none">Aucun</option><option value="obs">Scène d'OBS</option><option value="image">Image du PC</option></select></label>
       <div class="hs-from" id="hs-bg-from" hidden>
@@ -156,31 +168,35 @@
       <p class="sub">Le fond ne sert qu'à placer les overlays : il n'apparaît jamais dans le stream.</p>
     </div></details>
     <details class="hs-fold" id="hs-fold-page"><summary><h2>Cette mise en page</h2></summary><div class="hs-from">
-      <div class="hs-two"><label class="hs-field"><span>Nom</span><input type="text" id="hs-name" maxlength="40" autocomplete="off"></label>
+      <div class="hs-two" id="hs-name-row"><label class="hs-field"><span>Nom</span><input type="text" id="hs-name" maxlength="40" autocomplete="off"></label>
       <label class="hs-field"><span>Format</span><select id="hs-format"></select></label></div>
-      <div class="hs-row"><button type="button" class="btn small" id="hs-dup">Dupliquer</button><button type="button" class="btn small danger" id="hs-del">Supprimer</button></div>
+      <div class="hs-row"><button type="button" class="btn small" id="hs-dup">Dupliquer</button><button type="button" class="btn small" id="hs-model" title="Remet chaque overlay à sa place de départ (Ctrl+Z pour annuler)" hidden>Replacer les overlays</button><button type="button" class="btn small danger" id="hs-del">Supprimer</button></div>
     </div></details>
   </aside>
   <div class="hs-plan">
     <div class="hs-bar">
       <select id="hs-layouts" aria-label="Mise en page"></select>
       <button type="button" class="btn outline" id="hs-new">Nouvelle</button>
+      <div class="segmented" id="hs-side" role="group" aria-label="Version de la mise en page">
+        <button type="button" id="hs-side-h" aria-pressed="true">Horizontale</button><button type="button" id="hs-side-v" aria-pressed="false">Verticale</button></div>
       <div class="segmented" id="hs-when" role="group" aria-label="Disposition à régler">
         <button type="button" id="hs-when-off" aria-pressed="true">Sans jeu</button><button type="button" id="hs-when-on" aria-pressed="false">Avec un jeu</button></div>
       <span class="hark-status" id="hs-status" role="status"></span>
     </div>
     <div class="empty" id="hs-empty" hidden></div>
     <div class="hs-work" id="hs-main" hidden>
-      <div class="hs-when-help" id="hs-when-help" hidden><p class="sub" id="hs-when-text"></p><button type="button" class="btn small" id="hs-when-sources" aria-haspopup="dialog">Choisir les sources…</button></div>
+      <div class="hs-when-help" id="hs-when-help" hidden><p class="sub" id="hs-when-text"></p><label class="hs-switch"><span>Transition douce<small>Les overlays glissent vers leur place.</small></span><input type="checkbox" role="switch" id="hs-glide"></label><button type="button" class="btn small" id="hs-when-sources" aria-haspopup="dialog">Choisir les sources…</button></div>
       <div class="hs-stage" id="hs-stage"><div class="hs-clip">
         <div class="hs-bg" id="hs-bg" hidden><div id="hs-bg-box"><img id="hs-bg-img" alt=""></div></div>
         <iframe id="hs-preview" title="Aperçu de la scène Hark!" tabindex="-1"></iframe>
+        <div class="hs-safe" id="hs-safe" aria-hidden="true" hidden><i></i><i></i><i></i></div>
         <div class="hs-boxes" id="hs-boxes"></div>
         <svg class="hs-guides hs-quads" id="hs-quads" aria-hidden="true"></svg>
         <div class="hs-guides" id="hs-guides" aria-hidden="true"></div>
         </div><div class="hs-grips" id="hs-grips" hidden><div class="hs-flat" id="hs-flat" hidden></div></div>
         <div class="hs-measure" id="hs-measure" aria-hidden="true" hidden></div>
       </div>
+      <p class="sub hs-help" id="hs-safe-help" hidden>Zones hachurées : à peu près ce que TikTok, YouTube ou Twitch recouvre sur un téléphone. Garde l'important en dehors. Elles se coupent dans « Éditeur ».</p>
       <p class="sub hs-help">Glisse un overlay pour le placer, ses poignées pour le redimensionner. Clique de nouveau pour choisir celui du dessous. Maj + clic, ou un cadre tracé dans le vide : plusieurs à la fois.</p>
       <details class="hs-keys"><summary>Tous les raccourcis</summary>
         <p class="sub">Flèches : 1 px, Maj + flèches : 10 px. Maj en redimensionnant : garder les proportions. Ctrl pendant le geste : aimanter (ou l'inverse si l'aimant est mis). Ctrl+Z / Ctrl+Y : annuler / refaire. Ctrl+D : dupliquer. Ctrl+A : tout choisir, sauf les overlays verrouillés. Suppr : retirer. Échap : désélectionner. Perspective : Tab va d'un coin à l'autre, les flèches le déplacent.</p></details>

@@ -5,6 +5,9 @@ html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; w
 #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
 #stage iframe { position: absolute; border: 0; background: transparent; color-scheme: normal; }
 #stage .missing { position: absolute; display: none; }
+/* Firefox (éditeur) n'affiche pas le texte posé sur un fond opaque quand il est en perspective et lissé avec ClearType. Une
+   découpe à peine arrondie, aux bords du cadre, change ce lissage. OBS et Chrome n'ont pas ce défaut : rien pour eux. */
+@supports (-moz-appearance: none) { #stage iframe.bent { clip-path: inset(0 round .1px); } }
 /* Dans l'éditeur (?edit=1) : les overlays manquants se voient. */
 body.edit #stage .missing { display: flex; align-items: center; justify-content: center; border: 3px dashed rgba(255, 120, 120, .8);
   color: #fff; font: 600 28px system-ui, sans-serif; text-shadow: 0 1px 3px #000; text-align: center; }

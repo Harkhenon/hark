@@ -25,7 +25,7 @@ const { createChat } = require("./core/chat");
 const { createUpdateChecker } = require("./core/updates");
 const { createUpdater } = require("./core/updater");
 const { createCrashGuard } = require("./core/crash");
-const { createHarkScenes, itemFor, AUTO } = require("./core/hark-scenes");
+const { createHarkScenes, itemFor, AUTO, AUTO_VERTICAL } = require("./core/hark-scenes");
 const { createStats } = require("./core/stats");
 const { createAutoBackup } = require("./core/auto-backup");
 const { createExcluded } = require("./core/excluded");
@@ -176,6 +176,7 @@ const obs = createObsClient({ file: path.join(DATA_DIR, "obs.json"), log, onScen
 // Jeu capturé par OBS, transmis par hark.lua (core/game.js) : seulement quand c'est OBS qui a lancé Hark!.
 const game = createGameWatch({ serverDir: DIR, choices: path.join(DATA_DIR, GAME_CHOICES), enabled: LAUNCHER === "obs", log, onChange: (g) => {
   broadcast("game", g);
+  try { pluginManager.gameChanged(g); } catch {} // (pas encore créé au tout début)
   broadcast("hark-scene", { id: null }); // overlays placés autrement quand un jeu est détecté
 } });
 
@@ -227,6 +228,7 @@ const updateState = () => ({ ...updates.state(), updater: updater.state() });
 const pluginManager = createPluginManager({
   excluded: () => excluded.list(),
   pageOnAir: overlayOnAir,
+  currentGame: () => game.status().game,
   rootDir: ROOT_DIR,
   dataDir: DATA_DIR,
   outputDir: OUTPUT_DIR,
@@ -259,6 +261,7 @@ function overlayOnAir(id, page) {
     if (!url.startsWith(HOME + "/scene/")) return false;
     let scene;
     try { scene = decodeURIComponent(url.slice((HOME + "/scene/").length).split(/[?#]/)[0]); } catch { return false; }
+    if (scene === AUTO_VERTICAL) return inLayout(harkScenes.verticalOf(harkScenes.forScene(harkScenes.autoScene())));
     return inLayout(scene === AUTO ? harkScenes.forScene(harkScenes.autoScene()) : harkScenes.get(scene));
   });
 }

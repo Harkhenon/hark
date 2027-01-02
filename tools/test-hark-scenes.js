@@ -166,8 +166,48 @@ check("plusieurs : l'ensemble s'aimante, et chacun garde 40 px dans la scène", 
 check("plusieurs : cadre tracé, seulement ceux qui sont entièrement dedans", G.within(three, { x: 0, y: 0, w: 260, h: 360 }).length === 2);
 check("autre format : même proportion, taille à l'échelle", at(G.fitTo(it, 2 / 3, 2 / 3, 1280, 720)) === "200,133,267,133" && at(G.fitTo({ ...it, x: -385 }, 1, 1, 1920, 1080)) === "-385,200,400,200");
 check("plusieurs : après un alignement, 40 px restent visibles", at({ ...it, ...G.hold({ ...it, x: -500 }, 1920, 1080) }) === "-360,200,400,200" && wide(G.hold({ ...slid, x: 1900 }, 1920, 1080)).x === 1880);
+// Modèle de départ d'une version verticale : hors des zones que le téléphone recouvre.
+const V = (list) => G.vertical(list.map(([plugin, w, h, more]) => ({ plugin, w, h, ...more }))), S = G.SAFE;
+const inSafe = (p) => p.x >= S.x && p.y >= S.y && p.x + p.w <= S.x + S.w && p.y + p.h <= S.y + S.h;
+const apart = (a, b) => a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y;
+const badges = Array.from({ length: 5 }, () => ["badges-twitch", 540, 190]);
+const full = V([["chat", 520, 680], ["alertes", 800, 600], ["fin-de-live", 1920, 1080, { full: true }], ...badges, ["objectifs", 800, 120], ["raids", 1200, 520], ["inconnu", 300, 100]]);
+const [vChat, vAlert, vEnd, ...vRest] = full, vInfo = [...vRest.slice(0, 6), vRest[7]], vRaid = vRest[6];
+check("modèle vertical : tout dans la zone libre, le générique en plein écran", [vChat, vAlert, ...vRest].every(inSafe) && at(vEnd) === "0,0,1080,1920", JSON.stringify(full));
+check("modèle vertical : les infos en haut, les alertes au milieu, le chat en bas", vInfo.every((p) => p.y + p.h <= vAlert.y && p.y + p.h <= vRaid.y) && vAlert.y + vAlert.h <= vChat.y && vRaid.y + vRaid.h <= vChat.y);
+check("modèle vertical : ce qui reste à l'écran ne se chevauche pas", vInfo.every((a, i) => vInfo.every((b, j) => i === j || apart(a, b))));
+check("modèle vertical : proportions gardées, le chat prend la largeur", [vAlert, ...vRest].every((p) => p.fit && Math.abs(p.w / p.h - p.bw / p.bh) < 0.1) && !vChat.fit && vChat.w === S.w);
+check("modèle vertical : beaucoup d'overlays, ils tiennent encore", V(Array.from({ length: 12 }, () => ["badges-twitch", 540, 190]).concat([["alertes", 800, 600], ["chat", 800, 1000]])).every(inSafe));
+check("modèle vertical : un overlay masqué ne prend la place de personne", at(V([["badges-twitch", 540, 190, { hidden: true }], ["badges-twitch", 540, 190]])[1]) === at(V([["badges-twitch", 540, 190]])[0]) && V([]).length === 0);
 const pile = [{ ...it, id: "1" }, { ...it, id: "2" }, other, { ...it, id: "3" }];
 check("éditeur : un nouveau clic descend dans la pile, puis repart du dessus", ["3", "2", "1"].map((id) => G.below(pile, id, 400, 300).id).join() === "2,1,3" && G.below(pile, "b", 1100, 550) === null);
+
+// Version verticale : une mise en page rattachée à l'horizontale, qui suit ses liens, son nom et sa suppression.
+const vdir = fs.mkdtempSync(path.join(os.tmpdir(), "hark-scenes-v-")), vs = createHarkScenes({ dataDir: vdir });
+const main = vs.save({ name: "Jeu", scenes: ["Partie"], items: [{ id: "aa", plugin: "chat", page: "chat.html", x: 1500, y: 0, w: 400, h: 900 }] }).layout;
+r = vs.save({ name: "peu importe", of: main.id, format: "1080p", scenes: ["Pause"], fallback: true, items: [{ id: "aa", plugin: "chat", page: "chat.html", x: 40, y: 1200, w: 1000, h: 600 }] });
+const vert = r.layout;
+check("verticale : rattachée, en 1080×1920, nommée d'après l'horizontale, sans lien à elle", vert.of === "jeu" && vert.id === "jeu-vertical" && vert.format === "vertical" && vert.name === "Jeu (vertical)" && !vert.scenes.length && !vert.fallback, JSON.stringify(vert));
+check("verticale : ses places sont à elle", vs.get("jeu").items[0].x === 1500 && vs.verticalOf(main).items[0].y === 1200);
+check("verticale : jamais choisie pour une scène d'OBS, l'horizontale oui", vs.forScene("Partie").id === "jeu" && vs.forScene("Pause") === null && vs.verticalOf(null) === null);
+check("verticale : une seule, et pas de verticale d'une verticale", /déjà/.test(throws(() => vs.save({ name: "x", of: "jeu" })) || "") && !!throws(() => vs.save({ name: "x", of: vert.id })) && !!throws(() => vs.save({ name: "x", of: "absente" })));
+check("verticale : l'horizontale ne peut plus devenir verticale", /verticale/.test(throws(() => vs.save({ ...main, format: "vertical" })) || "") && vs.get("jeu").format === "1080p");
+r = vs.save({ id: vert.id, name: "Autre", items: [] });
+check("verticale : reste rattachée même si une page ne l'envoie pas", r.layout.of === "jeu" && r.layout.name === "Jeu (vertical)" && r.layout.format === "vertical");
+r = vs.save({ ...main, name: "Partie en cours" });
+check("verticale : son nom suit celui de l'horizontale, pas son adresse", vs.get(vert.id).name === "Partie en cours (vertical)" && r.layouts.length === 2);
+vs.save({ name: "Debout", format: "vertical" });
+check("verticale : pas de version verticale d'une mise en page déjà verticale", /déjà verticale/.test(throws(() => vs.save({ name: "x", of: "debout" })) || ""));
+for (let i = 2; i < 20; i++) vs.save({ name: "M " + i });
+check("verticale : ne compte pas dans les 20 mises en page", /20/.test(throws(() => vs.save({ name: "Trop" })) || "") && vs.save({ name: "x", of: "m-19" }).layout.of === "m-19" && vs.list().length === 22);
+vs.setImage(vert.id, jpeg);
+r = vs.remove("jeu");
+check("verticale : supprimée avec l'horizontale, image comprise", !r.layouts.some((l) => l.id.startsWith("jeu")) && !vs.hasImage(vert.id));
+r = vs.remove("m-19-vertical");
+check("verticale : supprimée seule, l'horizontale reste", r.layouts.some((l) => l.id === "m-19") && !vs.verticalOf(vs.get("m-19")));
+const lost = cleanLayouts([{ id: "v", name: "Seule", of: "partie", format: "vertical", scenes: ["A"] }, { id: "a", name: "A" }, { id: "b", name: "B", of: "a", format: "vertical" }, { id: "c", name: "C", of: "a", format: "vertical" }]);
+check("fichier modifié à la main : verticale sans horizontale ou en double, gardée comme mise en page ordinaire", lost.map((l) => l.of).join() === ",,a," && lost[0].scenes.join() === "A" && lost[3].name === "C", JSON.stringify(lost.map((l) => [l.id, l.of])));
+fs.rmSync(vdir, { recursive: true, force: true });
 
 fs.rmSync(dir, { recursive: true, force: true });
 finish();

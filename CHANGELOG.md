@@ -1,5 +1,22 @@
 # Journal des versions
 
+## 0.8.8 — en préparation
+
+- Scène Hark! : **une version verticale de chaque mise en page**, pour un live en 1080×1920 en même temps que l'horizontal. Le
+  bouton « + Verticale » la crée avec les mêmes overlays, déjà rangés ; tu les déplaces ensuite sans toucher à l'horizontale.
+  L'éditeur hachure ce que TikTok, YouTube ou Twitch recouvre à peu près sur un téléphone. Une seule source suffit : elle
+  suit tes scènes d'OBS et le jeu, et reste muette pour ne pas jouer les sons en double. Avec le plugin Aitum Vertical, coche
+  ses scènes et Hark! l'y pose lui-même ; sinon, l'adresse est à copier.
+- Scène Hark! : **transition douce**. Quand un jeu est détecté ou fermé, les overlays glissent vers leur autre place au lieu d'y
+  sauter ; ceux qui ne servent qu'avec ou sans jeu apparaissent en fondu. Pour la couper : vue « Avec un jeu ».
+- Scène Hark! : dans l'éditeur sous Firefox, le texte d'un overlay en perspective ne disparaît plus sur un fond opaque (bulles du
+  chat, par exemple).
+- Linux : **le retour à « Sans jeu » prend aussi 1 à 2 secondes pour les jeux Steam/Proton** et ceux dont la fenêtre ne porte pas le
+  nom du programme, au lieu d'une dizaine.
+- Infos de stream 1.4.0 : **quand tu lances un jeu, sa catégorie Twitch t'est proposée**, ou le pré-réglage qui l'utilise. Rien ne
+  part sans ton clic. Pour un jeu mal reconnu, choisis la catégorie une fois : Hark! s'en souvient. L'outil demande une
+  autorisation de plus (savoir quel jeu OBS montre) : accepte-la dans « Mes outils » après la mise à jour, il est en pause d'ici là.
+
 ## 0.8.7 — menu en haut et nouveaux thèmes (1er janvier 2027)
 
 - Scène Hark! : **quand tu fermes ton jeu, les overlays reprennent leur place « Sans jeu » en 1 à 2 secondes**, au lieu d'une

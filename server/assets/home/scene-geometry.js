@@ -88,6 +88,61 @@
     return { ...keepIn(Math.round(it.x * kx), Math.round(it.y * ky), Quad.bounds({ x: 0, y: 0, w, h, persp: it.persp }), W, H), w, h };
   }
 
+  // --- Version verticale (1080×1920) -----------------------------------------------------------------
+  // Ce que l'application du téléphone recouvre pendant un live : pseudo et titre en haut, boutons à droite, commentaires dans
+  // le tiers du bas. Ni TikTok, ni YouTube, ni Twitch ne donnent de mesure pour les lives : valeurs prudentes, communes aux trois.
+  const PHONE = { top: 200, right: 140, bottom: 640 };
+  const SAFE = { x: 40, y: PHONE.top, w: 1080 - 40 - PHONE.right, h: 1920 - PHONE.top - PHONE.bottom };
+  const GAP = 20;
+  const INFO = ["badges-twitch", "objectifs", "compteurs", "chillhop", "file-attente"]; // toujours à l'écran
+
+  // Modèle de départ, entre ces zones : ce qui est toujours là en haut (badges, objectifs…), ce qui passe au milieu (alertes,
+  // sondages…), le chat en bas, le générique en plein écran. items : { plugin, w, h (taille à l'horizontale), full, hidden }.
+  // Renvoie une place par overlay, sans perspective : { x, y, w, h, fit, bw, bh }. fit : le contenu suit la taille du cadre.
+  function vertical(items) {
+    const kind = (i) => (i.full ? "full" : i.plugin === "chat" ? "chat" : INFO.includes(i.plugin) || i.h <= 260 ? "info" : "event");
+    const shown = (k) => items.filter((i) => kind(i) === k && !i.hidden);
+    const scaled = (i, k) => ({ w: Math.round(i.w * k), h: Math.round(i.h * k), fit: true, bw: i.w, bh: i.h });
+    const places = new Map();
+
+    // En haut : en lignes centrées, deux badges de front. Trop d'overlays : tout rétrécit, jusqu'à tenir dans la hauteur prévue.
+    // Les barres très allongées (objectifs) prennent toute la largeur, sous les badges.
+    const slot = (i) => (i.w / i.h >= 5 || i.w / i.h < 2.2 ? SAFE.w : (SAFE.w - GAP) / 2);
+    const info = shown("info").sort((a, b) => slot(a) - slot(b)), room = shown("event").length || shown("chat").length ? 340 : SAFE.h;
+    const rows = (k) => {
+      const out = [];
+      for (const i of info) {
+        const p = scaled(i, Math.min(1.6, slot(i) / i.w) * k), row = out.at(-1);
+        if (row && row.w + GAP + p.w <= SAFE.w) { row.list.push([i, p]); row.w += GAP + p.w; row.h = Math.max(row.h, p.h); } else out.push({ list: [[i, p]], w: p.w, h: p.h });
+      }
+      return out;
+    };
+    const tall = (list) => list.reduce((n, r) => n + r.h, 0) + GAP * Math.max(0, list.length - 1);
+    let k = 1;
+    while (k > 0.25 && tall(rows(k)) > room) k -= 0.05;
+    let y = SAFE.y;
+    for (const row of rows(k)) {
+      let x = SAFE.x + Math.round((SAFE.w - row.w) / 2);
+      for (const [i, p] of row.list) { places.set(i, { x, y, ...p }); x += p.w + GAP; }
+      y += row.h + GAP;
+    }
+
+    // Chat : toute la largeur, en bas de la zone libre ; son texte garde sa taille (pas d'adaptation).
+    const end = SAFE.y + SAFE.h, chatH = shown("event").length ? 320 : Math.min(700, end - y);
+    const chat = { x: SAFE.x, y: end - chatH, w: SAFE.w, h: chatH, fit: false, bw: 800, bh: 1000 };
+    // Au milieu, l'un devant l'autre : ils ne s'affichent qu'un moment.
+    const floor = shown("chat").length ? chat.y - GAP : end;
+    for (const i of items) {
+      if (places.has(i)) continue;
+      const what = kind(i);
+      if (what === "full") { places.set(i, { x: 0, y: 0, w: 1080, h: 1920, fit: false, bw: 1080, bh: 1920 }); continue; }
+      if (what === "chat") { places.set(i, { ...chat }); continue; }
+      const p = scaled(i, Math.min(1.6, SAFE.w / i.w, (floor - y) / i.h));
+      places.set(i, { x: SAFE.x + Math.round((SAFE.w - p.w) / 2), y: y + Math.round((floor - y - p.h) / 2), ...p });
+    }
+    return items.map((i) => places.get(i));
+  }
+
   // dir : poignée tirée (« n », « se »…) ; le bord ou le coin d'en face ne bouge pas. o.keep : garder les proportions.
   function resize(s, dir, dx, dy, o) {
     const west = dir.includes("w"), east = dir.includes("e"), north = dir.includes("n"), south = dir.includes("s");
@@ -134,5 +189,5 @@
     return at < 0 || under.length < 2 ? null : under[(at + 1) % under.length];
   }
 
-  window.HarkSceneGeometry = Object.freeze({ linesOf, union, move, moveAll, hold, align, spread, within, fitTo, resize, corner, touching, below });
+  window.HarkSceneGeometry = Object.freeze({ linesOf, union, move, moveAll, hold, align, spread, within, fitTo, vertical, PHONE, SAFE, resize, corner, touching, below });
 })();

@@ -299,7 +299,8 @@
     if (endAction() === "masquer") document.body.classList.add("hidden");
     fadeMusic(Math.max(0.5, Number(S.musicFade) || 0));
     // Scène suivante : celle de la version affichée ici (le code du plugin ne connaît que la Principale).
-    if (!PREVIEW && endAction() !== "boucle" && S.endScene) Hark.api("ended", { scene: S.endScene, onAir: document.hidden ? false : onAir }).catch(() => {});
+    // Page muette : copie d'un générique déjà affiché ailleurs (Scène Hark! verticale), qui s'en charge.
+    if (!PREVIEW && !Hark.muted && endAction() !== "boucle" && S.endScene) Hark.api("ended", { scene: S.endScene, onAir: document.hidden ? false : onAir }).catch(() => {});
   }
   let fader = null;
   function startMusic(total) {

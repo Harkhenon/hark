@@ -235,7 +235,7 @@ Au tout premier lancement, seuls les plugins officiels fournis avec l'archive (i
 | `output` | tableau de noms `.txt` | écrire ces fichiers dans `output/` (sources « Texte (GDI+) » d'OBS) | non |
 | `media` | `true` | recevoir des images / sons choisis par l'utilisateur (dossier `media/` du plugin) | non |
 | `network` | tableau de noms de domaine (10 max) | contacter ces sites depuis `main.js`, en **HTTPS (port 443) uniquement** | **oui** |
-| `obs` | tableau parmi `"watch"`, `"scene"`, `"source"`, `"audio"` | `"watch"` : savoir quelle scène est affichée (`hark.obs.status`, `hark.obs.scenes`, événement `obs:scene`), sans rien piloter. Les trois autres : piloter OBS avec `hark.obs` (§ 6) : changer de scène, afficher / cacher une source, couper un son. Seulement si le streamer a coché « Autoriser les plugins à piloter OBS » (accueil → Connexions → OBS) | oui, sauf `"watch"` seul |
+| `obs` | tableau parmi `"watch"`, `"game"`, `"scene"`, `"source"`, `"audio"` | `"watch"` : savoir quelle scène est affichée (`hark.obs.status`, `hark.obs.scenes`, événement `obs:scene`), sans rien piloter. `"game"` : savoir quel jeu OBS montre (`hark.obs.game`, événement `obs:game`). Les trois autres : piloter OBS avec `hark.obs` (§ 6) : changer de scène, afficher / cacher une source, couper un son. Seulement si le streamer a coché « Autoriser les plugins à piloter OBS » (accueil → Connexions → OBS) | oui, sauf `"watch"` et `"game"` |
 
 Format exact :
 
@@ -246,8 +246,9 @@ Format exact :
 - `network` : noms de domaine exacts, sans `https://` ni chemin (`"api.7tv.app"`). Refusés : `localhost`, `*.localhost`,
   les adresses IP. `www.exemple.com` et `exemple.com` sont deux sites différents. N'en déclare aucun si tu n'en as pas besoin :
   l'API Twitch passe par `hark.twitch.helix`, et les images ou emotes peuvent être chargées par les **pages** du plugin.
-- `obs` : la lecture (`hark.obs.status`, listes de scènes, sources, sons) marche dès qu'une des trois est déclarée ;
+- `obs` : la lecture (`hark.obs.status`, listes de scènes, sources, sons) marche dès que `scene`, `source` ou `audio` est déclarée ;
   `"watch"` seul donne `hark.obs.status`, `hark.obs.scenes` et l'événement `obs:scene`, rien d'autre ;
+  `"game"` est à part : aucune autre permission `obs` ne donne le jeu ;
   les actions demandent la permission correspondante **et** l'accord du streamer dans « Paramètres → Connexions → OBS ». Lancer ou couper
   le live, l'enregistrement ou modifier les réglages d'OBS est **impossible** (liste fermée de requêtes).
 - Un plugin sans `main` n'a besoin d'aucune autorisation (simple page).
@@ -344,6 +345,7 @@ module.exports = {
 | `hark.dependencies.call(id, route, corps?)` | chaîne, chaîne, JSON | `Promise<JSON ou texte>` | appelle une route POST **partagée** du plugin `id` (dans `dependencies`). Erreur si le plugin est absent, en pause, si la route n'est pas partagée ou si elle répond une erreur. |
 | `hark.dependencies.read(id, route, query?)` | chaîne, chaîne, objet | `Promise<JSON ou texte>` | lit une route **partagée** (`{ shared: true }`) du plugin `id`, qui doit être dans `dependencies`. Lecture seule (GET). Erreur si le plugin est absent, en pause, ou si la route n'est pas partagée. |
 | `hark.obs.status()` | | `Promise<{ connected, control, scene, streaming, recording }>` | état d'OBS. `control` = le streamer autorise le pilotage. Permission `obs` (n'importe laquelle). |
+| `hark.obs.game()` | | `Promise<{ exe, title, since, known } / null>` | jeu que montre OBS : programme, titre de sa fenêtre, heure de détection (ms). `known: false` : OBS ne dit pas quel programme c'est (capture d'écran). `null` : aucun, ou Hark! n'a pas été lancé par OBS. Permission `obs: ["game"]`. |
 | `hark.obs.pageOnAir(page)` | chaîne (`"credits.html"`) | `Promise<true/false/null>` | une page du plugin est-elle à l'antenne dans OBS, seule ou dans une Scène Hark! ? `null` : OBS pas connecté, ou page dans aucune source. Permission `obs` (n'importe laquelle). |
 | `hark.obs.scenes()` | | `Promise<{ current, scenes }>` | noms des scènes. Permission `obs: ["scene"]` ou `["watch"]`. |
 | `hark.obs.setScene(nom)` | chaîne | `Promise<{ scene }>` | passe sur la scène. Permission `scene` + pilotage autorisé. |
@@ -366,6 +368,7 @@ renvoient une **promesse** et échouent après **15 s** sans réponse.
 | `"excluded"` | tableau des pseudos | la liste des bots et pseudos exclus a changé. Pas rejoué au démarrage : `hark.excluded` est déjà rempli dans `start` |
 | `"home:action"` | `action` (chaîne) | clic sur un bouton d'une carte de l'accueil (`buttons` de `hark.home.set`) |
 | `"obs:scene"` | nom de la scène (ou `null`) | la scène affichée dans OBS a changé, ou OBS vient de se connecter. Plugins avec une permission `obs`. Pas rejoué au démarrage : lire `hark.obs.status().scene` dans `start` |
+| `"obs:game"` | comme `hark.obs.game()` | un jeu est détecté (environ 1 s après son lancement) ou terminé (`null`). Permission `obs: ["game"]`. Pas rejoué au démarrage : appeler `hark.obs.game()` dans `start` |
 
 > `connected` n'est **pas** rejoué au démarrage : si le compte est déjà connecté, `hark.twitch.broadcaster`
 > est déjà rempli dans `start`. Pattern conseillé :
@@ -602,6 +605,17 @@ vrai contenu (titre en cours, compteur…) le garde. Jamais le cas dans OBS.
 ```js
 if (Hark.example) show({ name: "Alice", text: "Merci !" });
 else Hark.on("card", show);
+```
+
+### Page muette (`Hark.muted`)
+
+Dans la version verticale d'une Scène Hark!, ton overlay s'affiche une deuxième fois, en plus de l'horizontale. La page est
+alors ouverte avec `?muet=1`, et `Hark.muted` vaut `true`. Les sons et les vidéos (`Hark.sound`, `<audio>`, `<video>`) sont
+coupés tout seuls. À toi de couper le reste : `AudioContext`, voix de synthèse, et ce qui ne doit arriver qu'une fois (prévenir
+ton plugin que l'animation est finie, changer de scène…).
+
+```js
+if (!Hark.muted) Hark.api("fini", {});
 ```
 
 ### Styles fournis par `/core/forms.css`

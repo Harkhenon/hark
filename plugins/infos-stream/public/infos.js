@@ -202,7 +202,8 @@
     try { apply(await Hark.api("state")); }
     catch (err) { notice("Infos indisponibles : " + (err.message || err), true); }
   }
-  Hark.on("info", (s) => apply(s, true));
+  Hark.on("info", (s) => { apply(s, true); loadGame(); });
+  Hark.on("game", () => loadGame());
 
   // --- Titre, langue, classification, contenu promotionnel ---------------------------------------
   $("title").addEventListener("input", () => { edit.title = $("title").value; renderTitle(); refreshButtons(); });
@@ -337,6 +338,7 @@
     if (active >= 0) input.setAttribute("aria-activedescendant", "game-opt-" + active); else input.removeAttribute("aria-activedescendant");
   }
   function pick(g) {
+    if (choosing) return chooseFor(g);
     edit.game = { id: g.id, name: g.name, boxArt: g.boxArt };
     input.value = "";
     closeList();
@@ -366,6 +368,48 @@
     else if (e.key === "Escape") { e.preventDefault(); closeList(); }
   });
   input.addEventListener("blur", () => setTimeout(closeList, 120));
+
+  // --- Jeu lancé : sa catégorie (ou le pré-réglage qui l'a), à confirmer d'un clic ------------------------------
+  let playing = null;
+  let choosing = false; // la prochaine catégorie choisie dans la recherche est celle du jeu lancé
+  function renderGameNow() {
+    InfosStream.gameCard($("game"), canEdit ? playing : null, {
+      profile: (g) => { const p = profiles.find((x) => x.id === g.profile.id); if (p) applyProfile(p); },
+      category: (g) => gameAct("game/apply", {}, `✓ Catégorie « ${g.category.name} » envoyée sur Twitch.`),
+      other: (g) => {
+        choosing = true;
+        input.focus();
+        setStatus(`Cherche la catégorie de « ${g.game} » : Hark! s'en souviendra pour ce jeu. Échap pour renoncer.`);
+      },
+      later: () => gameAct("game/later", {}, ""),
+    }, busy);
+  }
+  async function loadGame() {
+    try { playing = (await Hark.api("game")).proposal; } catch { playing = null; }
+    if (!playing) choosing = false;
+    renderGameNow();
+  }
+  async function gameAct(route, body, done) {
+    if (busy) return;
+    busy = true; refreshButtons(); renderGameNow();
+    let r = null, failed = "";
+    try { r = await Hark.api(route, body); } catch (err) { failed = String(err.message || err); }
+    busy = false;
+    if (r?.info) apply(r, true);
+    refreshButtons();
+    setStatus(failed || done, failed ? "err" : "ok");
+    loadGame();
+  }
+  function chooseFor(g) {
+    choosing = false;
+    input.value = "";
+    closeList();
+    gameAct("game/choose", { id: g.id }, `✓ « ${g.name} » retenue pour ce jeu.`);
+  }
+  // Échap, ou un clic ailleurs : la recherche redevient celle du formulaire.
+  const stopChoosing = () => { if (choosing) { choosing = false; setStatus(""); refreshButtons(); } };
+  input.addEventListener("keydown", (e) => { if (e.key === "Escape") stopChoosing(); });
+  input.addEventListener("blur", stopChoosing);
 
   // --- Twitch, enregistrer, annuler -----------------------------------------------------------
   $("open-twitch").addEventListener("click", () => {
@@ -504,6 +548,7 @@
       setStatus(String(err.message || err), "err");
     }
     renderProfiles();
+    loadGame();
   }
 
   function showManage(open) {
@@ -543,7 +588,7 @@
       renderProfiles();
     } catch {}
   }
-  Hark.on("profiles", (list) => { profiles = list || []; renderProfiles(); });
+  Hark.on("profiles", (list) => { profiles = list || []; renderProfiles(); loadGame(); });
   Hark.on("profile-applied", (e) => {
     if (!e) return;
     const where = e.when ? e.when[0].toUpperCase() + e.when.slice(1) : `Scène « ${e.scene} »`;
@@ -551,5 +596,5 @@
     else if (e.changed) setStatus(`${e.when ? "" : "🎬 "}${where} : pré-réglage « ${e.name} » envoyé sur Twitch.`, "ok");
   });
 
-  load().then(loadProfiles).then(openAsked);
+  load().then(loadProfiles).then(() => { openAsked(); loadGame(); });
 })();

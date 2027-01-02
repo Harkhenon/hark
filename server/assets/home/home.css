@@ -572,10 +572,11 @@
 .hs-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .hs-bar select { width: 190px; }
 .hs-bar .segmented button { padding: 6px 12px; }
-.hs.vide #hs-when { display: none; }
-.hs-when-help { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 0 12px; }
+.hs.vide .segmented, .hs-bar .segmented[hidden] { display: none; }
+.hs-when-help { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin: 0 0 12px; }
 .hs-when-help[hidden] { display: none; }
-.hs-when-help p { margin: 0; }
+.hs-when-help p { margin: 0; flex: 1 1 260px; }
+.hs-when-help .hs-switch { flex: none; }
 .hs-when-help .btn { flex: none; }
 #game-dialog { max-height: calc(100dvh - 40px); overflow: auto; }
 #game-dialog .game-now { color: var(--text); font-weight: 600; }
@@ -588,6 +589,7 @@
 .hs-side h2 { font-size: 16px; }
 .hs-side section, .hs-from { display: grid; gap: 14px; align-content: start; grid-template-columns: minmax(0, 1fr); }
 .hs-side > * + * { padding-top: 18px; border-top: 1px solid var(--line); }
+#hs-vert { padding-top: 0; border-top: 0; } /* première de la colonne quand elle est là */
 .hs.vide { grid-template-columns: minmax(0, 1fr); }
 .hs.vide .hs-side { display: none; }
 @media (min-width: 701px) { /* menu du haut : sa façade porte aussi la barre du haut */
@@ -615,6 +617,9 @@
 /* color-scheme comme la page de la scène : sinon le navigateur peint un fond opaque sous le cadre (accueil en mode sombre). */
 .hs-stage iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; pointer-events: none; background: transparent; color-scheme: normal; }
 .hs-clip { position: absolute; inset: 0; overflow: clip; border-radius: 9px; }
+/* Zones recouvertes par l'application du téléphone (version verticale). */
+.hs-safe { position: absolute; inset: 0; pointer-events: none; }
+.hs-safe i { position: absolute; background: repeating-linear-gradient(-45deg, rgba(255, 190, 90, .2) 0 2px, rgba(20, 20, 24, .3) 2px 9px); }
 .hs-boxes, .hs-guides { position: absolute; inset: 0; }
 .hs-guides { pointer-events: none; z-index: 2; }
 .hs-boxes { isolation: isolate; }
@@ -673,6 +678,7 @@
 .hs-keys { margin-top: 6px; padding: 0; border: 0; background: none; font-size: 13px; }
 .hs-keys summary { color: var(--muted); font-weight: 550; }
 .hs-keys p { margin: 6px 0 0; }
+#hs-vert-hand .hs-row { margin-top: 10px; }
 .hs-field { display: grid; gap: 6px; min-width: 0; }
 .hs-field > span { font-size: 13.5px; font-weight: 600; }
 .hs-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
