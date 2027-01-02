@@ -43,22 +43,43 @@ function parseGame(text) {
   return { captures };
 }
 
+// Ce qu'écrit un programme, "" s'il manque ou échoue.
+const output = (file, args) => new Promise((resolve) => execFile(file, args, { windowsHide: true, timeout: 10000, maxBuffer: 8 * 1024 * 1024 }, (err, text) => resolve(err ? "" : String(text))));
+
+// Linux (X11) : OBS donne la classe de la fenêtre, souvent différente du programme (« steam_app_620 » avec Proton). Le
+// serveur d'affichage, lui, sait à quel programme est chaque fenêtre ; xprop le demande (absent : []).
+async function windowPrograms(name, run = (args) => output("xprop", args)) {
+  const ids = ((await run(["-root", "_NET_CLIENT_LIST"])).match(/0x[0-9a-f]+/gi) || []).slice(0, 200);
+  const found = new Set();
+  for (const id of ids) {
+    const text = await run(["-id", id, "WM_CLASS", "_NET_WM_PID"]);
+    const classes = [...(/^WM_CLASS\(.*?\) = (.*)$/m.exec(text)?.[1] || "").matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1].toLowerCase());
+    const pid = Number(/^_NET_WM_PID\(.*?\) = (\d+)$/m.exec(text)?.[1]);
+    if (pid > 1 && classes.includes(name)) found.add(pid);
+  }
+  return [...found];
+}
+
 // Numéros des programmes ouverts qui portent ce nom ; [] si on ne peut pas savoir (macOS, nom de fenêtre au lieu d'un programme).
 // Environ une demi-seconde sous Windows : demandé une seule fois par jeu, sans attendre la réponse.
 async function findPrograms(exe) {
   const name = exe.toLowerCase();
   if (process.platform === "win32") {
-    const out = await new Promise((resolve) => execFile(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tasklist.exe"), ["/FO", "CSV", "/NH"],
-      { windowsHide: true, timeout: 10000, maxBuffer: 8 * 1024 * 1024 }, (err, text) => resolve(err ? "" : String(text))));
+    const out = await output(path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tasklist.exe"), ["/FO", "CSV", "/NH"]);
     return out.split("\n").map((l) => /^"([^"]+)","(\d+)"/.exec(l)).filter((m) => m && m[1].toLowerCase() === name).map((m) => Number(m[2]));
   }
   if (process.platform !== "linux") return [];
+  // Un jeu isolé (Flatpak) annonce un numéro qui n'est pas le sien ici : gardé seulement s'il existe.
+  const owners = (await windowPrograms(name)).filter((pid) => !isClosed(pid));
+  if (owners.length) return owners;
+  const steam = /^steam_app_(\d+)$/.exec(name)?.[1]; // jeu lancé par Steam : son numéro est dans son environnement
   const found = [];
   for (const pid of await fs.promises.readdir("/proc")) {
     if (!/^\d+$/.test(pid)) continue;
     // Le premier mot de la commande : chemin Linux, ou Windows pour un jeu lancé par Proton.
     const cmd = await fs.promises.readFile(`/proc/${pid}/cmdline`, "utf8").catch(() => "");
     if (cmd.split("\0")[0].split(/[\\/]/).pop().toLowerCase() === name) found.push(Number(pid));
+    else if (steam && (await fs.promises.readFile(`/proc/${pid}/environ`, "utf8").catch(() => "")).split("\0").includes("SteamAppId=" + steam)) found.push(Number(pid));
   }
   return found;
 }
@@ -172,4 +193,4 @@ function createGameWatch({ serverDir, choices = null, enabled, log = () => {}, o
   };
 }
 
-module.exports = { createGameWatch, parseGame, findPrograms, isClosed, FILE, CHOICES, START_AFTER, END_AFTER };
+module.exports = { createGameWatch, parseGame, findPrograms, windowPrograms, isClosed, FILE, CHOICES, START_AFTER, END_AFTER };

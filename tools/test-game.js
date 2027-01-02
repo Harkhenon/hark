@@ -9,7 +9,7 @@ const fs = require("fs");
 const os = require("os");
 const path = require("path");
 const { spawn } = require("child_process");
-const { createGameWatch, parseGame, findPrograms, isClosed, FILE } = require("../server/core/game");
+const { createGameWatch, parseGame, findPrograms, windowPrograms, isClosed, FILE } = require("../server/core/game");
 const { check, finish } = require("./test-lib");
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hark-jeu-"));
@@ -149,6 +149,23 @@ check("lancé sans OBS : détection indisponible", w.status().available === fals
   check("autre jeu : c'est son programme qui compte", events.join() === "jeu.exe,autre.exe", events);
   drop(); events = []; w = make({ find: async () => { throw new Error("boum"); } }); put(text("jeu.exe")); run(1); await wait(); drop(); run(11);
   check("recherche impossible : le délai s'applique", events.length === 2, events);
+
+  // Linux : programme d'une fenêtre, d'après les réponses de xprop.
+  const windows = {
+    "0x1a": 'WM_CLASS(STRING) = "steam_app_620", "steam_app_620"\n_NET_WM_PID(CARDINAL) = 4242\n',
+    "0x2b": 'WM_CLASS(STRING) = "instance", "Mon \\"Jeu\\" Unity"\n_NET_WM_PID(CARDINAL) = 77\n',
+    "0x3c": 'WM_CLASS(STRING) = "sansnumero", "SansNumero"\n_NET_WM_PID:  not found.\n',
+  };
+  const xprop = async (args) => (args[0] === "-root" ? `_NET_CLIENT_LIST(WINDOW): window id # ${Object.keys(windows).join(", ")}\n` : windows[args[1]]);
+  check("Linux : programme de la fenêtre Proton", (await windowPrograms("steam_app_620", xprop)).join() === "4242");
+  check("Linux : les deux noms de la classe comptent", (await windowPrograms("instance", xprop)).join() === "77");
+  check("Linux : fenêtre sans numéro, inconnue ou xprop absent, rien", !(await windowPrograms("sansnumero", xprop)).length && !(await windowPrograms("autre", xprop)).length && !(await windowPrograms("x", async () => "")).length);
+  if (process.platform === "linux") {
+    const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore", env: { ...process.env, SteamAppId: "99887766" } });
+    await new Promise((r) => setTimeout(r, 300));
+    check("Linux : jeu Steam retrouvé par son numéro", (await findPrograms("steam_app_99887766")).join() === String(child.pid) && !(await findPrograms("steam_app_9988776")).length);
+    child.kill("SIGKILL");
+  }
 
   // Avec un vrai programme.
   if (process.platform === "win32" || process.platform === "linux") {
