@@ -176,6 +176,7 @@ const obs = createObsClient({ file: path.join(DATA_DIR, "obs.json"), log, onScen
 // Jeu capturé par OBS, transmis par hark.lua (core/game.js) : seulement quand c'est OBS qui a lancé Hark!.
 const game = createGameWatch({ serverDir: DIR, choices: path.join(DATA_DIR, GAME_CHOICES), enabled: LAUNCHER === "obs", log, onChange: (g) => {
   broadcast("game", g);
+  try { pluginManager.gameChanged(g); } catch {} // (pas encore créé au tout début)
   broadcast("hark-scene", { id: null }); // overlays placés autrement quand un jeu est détecté
 } });
 
@@ -227,6 +228,7 @@ const updateState = () => ({ ...updates.state(), updater: updater.state() });
 const pluginManager = createPluginManager({
   excluded: () => excluded.list(),
   pageOnAir: overlayOnAir,
+  currentGame: () => game.status().game,
   rootDir: ROOT_DIR,
   dataDir: DATA_DIR,
   outputDir: OUTPUT_DIR,

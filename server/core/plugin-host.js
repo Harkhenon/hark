@@ -101,6 +101,8 @@ function makeApi() {
     // Pilotage d'OBS (permission « obs ») : il faut aussi que le streamer l'autorise dans « Connexion OBS ».
     obs: Object.freeze({
       status: () => rpc("obs.status", {}),
+      // Jeu que montre OBS (permission « game ») : { exe, title, since, known }, ou null. known : false pour une capture d'écran.
+      game: () => rpc("obs.game", {}),
       // Une de ses pages est-elle à l'antenne (source seule ou Scène Hark!) ? null : OBS pas connecté, ou page dans aucune source.
       pageOnAir: (page) => rpc("obs.onair", { page: String(page) }),
       scenes: () => rpc("obs", { kind: "scene", op: "list" }),
@@ -224,6 +226,9 @@ process.on("message", async (msg) => {
       break;
     case "obs-scene":
       emit("obs:scene", msg.scene || null);
+      break;
+    case "obs-game":
+      emit("obs:game", msg.game || null);
       break;
     case "home-action":
       emit("home:action", String(msg.action || ""));

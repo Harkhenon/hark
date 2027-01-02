@@ -9,6 +9,9 @@
   ses scènes et Hark! l'y pose lui-même ; sinon, l'adresse est à copier.
 - Scène Hark! : **transition douce**. Quand un jeu est détecté ou fermé, les overlays glissent vers leur autre place au lieu d'y
   sauter ; ceux qui ne servent qu'avec ou sans jeu apparaissent en fondu. Pour la couper : vue « Avec un jeu ».
+- Infos de stream 1.4.0 : **quand tu lances un jeu, sa catégorie Twitch t'est proposée**, ou le pré-réglage qui l'utilise. Rien ne
+  part sans ton clic. Pour un jeu mal reconnu, choisis la catégorie une fois : Hark! s'en souvient. L'outil demande une
+  autorisation de plus (savoir quel jeu OBS montre) : accepte-la dans « Mes outils » après la mise à jour, il est en pause d'ici là.
 
 ## 0.8.7 — menu en haut et nouveaux thèmes (1er janvier 2027)
 

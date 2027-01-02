@@ -41,6 +41,7 @@ const ECHO = `exports.start = (hark) => {
   hark.on("twitch:channel.follow", (e) => seen.push(["follow", e.user_name]));
   hark.on("connected", (b) => seen.push(["connected", b && b.login]));
   hark.on("settings", (s) => seen.push(["settings", s.texte]));
+  hark.on("obs:game", (g) => seen.push(["game", g && g.exe]));
   hark.on("home:action", (a) => seen.push(["home", a]));
   hark.http.get("/vu", () => ({ json: { seen, broadcaster: hark.twitch.broadcaster, env: env() } }));
   hark.http.get("/texte", (r) => ({ text: "bonjour " + r.query.nom }));
@@ -52,7 +53,7 @@ const ECHO = `exports.start = (hark) => {
   const tries = {
     helixOk: () => hark.twitch.helix("get", "/users?id=1"), helixNon: () => hark.twitch.helix("POST", "/users"),
     chat: () => hark.chat.send("x".repeat(600), 12), sortie: () => hark.output.write("ok.txt", "salut"), sortieNon: () => hark.output.write("../x.txt", "non"),
-    obsEtat: () => hark.obs.status(), obsSon: () => hark.obs.setMute("Micro", true), obsScene: () => hark.obs.setScene("B"),
+    obsEtat: () => hark.obs.status(), obsJeu: () => hark.obs.game(), obsSon: () => hark.obs.setMute("Micro", true), obsScene: () => hark.obs.setScene("B"),
     reglage: () => hark.settings.set({ texte: "nouveau", taille: "44", inconnu: 1 }),
     accueil: async () => { hark.home.set([{ icon: "🎉", label: "L".repeat(99), value: 12, highlight: 1, buttons: [{ label: "+", action: "plus" }, { label: "", action: "vide" }, { label: "x" }, 1, 2, 3, 4] }, null, {}, {}, {}, {}]); },
     diffuse: async () => { hark.broadcast("essai", { a: 1 }); },
@@ -63,7 +64,7 @@ const ECHO = `exports.start = (hark) => {
 const PAGE = { "public/page.html": "<p>page</p>" };
 const FULL = {
   name: "Écho", version: "1.2.3", author: "Test", license: "MIT", licenseUrl: "https://example.com/l", icon: "🧪", category: "chat", main: "main.js", description: "d".repeat(400),
-  permissions: { events: ["channel.follow", "channel.follow"], helix: ["GET /users"], chat: ["send"], output: ["ok.txt"], media: true, obs: ["watch", "audio"], network: ["Api.Example.com", "api.example.com"] },
+  permissions: { events: ["channel.follow", "channel.follow"], helix: ["GET /users"], chat: ["send"], output: ["ok.txt"], media: true, obs: ["watch", "game", "audio"], network: ["Api.Example.com", "api.example.com"] },
   panel: [{ id: "reglages", label: "Écho", page: "page.html" }], homePanel: { title: "Boîte", page: "page.html", height: 5000 },
   sources: [{ label: "Page", page: "page.html", width: 300, height: 200 }, { page: "sous/../page.html" }],
   settings: { texte: "a", taille: 20, commun: "c", couleur: "#ffffff", couleurMode: "solid" }, sharedSettings: ["commun", "absent", "commun", 3],
@@ -105,7 +106,7 @@ fs.mkdirSync(path.join(PLUGINS, ".install-reste"), { recursive: true });
     rootDir, dataDir, outputDir, port, log: (...a) => logs.push(a.join(" ")),
     helix: async (...a) => { calls.push(["helix", ...a]); return { data: [1] }; }, sendChat: async (...a) => { calls.push(["chat", ...a]); return true; },
     obs: { status: () => ({ connected: true, scene }), control: async (...a) => { calls.push(["obs", ...a]); return { fait: true }; } },
-    onPluginsChanged: () => changes++,
+    onPluginsChanged: () => changes++, currentGame: () => ({ exe: "jeu.exe" }),
   });
   const agent = new http.Agent({ keepAlive: false });
   function ask(method, p, { type = "application/json", body, headers = {}, until: stop = null, hold = null } = {}) {
@@ -176,6 +177,11 @@ fs.mkdirSync(path.join(PLUGINS, ".install-reste"), { recursive: true });
   check("chat : message raccourci", calls.find((c) => c[0] === "chat")[1].length === 500 && calls.find((c) => c[0] === "chat")[2] === "12");
   check("fichier output déclaré seulement", (await tryIt("sortie")).ok === true && fs.readFileSync(path.join(outputDir, "ok.txt"), "utf8") === "salut" && /non autorisé/.test((await tryIt("sortieNon")).refus));
   check("OBS : seulement ce qui est déclaré", (await tryIt("obsEtat")).ok?.connected && (await tryIt("obsSon")).ok?.fait && /piloter OBS \(scene\)/.test((await tryIt("obsScene")).refus));
+  pm.gameChanged({ exe: "jeu.exe" }); pm.gameChanged(null);
+  await until(async () => (await get("/plugins/echo/api/vu")).json.seen.filter((s) => s[0] === "game").length === 2);
+  check("jeu lancé : dit au plugin qui a la permission « game »", JSON.stringify((await get("/plugins/echo/api/vu")).json.seen.filter((s) => s[0] === "game")) === '[["game","jeu.exe"],["game",null]]' && (await tryIt("obsJeu")).ok?.exe === "jeu.exe");
+  const noGame = await require("../server/core/plugin-rpc").createRpc({ currentGame: () => ({ exe: "x" }) })({ id: "x", manifest: { name: "X", permissions: { obs: ["watch"] } } }, "obs.game", {}).catch((e) => e.message);
+  check("jeu lancé : refusé avec « watch » seul", /pas le droit/.test(noGame), noGame);
   r = await tryIt("reglage");
   check("réglages écrits par le plugin : nettoyés et gardés", r.ok?.texte === "nouveau" && r.ok.taille === 44 && !("inconnu" in r.ok) && readJson(path.join(dataDir, "plugins", "echo", "settings.json")).texte === "nouveau", r);
   await tryIt("accueil");

@@ -7,7 +7,7 @@
 const fs = require("fs");
 const path = require("path");
 
-function createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings, pageOnAir }) {
+function createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings, pageOnAir, currentGame = () => null }) {
   async function handle(p, action, args) {
     const perms = p.manifest.permissions;
     switch (action) {
@@ -36,6 +36,9 @@ function createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings
       case "obs.status":
         if (!perms.obs) throw new Error("Cet outil n'a pas accès à OBS");
         return obs.status();
+      case "obs.game":
+        if (!perms.obs?.includes("game")) throw new Error("Cet outil n'a pas le droit de savoir quel jeu est lancé");
+        return currentGame();
       case "obs.onair":
         if (!perms.obs) throw new Error("Cet outil n'a pas accès à OBS");
         return pageOnAir(p.id, String(args.page || ""));

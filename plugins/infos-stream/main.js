@@ -83,6 +83,37 @@ function nameForms(q) {
   return [...new Set([q, title, q.toUpperCase()])];
 }
 
+// --- Jeu que montre OBS → catégorie de Twitch --------------------------------------------------------------------
+// Programmes qui ne disent rien du jeu : seul le titre de la fenêtre compte.
+const GENERIC_EXE = /^(javaw?|game|app|main|launcher|client|start|play|run|nw|electron|love|unity|unityplayer|godot|python\w*|wine\w*|dosbox\w*|scummvm|retroarch|applicationframehost)$/i;
+const exeName = (exe) => String(exe).split(/[\\/]/).pop().replace(/\.(exe|x86_64|x86|appimage)$/i, "");
+
+// Titre sans ce qui suit le nom du jeu : version, précisions entre parenthèses, « Client »…
+const ownTitle = (title) => String(title).split(/\(c\)|©/i)[0];
+const bareTitle = (s) => s.replace(/\((?:tm|r)\)|[™®*]/gi, " ").replace(/\s*[([][^()[\]]*[)\]]\s*$/, "").replace(/\s+v?\.?\d+(\.\d+)+.*$/i, "").replace(/\s+(client|launcher|demo|démo)\s*$/i, "");
+const SEPARATOR = /\s+[-–—|]\s+/;
+
+// Noms à essayer pour un jeu, du plus sûr au moins sûr : titre de la fenêtre, puis sans ce que les jeux y ajoutent
+// (« Minecraft 1.21.4 - Solo », « Cyberpunk 2077 (C) 2020 by… », « League of Legends (TM) Client »), puis le programme.
+function gameNames({ exe = "", title = "" } = {}) {
+  const out = [];
+  const add = (s) => {
+    const name = String(s).replace(/[™®©*]|\((?:tm|r|c)\)/gi, " ").replace(/\s+/g, " ").trim().slice(0, 100);
+    if (norm(name).length >= 2 && !out.some((x) => x.toLowerCase() === name.toLowerCase())) out.push(name);
+  };
+  add(title);
+  const own = ownTitle(title);
+  for (const part of [own, ...own.split(SEPARATOR)]) {
+    add(part);
+    add(bareTitle(part));
+  }
+  const base = exeName(exe).replace(/[-_. ]*(win(64|32|gdk)?|x64|x86|linux|shipping|dx1[12]|vulkan|eac|be)(?=$|[-_. ])/gi, "");
+  if (base && !GENERIC_EXE.test(base)) add(base.replace(/[-_.]+/g, " ").replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2"));
+  return out.slice(0, 6);
+}
+// Ce qui identifie un jeu pour s'en souvenir : son programme, ou le titre si plusieurs jeux ont le même (javaw…).
+const gameKey = (g) => (GENERIC_EXE.test(exeName(g.exe)) ? "titre:" + norm(bareTitle(ownTitle(g.title).split(SEPARATOR)[0])) : String(g.exe).toLowerCase()).slice(0, 200);
+
 const SEARCH_STATS = 20; // jeux dont on demande les spectateurs, et longueur de la liste
 
 // Tags les plus propres à une catégorie : fréquents dans ses lives, mais rares sur l'ensemble de Twitch (les tags
@@ -359,6 +390,20 @@ module.exports = {
     // Recherches : 30 par minute au plus (jusqu'à 22 appels à l'API Twitch chacune), et le même mot
     // n'est pas recherché deux fois en une minute. Quelqu'un qui tape n'atteint jamais la limite ;
     // une page web qui appellerait /search en boucle n'use pas le quota de l'API Twitch.
+    // Catégories qui ressemblent à ce nom. Le nom tapé d'abord, puis, à ressemblance égale, les catégories les plus regardées.
+    // Sans cela, un jeu peu regardé d'une grande série (Resident Evil 6) n'apparaissait pas, même écrit en entier. Le nom
+    // exact est aussi demandé à part : la recherche de Twitch peut l'oublier.
+    async function findGames(q) {
+      const [r, named] = await Promise.all([
+        hark.twitch.helix("GET", "/search/categories?first=100&query=" + encodeURIComponent(q)),
+        hark.twitch.helix("GET", "/games?" + nameForms(q).map((n) => "name=" + encodeURIComponent(n)).join("&")).catch(() => null),
+      ]);
+      const byId = new Map(); // deux jeux différents peuvent avoir le même nom (Resident Evil 4) : les deux restent
+      for (const g of [...(named?.data || []), ...(r?.data || [])]) {
+        if (!byId.has(g.id)) byId.set(g.id, { id: g.id, name: g.name, boxArt: boxArt(g.box_art_url), rank: byId.size, match: gameMatch(q, g.name) });
+      }
+      return [...byId.values()].sort((a, b) => b.match - a.match || a.rank - b.rank);
+    }
     const searches = new Map(); // mot -> { at, results }
     let searchTimes = [];
     hark.http.get("/search", async ({ query }) => {
@@ -372,18 +417,7 @@ module.exports = {
       if (searchTimes.length >= 30) return { status: 429, text: "Trop de recherches : attends un instant." };
       searchTimes.push(now);
       try {
-        // Le nom tapé d'abord, puis, à ressemblance égale, les catégories les plus regardées. Sans cela, un jeu peu
-        // regardé d'une grande série (Resident Evil 6) n'apparaissait pas, même écrit en entier. Le nom exact est aussi
-        // demandé à part : la recherche de Twitch peut l'oublier.
-        const [r, named] = await Promise.all([
-          hark.twitch.helix("GET", "/search/categories?first=100&query=" + encodeURIComponent(q)),
-          hark.twitch.helix("GET", "/games?" + nameForms(q).map((n) => "name=" + encodeURIComponent(n)).join("&")).catch(() => null),
-        ]);
-        const byId = new Map(); // deux jeux différents peuvent avoir le même nom (Resident Evil 4) : les deux restent
-        for (const g of [...(named?.data || []), ...(r?.data || [])]) {
-          if (!byId.has(g.id)) byId.set(g.id, { id: g.id, name: g.name, boxArt: boxArt(g.box_art_url), rank: byId.size, match: gameMatch(q, g.name) });
-        }
-        const games = [...byId.values()].sort((a, b) => b.match - a.match || a.rank - b.rank).slice(0, SEARCH_STATS);
+        const games = (await findGames(q)).slice(0, SEARCH_STATS);
         await Promise.all(games.map(async (g) => {
           try { const s = await stats(g.id); g.viewers = s.total; g.capped = s.capped; } catch {}
         }));
@@ -548,6 +582,87 @@ module.exports = {
       });
     }
 
+    // --- Jeu lancé : sa catégorie est proposée, jamais envoyée sans un clic ---------------------------------------
+    const GAMES = "jeux.json"; // { jeu : { id, name, boxArt } } : catégories choisies à la main
+    let game = null; // jeu que montre OBS ; une capture sans programme connu (écran) ne dit pas lequel
+    let category = null; // sa catégorie, ou null
+    let later = ""; // jeu dont la proposition a été repoussée, jusqu'à ce qu'il soit relancé
+    let gameSeq = 0, retry = null;
+    const sameStart = (g) => gameKey(g) + ":" + g.since;
+
+    async function guess(g) {
+      const kept = hark.storage?.read(GAMES, {})?.[gameKey(g)];
+      if (kept?.id) return kept;
+      for (const name of gameNames(g)) {
+        const same = (await findGames(name)).filter((x) => x.match >= 4); // le même nom, pas seulement un nom qui ressemble
+        const best = same.filter((x) => x.match === same[0].match);
+        if (best.length > 1) await Promise.all(best.slice(0, 5).map(async (x) => { x.viewers = (await stats(x.id).catch(() => null))?.total || 0; }));
+        if (best.length) { const [{ id, name: n, boxArt: art }] = best.sort((a, b) => (b.viewers || 0) - (a.viewers || 0)); return { id, name: n, boxArt: art }; }
+      }
+      return null;
+    }
+
+    async function gameIs(g, again = false) {
+      const my = ++gameSeq;
+      clearTimeout(retry);
+      game = g && g.known ? g : null;
+      category = null;
+      if (game && canEdit()) {
+        let found = null;
+        try { found = await guess(game); } catch (err) { hark.log("Catégorie du jeu introuvable :", err.message); }
+        if (my !== gameSeq) return;
+        category = found;
+        // Pendant son chargement, un jeu n'a pas toujours encore son vrai titre : un second essai.
+        if (!found && !again) {
+          retry = setTimeout(async () => {
+            const now = await hark.obs.game().catch(() => null);
+            if (my === gameSeq && now && sameStart(now) === sameStart(g)) gameIs(now, true);
+          }, 20000);
+          retry.unref?.();
+        }
+      }
+      hark.broadcast("game", null); // les pages relisent /game
+    }
+
+    // Ce que les pages montrent : null s'il n'y a rien à proposer (pas de jeu, déjà la bonne catégorie, repoussé).
+    async function proposal() {
+      if (!game || !canEdit() || later === sameStart(game)) return null;
+      const info = await readInfo();
+      if (!info || (category && info.game?.id === category.id)) return null;
+      const p = category && readProfiles().find((x) => x.game?.id === category.id);
+      return { game: gameNames(game)[0] || game.exe, category, profile: p ? { id: p.id, name: p.name } : null };
+    }
+    hark.http.get("/game", async () => {
+      try { return { json: { proposal: await proposal() } }; } catch (err) { return twitchError(err); }
+    });
+    hark.http.post("/game/apply", async () => {
+      if (!game || !category) return { status: 409, text: "Ce jeu n'est plus lancé." };
+      return reply(await applyInfo({ gameId: category.id }, " (jeu lancé)"));
+    });
+    hark.http.post("/game/later", async () => {
+      if (game) later = sameStart(game);
+      hark.broadcast("game", null);
+      return { json: { proposal: null } };
+    });
+    // Catégorie choisie à la main pour ce jeu : retenue pour les prochaines fois. Rien n'est envoyé à Twitch.
+    hark.http.post("/game/choose", async ({ json }) => {
+      const id = String(json?.id || "");
+      if (!/^\d{1,20}$/.test(id)) return { status: 400, text: "Catégorie invalide." };
+      if (!game) return { status: 409, text: "Ce jeu n'est plus lancé." };
+      const key = gameKey(game);
+      let chosen;
+      try { chosen = await gameInfo(id); } catch (err) { return twitchError(err); }
+      if (!chosen) return { status: 404, text: "Catégorie introuvable sur Twitch." };
+      const { [key]: _, ...others } = hark.storage.read(GAMES, {}) || {};
+      hark.storage.write(GAMES, Object.fromEntries([...Object.entries(others).slice(-199), [key, chosen]]));
+      if (game && gameKey(game) === key) { gameSeq++; clearTimeout(retry); category = chosen; }
+      hark.broadcast("game", null);
+      return { json: { proposal: await proposal().catch(() => null) } };
+    });
+    hark.on("obs:game", (g) => gameIs(g));
+    const readGame = () => Promise.resolve().then(() => hark.obs.game()).then((g) => (g ? gameIs(g) : null)).catch(() => {});
+    readGame();
+
     // Changement fait ailleurs (Twitch, OBS, autre outil) : toutes les pages ouvertes se mettent à jour.
     hark.on("twitch:channel.update", async (e) => {
       if (e && e._test) return;
@@ -557,11 +672,14 @@ module.exports = {
     hark.on("connected", async () => {
       current = null;
       try { hark.broadcast("info", await state()); } catch {}
+      readGame();
     });
   },
 };
 module.exports.rankTags = rankTags; // pour tools/test-infos-stream.js
 module.exports.countTags = countTags;
+module.exports.gameNames = gameNames;
+module.exports.gameKey = gameKey;
 module.exports.otherGameKeys = otherGameKeys;
 module.exports.completeTags = completeTags;
 module.exports.cleanProfile = cleanProfile;

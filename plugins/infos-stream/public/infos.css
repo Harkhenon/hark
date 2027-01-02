@@ -14,6 +14,9 @@
 .si-note .btn { margin-left: 8px; }
 .si input[type=text], .si input[type=search], .si select { width: 100%; }
 
+/* Jeu lancé : proposition au-dessus des pré-réglages (voir commun.css). */
+.si-game-now { margin-bottom: 16px; }
+
 /* Catégorie : jaquette + champ de recherche, puis la liste des résultats (dans le flux, pour ne pas être coupée). */
 .si-game { display: flex; gap: 12px; align-items: center; }
 .si-art { width: 52px; height: 72px; border-radius: 4px; object-fit: cover; flex: none; background: var(--panel-2); }

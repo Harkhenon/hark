@@ -7,6 +7,7 @@
 <title>Infos de stream</title>
 <!-- Onglet du panel. La boîte « Infos du stream » de l'accueil est dans accueil.html. -->
 <link rel="stylesheet" href="/core/forms.css">
+<link rel="stylesheet" href="commun.css">
 <link rel="stylesheet" href="infos.css">
 </head>
 <body>
@@ -14,6 +15,7 @@
   <p class="si-note" id="notice" role="status">Chargement…</p>
 
   <form id="form" hidden novalidate>
+    <section class="game si-game-now" id="game" aria-label="Jeu lancé" hidden></section>
     <section class="si-profiles" id="profiles" aria-labelledby="profiles-label">
       <div class="si-profiles-bar">
         <span class="si-label" id="profiles-label">Pré-réglages</span>

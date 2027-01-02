@@ -112,7 +112,7 @@ function createGameWatch({ serverDir, choices = null, enabled, log = () => {}, o
   function announced(g) {
     let since = g.since;
     if (!since) try { since = Math.round(fs.statSync(file).mtimeMs); } catch { since = now(); }
-    return { exe: g.exe, title: g.title, since };
+    return { exe: g.exe, title: g.title, since, known: !g.loose }; // known : OBS a dit quel programme c'est
   }
 
   function change(next) {

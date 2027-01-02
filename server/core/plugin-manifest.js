@@ -14,6 +14,7 @@ const HOST_RE = /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0
 // Pilotage d'OBS qu'un plugin peut demander (permission « obs »), et leur description pour l'utilisateur.
 const OBS_PERMS = {
   watch: "savoir quelle scène est affichée",
+  game: "savoir quel jeu OBS montre",
   scene: "changer de scène",
   source: "afficher ou cacher des sources",
   audio: "couper ou rétablir le son des sources audio",
@@ -120,7 +121,7 @@ function validateManifest(raw, dir) {
   // Pilotage d'OBS, ajouté seulement s'il est déclaré (même raison que « network »).
   const obsPerms = [];
   for (const o of Array.isArray(p.obs) ? p.obs : []) {
-    if (!OBS_PERMS[o]) throw new Error("Permission OBS inconnue : " + o + " (watch, scene, source ou audio)");
+    if (!OBS_PERMS[o]) throw new Error("Permission OBS inconnue : " + o + " (watch, game, scene, source ou audio)");
     if (!obsPerms.includes(o)) obsPerms.push(o);
   }
   if (obsPerms.length) m.permissions.obs = obsPerms;
@@ -173,10 +174,11 @@ function describePermissions(m) {
   if (m.permissions.output.length) out.push({ icon: "file-text", text: "Écrit dans output/ : " + m.permissions.output.join(", ") });
   if (m.permissions.media) out.push({ icon: "image", text: "Enregistre des images et des sons que tu choisis" });
   if (m.permissions.obs) {
-    // « watch » ne fait que lire la scène affichée : pas d'avertissement pour lui seul.
-    const drive = m.permissions.obs.filter((o) => o !== "watch");
+    // « watch » et « game » ne font que lire : pas d'avertissement pour eux.
+    const drive = m.permissions.obs.filter((o) => o !== "watch" && o !== "game");
     if (drive.length) out.push({ icon: "clapperboard", text: "Pilote OBS, si tu l'autorises dans « Connexion OBS » : " + drive.map((o) => OBS_PERMS[o]).join(", "), warn: true });
-    else out.push({ icon: "clapperboard", text: "Sait quelle scène d'OBS est affichée" });
+    else if (m.permissions.obs.includes("watch")) out.push({ icon: "clapperboard", text: "Sait quelle scène d'OBS est affichée" });
+    if (m.permissions.obs.includes("game")) out.push({ icon: "gamepad-2", text: "Sait quel jeu OBS montre : nom du programme et titre de sa fenêtre" });
   }
   if (m.permissions.network) out.push({ icon: "globe", text: "Contacte ces sites Internet (HTTPS) : " + m.permissions.network.join(", "), warn: true });
   if (!out.length) out.push({ icon: "circle-check", text: "Aucune autorisation particulière (pages seulement)" });

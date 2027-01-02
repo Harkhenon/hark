@@ -27,7 +27,7 @@ const { createRpc } = require("./plugin-rpc");
 const { createProcesses } = require("./plugin-process");
 
 function createPluginManager(deps) {
-  const { rootDir, dataDir, outputDir, port, log, helix, sendChat, obs, onPluginsChanged, excluded = () => [], pageOnAir = async () => null } = deps;
+  const { rootDir, dataDir, outputDir, port, log, helix, sendChat, obs, onPluginsChanged, excluded = () => [], pageOnAir = async () => null, currentGame = () => null } = deps;
   const PLUGINS_DIR = path.join(rootDir, "plugins");
   // Copies des plugins officiels livrées avec Hark! : réinstallables depuis l'accueil après une désinstallation.
   const BUNDLED_DIR = path.join(rootDir, "server", "plugins-officiels");
@@ -69,7 +69,7 @@ function createPluginManager(deps) {
   const pages = createPages({ plugins, dataDirOf, versions, saveSettings, pageUrl, dependenciesOf });
   const processes = createProcesses({
     dataDirOf, log, pages, onPluginsChanged: changed, dependenciesOf,
-    rpc: pluginRpc(createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings, pageOnAir })),
+    rpc: pluginRpc(createRpc({ dataDir, outputDir, log, helix, sendChat, obs, saveSettings, pageOnAir, currentGame })),
     getBroadcaster: () => broadcaster, getExcluded: excluded,
     isWanted: (p) => plugins.get(p.id) === p && !!state.plugins[p.id]?.enabled,
   });
@@ -270,6 +270,11 @@ function createPluginManager(deps) {
     for (const p of plugins.values()) if (p.child) try { p.child.send({ type: "excluded", names: excluded() }); } catch {}
   }
 
+  // Jeu détecté ou terminé (core/game.js) : événement obs:game, pour les plugins qui ont cette permission.
+  function gameChanged(game) {
+    for (const p of plugins.values()) if (p.child && p.manifest.permissions.obs?.includes("game")) try { p.child.send({ type: "obs-game", game }); } catch {}
+  }
+
   // Scène d'OBS changée : les plugins qui suivent la scène préviennent leurs pages.
   let lastScene = null;
   function sceneChanged(scene) {
@@ -438,6 +443,7 @@ function createPluginManager(deps) {
     },
     setBroadcaster,
     sceneChanged,
+    gameChanged,
     setVersionScenes,
   };
 }
