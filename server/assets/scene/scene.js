@@ -110,6 +110,7 @@
         left: it.x + "px", top: it.y + "px", width: it.w / k + "px", height: it.h / k + "px", zIndex: String(z + 1),
         transform: it.persp ? HarkQuad.matrix(it.persp, it.w / k, it.h / k, it.w, it.h) : k === 1 ? "" : `scale(${k})`, transformOrigin: "0 0",
       });
+      el.classList.toggle("bent", !!it.persp);
       settle(el, it, it.w / k, it.h / k, smooth);
       if (el.parentNode !== stage) stage.append(el);
     });
