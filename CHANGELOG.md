@@ -1,6 +1,6 @@
 # Journal des versions
 
-## 0.8.8 — en préparation
+## 0.8.8 — scène verticale et transition douce (2 janvier 2027)
 
 - Scène Hark! : **une version verticale de chaque mise en page**, pour un live en 1080×1920 en même temps que l'horizontal. Le
   bouton « + Verticale » la crée avec les mêmes overlays, déjà rangés ; tu les déplaces ensuite sans toucher à l'horizontale.
